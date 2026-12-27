@@ -7,6 +7,7 @@ import SwiftUI
 
 @MainActor final class TalkIntroIntent {
     var expanded = false
+    var engineOverride: TalkEngine?
     private var pending = true
 
     func consume(current: TalkIntroIntent?, cancelled: Bool) -> Bool {
@@ -88,16 +89,20 @@ import SwiftUI
     private func learnVoiceSettings() {
         guard allowsTalk, let chat else { return }
         let client = chat.voiceClient, profile = chat.profile.isEmpty ? nil : chat.profile
-        // [gpt-live] whether GPT-Live can run for this bot: the voice options menu offers the engine only then
-        if VoiceGateway.knownLiveStatus(client: client, profile: profile) == nil {
-            Task { _ = await VoiceGateway.liveStatus(client: client, profile: profile) }
+        let chosen = TalkController.chosenEngine
+        Task {
+            let config = await VoiceGateway.config(client: client, profile: profile)
+            TalkController.gatewayVoiceRead(config)
+            guard chosen == TalkController.chosenEngine, chosen == nil else { return }
+            if config.chatMode == .gptLive || VoiceGateway.usesAutomaticMode(client: client, profile: profile) {
+                _ = await VoiceGateway.liveStatus(client: client, profile: profile)
+            }
         }
-        // [grok-live] asked only on a device that chose it (no gateway mode names it)
-        if TalkController.chosenEngine == .grokLive, VoiceGateway.knownGrokStatus(client: client, profile: profile) == nil {
-            Task { _ = await VoiceGateway.grokStatus(client: client, profile: profile) }
+        switch chosen {
+        case .gptLive: Task { _ = await VoiceGateway.liveStatus(client: client, profile: profile) }
+        case .grokLive: Task { _ = await VoiceGateway.grokStatus(client: client, profile: profile) }
+        case .standard, nil: break
         }
-        guard VoiceGateway.knownConfig(client: client, profile: profile) == nil else { return }
-        Task { TalkController.gatewayVoiceRead(await VoiceGateway.config(client: client, profile: profile)) }
     }
 
     func screenLeft() {
@@ -156,7 +161,7 @@ import SwiftUI
         controller.live?.usesOrb = true
         dock?.onExpand = { [weak self] in self?.openCall() }
         orb = host
-        screen.present(host, animated: !InkBotMotion.reduced) { [weak self] in
+        screen.present(host, animated: content.phase != .starting && !InkBotMotion.reduced) { [weak self] in
             if self?.isLiveHere != true || self?.questionShown == true { self?.closeOrb() }
         }
     }
@@ -167,9 +172,10 @@ import SwiftUI
         orb.dismiss(animated: !InkBotMotion.reduced)
     }
 
-    func beginTalk(expanded: Bool = false) {
+    func beginTalk(expanded: Bool = false, engineOverride: TalkEngine? = nil) {
         guard isOnScreen, allowsTalk, !isLiveHere, let voice else { return }
         let intent = TalkIntroIntent()
+        intent.engineOverride = engineOverride
         intent.expanded = expanded || screen?.traitCollection.userInterfaceIdiom == .phone
         introIntent = intent
         voice.retireTip { [weak self] in self?.offerIntroOrStart(intent) }
@@ -187,7 +193,7 @@ import SwiftUI
         let begin = { [weak self] in
             guard let self, self.current(intent), self.screen?.presentedViewController == nil else { return }
             self.introIntent = nil
-            self.start()
+            self.start(engineOverride: intent.engineOverride)
             if intent.expanded { self.showOrb() }
         }
         if TalkIntroSheet.seen {
@@ -205,10 +211,10 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { resume(false) }
     }
 
-    private func start() {
+    private func start(engineOverride: TalkEngine?) {
         guard let chat, isOnScreen, allowsTalk else { return }
         for key in scopes where MemoController.shared.notice(for: key) != nil { MemoController.shared.dismissNotice(scope: key) }
-        controller.start(in: chat, name: name)
+        controller.start(in: chat, name: name, engineOverride: engineOverride)
     }
 
     /// How Voice Works (the voice options menu, Settings).
@@ -304,6 +310,7 @@ import SwiftUI
         } else if let notice = scopes.lazy.compactMap({ self.controller.notice(for: $0) }).first {
             dock = nil
             let card = noticeDock ?? makeNoticeDock()
+            card.offersStandard = offersStandard
             card.show(notice)
             screen.setDock(card, for: .voice, animated: animate)
         } else if dock != nil || noticeDock != nil {
@@ -350,6 +357,10 @@ import SwiftUI
 
     private func makeNoticeDock() -> TalkNoticeDock {
         let card = TalkNoticeDock()
+        card.onStandard = { [weak self] in
+            guard let self, self.offersStandard else { return }
+            self.beginTalk(engineOverride: .standard)
+        }
         card.onPrimary = { [weak self] action in self?.noticeAction(action) }
         card.onDone = { [weak self] in
             guard let self else { return }
@@ -359,9 +370,19 @@ import SwiftUI
         return card
     }
 
+    private var offersStandard: Bool { scopes.contains { controller.offersStandard(for: $0) } }
+
+    private var failedEngine: TalkEngine? {
+        scopes.lazy.compactMap { self.controller.failedEngine(for: $0) }.first
+    }
+
     private func noticeAction(_ action: TalkNotice.Action) {
         switch action {
         case .resume, .tryAgain:
+            if let failedEngine {
+                beginTalk(engineOverride: failedEngine)
+                return
+            }
             // An explicit start always clears a stale pause.
             for key in scopes { controller.dismissNotice(scope: key) }
             beginTalk()

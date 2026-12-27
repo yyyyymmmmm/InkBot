@@ -617,33 +617,40 @@ struct GrokLiveControllerTests {
         await talk.resetForTests()
     }
 
-    @Test func withoutCredentialsTheStandardEngineRuns() async throws {
+    @Test func withoutCredentialsRequiresExplicitStandardChoice() async throws {
         defer { TalkController.chosenEngine = nil }
         let (talk, box) = make(available: false)
         standardMicrophone()
         let chat = FakeTalkChat()
         talk.start(in: chat, name: "Ivy")
-        #expect(await waitUntil { talk.view?.phase == .listening })
-        #expect(talk.debugSnapshot["engine"] as? String == "chained")
+        #expect(await waitUntil { !talk.isLive })
+        #expect(talk.failedEngine(for: chat.memoScope) == .grokLive)
+        #expect(talk.notice(for: chat.memoScope)?.action == .tryAgain)
         #expect(box.transport == nil)
+        let preference = TalkController.chosenEngine
+        talk.start(in: chat, name: "Ivy", engineOverride: .standard)
+        #expect(await waitUntil { talk.view?.phase == .listening })
+        #expect(talk.live?.engine == .standard)
+        #expect(TalkController.chosenEngine == preference)
+        #expect(talk.failedEngine(for: chat.memoScope) == nil)
         await talk.resetForTests()
     }
 
-    @Test func aRefusedSessionFallsBackToTheStandardEngine() async throws {
+    @Test func aRefusedSessionStopsWithChoices() async throws {
         defer { TalkController.chosenEngine = nil }
         let (talk, box) = make(answer: .failure(VoiceFailure(reason: "no_credentials", detail: "HTTP 503")))
         standardMicrophone()
         let chat = FakeTalkChat()
         talk.setFront(chat, onScreen: true)
         talk.start(in: chat, name: "Ivy")
-        #expect(await waitUntil { talk.debugSnapshot["engine"] as? String == "chained" && talk.view?.phase == .listening })
-        #expect(talk.isLive)
-        #expect(talk.notice(for: chat.memoScope) == nil)
+        #expect(await waitUntil { !talk.isLive })
+        #expect(talk.failedEngine(for: chat.memoScope) == .grokLive)
+        #expect(talk.notice(for: chat.memoScope)?.action == .tryAgain)
         #expect(box.chimes == 0)
         await talk.resetForTests()
     }
 
-    @Test func aDroppedSocketFallsBack() async throws {
+    @Test func aDroppedSocketStopsWithChoices() async throws {
         defer { TalkController.chosenEngine = nil }
         let (talk, box) = make()
         standardMicrophone()
@@ -652,8 +659,8 @@ struct GrokLiveControllerTests {
         talk.start(in: chat, name: "Ivy")
         #expect(await waitUntil { talk.view?.phase == .listening })
         box.transport?.onDropped?("connection_lost")
-        #expect(await waitUntil { talk.debugSnapshot["engine"] as? String == "chained" && talk.view?.phase == .listening })
-        #expect(talk.isLive)
+        #expect(await waitUntil { !talk.isLive })
+        #expect(talk.failedEngine(for: chat.memoScope) == .grokLive)
         await talk.resetForTests()
     }
 

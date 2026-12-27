@@ -257,7 +257,8 @@ nonisolated enum VoiceSettingsCatalog {
     static func engineHint(_ engine: TalkEngine) -> String {
         switch engine {
         case .gptLive:
-            String(localized: "OpenAI’s GPT-Live model talks with you, answers at once and can be talked over, while Hermes does the work. About 5¢\u{00A0}a\u{00A0}minute.")   // #98: never "a minute." alone on a line
+            VoicePickerCopy.text("可直接和 GPT 实时对话，随时打断。可用音色取决于登录方式。",
+                                 "Talk directly with GPT and interrupt at any time. Available voices depend on the connection.")
         // [grok-live] (docs/spec/3x-grok-live.md §2)
         case .grokLive:
             String(localized: "Grok talks with you and can be talked over, while your bot does the work. Uses your SuperGrok or X Premium+ login on the computer, never an API\u{00A0}key.")
@@ -265,7 +266,10 @@ nonisolated enum VoiceSettingsCatalog {
             String(localized: "Your speech to text, the bot’s reply, then text to speech.")
         }
     }
-    static var engineNote: String { String(localized: "GPT-Live needs an OpenAI key on the bot’s gateway; Grok Live needs the InkBot add-on and your Grok login on the computer. If either can’t start, or the connection drops, Talk carries on with Standard. \(DeviceWord.onlyHere)") }
+    static var engineNote: String {
+        VoicePickerCopy.text("GPT 实时通话可使用 ChatGPT 订阅或 API。Grok 需要插件和登录。连接失败时，可重试或仅本次使用标准语音。",
+                             "GPT Live supports a ChatGPT subscription or API access. Grok needs the add-on and sign-in. If a connection fails, retry or choose Standard for that call.")
+    }
     static let micButtonTitle = String(localized: "Mic Button")
     static func micButtonChoice(_ mode: MicButtonMode) -> String {
         switch mode {
@@ -395,4 +399,15 @@ nonisolated enum VoiceSettingsCatalog {
         .init(id: "app:how-voice-works", label: String(localized: "How Voice Works"), context: String(localized: "Voice Conversation"),
               keywords: ["talk", "voice conversation", "help", "memo"], target: .page("voice.conversation")),
     ]
+}
+
+nonisolated enum VoicePickerCopy {
+    static func text(_ chinese: String, _ english: String) -> String {
+        Bundle.main.preferredLocalizations.first?.hasPrefix("zh") == true ? chinese : english
+    }
+
+    static var scope: String {
+        text("语音对话设置通话音色。文字转语音设置回复朗读，也用于标准模式通话。",
+             "Voice Conversation controls live calls. Text to Speech controls read-aloud replies and Standard calls.")
+    }
 }

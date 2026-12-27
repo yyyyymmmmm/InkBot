@@ -889,6 +889,11 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
 // MARK: - Paused / stopped
 
 final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
+    var onStandard: (() -> Void)?
+    var offersStandard = false {
+        didSet { standardButton.isHidden = !offersStandard }
+    }
+    private let standardButton = UIButton(type: .system).inkBotPad()
     var onPrimary: ((TalkNotice.Action) -> Void)?
     var onDone: (() -> Void)?
 
@@ -968,7 +973,13 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
         buttons.distribution = .fillEqually
         setTitles(copied: false)
 
-        let stack = UIStackView(arrangedSubviews: [top, buttons])
+        standardButton.isHidden = true
+        standardButton.accessibilityIdentifier = "talk.notice.standard"
+        standardButton.addAction(UIAction { [weak self] _ in self?.onStandard?() }, for: .touchUpInside)
+        let minimum = standardButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+        minimum.priority = .defaultHigh
+        minimum.isActive = true
+        let stack = UIStackView(arrangedSubviews: [top, buttons, standardButton])
         stack.axis = .vertical
         stack.spacing = dp(14)
         host(stack, insets: NSDirectionalEdgeInsets(top: dp(16), leading: dp(16), bottom: dp(14), trailing: dp(16)))
@@ -1009,6 +1020,7 @@ final class TalkNoticeDock: TalkGlassCard, UITextViewDelegate, ComposerRowDock {
     }
 
     private func setTitles(copied: Bool) {
+        standardButton.configuration = pill(VoicePickerCopy.text("仅本次使用标准语音", "Use Standard for This Call"), prominent: false)
         primaryButton.configuration = pill(notice?.action.title ?? String(localized: "Resume"), prominent: true)
         var copy = UIButton.Configuration.plain()
         copy.image = UIImage(systemName: copied ? "checkmark" : "doc.on.doc", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(17), weight: .medium))

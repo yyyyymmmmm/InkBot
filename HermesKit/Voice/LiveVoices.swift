@@ -1,7 +1,7 @@
 // [voice picker] The voices GPT-Live and Grok Live speak with, and where each bot keeps its choice (owner 2026-11-04: "It'd
 // be nice if I could very easily like change the voices"). Both read the voice from the bot's own config.yaml when a
 // conversation starts: `voice.gpt_live.voice` (Hermes, `HA:tools/voice_live.py` GPT_LIVE_VOICES, default marin) and
-// `voice.grok_live.voice` (the add-on's grok_live.py, default eve). Every voice has a short recorded sample in the app
+// `voice.grok_live.voice` (the add-on's grok_live.py, default eve). API and Grok voices have recorded samples in the app
 // (App/Resources/VoiceSamples, "Hi, I'm <name>. This is how I'll sound when we talk."), so the ▶ costs nothing.
 
 import Foundation
@@ -29,6 +29,16 @@ nonisolated enum LiveVoices {
         case .grokLive: "eve"
         case .standard: ""
         }
+    }
+
+    static let chatGPT: [LiveVoice] = [
+        "Sol", "Arbor", "Breeze", "Cove", "Ember", "Juniper", "Maple", "Spruce", "Vale"
+    ].map { LiveVoice(id: $0.lowercased(), name: $0, feel: "ChatGPT") }
+
+    static func voices(_ engine: TalkEngine, status: LiveVoiceStatus?) -> [LiveVoice] {
+        guard engine == .gptLive else { return voices(engine) }
+        guard let status, status.available else { return [] }
+        return status.usesChatGPT ? chatGPT : gptLive
     }
 
     /// In the order the list shows them: higher voices first.
@@ -110,6 +120,8 @@ nonisolated struct BotVoice: Sendable, Equatable {
     var id: String
     var name: String
     var voice: String?
+    var independent = false
+    var unreadable = false
 }
 
 nonisolated extension LiveVoices {
@@ -132,7 +144,7 @@ nonisolated extension LiveVoices {
     static func ownVoices(shared: String, picking: String, bots: [BotVoice]) -> [BotVoice] {
         bots.filter { bot in
             guard let voice = bot.voice else { return false }
-            return voice != shared && voice != picking
+            return (bot.independent || voice != shared) && voice != picking
         }
     }
 
