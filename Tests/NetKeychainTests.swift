@@ -39,15 +39,41 @@ import Testing
         let away = GatewayRouting.Report(lan: down, remote: up, mode: .automatic)
         let fixed = try SignInService.validationRoutes(pair, report: both, stored: stored)
         #expect(fixed.map(\.mode) == [.lanOnly, .remoteOnly])
-        #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: away, stored: stored) }
+        #expect(try SignInService.validationRoutes(pair, report: away, stored: stored) == [fixed[1]])
+        #expect(!SignInService.knownLAN(pair.lan, stored: stored))
         stored.routes = fixed.last
-        #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: away, stored: stored) }
+        #expect(try SignInService.validationRoutes(pair, report: away, stored: stored) == [fixed[1]])
+        #expect(!SignInService.knownLAN(pair.lan, stored: stored))
         stored.routes = pair
         #expect(try SignInService.validationRoutes(pair, report: away, stored: stored) == [fixed[1]])
         let neither = GatewayRouting.Report(lan: down, remote: down, mode: .automatic)
         #expect(throws: GatewayFailure.unreachable) { _ = try SignInService.validationRoutes(pair, report: neither, stored: stored) }
         let invalid = GatewayRouting.Report(lan: .init(milliseconds: nil, issue: .tls), remote: up, mode: .automatic)
         #expect(throws: GatewayFailure.tls) { _ = try SignInService.validationRoutes(pair, report: invalid, stored: stored) }
+    }
+
+    @Test func lateRouteRenewalCannotResurrectOrOverwriteCredentials() throws {
+        vault.removeAll()
+        defer { vault.removeAll() }
+        let primary = [SavedCookie(name: "local", value: "first", domain: "localhost")]
+        var account = StoredAccount(url: "http://localhost:9999", username: "tester", cookies: primary)
+        let routes = try #require(GatewayRoutes(lan: account.url, remote: "https://edge.example.com", mode: .automatic))
+        account.routes = routes
+        let old = GatewayRouteSession(endpoint: routes.remote, cookies: [
+            SavedCookie(name: "session", value: "one", domain: "edge.example.com", secure: true)])
+        account.routeSession = old
+        try vault.save(account)
+        var new = old
+        new.cookies[0].value = "two"
+        #expect(vault.swapRouteSession(account.key, expected: old, new: new))
+        #expect(!vault.swapRouteSession(account.key, expected: old, new: old))
+        #expect(!vault.forgetSession(account.key, expectedCookies: primary, expectedNous: nil))
+        #expect(vault.peek()?.routeSession == new)
+        #expect(vault.peek()?.cookies == primary)
+        _ = try vault.replaceRoutes(nil, expected: account)
+        #expect(vault.peek()?.routeSession == nil)
+        #expect(!vault.swapRouteSession(account.key, expected: new, new: old))
+        #expect(vault.peek()?.cookies == primary)
     }
 
     @Test func roundTripCompareAndSwapAndSignOut() throws {

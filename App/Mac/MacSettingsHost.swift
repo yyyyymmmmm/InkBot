@@ -736,6 +736,8 @@ final class MacSettingsController {
             return NotificationsSettingsController(app: model.services as? AppModel, reveal: reveal)
         case .sounds:
             return SoundsHapticsPage.make(model: model, router: router, reveal: reveal)
+        case .deviceLock: // The phone-only destination is excluded from the Mac directory.
+            return AppearancePage.make(model: model, router: router, reveal: nil)
         case .deviceAccess:
             return DeviceAccessSettingsController()
         case .config(let id):

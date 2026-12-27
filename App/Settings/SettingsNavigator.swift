@@ -87,6 +87,8 @@ enum SettingsNavigator {
             // pushed it over that category's page, Back named the category and the column marked it, not the card.
             if let open = router.openGateway { open() } else { router.push(GatewayPageController(services: services, router: router)) }
         case "notifications": router.push(NotificationsSettingsController(app: services as? AppModel))
+        case "device-lock":
+            if !DeviceWord.isMac { router.push(String(localized: "Device Lock"), DeviceLockPage()) }
         case "device-access": router.push(DeviceAccessSettingsController())   // [macpass-settings2]
         case "phone-calls":
             if let client = (services as? AppModel)?.client {

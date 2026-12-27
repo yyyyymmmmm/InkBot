@@ -622,6 +622,70 @@ nonisolated private let defaults: JSONValue = [
         #expect(!draft.canSave(over: nil))
     }
 
+    @Test func remoteLoginIsExplicitAndBoundToTheTypedHTTPSAddress() throws {
+        let local = try #require(URL(string: "http://gateway.local:8080"))
+        let account = GatewayAccount(id: "demo", baseURL: local, kind: .password, username: "ivy", label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: nil)
+        editor.connection = .offline(reason: "network")
+        editor.draft.enabled = true
+        editor.draft.remote = base.absoluteString
+        #expect(editor.canSubmit)
+        editor.receiveFailure(GatewayRouteIssue.remoteLoginRequired)
+        #expect(editor.remoteLogin == base)
+        #expect(editor.failure == nil)
+        #expect(!editor.canSubmit)
+        editor.password = "sample"
+        #expect(editor.canSubmit)
+        editor.receiveFailure(GatewayRouteIssue.wrongPassword)
+        #expect(editor.password.isEmpty && !editor.canSubmit)
+        #expect(editor.failure == String(localized: "Incorrect password. Try again."))
+        editor.password = "second sample"
+        #expect(editor.failure == nil)
+        editor.draft.remote = "https://other.example.com"
+        #expect(editor.password.isEmpty && editor.remoteLogin == nil)
+        editor.receiveFailure(GatewayRouteIssue.remoteLoginRequired)
+        editor.password = "sample"
+        editor.cancel()
+        #expect(editor.password.isEmpty && editor.remoteLogin == nil && !editor.canSubmit)
+        #expect(editor.base == local)
+    }
+
+    @Test func insecureOrUnrelatedDestinationsNeverAskForThePassword() {
+        let account = GatewayAccount(id: "demo", baseURL: base, kind: .password, username: "ivy", label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: nil)
+        editor.draft.enabled = true
+        editor.draft.lan = "http://gateway.local:8080"
+        editor.draft.remote = "http://other.local:8080"
+        editor.receiveFailure(GatewayRouteIssue.remoteLoginRequired)
+        #expect(editor.remoteLogin == nil && editor.failure != nil)
+        editor.draft.remote = base.absoluteString
+        editor.receiveFailure(GatewayRouteIssue.differentGateway)
+        let mismatch = editor.failure
+        #expect(mismatch == String(localized: "These addresses lead to different gateways."))
+        for reason in [GatewayFailure.invalidDestination, .authRejected, .blocked, .timeout, .unreachable, .tls] {
+            editor.receiveFailure(reason)
+            #expect(editor.failure != nil && editor.failure != mismatch)
+            #expect(editor.remoteLogin == nil)
+        }
+    }
+
+    @Test func savedAddressesCanBeReverifiedWithoutEditingTheText() throws {
+        let account = GatewayAccount(id: "demo", baseURL: base, kind: .password, username: "ivy", label: "Test")
+        for pending in [true, false] {
+            let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString,
+                                                  mode: .automatic, pendingLAN: pending))
+            let editor = GatewayRouteEditor(account: account, saved: saved)
+            editor.editing = true
+            #expect(editor.draft.matches(saved))
+            #expect(editor.draft.canSave(over: saved) == pending)
+            #expect(editor.canSubmit)
+            editor.receiveFailure(GatewayRouteIssue.remoteLoginRequired)
+            editor.password = "sample"
+            editor.stop()
+            #expect(editor.remoteLogin == nil && editor.password.isEmpty)
+        }
+    }
+
     @Test func liveStatusUsesTheConnectedAddressNotTheDraft() throws {
         let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString, mode: .automatic))
         let account = GatewayAccount(id: "test", baseURL: base, kind: .password, username: nil, label: "Test")

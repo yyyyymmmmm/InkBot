@@ -1557,6 +1557,7 @@ struct SettingsRootView: View {
 
         if model.twoColumn, model.shows(.general) {
             Section {
+                if !DeviceWord.isMac { directoryRow(.deviceLock, more: []) }
                 AppLanguageRow().revealRow("row:language", model.revealed)
                 if model.isOpenClaw {
                     SoundsHapticsRowsContent(revealed: model.revealed)
@@ -1675,6 +1676,7 @@ struct SettingsRootView: View {
             appearance.title
         case .notifications: model.notificationsSummary
         case .sounds: SoundsHapticsPage.summary(model: model)
+        case .deviceLock: DeviceLock.shared.summary
         case .deviceAccess: DeviceAccessCenter.shared.requestsEnabled ? nil : String(localized: "Paused")
         case .capabilities: CapabilitiesIssues.moreStatus()?.text ?? PluginUpdateReminder.shared.hubValue
         case .about where !DeviceWord.isMac: AboutView.appVersion

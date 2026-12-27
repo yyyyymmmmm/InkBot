@@ -100,15 +100,54 @@ nonisolated struct AccountVault: Sendable {
 
     /// Route validation is asynchronous. Commit only if this is still the same active configuration.
     /// Keep any credentials renewed during validation and return the committed snapshot in the same lane.
-    func replaceRoutes(_ routes: GatewayRoutes?, expected: StoredAccount) throws(GatewayFailure) -> SavedAccounts {
+    func replaceRoutes(_ routes: GatewayRoutes?, expected: StoredAccount,
+                       validated: StoredAccount? = nil) throws(GatewayFailure) -> SavedAccounts {
         try serialized { () throws(GatewayFailure) -> SavedAccounts in
             guard !signedOutPending, var list = try raw(), let current = list.active,
                   current.key == expected.key, current.routes == expected.routes, current.access == expected.access,
                   current.hasSession, !current.isOpenClaw, current.ssh == nil else { throw .connectionChanged }
-            list.update(current.key) { $0.routes = routes }
+            if let validated {
+                guard validated.key == current.key, validated.routes == routes,
+                      validated.access == current.access else { throw .connectionChanged }
+                if let session = validated.routeSession {
+                    guard !current.isNous, session.endpoint == routes?.remote,
+                          session.endpoint.scheme == "https", session.endpoint != current.gatewayAccount?.baseURL
+                    else { throw .invalidDestination }
+                }
+            }
+            list.update(current.key) { account in
+                account.routes = routes
+                if let validated {
+                    // A simultaneous renewal wins over a stale edit of the same binding.
+                    if current.routeSession == expected.routeSession ||
+                        current.routeSession?.endpoint != validated.routeSession?.endpoint {
+                        account.routeSession = validated.routeSession
+                    }
+                    if current.cookies == expected.cookies, let cookies = validated.cookies, !cookies.isEmpty {
+                        account.cookies = cookies
+                    }
+                } else if current.routeSession?.endpoint != routes?.remote {
+                    account.routeSession = nil
+                }
+            }
             try store(list)
             return list
         }
+    }
+
+    @discardableResult
+    func swapRouteSession(_ key: String, expected: GatewayRouteSession, new: GatewayRouteSession) -> Bool {
+        guard lockedForTests?() != true, expected.endpoint == new.endpoint else { return false }
+        do {
+            return try serialized { () throws(GatewayFailure) -> Bool in
+                guard !signedOutPending, var list = try raw(), let held = list.account(key),
+                      held.hasSession, held.routes?.remote == new.endpoint,
+                      held.routeSession == expected else { return false }
+                list.update(key) { $0.routeSession = new }
+                try store(list)
+                return true
+            }
+        } catch { return false }
     }
 
     /// `update`, off the caller's thread, best effort.
@@ -200,7 +239,8 @@ nonisolated struct AccountVault: Sendable {
                 if let expectedNous {
                     guard let heldNous = held.nous, heldNous.samePair(expectedNous) else { return false }
                 } else if let expectedCookies {
-                    guard let heldCookies = held.cookies, !heldCookies.isEmpty, SavedCookie.same(heldCookies, expectedCookies) else { return false }
+                    guard held.routeSession == nil, let heldCookies = held.cookies, !heldCookies.isEmpty,
+                          SavedCookie.same(heldCookies, expectedCookies) else { return false }
                 } else {
                     return false
                 }

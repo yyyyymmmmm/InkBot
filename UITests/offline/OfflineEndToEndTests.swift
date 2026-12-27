@@ -1458,6 +1458,67 @@ final class OfflineEndToEndTests: XCTestCase {
         sound.coordinate(withNormalizedOffset: edge).tap()
     }
 
+    /// Simulate leaving home before binding HTTPS. The original LAN listener stays down across relaunch.
+    @MainActor func testExternalGatewayLoginWhileAway() throws {
+        guard ProcessInfo.processInfo.environment["INKBOT_AWAY_TEST"] == "1",
+              account.url == "http://127.0.0.1:9942" else { throw XCTSkip("Requires the isolated TLS fixture") }
+        let network = FixtureAccount(url: "http://127.0.0.1:9944", username: "", password: "")
+        try network.control("/home", [:])
+        defer { _ = try? network.control("/home", [:]) }
+        let arguments = ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        launch(reset: true, arguments)
+        let toggle = app.switches["gateway.routes.enabled"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
+        try network.control("/away", [:])
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let list = app.collectionViews["gateway.list"].firstMatch
+        let field = app.textFields["gateway.routes.remote"].firstMatch
+        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("https://127.0.0.1:9943/")
+        let save = app.buttons["gateway.routes.save"].firstMatch
+        if !save.isHittable { list.swipeUp() }
+        save.tap()
+        let password = app.secureTextFields["gateway.routes.password"].firstMatch
+        XCTAssertTrue(password.waitForExistence(timeout: 15))
+        shot("wan-login")
+        // The LAN listener is closed. All new tickets and upgrades now belong to
+        // the HTTPS relay, including both validation and the client's first dial.
+        let beforeBinding = try ctl.control("/__fixture/state")
+        let initialTickets = try XCTUnwrap(beforeBinding["tickets"] as? Int)
+        let initialDials = try XCTUnwrap(beforeBinding["dials"] as? [NSNumber]).count
+        password.tap()
+        password.typeText(account.password + "\n")
+        XCTAssertTrue(waitUntil(timeout: 20) { !save.exists || self.el("gateway.routes.failure").exists })
+        XCTAssertFalse(el("gateway.routes.failure").exists)
+        if !el("gateway.routes.status").exists { list.swipeDown() }
+        XCTAssertTrue(waitUntil(timeout: 20) {
+            let status = self.el("gateway.routes.status")
+            return status.exists && status.label.contains("已连接外网")
+        })
+        shot("wan-saved")
+        let bound = try ctl.control("/__fixture/state")
+        XCTAssertEqual(bound["tickets"] as? Int, initialTickets + 1, "Saving adopts the verified session")
+        XCTAssertEqual((bound["dials"] as? [NSNumber])?.count, initialDials + 1, "One handshake for validation and use")
+        launch(reset: false, arguments)
+        let status = el("gateway.routes.status")
+        XCTAssertTrue(status.waitForExistence(timeout: 35))
+        XCTAssertTrue(waitUntil(timeout: 15) { status.label.contains("已连接外网") }, status.label)
+        XCTAssertFalse(app.secureTextFields["gateway.routes.password"].firstMatch.exists)
+        shot("wan-reopened")
+        let reopened = try ctl.control("/__fixture/state")
+        XCTAssertEqual(reopened["tickets"] as? Int, initialTickets + 2, "Relaunch always obtains a fresh ticket")
+        XCTAssertEqual((reopened["dials"] as? [NSNumber])?.count, initialDials + 2)
+        try network.control("/home", [:])
+        launch(reset: false, arguments)
+        let home = el("gateway.routes.status")
+        XCTAssertTrue(home.waitForExistence(timeout: 35))
+        XCTAssertTrue(waitUntil(timeout: 15) { home.label.contains("已连接内网") }, home.label)
+        shot("lan-reopened")
+    }
+
     /// Two loopback names for the same listener, so the login, ready event and replay state agree.
     @MainActor func testVerifiedGatewayRoutesSurviveRelaunch() throws {
         guard let base = URL(string: account.url), base.host == "127.0.0.1", let port = base.port else {

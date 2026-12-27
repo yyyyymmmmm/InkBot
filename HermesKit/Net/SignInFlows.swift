@@ -106,7 +106,7 @@ nonisolated enum SignInFlows {
     // MARK: Password (spec 01 §5.1)
 
     /// providers → password-login → auth/me, on `transport`'s fresh jar. Returns the provider and the session cookies.
-    static func passwordSignIn(base: URL, username: String, password: String, transport: HTTPTransport) async throws -> (provider: String, cookies: [SavedCookie]) {
+    static func passwordSignIn(base: URL, username: String, password: String, transport: HTTPTransport, verifyPrincipal: Bool = false) async throws -> (provider: String, cookies: [SavedCookie]) {
         // 1. The first provider that takes a password.
         let (providersStatus, providersBody) = try await control(base, SettingsAuthPath.authProviders, transport: transport)
         if providersStatus == 404 {
@@ -129,6 +129,12 @@ nonisolated enum SignInFlows {
         let (meStatus, meBody) = try await control(base, SettingsAuthPath.authMe, transport: transport)
         try requireSuccess(meStatus, meBody, refusal: .authRejected)
         try GatewayAuth.requireObject(meBody)
+        if verifyPrincipal, provider == "basic" {
+            let me = try object(meBody)
+            guard me["user_id"]?.nonEmptyString == username, me["provider"]?.nonEmptyString == provider else {
+                throw GatewayRouteIssue.differentGateway
+            }
+        }
         let cookies = transport.cookies(for: base)
         if cookies.isEmpty { AppLog.note("auth", "password sign-in verified without session cookies") }
         return (provider, cookies)

@@ -52,11 +52,11 @@ import UIKit
             [.appearance, .chat, .notifications],
             [.config("model"), .config("chat"), .config("voice")],
             [.capabilities, .config("workspace"), .services],
-            [.config("safety"), .backup],
+            DeviceWord.isMac ? [.config("safety"), .backup] : [.deviceLock, .config("safety"), .backup],
             [.help, .feedback, .about],
         ])
         let roots = directory.groups.flatMap(\.items)
-        #expect(roots.count == 14)
+        #expect(roots.count == (DeviceWord.isMac ? 14 : 15))
         #expect(directory.owner(of: .billing) == .gateway)
         #expect(directory.owner(of: .sounds) == .notifications)
         #expect(directory.owner(of: .passwords) == .config("safety"))
@@ -101,7 +101,7 @@ import UIKit
         let entries = Set(SettingsSearch.openClawPages.map(\.id))
         let items = directory.groups.flatMap(\.items)
         #expect(Set(items).count == items.count)
-        #expect(items.count == 14)
+        #expect(items.count == (DeviceWord.isMac ? 14 : 15))
         #expect(directory.owner(of: .openClaw("status")) == .gateway)
         let setup = items + (directory.children[.gateway] ?? [])
         #expect(Set(setup.compactMap { item -> String? in
@@ -123,7 +123,7 @@ import UIKit
             #expect(!directory.contains(item))
             #expect(!disconnected.contains(item))
         }
-        #expect(disconnected.groups.flatMap(\.items) == [.appearance, .chat, .sounds, .help, .feedback, .about])
+        #expect(disconnected.groups.flatMap(\.items) == [.appearance, .chat, .sounds] + (DeviceWord.isMac ? [] : [.deviceLock]) + [.help, .feedback, .about])
     }
 
     @Test func supportRemainsAvailableWithoutAGateway() {

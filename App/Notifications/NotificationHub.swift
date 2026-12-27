@@ -89,10 +89,15 @@ import UIKit
         #endif
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories(Set(Self.categories()))
+        refreshLockActions()
     }
 
-    static func categories() -> [UNNotificationCategory] {
+    func refreshLockActions() {
+        let categories = Self.categories(locked: DeviceLock.shared.enabled)
+        UNUserNotificationCenter.current().setNotificationCategories(Set(categories))
+    }
+
+    static func categories(locked: Bool = false) -> [UNNotificationCategory] {
         // Approving runs a command on the gateway computer, so it requires device/wrist authentication; Deny doesn't.
         // [#595] Neither category uses `.foreground` so both pushed and local approval alerts mirror their Approve Once
         // and Deny buttons directly onto a paired Apple Watch and run in the background without opening the iPhone app.
@@ -101,8 +106,8 @@ import UIKit
         let deny = UNNotificationAction(identifier: "deny", title: String(localized: "Deny"), options: [.destructive])
         let approveLocal = UNNotificationAction(identifier: "approve", title: String(localized: "Approve Once"), options: [.authenticationRequired])
         let denyLocal = UNNotificationAction(identifier: "deny", title: String(localized: "Deny"), options: [.destructive])
-        return [UNNotificationCategory(identifier: approvalCategory, actions: [approve, deny], intentIdentifiers: [], options: []),
-                UNNotificationCategory(identifier: localApprovalCategory, actions: [approveLocal, denyLocal], intentIdentifiers: [], options: [])]
+        return [UNNotificationCategory(identifier: approvalCategory, actions: locked ? [] : [approve, deny], intentIdentifiers: [], options: []),
+                UNNotificationCategory(identifier: localApprovalCategory, actions: locked ? [] : [approveLocal, denyLocal], intentIdentifiers: [], options: [])]
     }
 
     /// [tasks] A task push reached the app: the Tasks list reads again.
@@ -656,6 +661,15 @@ import UIKit
     }
 
     private func respond(_ response: UNNotificationResponse) async {
+        // Old notifications may still carry actions registered before the lock was enabled.
+        if DeviceLock.shared.enabled && ["approve", "deny"].contains(response.actionIdentifier) { return }
+        if DeviceLock.shared.session.covered {
+            guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+            DeviceLock.shared.afterUnlock { [weak self] in
+                Task { @MainActor in await self?.respond(response) }
+            }
+            return
+        }
         let delivered = response.notification.request.content.userInfo
         if let draft = delivered["deviceDraft"] as? String {
             // [device-access] A bot's email or text: its composer, filled in (nothing is sent until Send there).

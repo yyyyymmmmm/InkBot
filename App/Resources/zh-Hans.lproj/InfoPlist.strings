@@ -1,6 +1,6 @@
 "CFBundleDisplayName" = "InkBot";
 "CFBundleName" = "InkBot";
-"NSFaceIDUsageDescription" = "在电脑上打开命令行前，用面容 ID 解锁终端。";
+"NSFaceIDUsageDescription" = "用面容 ID 解锁 InkBot 和终端。";
 "NSCameraUsageDescription" = "用于拍摄聊天照片和扫描网关设置二维码。";
 "NSPhotoLibraryUsageDescription" = "按要求查找指定日期的照片。分享时由你另行选择图片。";
 "NSMicrophoneUsageDescription" = "用于录制语音备忘录、听写和你发起的语音通话。";

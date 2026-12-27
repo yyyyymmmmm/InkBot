@@ -64,15 +64,18 @@ struct SettingsDirectory {
         let agent = String(localized: "Agent")
         let tools = String(localized: "Tools & Services")
         let privacy = String(localized: "Privacy & Data")
+        let localPrivacy: [SettingsDestination] = DeviceWord.isMac ? [] : [.deviceLock]
 
         if openClaw {
             if connected {
                 groups += [
                     Group(agent, [.openClaw("models"), .openClaw("profile"), .openClaw("voice")]),
                     Group(tools, [.openClaw("search"), .openClaw("portals"), .openClaw("secrets")]),
-                    Group(privacy, [.openClaw("approvals"), .openClaw("memory-import")]),
+                    Group(privacy, localPrivacy + [.openClaw("approvals"), .openClaw("memory-import")]),
                 ]
                 children[.gateway] = Self.openClawConnection.map(SettingsDestination.openClaw)
+            } else if !localPrivacy.isEmpty {
+                groups.append(Group(privacy, localPrivacy))
             }
         } else {
             children[.notifications] = [.sounds]
@@ -80,7 +83,7 @@ struct SettingsDirectory {
                 groups += [
                     Group(agent, [.config("model"), .config("chat"), .config("voice")]),
                     Group(tools, [.capabilities, .config("workspace"), .services]),
-                    Group(privacy, [.config("safety"), .backup]),
+                    Group(privacy, localPrivacy + [.config("safety"), .backup]),
                 ]
                 children[.gateway] = [.billing]
                 children[.services] = [.providers, .keys, .shopping]
@@ -91,7 +94,7 @@ struct SettingsDirectory {
             } else {
                 groups.append(Group(agent, [.config("voice")]))
                 if DeviceWord.isMac { groups.append(Group(tools, [.capabilities])) }
-                groups.append(Group(privacy, [.deviceAccess]))
+                groups.append(Group(privacy, localPrivacy + [.deviceAccess]))
             }
         }
         // Mac-only bot/channel management belongs to the active connection.
@@ -117,6 +120,7 @@ enum SettingsDestination: Hashable, Identifiable {
     case chat
     case notifications
     case sounds
+    case deviceLock
     case deviceAccess
     // Gateway settings
     case config(String)
@@ -152,6 +156,7 @@ enum SettingsDestination: Hashable, Identifiable {
         case .chat: "chat"
         case .notifications: "notifications"
         case .sounds: "sounds"
+        case .deviceLock: "device-lock"
         case .deviceAccess: "device-access"
         case .openClaw(let id): "openclaw:\(id)"
         case .config(let id): "config:\(id)"
@@ -196,6 +201,7 @@ enum SettingsDestination: Hashable, Identifiable {
         case "chat": self = .chat
         case "notifications": self = .notifications
         case "sounds": self = .sounds
+        case "device-lock": self = .deviceLock
         case "device-access": self = .deviceAccess
         case "capabilities": self = .capabilities
         case "services": self = .services
@@ -219,6 +225,7 @@ enum SettingsDestination: Hashable, Identifiable {
         case .chat: ChatSettingsPage.title
         case .notifications: String(localized: "Notifications & Sounds")
         case .sounds: SoundsHapticsPage.title
+        case .deviceLock: String(localized: "Device Lock")
         case .deviceAccess: String(localized: "Device Access")
         case .openClaw(let id): SettingsSearch.openClawPages.first { $0.id == storageKey }?.label ?? id.capitalized
         case .config(let id):
@@ -245,6 +252,7 @@ enum SettingsDestination: Hashable, Identifiable {
         case .chat: "bubble.left.and.bubble.right"
         case .notifications: "bell.badge"
         case .sounds: "speaker.wave.2"
+        case .deviceLock: "lock.shield"
         case .deviceAccess: "hand.raised"
         case .openClaw(let id):
             switch id {
@@ -337,7 +345,7 @@ enum SettingsDestination: Hashable, Identifiable {
     /// current section as root instead of jumping back to `Models`).
     var legacyCategory: SettingsCategory {
         switch self {
-        case .notifications, .sounds, .deviceAccess: .general
+        case .notifications, .sounds, .deviceLock, .deviceAccess: .general
         case .appearance: .appearance
         case .chat: .chat
         case .gateway, .config, .backup: .gateway
@@ -367,6 +375,7 @@ enum SettingsDestination: Hashable, Identifiable {
         case "chat", "tool-calls": return .chat
         case "notifications": return .notifications
         case "sounds", "sound-picker": return .sounds
+        case "device-lock": return .deviceLock
         case "device-access": return .deviceAccess
         case "auxiliary-models": return .config("model")
         case "attachment-limit": return .config("chat")

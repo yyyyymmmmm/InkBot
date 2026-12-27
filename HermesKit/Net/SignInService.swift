@@ -4,6 +4,10 @@
 import Foundation
 import UIKit
 
+nonisolated enum GatewayRouteIssue: Error, Equatable {
+    case remoteLoginRequired, wrongPassword, differentGateway, lanLoginRequired, unverifiedLAN, httpsRequired
+}
+
 @MainActor final class SignInService {
     enum RestoreState: Equatable {
         /// A saved session: show the app from cache at once; `client(for:)` checks the session as it connects.
@@ -91,10 +95,15 @@ import UIKit
         return true
     }
 
-    /// The public status check identifies a protocol, not a device. Only the user's explicit
-    /// save action may exercise the session on a new, trusted address. Never switch the live
-    /// transport, retry a business call or sign the user out while testing an edit.
-    func validateRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) async throws {
+    /// Validate a draft separately from the live client. A password is only ever used on
+    /// the explicitly selected HTTPS origin. A failed edit cannot log the primary session out.
+    @discardableResult
+    func validateRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount,
+                        remotePassword: String? = nil,
+                        reservation: GatewayConnection.RouteReservation? = nil) async throws -> StoredAccount {
+        reservation?.discard()
+        var completed = false
+        defer { if !completed { reservation?.discard() } }
         let vault = store.vault
         await vault.flush()
         try Task.checkCancellation()
@@ -102,9 +111,25 @@ import UIKit
               stored.hasSession, !stored.isOpenClaw, stored.ssh == nil,
               stored.routes == store.stored(account)?.routes else { throw GatewayFailure.connectionChanged }
         let candidates: [GatewayRoutes?]
+        var next = stored
+        next.routes = routes
+        if stored.routeSession?.endpoint != routes?.remote { next.routeSession = nil }
+        if remotePassword != nil, routes?.remote.scheme != "https" { throw GatewayRouteIssue.httpsRequired }
+        // Don't probe both networks twice for a first-time HTTPS binding. The form
+        // displays the exact origin before submit. Verify status before sending any password.
+        if let routes, routes.mode != .lanOnly, routes.remote.scheme == "https",
+           routes.remote != account.baseURL, !stored.isNous, remotePassword == nil,
+           next.routeSession == nil, stored.routes?.remote != routes.remote {
+            throw GatewayRouteIssue.remoteLoginRequired
+        }
         if let routes, routes.mode == .automatic {
             let report = await GatewayRouting.check(routes)
             candidates = try Self.validationRoutes(routes, report: report, stored: stored)
+            // Only new, unreachable LANs are pending. The original signed-in LAN is already
+            // trusted, even if the user is on cellular when adding their external address.
+            let pending = !report.lan.available && !Self.knownLAN(routes.lan, stored: stored)
+            next.routes = GatewayRoutes(lan: routes.lan.absoluteString, remote: routes.remote.absoluteString,
+                                        mode: .automatic, pendingLAN: pending)
         } else {
             let lan = routes?.mode == .lanOnly
             let url = routes.map { lan ? $0.lan : $0.remote } ?? account.baseURL
@@ -112,17 +137,74 @@ import UIKit
             if let failure = Self.routeProbeFailure(probe, url: url, stored: stored) { throw failure }
             candidates = [routes]
         }
-        let live = activeClient as? LiveGatewayClient
-        var epoch = live?.account.id == account.id && live?.connectionState == .ready
-            ? live?.latestReady?["replay_epoch"]?.nonEmptyString : nil
+
+        // Compare only freshly opened routes, never an epoch cached from before a restart.
+        var epoch: String?
         for candidate in candidates {
             try Task.checkCancellation()
             guard currentAccount?.id == account.id, store.stored(account)?.routes == stored.routes else {
                 throw GatewayFailure.connectionChanged
             }
-            let verified = try await GatewayConnection.validateRoute(stored: stored, routes: candidate, expectedEpoch: epoch)
-            epoch = verified.epoch
+            let external = candidate?.mode == .remoteOnly
+            let target = candidate.map { external ? $0.remote : $0.lan } ?? account.baseURL
+            let separate = external && !stored.isNous && target != account.baseURL && target.scheme == "https"
+            var loginTransport = separate && remotePassword != nil ? HTTPTransport() : nil
+            defer { loginTransport?.invalidate() }
+            if separate {
+                if let password = remotePassword, !password.isEmpty, let loginTransport {
+                    next.routeSession = try await Self.loginRemote(target, password: password, stored: stored,
+                                                                  transport: loginTransport)
+                } else if next.routeSession == nil {
+                    throw GatewayRouteIssue.remoteLoginRequired
+                }
+            } else if external, !stored.isNous, target.scheme == "http",
+                      !GatewayAddress.cleartextAllowed(host: target.host ?? "") {
+                throw GatewayRouteIssue.httpsRequired
+            }
+            do {
+                // When both addresses answered we still prefer the LAN. Only a sole remote
+                // winner can become the new client's socket without another selection.
+                let result = try await GatewayConnection.validateRoute(stored: next, routes: candidate,
+                    loginTransport: loginTransport, reservation: external && candidates.count == 1 ? reservation : nil)
+                loginTransport = nil // validateRoute either disposed of this transport or reserved it.
+                if let epoch, result.epoch != epoch { throw GatewayRouteIssue.differentGateway }
+                epoch = result.epoch
+                if !result.cookies.isEmpty {
+                    if separate { next.routeSession?.cookies = result.cookies }
+                    else if target == account.baseURL { next.cookies = result.cookies }
+                }
+            } catch let error as GatewayFailure where error == .blocked || error.isRejection {
+                if separate && remotePassword == nil { throw GatewayRouteIssue.remoteLoginRequired }
+                if candidate?.mode == .lanOnly { throw GatewayRouteIssue.lanLoginRequired }
+                throw error
+            }
         }
+        try Task.checkCancellation()
+        completed = true
+        return next
+    }
+
+    nonisolated private static func loginRemote(_ endpoint: URL, password: String,
+                                                stored: StoredAccount, transport: HTTPTransport) async throws -> GatewayRouteSession {
+        guard endpoint.scheme == "https", !stored.isNous else { throw GatewayRouteIssue.httpsRequired }
+        do {
+            let login = try await SignInFlows.passwordSignIn(base: endpoint, username: stored.username,
+                password: password, transport: transport, verifyPrincipal: true)
+            guard !login.cookies.isEmpty else { throw GatewayFailure.blocked }
+            guard stored.provider == nil || login.provider == stored.provider,
+                  GatewayRouteSession.compatibleScopes(stored.cookies ?? [], login.cookies) else {
+                throw GatewayRouteIssue.differentGateway
+            }
+            return GatewayRouteSession(endpoint: endpoint, cookies: login.cookies)
+        } catch GatewayFailure.authRejected {
+            throw GatewayRouteIssue.wrongPassword
+        }
+    }
+
+    nonisolated static func knownLAN(_ lan: URL, stored: StoredAccount) -> Bool {
+        if lan == stored.gatewayAccount?.baseURL { return true }
+        guard let saved = stored.routes else { return false }
+        return saved.lan == lan && !saved.pendingLAN && saved.mode != .remoteOnly
     }
 
     nonisolated private static func routeProbeFailure(_ probe: GatewayRouting.Probe, url: URL,
@@ -146,14 +228,16 @@ import UIKit
         guard routes.mode == .automatic, report.mode == .automatic else { throw .invalidDestination }
         var known = Set([stored.gatewayAccount?.baseURL].compactMap { $0 })
         if let previous = stored.routes {
-            if previous.mode != .remoteOnly { known.insert(previous.lan) }
+            if previous.mode != .remoteOnly && !previous.pendingLAN { known.insert(previous.lan) }
             if previous.mode != .lanOnly { known.insert(previous.remote) }
         }
         var candidates: [GatewayRoutes] = []
         for (url, result, mode) in [(routes.lan, report.lan, GatewayRoutes.Mode.lanOnly),
                                     (routes.remote, report.remote, .remoteOnly)] {
             if let failure = routeProbeFailure(result, url: url, stored: stored) {
-                if known.contains(url), failure == .unreachable || failure == .timeout { continue }
+                if failure == .unreachable || failure == .timeout {
+                    if known.contains(url) || (mode == .lanOnly && report.remote.available) { continue }
+                }
                 throw failure
             }
             guard let fixed = GatewayRoutes(lan: routes.lan.absoluteString, remote: routes.remote.absoluteString,
@@ -164,9 +248,19 @@ import UIKit
         return candidates
     }
 
-    func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount) throws {
-        try store.setRoutes(routes, for: account)
+    func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount, validated: StoredAccount? = nil,
+                   reservation: GatewayConnection.RouteReservation? = nil) throws {
+        defer { reservation?.discard() }
+        try Task.checkCancellation()
+        try store.setRoutes(routes, for: account, validated: validated)
         discardClient(for: account)
+        // The vault may have kept a concurrently renewed session. Compare against its
+        // committed snapshot before releasing a single event from the isolated socket.
+        if let reservation, let validated, let committed = store.storedCurrent,
+           committed == validated, committed.gatewayAccount?.id == account.id,
+           let client = reservation.makeClient(for: committed, vault: store.vault) {
+            activeClient = client
+        }
     }
 
     private func discardClient(for account: GatewayAccount) {
@@ -190,17 +284,22 @@ import UIKit
         }
         let base = try GatewayAddress.validated(GatewayAddress.normalizeTyped(address))
         let key = GatewayAddress.accountKey(url: base.absoluteString, username: user)
-        let routes = store.accounts.lazy.compactMap { self.store.stored($0) }.first { $0.key == key }?.routes
+        let prior = store.accounts.lazy.compactMap { self.store.stored($0) }.first { $0.key == key }
+        let routes = prior?.routes
         if routes == nil, base.scheme != "https", !savedRoutes(at: base).isEmpty { throw GatewayFailure.insecureURL }
         guard routes != nil || GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
         try beginSignIn()
         defer { signingIn = false }
         let transport = HTTPTransport(headers: access?.headers ?? [:])
-        transport.routing.configure(base: base, routes: routes)
+        // Never forward a typed password across origins based on automatic routing.
         do {
             let (provider, cookies) = try await SignInFlows.passwordSignIn(base: base, username: user, password: password, transport: transport)
-            let stored = StoredAccount(url: base.absoluteString, username: user, cookies: cookies, provider: provider,
+            var stored = StoredAccount(url: base.absoluteString, username: user, cookies: cookies, provider: provider,
                                        label: Self.accountLabel(label), access: access)   // [onboarding] the optional Name, kept on this phone only
+            if let routes, routes.remote != base, routes.remote.scheme == "https" {
+                stored.routeSession = store.vault.peek(key)?.routeSession.flatMap { $0.endpoint == routes.remote ? $0 : nil }
+                    ?? GatewayRouteSession(endpoint: routes.remote, cookies: [])
+            }
             try await store.saveOffMain(stored)
             return adopt(store.storedCurrent ?? stored, transport: transport, verified: true)
         } catch {
@@ -580,6 +679,7 @@ import UIKit
                 transport = HTTPTransport(headers: stored.accessHeaders)
                 transport.routing.configure(base: leaving.baseURL, routes: stored.routes)
                 transport.installCookies(stored.cookies ?? [])
+                transport.installRouteSession(stored.routeSession)
             }
             let base = leaving.baseURL
             Task.detached {
@@ -632,6 +732,7 @@ import UIKit
             let transport = HTTPTransport(headers: stored.accessHeaders)
             transport.routing.configure(base: account.baseURL, routes: stored.routes)
             transport.installCookies(cookies)
+            transport.installRouteSession(stored.routeSession)
             _ = await withSignOutBudget { await SignInFlows.logout(base: account.baseURL, transport: transport) }
             transport.invalidate()
         }

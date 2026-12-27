@@ -41,6 +41,84 @@ nonisolated struct GatewayRouteTests {
         #expect(routing.active == routes().lan)
     }
 
+    @Test func cellularGoesStraightToTheRemoteWithoutAStatusRequest() async {
+        for recovering in [false, true] {
+            let local = await GatewayRouting.selectLAN(routes(), recovering: recovering, onLocalNetwork: { false }) { _, _ in
+                Issue.record("A cellular path already ruled out LAN")
+                return true
+            }
+            #expect(!local)
+        }
+    }
+
+    @Test func firstDialOnlyTestsLANAndBoundsTheWaitOnUnrelatedWiFi() async {
+        let pair = routes()
+        let attempted = Mutex<[URL]>([])
+        let local = await GatewayRouting.selectLAN(pair, recovering: false, onLocalNetwork: { true }) { url, lan in
+            attempted.withLock { $0.append(url) }
+            return lan
+        }
+        #expect(local)
+        #expect(attempted.withLock { $0 } == [pair.lan])
+        let slow = await GatewayRouting.selectLAN(pair, recovering: false, budget: .milliseconds(30),
+                                                  onLocalNetwork: { true }) { _, lan in
+            if !lan { Issue.record("The first dial must not preflight the remote") }
+            try? await Task.sleep(for: .milliseconds(350))
+            return true
+        }
+        #expect(!slow)
+        let recovered = await GatewayRouting.selectLAN(pair, recovering: true, budget: .milliseconds(30),
+                                                       onLocalNetwork: { true }) { _, lan in
+            guard lan else { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+            return true
+        }
+        #expect(recovered)
+    }
+
+    @Test func unverifiedLANIsNeverSelectedEvenAfterAPathChangeOrRemoteFailure() async throws {
+        let pair = routes()
+        let draft = try #require(GatewayRoutes(lan: pair.lan.absoluteString, remote: pair.remote.absoluteString,
+                                               mode: .automatic, pendingLAN: true))
+        let restored = try JSONDecoder().decode(GatewayRoutes.self, from: JSONEncoder().encode(draft))
+        #expect(restored.pendingLAN)
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: restored)
+        for step in 0...2 {
+            if step == 1 { routing.pathChanged() }
+            if step == 2 { #expect(!routing.retryAfterFailure()) }
+            await routing.resolve { _ in Issue.record("Discovery cannot grant trust"); return true }
+            #expect(routing.active == pair.remote)
+            #expect(routing.candidate == nil)
+            let hop = try #require(routing.hop)
+            let forced = GatewayRouting.Candidate(hop: hop, routes: draft)
+            #expect(!routing.adopt(forced))
+            let request = URLRequest(url: base.appendingPathComponent("api/status"))
+            let target = try routing.prepare(request, jar: nil)
+            #expect(target.url == pair.remote.appendingPathComponent("api/status"))
+        }
+        routing.configure(base: base, routes: pair)
+        await routing.resolve { _ in true }
+        #expect(routing.active == pair.lan)
+    }
+
+    @Test func slowRemoteProbeStillSucceedsAndNeverCarriesCookiesAcrossChecks() async throws {
+        let server = try LoopbackHTTP(delay: { request in request.path.hasPrefix("/cold/") ? 2.1 : 0 },
+                                      headers: { _ in ["Set-Cookie": "fixture=sample; Path=/"] }) { _ in
+            (200, Data(#"{"auth_providers":[]}"#.utf8))
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        let url = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let cold = await GatewayRouting.check(url.appendingPathComponent("cold"), lan: false)
+        #expect(cold.available)
+        #expect((cold.milliseconds ?? 0) >= 2_000)
+        let warm = await GatewayRouting.check(url, lan: false)
+        #expect(warm.available)
+        #expect(server.requests.count == 2)
+        #expect(server.requests.allSatisfy { $0.headers["cookie"] == nil && $0.authorization == nil })
+    }
+
     @Test func fastRemoteBoundsWaitForUnrelatedWiFiAndRespectsLANGrace() async {
         let cancelled = Mutex(false)
         let local = await GatewayRouting.preferLAN(routes(), grace: .milliseconds(15)) { _, lan in

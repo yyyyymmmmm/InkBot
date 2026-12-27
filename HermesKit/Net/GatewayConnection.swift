@@ -49,7 +49,7 @@ actor GatewayConnection {
         /// says whether a fresh UIKit background task covers that grace.
         case holdOpen
         case releaseHold(granted: Bool)
-        case path(PathChange)
+        case path(PathChange, cellularOnly: Bool = false)
         case reconnectNow
         case setVisibleActivitySession(token: UUID, sessionId: String?)
         case noteActivityInput
@@ -92,6 +92,7 @@ actor GatewayConnection {
     private var socketRoute: URL?
     private var adoptedTransport: HTTPTransport?
     private var handoffTask: Task<Void, Never>?
+    private var cellularOnly = false
     /// Bumped on every close: answers, dials and timers from an older socket are ignored.
     private var socketEpoch = 0
     private var socketReady = false          // gateway.ready arrived on this socket
@@ -216,11 +217,22 @@ actor GatewayConnection {
 
     // MARK: Commands
 
-    func start() {
+    func start(initialRoute: OpenRoute? = nil) {
         guard !started else { return }
         started = true
         settle.settling(at: .now)                         // [net-ready] a launch's first dial may beat the network too
         setState(.connecting)
+        if let initialRoute, initialRoute.transport === transport {
+            if socket == nil, socketEpoch == 0, mayDial, initialRoute.usable(profile: socketProfile),
+               transport.routing.active == initialRoute.address {
+                // The ticket was already consumed. Run the normal first-frame logic, including
+                // client.hello, replay and heartbeat, before allowing callers to use this socket.
+                installOpenedRoute(initialRoute)
+                return
+            }
+            // The transport now belongs to the client, even if its first socket expired.
+            initialRoute.socket.cancel(with: .goingAway, reason: nil)
+        }
         connect()
     }
 
@@ -231,7 +243,7 @@ actor GatewayConnection {
         case .backgroundExpired: closeForBackground(epoch: backgroundEpoch, flush: false)
         case .holdOpen: holdOpen()
         case .releaseHold(let granted): releaseHold(granted: granted)
-        case .path(let change): pathChanged(change)
+        case .path(let change, let cellularOnly): pathChanged(change, cellularOnly: cellularOnly)
         case .reconnectNow: manualRetry()
         case .setVisibleActivitySession(let token, let sessionId):
             activity.setSession(sessionId, token: token)
@@ -1327,6 +1339,7 @@ actor GatewayConnection {
         }
         if socket != nil {
             if wasBackgrounded {
+                if leaveLANIfIdle() { return }
                 wakeProbe()
                 scheduleRouteCheck(after: .seconds(2))
                 sendAggregatedActivity()
@@ -1437,13 +1450,15 @@ actor GatewayConnection {
     private func releaseHold(granted: Bool) {
         guard held else { return granted ? out.endBackgroundTask() : () }
         held = false
+        if !backgrounded, needsCellularExit { scheduleRouteCheck(after: .milliseconds(100)) }
         guard backgrounded, !backgroundClosed else { return granted ? out.endBackgroundTask() : () }
         startGrace(epoch: backgroundEpoch, granted: granted)
     }
 
-    private func pathChanged(_ change: PathChange) {
+    private func pathChanged(_ change: PathChange, cellularOnly: Bool) {
         let auto = transport.routing.automatic
         guard change != .none else { return }
+        self.cellularOnly = auto && cellularOnly && change != .lost
         // A new interface may still carry the current tunnel. Keep both the socket and the
         // chosen HTTP route until the ping says otherwise. Abandon stale, unpublished dials.
         let verify = auto && published && socket != nil && change != .lost
@@ -1481,6 +1496,7 @@ actor GatewayConnection {
             networkUp = true
             settle.settling(at: .now)                     // [net-ready]
             guard let socket else { return forcedReconnect() }
+            if leaveLANIfIdle() { return }
             // Only the newest check counts. An inbound frame is also proof the socket survived.
             let sentAt = ContinuousClock.now
             let timeout: Duration = auto ? .seconds(2) : .seconds(10)
@@ -1502,7 +1518,7 @@ actor GatewayConnection {
         verifySeq += 1 // settled: the other callback of this check is ignored
         verifyTimer?.cancel(); verifyTimer = nil
         guard epoch == socketEpoch else { return }
-        if ok || lastInbound > sentAt { scheduleRouteCheck(after: .milliseconds(350)) }
+        if ok || lastInbound > sentAt { scheduleRouteCheck(after: .milliseconds(350), pathEvent: true) }
         else {
             transport.flushConnections()
             invalidate(.socketDead)
@@ -1511,47 +1527,125 @@ actor GatewayConnection {
 
     // MARK: Automatic route handoff
 
+    /// A pure cellular path cannot carry the LAN socket. Skip the extra ping
+    /// deadline only when no work would be interrupted. A healthy busy socket
+    /// keeps its requests until completion, a dead one uses normal recovery.
+    private var needsCellularExit: Bool {
+        cellularOnly && (transport.routing.onAutomaticLAN || transport.routing.pendingRemote(from: socketRoute) != nil)
+    }
+
+    private func leaveLANIfIdle() -> Bool {
+        guard needsCellularExit, published, !backgrounded, idleForHandoff else { return false }
+        guard transport.routing.lanFailed() || transport.routing.pendingRemote(from: socketRoute) != nil else { return false }
+        closeSocket(code: .goingAway)
+        setState(.connecting)
+        reconnectNow(forced: true)
+        return true
+    }
+
     /// The public status endpoint can remain up when a proxy blocks WebSockets. Only a
     /// fully opened candidate can replace an established socket. No calls run on a candidate.
-    private struct OpenRoute: Sendable {
-        let address: URL
-        let transport: HTTPTransport
-        let socket: URLSessionWebSocketTask
-        let payload: JSONValue
+    nonisolated struct OpenRoute: Sendable {
+        fileprivate let address: URL
+        fileprivate let transport: HTTPTransport
+        fileprivate let socket: URLSessionWebSocketTask
+        fileprivate let payload: JSONValue
+        fileprivate let profile: String
+        fileprivate let receivedAt = ContinuousClock.now
 
-        func discard() {
+        fileprivate func usable(profile: String) -> Bool {
+            self.profile == profile && receivedAt.duration(to: .now) < .seconds(5)
+                && socket.state == .running && socket.closeCode == .invalid && socket.error == nil
+        }
+
+        fileprivate func discard() {
             socket.cancel(with: .goingAway, reason: nil)
             transport.invalidate()
+        }
+    }
+
+    /// One save operation owns this reservation. It never goes in the vault or a shared cache.
+    /// A cancelled edit, failed commit, or concurrent login closes the isolated socket.
+    nonisolated final class RouteReservation: Sendable {
+        private let held = Locked<(StoredAccount, OpenRoute)?>(nil)
+
+        fileprivate func reserve(_ route: OpenRoute, for validated: StoredAccount) {
+            let previous = held.mutate { value in
+                let previous = value
+                value = (validated, route)
+                return previous
+            }
+            previous?.1.discard()
+        }
+
+        private func take() -> (StoredAccount, OpenRoute)? {
+            held.mutate { value in
+                defer { value = nil }
+                return value
+            }
+        }
+
+        func discard() { take()?.1.discard() }
+        deinit { discard() }
+
+        func makeClient(for committed: StoredAccount, vault: AccountVault) -> LiveGatewayClient? {
+            guard let (validated, route) = take() else { return nil }
+            guard committed == validated, let account = committed.gatewayAccount,
+                  let routes = committed.routes, routes.mode != .lanOnly, routes.remote == route.address,
+                  route.transport.routing.active == route.address, route.usable(profile: "default")
+            else { route.discard(); return nil }
+            route.transport.routing.configure(base: account.baseURL, routes: routes, confirmedRemote: route.address)
+            return LiveGatewayClient(stored: committed, transport: route.transport, vault: vault,
+                                     verified: true, initialRoute: route)
         }
     }
 
     /// Settings supplies a fixed route or nil for the original URL. A refusal here never
     /// signs out the live account, refreshes its token, or touches its cookie jar.
     nonisolated static func validateRoute(stored: StoredAccount, routes: GatewayRoutes?,
-                                          expectedEpoch: String? = nil) async throws -> (address: URL, epoch: String?) {
-        let opened = try await openRoute(stored: stored, routes: routes, profile: "default")
-        defer { opened.discard() }
+                                          expectedEpoch: String? = nil, loginTransport: HTTPTransport? = nil,
+                                          reservation: RouteReservation? = nil)
+        async throws -> (address: URL, epoch: String?, cookies: [SavedCookie]) {
+        let opened = try await openRoute(stored: stored, routes: routes, profile: "default", loginTransport: loginTransport)
+        var reserved = false
+        defer { if !reserved { opened.discard() } }
         try Task.checkCancellation()
         // An epoch can change on restart. A mismatch during this edit means we can't safely
         // share replay state, even if both addresses accepted the same login.
         let epoch = opened.payload["replay_epoch"]?.nonEmptyString
         if let expectedEpoch, epoch != expectedEpoch { throw GatewayFailure.invalidDestination }
-        return (opened.address, epoch)
+        let separate = opened.transport.routeSession
+        let cookies = separate?.endpoint == opened.address ? separate?.cookies ?? []
+            : opened.transport.cookies(for: stored.gatewayAccount?.baseURL ?? opened.address)
+        if let reservation, routes?.mode == .remoteOnly, stored.routes?.remote == opened.address,
+           !stored.isNous, stored.access == nil, !cookies.isEmpty {
+            var validated = stored
+            if separate?.endpoint == opened.address { validated.routeSession?.cookies = cookies }
+            else if stored.gatewayAccount?.baseURL == opened.address { validated.cookies = cookies }
+            reservation.reserve(opened, for: validated)
+            reserved = true
+        }
+        return (opened.address, epoch, cookies)
     }
 
     nonisolated private static func openRoute(stored: StoredAccount, routes: GatewayRoutes?,
-                                              profile: String) async throws -> OpenRoute {
+                                              profile: String, loginTransport: HTTPTransport? = nil) async throws -> OpenRoute {
         guard !stored.isOpenClaw, stored.ssh == nil, routes?.mode != .automatic else { throw GatewayFailure.invalidDestination }
         let base = try routes == nil ? GatewayAddress.validated(stored.url) : GatewayAddress.validatedRoute(stored.url)
-        let session = HTTPTransport(cookies: !stored.isNous, headers: stored.accessHeaders)
+        // An isolated sign-in session can reuse its TLS connection for the ticket.
+        // Reinstall both jars before any routed request. Never borrow the live client.
+        let session = loginTransport ?? HTTPTransport(cookies: !stored.isNous, headers: stored.accessHeaders)
         session.routing.configure(base: base, routes: routes)
-        if !stored.isNous { session.installCookies(stored.cookies ?? []) }
+        if !stored.isNous {
+            session.installCookies(stored.cookies ?? [])
+            session.installRouteSession(stored.routeSession)
+        }
         let address = session.routing.active ?? base
         do {
-            return try await untilDeadline(.now + .seconds(6), late: { GatewayFailure.timeout }) {
+            return try await untilDeadline(.now + .seconds(12), late: { GatewayFailure.timeout }) {
                 try Task.checkCancellation()
                 let endpoint = try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket)
-                var request = URLRequest(url: endpoint, timeoutInterval: 4)
+                var request = URLRequest(url: endpoint, timeoutInterval: 7)
                 request.httpMethod = "POST"
                 request.httpBody = Data("{}".utf8)
                 request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -1560,7 +1654,8 @@ actor GatewayConnection {
                     request.httpShouldHandleCookies = false
                     request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
                 }
-                let (body, response) = try await session.data(for: request, pool: .bulk, ceiling: 65536)
+                let (body, response) = try await session.data(for: request, pool: loginTransport == nil ? .bulk : .control,
+                                                              ceiling: 65536)
                 switch response.statusCode {
                 case 200..<300: break
                 case 401, 403: throw GatewayFailure.blocked
@@ -1569,7 +1664,7 @@ actor GatewayConnection {
                 guard let ticket = (try? JSONValue.parseFast(body))?["ticket"]?.nonEmptyString else { throw GatewayFailure.notHermes }
                 try Task.checkCancellation()
                 let url = try GatewayAddress.socketURL(base: base, profile: profile, ticket: ticket)
-                let task = try session.webSocketTask(with: URLRequest(url: url, timeoutInterval: 4))
+                let task = try session.webSocketTask(with: URLRequest(url: url, timeoutInterval: 7))
                 task.maximumMessageSize = 64 << 20
                 task.resume()
                 let first: RPCFrame
@@ -1579,7 +1674,7 @@ actor GatewayConnection {
                 @unknown default: throw GatewayFailure.notHermes
                 }
                 guard case .event(let event) = first, event.type == "gateway.ready" else { throw GatewayFailure.notHermes }
-                return OpenRoute(address: address, transport: session, socket: task, payload: event.payload)
+                return OpenRoute(address: address, transport: session, socket: task, payload: event.payload, profile: profile)
             }
         } catch {
             session.invalidate()
@@ -1594,14 +1689,14 @@ actor GatewayConnection {
         scheduleRouteCheck(after: .milliseconds(300))
     }
 
-    private func scheduleRouteCheck(after delay: Duration) {
+    private func scheduleRouteCheck(after delay: Duration, pathEvent: Bool = false) {
         handoffTask?.cancel()
         handoffTask = nil
-        guard published, !backgrounded, transport.routing.onAutomaticRemote else { return }
+        guard published, !backgrounded, transport.routing.onAutomaticRemote || needsCellularExit else { return }
         let epoch = socketEpoch
         handoffTask = Task { [weak self] in
             do { try await Task.sleep(for: delay, tolerance: min(delay / 10, .seconds(10))) } catch { return }
-            await self?.tryHandoff(epoch: epoch)
+            await self?.tryHandoff(epoch: epoch, pathEvent: pathEvent)
         }
     }
 
@@ -1621,13 +1716,22 @@ actor GatewayConnection {
     }
     #endif
 
-    private func tryHandoff(epoch: Int, verifiedLAN: Bool = false) async {
+    private func tryHandoff(epoch: Int, verifiedLAN: Bool = false, pathEvent: Bool = false) async {
         guard !Task.isCancelled, socketEpoch == epoch, published, !backgrounded else { return }
+        if needsCellularExit {
+            if !held, !leaveLANIfIdle() { scheduleRouteCheck(after: .seconds(2)) }
+            return
+        }
+        // A path update or foreground transition schedules a new check.
+        guard !cellularOnly || verifiedLAN else { return }
         let fallback = transport.routing.pendingRemote(from: socketRoute)
-        guard let candidate = fallback ?? transport.routing.candidate, fallback != nil || !relaxedCadence else {
+        // Permit a single event-driven check when Wi-Fi returns in Low Power
+        // Mode. The normal periodic checks still observe the reduced cadence.
+        guard let candidate = fallback ?? transport.routing.candidate,
+              fallback != nil || !relaxedCadence || (pathEvent && !macOccluded) else {
             return scheduleRouteCheck(after: .seconds(300))
         }
-        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5)) }
+        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5), pathEvent: pathEvent) }
         let lan = candidate.routes.lan
         if fallback == nil, !verifiedLAN {
             let check = await GatewayRouting.check(lan, lan: true)
@@ -1640,12 +1744,13 @@ actor GatewayConnection {
         }
         var stored = await auth.stored
         guard !Task.isCancelled, socketEpoch == epoch else { return }
-        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5)) }
+        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5), pathEvent: pathEvent) }
         if !stored.isNous {
             let cookies = transport.cookies(for: base)
+            stored.routeSession = transport.routeSession
             // No time or number of checks can make an HTTP LAN carry a Secure-only session.
             // Re-evaluate on a future foreground/path change in case the jar has changed.
-            if fallback == nil, lan.scheme == "http", !cookies.isEmpty, cookies.allSatisfy(\.secure) { return }
+            if fallback == nil, lan.scheme == "http", !cookies.contains(where: { !$0.secure }) { return }
             stored.cookies = cookies
         }
         guard let fixed = GatewayRoutes(lan: lan.absoluteString, remote: candidate.routes.remote.absoluteString,
@@ -1661,10 +1766,10 @@ actor GatewayConnection {
         guard !Task.isCancelled, socketEpoch == epoch, published, !backgrounded else { return opened.discard() }
         guard idleForHandoff else {
             opened.discard()
-            return scheduleRouteCheck(after: .seconds(5))
+            return scheduleRouteCheck(after: .seconds(5), pathEvent: pathEvent)
         }
-        // A different running gateway may accept the same credentials. Never merge replay
-        // cursors from two concurrently reachable gateways with different identity epochs.
+        // Only compare the two simultaneously live sockets. On a cold reconnect
+        // ReplayBook.ready discards old cursors after a restart.
         if let current = book.epoch, opened.payload["replay_epoch"]?.string != current {
             opened.discard()
             return scheduleRouteCheck(after: .seconds(300))
@@ -1674,15 +1779,42 @@ actor GatewayConnection {
         } else if candidate.hop != transport.routing.hop {
             return opened.discard()
         }
+        // The candidate's ticket response may have renewed its own login. A
+        // request finishing during the probe might already have rotated the
+        // active jar, so only update the unchanged snapshot for this endpoint.
+        let renewed = !stored.isNous && mergeRouteCookies(opened, snapshot: stored)
         closeSocket(code: .goingAway)
         adoptedTransport = opened.transport
+        installOpenedRoute(opened)
+        Task { @MainActor in NotificationCenter.default.post(name: LiveGatewayClient.routeChanged, object: nil) }
+        if renewed { await auth.persistCookies() }
+    }
+
+    private func installOpenedRoute(_ opened: OpenRoute) {
         socket = opened.socket
         socketRoute = opened.address
         lastInbound = .now
         SocketStats.shared.opened(gateway: true)
+        StartupTimings.shared.mark("socket.open")
         ready(opened.payload, epoch: socketEpoch)
         receive(opened.socket, epoch: socketEpoch)
-        Task { @MainActor in NotificationCenter.default.post(name: LiveGatewayClient.routeChanged, object: nil) }
+    }
+
+    private func mergeRouteCookies(_ opened: OpenRoute, snapshot: StoredAccount) -> Bool {
+        if let previous = snapshot.routeSession, previous.endpoint == opened.address {
+            guard let current = transport.routeSession, current.endpoint == previous.endpoint,
+                  Set(current.cookies) == Set(previous.cookies),
+                  let fresh = opened.transport.routeSession, fresh.endpoint == previous.endpoint,
+                  !fresh.cookies.isEmpty, Set(fresh.cookies) != Set(previous.cookies) else { return false }
+            transport.installRouteSession(fresh)
+        } else {
+            let previous = snapshot.cookies ?? []
+            let fresh = opened.transport.cookies(for: base)
+            guard !fresh.isEmpty, Set(fresh) != Set(previous),
+                  Set(transport.cookies(for: base)) == Set(previous) else { return false }
+            transport.installCookies(fresh)
+        }
+        return true
     }
 
     /// Network back: at most one forced reconnect per 15 s (spec 01 §13.2).

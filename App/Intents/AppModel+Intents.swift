@@ -287,9 +287,11 @@ extension AppModel {
         // The runtime needs the app before the saved sign-in is restored: a quick action that launched the app waits
         // (≤ 10 s) for the tabs, it is not dropped.
         IntentsWiring.shared.install(model)
-        if let item = options.shortcutItem { _ = QuickActions.perform(item) }
+        if let item = options.shortcutItem {
+            DeviceLock.shared.afterUnlock { _ = QuickActions.perform(item) }
+        }
         if let id = options.userActivities.lazy.compactMap({ IntentsRouting.conversation($0.interaction) }).first {
-            model.continueConversation(id)
+            DeviceLock.shared.afterUnlock { [weak model] in model?.continueConversation(id) }
         }
         #if DEBUG
         IntentsDebugHooks.sceneConnected(model: model)

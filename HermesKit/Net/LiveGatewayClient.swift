@@ -38,7 +38,8 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
     ///   - socketProfile: the `profile` query on `/api/ws` (ignored by the server; sent for parity).
     ///   - timing: the connection's intervals (tests shorten them).
     init(stored: StoredAccount, transport: HTTPTransport, vault: AccountVault = .app, verified: Bool,
-         socketProfile: String = "default", watchNetwork: Bool = true, timing: GatewayConnection.Timing = .standard) {
+         socketProfile: String = "default", watchNetwork: Bool = true, timing: GatewayConnection.Timing = .standard,
+         initialRoute: GatewayConnection.OpenRoute? = nil) {
         let base = URL(string: stored.url) ?? URL(string: "https://invalid.invalid")!
         self.account = stored.gatewayAccount ?? GatewayAccount(id: stored.url + "|" + stored.username, baseURL: base,
                                                                kind: stored.isNous ? .nous : .password, username: nil, label: stored.url)
@@ -62,7 +63,9 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         }
         let (stream, continuation) = AsyncStream.makeStream(of: GatewayConnection.Command.self, bufferingPolicy: .unbounded)
         self.commands = continuation
-        self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: transport.routing.automatic) { change in continuation.yield(.path(change)) } : nil
+        self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: transport.routing.automatic) { change, cellularOnly in
+            continuation.yield(.path(change, cellularOnly: cellularOnly))
+        } : nil
 
         let events = eventHub, states = stateHub, retries = retryHub
         // Weak: the auth must not keep its connection (and that its auth) alive after the client is gone.
@@ -71,7 +74,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         }
         Task {
             await auth.setRejectionHandler(onRejected)
-            await connection.start()
+            await connection.start(initialRoute: initialRoute)
             // Lifecycle and network commands, strictly in the order they were given.
             for await command in stream { await connection.handle(command) }
             events.finish()
@@ -541,7 +544,7 @@ extension LiveGatewayClient: GatewayFileTransfers {
 nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `queue`.
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "com.inkbot.app.path")
-    private let report: @Sendable (PathChange) -> Void
+    private let report: @Sendable (PathChange, Bool) -> Void
     private var settled: String?
     private var latest: String?
     private var pendingWork: DispatchWorkItem?
@@ -549,7 +552,7 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
     private let watchLAN: Bool
     private var settledPath: NWPath?
 
-    init(watchLAN: Bool = false, report: @escaping @Sendable (PathChange) -> Void) {
+    init(watchLAN: Bool = false, report: @escaping @Sendable (PathChange, Bool) -> Void) {
         self.watchLAN = watchLAN
         self.report = report
     }
@@ -576,7 +579,12 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
             if self.watchLAN, change == .none, path.status == .satisfied, self.settledPath != path { change = .verify }
             self.settledPath = path
             self.settled = current
-            if change != .none { self.report(change) }
+            // A VPN may keep the old path alive. Only a pure cellular path rules
+            // out a socket created with allowsCellularAccess = false.
+            let cellularOnly = self.watchLAN && path.status == .satisfied &&
+                path.usesInterfaceType(.cellular) && !path.usesInterfaceType(.wifi) &&
+                !path.usesInterfaceType(.wiredEthernet) && !path.usesInterfaceType(.other)
+            if change != .none { self.report(change, cellularOnly) }
         }
         pendingWork = work
         // Automatic mode verifies the existing socket before changing it. A shorter debounce

@@ -477,18 +477,23 @@ extension AppModel: SettingsServices {
 
     /// Test the candidate without disturbing the current connection. A second window, sign-out or
     /// gateway switch can replace the client or its settings while validation is suspended.
-    func setGatewayRoutes(_ routes: GatewayRoutes?, accountID: String) async throws {
-        guard let account, account.id == accountID, let client, supportsGatewayRoutes else {
+    func setGatewayRoutes(_ routes: GatewayRoutes?, accountID: String, remotePassword: String? = nil) async throws {
+        let previousClient = client
+        guard let account, account.id == accountID, supportsGatewayRoutes else {
             throw GatewayFailure.connectionChanged
         }
         let previous = gatewayRoutes
-        guard previous != routes else { return }
+        guard previous != nil || routes != nil else { return }
         try Task.checkCancellation()
-        try await signIn.validateRoutes(routes, for: account)
+        // Scope the verified connection to this single save, including cancellation or account changes.
+        let reservation = GatewayConnection.RouteReservation()
+        defer { reservation.discard() }
+        let validated = try await signIn.validateRoutes(routes, for: account, remotePassword: remotePassword,
+                                                       reservation: reservation)
         try Task.checkCancellation()
-        guard self.account?.id == accountID, self.client === client, !client.isShutDown,
+        guard self.account?.id == accountID, self.client === previousClient, previousClient?.isShutDown != true,
               supportsGatewayRoutes, gatewayRoutes == previous else { throw GatewayFailure.connectionChanged }
-        try signIn.setRoutes(routes, for: account)
+        try signIn.setRoutes(validated.routes, for: account, validated: validated, reservation: reservation)
         activateSwitched(account)
         settingsHub.accountsChanged()
     }

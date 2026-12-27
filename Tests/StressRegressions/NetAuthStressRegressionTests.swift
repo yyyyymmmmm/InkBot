@@ -72,6 +72,7 @@ nonisolated private final class NetStressPortalProtocol: URLProtocol, @unchecked
 nonisolated final class LoopbackWebSocketServer: @unchecked Sendable {
     final class Peer: @unchecked Sendable {
         let id: Int
+        let disconnected = Locked(false)
         private let connection: NWConnection
         private let queue: DispatchQueue
 
@@ -121,13 +122,17 @@ nonisolated final class LoopbackWebSocketServer: @unchecked Sendable {
     private var started = false
     private var nextPeerID = 0
     private var peers: [Peer] = []
+    private let servesStatus: Bool
+    let ticketCount = Locked(0)
     private let onOpen: @Sendable (Peer) -> Void
     private let onRPC: @Sendable (Peer, JSONValue) -> Void
 
-    init(onOpen: @escaping @Sendable (Peer) -> Void, onRPC: @escaping @Sendable (Peer, JSONValue) -> Void) throws {
+    init(servesStatus: Bool = false, onOpen: @escaping @Sendable (Peer) -> Void,
+         onRPC: @escaping @Sendable (Peer, JSONValue) -> Void) throws {
         let params = NWParameters.tcp
         params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         listener = try NWListener(using: params)
+        self.servesStatus = servesStatus
         self.onOpen = onOpen
         self.onRPC = onRPC
     }
@@ -209,7 +214,11 @@ nonisolated final class LoopbackWebSocketServer: @unchecked Sendable {
                 let status: Int
                 if path.hasPrefix("/api/auth/ws-ticket") {
                     status = 200
-                    body = Data(#"{"ticket":"t-1"}"#.utf8)
+                    let number = self.ticketCount.mutate { $0 += 1; return $0 }
+                    body = Data(#"{"ticket":"t-\#(number)"}"#.utf8)
+                } else if self.servesStatus && path == "/api/status" {
+                    status = 200
+                    body = Data(#"{"auth_providers":["basic"]}"#.utf8)
                 } else if path.hasPrefix("/api/auth/me") {
                     status = 200
                     body = Data(#"{"user":"tester"}"#.utf8)
@@ -236,6 +245,7 @@ nonisolated final class LoopbackWebSocketServer: @unchecked Sendable {
                     onRPC(peer, json)
                 }
             case 0x8:
+                peer.disconnected.set(true)
                 connection.cancel()
                 return
             case 0x9:
@@ -248,7 +258,11 @@ nonisolated final class LoopbackWebSocketServer: @unchecked Sendable {
             guard let self else { return }
             var next = bytes
             if let data { next += [UInt8](data) }
-            if error != nil || (done && next.isEmpty) { connection.cancel(); return }
+            if error != nil || (done && next.isEmpty) {
+                peer.disconnected.set(true)
+                connection.cancel()
+                return
+            }
             self.readWS(peer, connection, next)
         }
     }

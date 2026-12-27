@@ -1,6 +1,166 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Device Lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备锁"
+          }
+        }
+      }
+    },
+    "Immediately": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即"
+          }
+        }
+      }
+    },
+    "After 1 minute": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 分钟后"
+          }
+        }
+      }
+    },
+    "After 15 minutes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 分钟后"
+          }
+        }
+      }
+    },
+    "After 1 hour": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 小时后"
+          }
+        }
+      }
+    },
+    "Lock After Leaving": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开后锁定"
+          }
+        }
+      }
+    },
+    "Unlock InkBot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁 InkBot"
+          }
+        }
+      }
+    },
+    "InkBot is locked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "InkBot 已锁定"
+          }
+        }
+      }
+    },
+    "Turn off Device Lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭设备锁"
+          }
+        }
+      }
+    },
+    "Enable Device Lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启设备锁"
+          }
+        }
+      }
+    },
+    "Change the lock delay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改锁定时间"
+          }
+        }
+      }
+    },
+    "Couldn’t save Device Lock. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能保存，请重试"
+          }
+        }
+      }
+    },
+    "Set a device passcode in Settings first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在系统设置中设置设备密码"
+          }
+        }
+      }
+    },
+    "Authentication unavailable. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法验证，请重试"
+          }
+        }
+      }
+    },
+    "App previews are hidden in the app switcher. Notification previews follow system settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隐藏多任务预览。通知预览跟随系统设置。"
+          }
+        }
+      }
+    },
+    "Unlock InkBot with %@. Only on this device.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用%@解锁 InkBot，仅在本机生效。"
+          }
+        }
+      }
+    },
     "inkbot.visual.chart": {
       "localizations": {
         "zh-Hans": {
@@ -1481,12 +1641,12 @@
         }
       }
     },
-    "The gateway states don’t match. Check that both addresses reach the same gateway, then try again.": {
+    "These addresses lead to different gateways.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "网关状态不一致，请确认两个地址指向同一网关"
+            "value": "两个地址指向不同网关"
           }
         }
       }
@@ -1651,32 +1811,32 @@
         }
       }
     },
-    "Couldn’t verify the gateway. Check the address and access controls.": {
+    "Couldn’t verify the gateway. Check the address.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请检查网关地址和访问权限"
+            "value": "无法验证网关，请检查地址"
           }
         }
       }
     },
-    "This address didn’t accept your session. Check that both addresses reach the same gateway and review access controls.": {
+    "Sign in to the gateway again.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录未通过，请确认两个地址指向同一网关并检查权限"
+            "value": "请重新登录网关"
           }
         }
       }
     },
-    "Couldn’t connect. Test the addresses or choose another route.": {
+    "Can’t connect. Check the route.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接失败，请检测或切换线路"
+            "value": "无法连接，请检查线路"
           }
         }
       }
@@ -1751,6 +1911,126 @@
         }
       }
     },
+    "Remote sign-in · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外网登录 · %@"
+          }
+        }
+      }
+    },
+    "Sign In and Save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录并保存"
+          }
+        }
+      }
+    },
+    "Sign in to the remote gateway.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请登录外网网关"
+          }
+        }
+      }
+    },
+    "Incorrect password. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码错误，请重试"
+          }
+        }
+      }
+    },
+    "Sign in on the LAN first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在内网登录"
+          }
+        }
+      }
+    },
+    "Connect to the LAN to verify this address.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接入内网后再验证"
+          }
+        }
+      }
+    },
+    "Use HTTPS for remote sign-in.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外网登录请使用 HTTPS"
+          }
+        }
+      }
+    },
+    "Check the gateway address.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查网关地址"
+          }
+        }
+      }
+    },
+    "Access denied. Check permissions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问受限，请检查权限"
+          }
+        }
+      }
+    },
+    "Password sign-in is unavailable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持密码登录"
+          }
+        }
+      }
+    },
+    "Connection timed out. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接超时，请重试"
+          }
+        }
+      }
+    },
+    "Original address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始地址"
+          }
+        }
+      }
+    },
     "Connection Routes": {
       "localizations": {
         "zh-Hans": {
@@ -1761,12 +2041,12 @@
         }
       }
     },
-    "New routes must be reachable for verification.": {
+    "Pending verification": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "新增的线路须在可连接时验证。"
+            "value": "待验证"
           }
         }
       }
@@ -1776,7 +2056,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅填写同一网关的可信地址。两端都可能收到登录凭据，HTTP 不加密。"
+            "value": "仅用同一网关的可信地址。HTTP 不加密登录凭据。"
           }
         }
       }
@@ -1836,7 +2116,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可用 · %lld 毫秒"
+            "value": "可达 · %lld 毫秒"
           }
         }
       }

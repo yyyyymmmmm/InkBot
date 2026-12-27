@@ -119,7 +119,11 @@ nonisolated enum SettingsSearch {
     static var liveActivities: Bool { LiveActivityBuild.extensionEmbedded }
 
     /// Rows the app adds (they aren't in the gateway's catalog).
-    static let appRows: [SettingsSearchEntry] = appRowsAlways + (ThemeFeature.desktopLook ? [
+    static let appRows: [SettingsSearchEntry] = appRowsAlways + (DeviceWord.isMac ? [] : [
+        .init(id: "app:device-lock", label: String(localized: "Device Lock"), context: String(localized: "Privacy & Data"),
+              keywords: ["face id", "faceid", "touch id", "touchid", "面容", "面容 ID", "人脸", "指纹", "应用锁", "设备锁", "解锁", "app lock"],
+              target: .root("device-lock")),
+    ]) + (ThemeFeature.desktopLook ? [
         // [appearance-groups] A row of Appearance's Look group (it headed Theme).
         .init(id: "app:desktop-look", label: String(localized: "Hermes Look"), context: String(localized: "Appearance"), keywords: ["native", "look", "desktop look", "desktop app", "square corners", "flat"], target: .root("row:desktop-look")),
         .init(id: "app:high-contrast", label: String(localized: "High Contrast"), context: String(localized: "Appearance"), keywords: ["contrast", "borders", "crisp", "hermes look", "desktop look"], target: .root("row:high-contrast")),
@@ -347,7 +351,7 @@ nonisolated enum SettingsSearch {
     /// Notifications push add-on, Plugin Updates, Hermes Desktop sync, workspace files/projects, etc.)
     /// never leak into OpenClaw search results.
     private static let openClawAllowedRootTargets: Set<String> = [
-        "gateway", "help", "feedback", "about", "diagnostics", "licenses", "row:language",
+        "gateway", "help", "feedback", "about", "diagnostics", "licenses", "row:language", "device-lock",
         "about:privacy", "about:terms", "about:detailed-log",
         "appearance", "chat", "sounds", "background:app",
         "app-icon", "row:work-summary", "sound-picker", "attachment-limit",

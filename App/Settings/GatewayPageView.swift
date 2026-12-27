@@ -469,8 +469,14 @@ nonisolated struct GatewayRouteDraft: Equatable {
 
     func canSave(over saved: GatewayRoutes?) -> Bool {
         if !enabled { return saved != nil }
-        guard let routes else { return false }
-        return routes != saved
+        guard routes != nil else { return false }
+        return saved?.pendingLAN == true || !matches(saved)
+    }
+
+    /// A pending LAN is a verification result, never an edit to an address.
+    func matches(_ saved: GatewayRoutes?) -> Bool {
+        guard let routes, let saved else { return false }
+        return routes.mode == saved.mode && routes.lan == saved.lan && routes.remote == saved.remote
     }
 
     func fieldError(local: Bool) -> String? {
@@ -492,10 +498,11 @@ final class GatewayRouteEditor {
     let accountID: String
     let base: URL
     let saved: GatewayRoutes?
+    let username: String?
     var connection: ConnectionState = .connecting
     var active: URL? {
         didSet {
-            guard active != oldValue, !editing, !saving else { return }
+            guard active != oldValue, !editing, !saving, saved != nil else { return }
             stop()
             lanCheck = nil
             remoteCheck = nil
@@ -516,16 +523,29 @@ final class GatewayRouteEditor {
     private(set) var saving = false
     private(set) var lanCheck: GatewayRouting.Probe?
     private(set) var remoteCheck: GatewayRouting.Probe?
+    private(set) var remoteLogin: URL?
+    var password = "" {
+        didSet {
+            if remoteLogin != nil, !password.isEmpty { failure = nil }
+        }
+    }
     @ObservationIgnored private var work: Task<Void, Never>?
 
     init(account: GatewayAccount, saved: GatewayRoutes?) {
         accountID = account.id
         base = account.baseURL
+        username = account.kind == .password ? account.username : nil
         self.saved = saved
         draft = GatewayRouteDraft(base: account.baseURL, saved: saved)
     }
 
     func stop() {
+        stopWork()
+        remoteLogin = nil
+        password = ""
+    }
+
+    private func stopWork() {
         work?.cancel()
         work = nil
         checking = false
@@ -541,7 +561,7 @@ final class GatewayRouteEditor {
 
     func check(manual: Bool) {
         guard !checking, !saving, let routes = draft.routes else { return }
-        if !manual, routes != saved || lanCheck != nil || remoteCheck != nil { return }
+        if !manual, !draft.matches(saved) || lanCheck != nil || remoteCheck != nil { return }
         checking = true
         work = Task { [weak self] in
             // Only a deliberate test of both addresses may contact a disabled route.
@@ -561,9 +581,20 @@ final class GatewayRouteEditor {
         }
     }
 
+    var canSubmit: Bool {
+        guard !saving else { return false }
+        if let remoteLogin {
+            guard remoteLogin == draft.routes?.remote, !password.isEmpty else { return false }
+        }
+        // Reverify saved addresses after a session expires, without requiring a dummy edit.
+        return draft.canSave(over: saved) || (editing && saved != nil && draft.routes != nil)
+    }
+
     func save(in app: AppModel) {
-        guard !saving, draft.canSave(over: saved) else { return }
-        stop()
+        guard canSubmit else { return }
+        stopWork()
+        let submitted = remoteLogin == nil ? nil : password
+        password = ""
         failure = nil
         saving = true
         let routes = draft.routes
@@ -571,29 +602,58 @@ final class GatewayRouteEditor {
             do {
                 try Task.checkCancellation()
                 guard app.gatewayRoutes == saved else { throw GatewayFailure.connectionChanged }
-                try await app.setGatewayRoutes(routes, accountID: accountID)
-                // The settings hub replaces this editor on success.
+                try await app.setGatewayRoutes(routes, accountID: accountID, remotePassword: submitted)
+                // Reauthentication may leave the address pair unchanged and reuse this editor.
+                self?.remoteLogin = nil
+                self?.editing = false
                 Haptics.play(.success)
             } catch {
                 guard !Task.isCancelled else { return }
-                self?.failure = Self.failureWords(error as? GatewayFailure)
-                Haptics.play(.error)
+                self?.receiveFailure(error)
+                if self?.failure != nil { Haptics.play(.error) }
             }
             self?.saving = false
             self?.work = nil
         }
     }
 
+    func receiveFailure(_ error: any Error) {
+        password = ""
+        remoteLogin = nil
+        guard let issue = error as? GatewayRouteIssue else {
+            failure = Self.failureWords(error as? GatewayFailure)
+            return
+        }
+        switch issue {
+        case .remoteLoginRequired, .wrongPassword:
+            guard let routes = draft.routes, routes.mode != .lanOnly,
+                  routes.remote.scheme == "https", username?.isEmpty == false else {
+                failure = String(localized: "Sign in to the remote gateway.")
+                return
+            }
+            remoteLogin = routes.remote
+            failure = issue == .wrongPassword ? String(localized: "Incorrect password. Try again.") : nil
+        case .differentGateway: failure = String(localized: "These addresses lead to different gateways.")
+        case .lanLoginRequired: failure = String(localized: "Sign in on the LAN first.")
+        case .unverifiedLAN: failure = String(localized: "Connect to the LAN to verify this address.")
+        case .httpsRequired: failure = String(localized: "Use HTTPS for remote sign-in.")
+        }
+    }
+
     static func failureWords(_ failure: GatewayFailure?) -> String {
         switch failure {
-        case .invalidDestination:
-            String(localized: "The gateway states don’t match. Check that both addresses reach the same gateway, then try again.")
+        case .invalidDestination, .invalidURL:
+            String(localized: "Check the gateway address.")
         case .notHermes, .hostRejected:
-            String(localized: "Couldn’t verify the gateway. Check the address and access controls.")
-        case .authRejected, .blocked, .sessionEnded, .signedOut, .noPassword:
-            String(localized: "This address didn’t accept your session. Check that both addresses reach the same gateway and review access controls.")
-        case .unreachable, .timeout, .unavailable, .socketDead:
-            String(localized: "Couldn’t connect. Test the addresses or choose another route.")
+            String(localized: "Couldn’t verify the gateway. Check the address.")
+        case .blocked: String(localized: "Access denied. Check permissions.")
+        case .authRejected, .sessionEnded, .signedOut:
+            String(localized: "Sign in to the gateway again.")
+        case .noPassword: String(localized: "Password sign-in is unavailable.")
+        case .tls: String(localized: "Check certificate")
+        case .timeout: String(localized: "Connection timed out. Try again.")
+        case .unreachable, .unavailable, .socketDead:
+            String(localized: "Can’t connect. Check the route.")
         case .some(let reason): reason.message
         case nil: String(localized: "Couldn’t save gateway addresses. Try again.")
         }
@@ -607,6 +667,7 @@ final class GatewayRouteEditor {
 private struct GatewayRouteSection: View {
     let app: AppModel
     @Bindable var editor: GatewayRouteEditor
+    @FocusState private var passwordFocused: Bool
 
     private var modifying: Bool { editor.editing || editor.saved == nil }
 
@@ -643,11 +704,13 @@ private struct GatewayRouteSection: View {
                     .disabled(editor.saving)
                     .accessibilityIdentifier("gateway.routes.mode")
                 }
-                Button { editor.check(manual: true) } label: {
-                    if editor.checking { Text("Checking…") } else { Text("Test Both Addresses") }
+                if editor.remoteLogin == nil {
+                    Button { editor.check(manual: true) } label: {
+                        if editor.checking { Text("Checking…") } else { Text("Test Both Addresses") }
+                    }
+                    .disabled(editor.saving || editor.checking || editor.draft.routes == nil)
+                    .accessibilityIdentifier("gateway.routes.test")
                 }
-                .disabled(editor.saving || editor.checking || editor.draft.routes == nil)
-                .accessibilityIdentifier("gateway.routes.test")
             } else if editor.saved != nil {
                 VStack(alignment: .leading, spacing: dp(4)) {
                     Text("Use the original address after saving.")
@@ -660,17 +723,28 @@ private struct GatewayRouteSection: View {
                 Button("Edit Routes") { editor.editing = true }
                     .accessibilityIdentifier("gateway.routes.edit")
             } else if editor.draft.enabled || editor.saved != nil {
-                if let failure = editor.failure {
-                    InkBotBanner(tone: .danger, title: String(localized: "Changes not saved"), message: failure,
-                                  recordError: false)
+                if let remote = editor.remoteLogin, let username = editor.username {
+                    signIn(remote: remote, username: username)
+                } else if let failure = editor.failure {
+                    Label(failure, systemImage: InkBotTone.danger.defaultSymbolName)
+                        .font(Font.inkBot(.footnote))
+                        .foregroundStyle(Color.inkBotRed)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gateway.routes.failure")
+                        .onAppear { InkBotAnnounce.say(failure, priority: .high, coalesce: true) }
                 }
-                Button { editor.save(in: app) } label: {
-                    if editor.saving { Text("Verifying…") } else { Text("Verify and Save") }
+                Button { submit() } label: {
+                    if editor.saving {
+                        Text("Verifying…")
+                    } else if editor.remoteLogin != nil {
+                        Text("Sign In and Save")
+                    } else {
+                        Text("Verify and Save")
+                    }
                 }
-                .disabled(editor.saving || !editor.draft.canSave(over: editor.saved))
+                .disabled(!editor.canSubmit)
                 .accessibilityIdentifier("gateway.routes.save")
-                if editor.saved != nil || editor.saving {
+                if editor.saved != nil || editor.saving || editor.remoteLogin != nil {
                     Button("Cancel") {
                         editor.cancel()
                         editor.check(manual: false)
@@ -681,10 +755,42 @@ private struct GatewayRouteSection: View {
         } header: {
             InkBotSectionLabel { Text("Connection Routes") }
         } footer: {
-            if modifying, editor.draft.enabled {
+            if modifying, editor.draft.enabled, editor.remoteLogin == nil {
                 InkBotSectionFooter {
                     Text("Use two trusted addresses for the same gateway. Both can receive your session. HTTP is not encrypted.")
                 }
+            }
+        }
+    }
+
+    private func submit() {
+        guard editor.canSubmit else { return }
+        passwordFocused = false
+        editor.save(in: app)
+    }
+
+    private func signIn(remote: URL, username: String) -> some View {
+        InkBotField(label: String(localized: "Remote sign-in · \(username)"), error: editor.failure) {
+            VStack(alignment: .leading, spacing: dp(InkBotSpace.s6)) {
+                Text(SettingsRootModel.wrappable(remote.absoluteString))
+                    .font(Font.inkBot(.subheadline))
+                    .foregroundStyle(Color.inkBotLabel2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(remote.absoluteString)
+                SecureField("Password", text: $editor.password)
+                    .textContentType(.password)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .privacySensitive()
+                    .focused($passwordFocused)
+                    .submitLabel(.go)
+                    .onSubmit { submit() }
+                    .disabled(editor.saving)
+                    .accessibilityIdentifier("gateway.routes.password")
+                    .onAppear { passwordFocused = !editor.saving }
+                    .onChange(of: editor.failure) { _, failure in
+                        if failure != nil { passwordFocused = true }
+                    }
             }
         }
     }
@@ -702,10 +808,15 @@ private struct GatewayRouteSection: View {
         let id = local ? "gateway.routes.lan" : "gateway.routes.remote"
         let text = local ? $editor.draft.lan : $editor.draft.remote
         let probe = local ? editor.lanCheck : editor.remoteCheck
+        let pending = local && editor.saved?.pendingLAN == true && editor.draft.matches(editor.saved)
         return VStack(alignment: .leading, spacing: dp(6)) {
             LabeledContent {
                 if editor.checking {
                     ProgressView().controlSize(.small).accessibilityLabel("Checking…")
+                } else if pending, probe?.issue == nil || probe?.issue == .notOnLAN {
+                    Text("Pending verification")
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .accessibilityIdentifier(id + ".result")
                 } else if let probe {
                     Text(probeWords(probe))
                         .foregroundStyle(Color.inkBotLabel2)
@@ -751,6 +862,11 @@ private struct GatewayRouteSection: View {
 
 struct GatewayPageView: View {
     @Bindable var model: GatewayPageModel
+
+    /// The account stays keyed to the sign-in address, even while the socket is on the other route.
+    private var addressLabel: String {
+        model.routes?.saved == nil ? String(localized: "Address") : String(localized: "Original address")
+    }
 
     @ViewBuilder private var connectionSettings: some View {
         #if targetEnvironment(macCatalyst)
@@ -899,7 +1015,7 @@ struct GatewayPageView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityLabel(model.address)
                         } label: {
-                            Text("Address").foregroundStyle(Color.inkBotLabel)
+                            Text(addressLabel).foregroundStyle(Color.inkBotLabel)
                         }
                     } else {
                         // [gateway-rows] Owner 2026-11-10 (design pick 25): an address that fits is a value on the
@@ -907,12 +1023,12 @@ struct GatewayPageView: View {
                         // it, breaking only between its parts.
                         ViewThatFits(in: .horizontal) {
                             HStack(spacing: dp(12)) {
-                                Text("Address").foregroundStyle(Color.inkBotLabel).fixedSize()
+                                Text(addressLabel).foregroundStyle(Color.inkBotLabel).fixedSize()
                                 Spacer(minLength: 12)
                                 Text(model.address).foregroundStyle(Color.inkBotLabel2).lineLimit(1).fixedSize()
                             }
                             VStack(alignment: .leading, spacing: dp(4)) {
-                                Text("Address").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                                Text(addressLabel).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                                 // Breaks only between the address's parts; VoiceOver and Copy get the plain address.
                                 Text(SettingsRootModel.wrappable(model.address))
                                     .font(Font.inkBot(.body))
@@ -922,7 +1038,7 @@ struct GatewayPageView: View {
                             }
                         }
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Address")
+                        .accessibilityLabel(addressLabel)
                         .accessibilityValue(model.address)
                     }
                 }
@@ -994,6 +1110,10 @@ struct GatewayPageView: View {
         #endif
         }
         .inkBotSettingsList()
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+            // This page owns the secret even if the form row scrolled out of view.
+            model.routes?.password = ""
+        }
         .onReceive(NotificationCenter.default.publisher(for: LiveGatewayClient.routeChanged)) { _ in
             // A handover may keep the same account and remain ready throughout.
             model.routes?.active = ((model.services as? AppModel)?.client as? LiveGatewayClient)?.activeGatewayRoute

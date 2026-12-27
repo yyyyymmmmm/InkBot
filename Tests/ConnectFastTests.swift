@@ -9,6 +9,60 @@ import Synchronization
 import Testing
 @testable import InkBot
 
+@Suite("Automatic LAN to cellular handoff")
+nonisolated struct CellularHandoffTests {
+    @Test(arguments: [false, true])
+    func confirmedCellularOnlyWaitsForActiveVoice(holding: Bool) async throws {
+        let remoteOpens = Locked(0)
+        func listener(_ source: String) throws -> LoopbackWebSocketServer {
+            try LoopbackWebSocketServer(onOpen: { peer in
+                if source == "remote" { remoteOpens.mutate { $0 += 1 } }
+                peer.sendText(#"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","session_id":"","payload":{"replay_epoch":"test"}}}"#)
+            }, onRPC: { peer, frame in
+                guard let id = frame["id"]?.int else { return }
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"source":"\#(source)"}}"#)
+            })
+        }
+        let lan = try listener("lan"), remote = try listener("remote")
+        let lanPort = try await lan.start()
+        defer { lan.stop() }
+        let remotePort = try await remote.start()
+        defer { remote.stop() }
+        let routes = try #require(GatewayRoutes(lan: "http://127.0.0.1:\(lanPort)",
+                                                remote: "http://127.0.0.1:\(remotePort)", mode: .automatic))
+        var stored = StoredAccount(url: routes.lan.absoluteString, username: "tester",
+                                   cookies: [SavedCookie(name: "s", value: "fixture", domain: "127.0.0.1")])
+        stored.routes = routes
+        let vault = Fixtures.testVault("cellular-handoff-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let transport = HTTPTransport()
+        transport.routing.configure(base: routes.lan, routes: routes)
+        await transport.routing.resolve { _ in true }
+        let client = LiveGatewayClient(stored: stored, transport: transport, vault: vault, verified: false, watchNetwork: false)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        #expect(client.activeGatewayRoute == routes.lan)
+        let connection = client.debugConnection
+        if holding { await connection.handle(.holdOpen) }
+        await connection.handle(.path(.replaced, cellularOnly: true))
+        if holding {
+            // Keep a working call even if the path monitor has moved first.
+            let answer = try await client.call("profiles.list", [:], timeout: .seconds(4))
+            #expect(answer["source"]?.string == "lan")
+            #expect(remoteOpens.value == 0)
+            #expect(transport.routing.active == routes.lan)
+            await connection.handle(.releaseHold(granted: false))
+        } else {
+            // No stale ping deadline or secondary reachability probe on exit.
+            #expect(transport.routing.active == routes.remote)
+        }
+        try await eventually(within: 6, "cellular socket ready") { client.activeGatewayRoute == routes.remote }
+        let answer = try await client.call("profiles.list", [:], timeout: .seconds(4))
+        #expect(answer["source"]?.string == "remote")
+        #expect(remoteOpens.value == 1)
+    }
+}
+
 @Suite("Connect fast: the restore dial", .serialized)
 struct ConnectFastDialTests {
     private func restored(_ port: UInt16, _ name: String) -> (LiveGatewayClient, AccountVault) {

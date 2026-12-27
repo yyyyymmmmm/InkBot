@@ -12,6 +12,181 @@ nonisolated struct GatewayRouteIntegrationTests {
                       cookies: [SavedCookie(name: "s", value: "fixture", domain: "127.0.0.1")])
     }
 
+    /// Exercise the password exchange directly on loopback, keeping the HTTPS-only route gate intact.
+    @Test(arguments: ["tester", "different"])
+    func independentBasicLoginChecksIdentityAndCookieScope(user: String) async throws {
+        let server = try LoopbackHTTP(headers: { request in
+            request.path == "/auth/password-login"
+                ? ["Set-Cookie": "hermes_session_at_0011223344556677=fixture; Path=/; HttpOnly"] : [:]
+        }) { request in
+            switch request.path {
+            case "/api/auth/providers":
+                return (200, Data(#"{"providers":[{"name":"basic","supports_password":true}]}"#.utf8))
+            case "/auth/password-login":
+                return (200, Data("{}".utf8))
+            case "/api/auth/me":
+                return (200, Data(#"{"user_id":"\#(user)","provider":"basic"}"#.utf8))
+            default: return (404, Data())
+            }
+        }
+        let port = try await server.start()
+        defer { server.stop() }
+        let base = try #require(URL(string: "http://127.0.0.1:\(port)"))
+        let transport = HTTPTransport()
+        defer { transport.invalidate() }
+        do {
+            let result = try await SignInFlows.passwordSignIn(base: base, username: "tester", password: "fixture",
+                                                             transport: transport, verifyPrincipal: true)
+            #expect(user == "tester")
+            #expect(result.cookies.map(\.value) == ["fixture"])
+            let same = SavedCookie(name: "__Host-hermes_session_rt_0011223344556677", value: "a", domain: "edge.example.com", secure: true)
+            let other = SavedCookie(name: "__Host-hermes_session_rt_ffeeddccbbaa9988", value: "b", domain: "edge.example.com", secure: true)
+            #expect(GatewayRouteSession.compatibleScopes(result.cookies, [same]))
+            #expect(!GatewayRouteSession.compatibleScopes(result.cookies, [other]))
+        } catch GatewayRouteIssue.differentGateway {
+            #expect(user == "different")
+        }
+        #expect(server.requests.map(\.path) == ["/api/auth/providers", "/auth/password-login", "/api/auth/me"])
+        #expect(server.requests.last?.headers["cookie"] == "hermes_session_at_0011223344556677=fixture")
+    }
+
+    @MainActor @Test func remotePasswordRejectedBeforeContactingCleartextGateway() async throws {
+        let remote = try LoopbackHTTP { _ in (401, Data()) }
+        let port = try await remote.start()
+        defer { remote.stop() }
+        let original = account(port == 9120 ? 9121 : 9120)
+        let vault = Fixtures.testVault("cleartext-route-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let store = AccountStore(vault: vault)
+        try store.save(original)
+        let current = try #require(store.current)
+        let service = SignInService(store: store)
+        let routes = try #require(GatewayRoutes(lan: original.url, remote: "http://127.0.0.1:\(port)", mode: .automatic))
+        do {
+            try await service.validateRoutes(routes, for: current, remotePassword: "fixture")
+            Issue.record("A password must not be sent to a cleartext route")
+        } catch GatewayRouteIssue.httpsRequired {}
+        #expect(remote.requests.isEmpty)
+        #expect(vault.peek() == original)
+    }
+
+    /// Keep TLS enabled. The external sign-in result is synthetic; external requests are only
+    /// prepared. Restore, ticket construction, cookie selection, and the LAN request are real.
+    @MainActor @Test func awayFromHomeLoginSurvivesRelaunchWithoutMixingCookies() async throws {
+        let lan = try LoopbackHTTP { request in
+            guard request.path == "/api/auth/ws-ticket" else { return (404, Data()) }
+            return (200, Data(#"{"ticket":"local-ticket"}"#.utf8))
+        }
+        let port = try await lan.start()
+        defer { lan.stop() }
+        let vault = Fixtures.testVault("away-login-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let original = StoredAccount(url: "http://127.0.0.1:\(port)", username: "tester",
+                                     cookies: [SavedCookie(name: "hermes_session_at", value: "local", domain: "127.0.0.1")],
+                                     provider: "basic")
+        let store = AccountStore(vault: vault)
+        try store.save(original)
+        let account = try #require(store.current)
+        let pair = try #require(GatewayRoutes(lan: original.url, remote: "https://edge.example.com/", mode: .automatic))
+        let away = GatewayRouting.Report(lan: .init(milliseconds: nil, issue: .notOnLAN),
+                                         remote: .init(milliseconds: 1757, issue: nil), mode: .automatic)
+        let endpoints = try SignInService.validationRoutes(pair, report: away, stored: original)
+        #expect(endpoints.map(\.mode) == [.remoteOnly])
+        var verified = original
+        verified.routes = pair
+        let remoteCookie = SavedCookie(name: "__Host-hermes_session_at", value: "external", domain: "edge.example.com", secure: true)
+        verified.routeSession = GatewayRouteSession(endpoint: pair.remote, cookies: [remoteCookie])
+        var edited = verified
+        edited.routes = try #require(GatewayRoutes(lan: original.url, remote: "https://other.example.com", mode: .automatic))
+        #expect(throws: GatewayFailure.invalidDestination) {
+            _ = try vault.replaceRoutes(edited.routes, expected: original, validated: edited)
+        }
+        #expect(vault.peek() == original)
+        let service = SignInService(store: store)
+        try service.setRoutes(pair, for: account, validated: verified)
+        let restored = try #require(try vault.load()?.active)
+        #expect(restored.key == original.key)
+        #expect(restored.routes == pair)
+        #expect(restored.cookies == original.cookies)
+        #expect(restored.routeSession?.endpoint == pair.remote)
+        #expect(restored.routeSession?.cookies == [remoteCookie])
+
+        let transport = HTTPTransport()
+        defer { transport.invalidate() }
+        let auth = GatewayAuth(stored: restored, base: account.baseURL, transport: transport, vault: vault, verified: false)
+        await transport.routing.resolve { _ in false }
+        var ticket = URLRequest(url: try GatewayAddress.endpoint(base: account.baseURL, path: SettingsAuthPath.authWsTicket))
+        ticket.httpMethod = "POST"
+        let external = try transport.routing.prepare(ticket, jar: transport.jar)
+        let externalURL = try #require(external.url)
+        #expect(externalURL.absoluteString == "https://edge.example.com/api/auth/ws-ticket")
+        #expect(external.value(forHTTPHeaderField: "Cookie") == "__Host-hermes_session_at=external")
+        #expect(!external.httpShouldHandleCookies)
+        let socketURL = try GatewayAddress.socketURL(base: account.baseURL, profile: "default", ticket: "fixture")
+        let socket = try transport.routing.prepare(URLRequest(url: socketURL), jar: transport.jar)
+        #expect(socket.url?.scheme == "wss")
+        #expect(socket.url?.host == pair.remote.host)
+        #expect(socket.value(forHTTPHeaderField: "Cookie") == "__Host-hermes_session_at=external")
+        #expect(lan.requests.isEmpty)
+
+        transport.routing.pathChanged()
+        await transport.routing.resolve { _ in true }
+        try #require(transport.routing.active == pair.lan)
+        let localTicket = try await auth.mintTicket(timeout: .seconds(5))
+        #expect(localTicket == "local-ticket")
+        #expect(lan.requests.map(\.path) == ["/api/auth/ws-ticket"])
+        #expect(lan.requests.first?.headers["cookie"] == "hermes_session_at=local")
+        transport.routing.pathChanged()
+        await transport.routing.resolve { _ in false }
+        let reply = try #require(HTTPURLResponse(url: externalURL, statusCode: 200, httpVersion: nil,
+            headerFields: ["Set-Cookie": "__Host-hermes_session_at=renewed; Path=/; Secure; HttpOnly; SameSite=Lax"]))
+        transport.acceptRoutedCookies(reply, request: ticket)
+        await auth.persistForBackground()
+        let renewed = try #require(vault.peek())
+        #expect(renewed.cookies == original.cookies)
+        #expect(renewed.routeSession?.cookies.map(\.value) == ["renewed"])
+        vault.forgetSession(original.key)
+        let forgotten = try #require(vault.peek())
+        #expect(!forgotten.hasSession)
+        #expect(forgotten.routeSession == nil)
+    }
+
+    @Test func refusedRemoteLoginNeverReplacesOrBorrowsLocalCredentials() throws {
+        let original = account(9120)
+        let pair = try #require(GatewayRoutes(lan: original.url, remote: "https://edge.example.com", mode: .remoteOnly))
+        let transport = HTTPTransport()
+        defer { transport.invalidate() }
+        transport.routing.configure(base: pair.lan, routes: pair)
+        transport.installCookies(original.cookies ?? [])
+        let cookie = SavedCookie(name: "__Host-hermes_session_at", value: "external", domain: "edge.example.com", secure: true)
+        transport.installRouteSession(GatewayRouteSession(endpoint: pair.remote, cookies: [cookie]))
+        var ticket = URLRequest(url: try GatewayAddress.endpoint(base: pair.lan, path: SettingsAuthPath.authWsTicket))
+        ticket.setValue("s=fixture", forHTTPHeaderField: "Cookie")
+        ticket.setValue("Bearer fixture", forHTTPHeaderField: "Authorization")
+        let outgoing = try transport.routing.prepare(ticket, jar: transport.jar)
+        let endpoint = try #require(outgoing.url)
+        #expect(transport.usesRouteSession)
+        #expect(outgoing.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(outgoing.value(forHTTPHeaderField: "Cookie") == "__Host-hermes_session_at=external")
+        for status in [401, 403] {
+            let refusal = try #require(HTTPURLResponse(url: endpoint, statusCode: status, httpVersion: nil,
+                headerFields: ["Set-Cookie": "__Host-hermes_session_at=rejected; Path=/; Secure; HttpOnly"]))
+            transport.acceptRoutedCookies(refusal, request: ticket)
+            #expect(transport.routeSession?.cookies.map(\.value) == ["external"])
+        }
+        transport.installRouteSession(GatewayRouteSession(endpoint: pair.remote, cookies: []))
+        let empty = try transport.routing.prepare(ticket, jar: transport.jar)
+        #expect(empty.value(forHTTPHeaderField: "Cookie") == nil)
+        #expect(empty.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(!empty.httpShouldHandleCookies)
+        #expect(transport.cookies(for: pair.lan).map(\.value) == ["fixture"])
+        let changed = try #require(GatewayRoutes(lan: original.url, remote: "https://other.example.com", mode: .remoteOnly))
+        transport.routing.configure(base: pair.lan, routes: changed)
+        #expect(throws: GatewayFailure.connectionChanged) {
+            _ = try transport.routing.prepare(ticket, jar: transport.jar)
+        }
+    }
+
     @Test(arguments: [PathChange.verify, .replaced])
     func aHealthySocketKeepsItsInFlightSubmit(change: PathChange) async throws {
         let opened = Locked(0)
@@ -119,6 +294,91 @@ nonisolated struct GatewayRouteIntegrationTests {
         #expect(client.state == .ready)
         let answer = try await client.call("profiles.list", [:], timeout: .seconds(5))
         #expect(answer["source"]?.string == (sameEpoch ? "lan" : "remote"))
+    }
+
+    enum SaveAfterValidation: CaseIterable, Sendable { case unchanged, discarded, renewed, switchedAccount, cancelled }
+
+    /// A real socket acknowledges the first RPC with its own connection number. Counting
+    /// tickets alone would miss accidentally reusing a consumed ticket on a new socket.
+    @MainActor @Test(arguments: SaveAfterValidation.allCases)
+    func onlyTheCommittedLoginUsesTheValidatedSocket(change: SaveAfterValidation) async throws {
+        let peers = Locked<[LoopbackWebSocketServer.Peer]>([])
+        let server = try LoopbackWebSocketServer(servesStatus: true, onOpen: { peer in
+            peers.mutate { $0.append(peer) }
+            peer.sendText(Self.ready)
+        }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"connection":\#(peer.id)}}"#)
+        })
+        let port = try await server.start()
+        defer { server.stop() }
+        let original = account(port)
+        let pair = try #require(GatewayRoutes(lan: "http://localhost:\(port)", remote: original.url, mode: .remoteOnly))
+        let vault = Fixtures.testVault("prepared-route-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let store = AccountStore(vault: vault)
+        try store.save(original)
+        let current = try #require(store.current)
+        let service = SignInService(store: store)
+        let reservation = GatewayConnection.RouteReservation()
+        defer { reservation.discard() }
+        let validated = try await service.validateRoutes(pair, for: current, reservation: reservation)
+        let first = try #require(peers.value.first)
+        #expect(server.ticketCount.value == 1)
+        #expect(vault.peek() == original)
+        switch change {
+        case .unchanged: break
+        case .discarded:
+            reservation.discard()
+            try await eventually(within: 4, "abandoned validation socket closed") { first.disconnected.value }
+        case .renewed:
+            // The account store still has the old snapshot, but the vault has newer credentials.
+            let renewed = [SavedCookie(name: "s", value: "renewed", domain: "127.0.0.1")]
+            try #require(vault.swapCookies(original.key, expected: original.cookies ?? [], new: renewed))
+        case .cancelled:
+            // The main actor cannot begin this commit until the current test yields.
+            let commit = Task { @MainActor in
+                try service.setRoutes(pair, for: current, validated: validated, reservation: reservation)
+            }
+            commit.cancel()
+            do {
+                try await commit.value
+                Issue.record("A cancelled save must not commit the validated route")
+            } catch is CancellationError {}
+            try await eventually(within: 4, "cancelled draft socket closed") { first.disconnected.value }
+            #expect(vault.peek() == original)
+            #expect(service.activeAccountID == nil)
+            #expect(server.ticketCount.value == 1)
+            return
+        case .switchedAccount:
+            var other = original
+            other.username = "other"
+            try store.save(other)
+            do {
+                try service.setRoutes(pair, for: current, validated: validated, reservation: reservation)
+                Issue.record("A different account must not inherit a verified draft")
+            } catch GatewayFailure.accountMissing {}
+            try await eventually(within: 4, "invalidated account socket closed") { first.disconnected.value }
+            #expect(vault.peek() == other)
+            #expect(service.activeAccountID == nil)
+            #expect(server.ticketCount.value == 1)
+            return
+        }
+        try service.setRoutes(pair, for: current, validated: validated, reservation: reservation)
+        let client = try #require(service.client(for: current) as? LiveGatewayClient)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        reservation.discard() // The draft can go away without tearing down an adopted socket.
+        let reply = try await client.call("profiles.list", [:], timeout: .seconds(5))
+        let expected = change == .unchanged ? 1 : 2
+        #expect(reply["connection"]?.int == expected)
+        #expect(server.ticketCount.value == expected)
+        #expect(peers.value.count == expected)
+        #expect(client.activeGatewayRoute == pair.remote)
+        if change == .renewed {
+            #expect(vault.peek()?.cookies?.first?.value == "renewed")
+            try await eventually(within: 4, "superseded credentials release the old socket") { first.disconnected.value }
+        }
     }
 
     @Test(arguments: [GatewayRoutes.Mode.lanOnly, .remoteOnly])

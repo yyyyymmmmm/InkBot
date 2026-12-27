@@ -316,6 +316,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         self.launch = launch
         window.rootViewController = launch.makeLaunchScreen()
         window.makeKeyAndVisible()
+        DeviceLock.shared.attach(to: window)
         #if !targetEnvironment(macCatalyst)
         // Warm UIKit's keyboard layout guide in parallel with Keychain/network while the launch cover is up so the
         // restored chat gets settled bottom geometry on its very first in-window layout pass.
@@ -335,8 +336,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         MainTabController.launchRestorePending = !launchedFromExternalSource   // [intents] a shortcut, a quick action or a donated conversation
         restore()
         // [notifications] A hermes:// link that launched the app (a tapped alert arrives through NotificationHub).
-        if let url = connectionOptions.urlContexts.first?.url { open(url) }
-        IntentsLaunch.connected(connectionOptions, model: model)   // [intents] what launched the app, handed on
+        if let url = connectionOptions.urlContexts.first?.url {
+            DeviceLock.shared.afterUnlock { [weak self] in self?.open(url) }
+        }
+        IntentsLaunch.connected(connectionOptions, model: model)
     }
 
     // [diagnostics] A window resize (the Mac's and the iPad's) relays out every pane: a span from the change to the
@@ -366,17 +369,24 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     // [intents] A Home Screen quick action on a running app (docs/spec/3x-intents.md §9.4).
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem,
                      completionHandler: @escaping (Bool) -> Void) {
-        completionHandler(QuickActions.perform(shortcutItem))
+        if DeviceLock.shared.session.covered {
+            DeviceLock.shared.afterUnlock { _ = QuickActions.perform(shortcutItem) }
+            completionHandler(true)
+        } else {
+            completionHandler(QuickActions.perform(shortcutItem))
+        }
     }
 
     // [intents] A donated conversation the system hands back opens its chat (§10.3).
     func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
-        if let id = IntentsRouting.conversation(userActivity.interaction) { model?.continueConversation(id) }
+        if let id = IntentsRouting.conversation(userActivity.interaction) {
+            DeviceLock.shared.afterUnlock { [weak self] in self?.model?.continueConversation(id) }
+        }
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         guard let url = URLContexts.first?.url else { return }
-        open(url)
+        DeviceLock.shared.afterUnlock { [weak self] in self?.open(url) }
     }
 
     /// hermes://session/<id> opens that chat; hermes://connect?url=… fills the sign-in (or Add Gateway) form.
@@ -477,6 +487,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     private var pendingJobKey: String?
 
     func sceneDidBecomeActive(_ scene: UIScene) {
+        DeviceLock.shared.activate()
         // [offline] §6.8: only the first activation and one that follows the background is a return; an activation after
         // a mere resign-active (nobody was away, the socket and timers ran) refreshes nothing.
         let returned = returnGate.becameActive()
@@ -509,6 +520,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
+        DeviceLock.shared.resign()
         returnGate.resignedActive()                     // [offline] §6.8
         LiveActivityCenter.shared.appLeaving()          // [live] a long turn goes on the Lock Screen (iOS starts one only now)
         AppLog.trace("app", "inactive")                 // [diagnostics] the Mac: another app came to the front
@@ -518,6 +530,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
     }
 
     func sceneDidEnterBackground(_ scene: UIScene) {
+        DeviceLock.shared.background()
         returnGate.enteredBackground()                  // [offline] §6.8
         AppLog.note("app", "background")
         model?.appDidEnterBackground()
@@ -529,6 +542,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
 
     /// [diagnostics] The window closed (the Mac's ⇧⌘W, an iPad window swiped away): the app may run on without one.
     func sceneDidDisconnect(_ scene: UIScene) {
+        DeviceLock.shared.disconnect(window)
         AppLog.note("app", "window closed")
     }
 

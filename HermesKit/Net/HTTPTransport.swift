@@ -194,9 +194,21 @@ nonisolated final class HTTPTransport: Sendable {
     }
 
     func acceptRoutedCookies(_ response: HTTPURLResponse, request: URLRequest) {
-        guard routing.active != nil, request.httpShouldHandleCookies, let source = request.url,
-              let destination = response.url, let original = GatewayRouting.cookieURL(source, via: destination),
+        guard request.httpShouldHandleCookies, let source = request.url, let destination = response.url,
               let value = response.value(forHTTPHeaderField: "Set-Cookie"), let jar else { return }
+        let separate = routing.routeJar.withLock { $0 }
+        guard let endpoint = routing.responseEndpoint(for: source, receivedAt: destination, binding: separate) else { return }
+        if let separate {
+            // A refusal must not overwrite either login while checking a saved pair.
+            guard response.statusCode != 401, response.statusCode != 403 else { return }
+            if endpoint == separate.endpoint {
+                guard destination.scheme == "https", let storage = separate.storage else { return }
+                let updated = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: destination)
+                storage.setCookies(updated, for: destination, mainDocumentURL: destination)
+                return
+            }
+        }
+        guard let original = GatewayRouting.cookieURL(source, via: destination) else { return }
         let secure = original.scheme == "https"
         let protected = secure ? [] : (jar.cookies ?? []).filter(\.isSecure)
         for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: original) {
@@ -255,6 +267,33 @@ nonisolated final class HTTPTransport: Sendable {
 
     // MARK: Cookies
 
+    /// Only the endpoint actually signed into can use this jar. Keep it separate
+    /// from the URLSession configuration so the system cannot auto-send it elsewhere.
+    func installRouteSession(_ session: GatewayRouteSession?) {
+        guard let session, jar != nil else {
+            routing.routeJar.withLock { $0 = nil }
+            return
+        }
+        let storage = URLSessionConfiguration.ephemeral.httpCookieStorage
+        if session.endpoint.scheme == "https", let storage {
+            for cookie in session.cookies.compactMap(\.cookie) where GatewayCookies.applies(cookie, to: session.endpoint) {
+                storage.setCookie(cookie)
+            }
+        }
+        routing.routeJar.withLock { $0 = GatewayRouting.RouteJar(endpoint: session.endpoint, storage: storage) }
+    }
+
+    var routeSession: GatewayRouteSession? {
+        guard let separate = routing.routeJar.withLock({ $0 }) else { return nil }
+        let cookies = GatewayCookies.matching(in: separate.storage, for: separate.endpoint)
+        return GatewayRouteSession(endpoint: separate.endpoint, cookies: cookies.map(SavedCookie.init))
+    }
+
+    var usesRouteSession: Bool {
+        guard let endpoint = routing.active else { return false }
+        return routing.routeJar.withLock { $0?.endpoint == endpoint }
+    }
+
     func cookies(for url: URL) -> [SavedCookie] {
         GatewayCookies.matching(in: jar, for: routing.cookieStorageURL(url)).map(SavedCookie.init)
     }
@@ -266,7 +305,12 @@ nonisolated final class HTTPTransport: Sendable {
         cookies.compactMap(\.cookie).forEach(jar.setCookie)
     }
 
-    func clearCookies() { installCookies([]) }
+    func clearCookies() {
+        installCookies([])
+        if let storage = routing.routeJar.withLock({ $0?.storage }) {
+            storage.cookies?.forEach(storage.deleteCookie)
+        }
+    }
 
     // MARK: Lifetime
 

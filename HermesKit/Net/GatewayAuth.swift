@@ -21,6 +21,8 @@ actor GatewayAuth {
     /// The cookies Keychain holds for this account as far as this auth knows (read and written only on the vault
     /// queue): every cookie write is a compare-and-swap against it.
     private let cookieLedger: Locked<[SavedCookie]>
+    /// A second origin renews independently. Neither ledger may replace the other's cookies.
+    private let routeLedger: Locked<GatewayRouteSession?>
 
     /// The credentials in memory (cookies as last persisted; the live Nous pair).
     private(set) var stored: StoredAccount
@@ -71,6 +73,7 @@ actor GatewayAuth {
         self.persisted = persisted
         self.logContext = logContext
         self.cookieLedger = Locked(stored.cookies ?? [])
+        self.routeLedger = Locked(stored.routeSession)
         transport.routing.configure(base: base, routes: stored.routes)
         self.base = base
         self.key = stored.key
@@ -81,7 +84,11 @@ actor GatewayAuth {
         self.renewals = renewals
         self.tunnels = transport.sshRoute?.tunnels ?? tunnels
         if !stored.isNous, let cookies = stored.cookies, !cookies.isEmpty, !verified { transport.installCookies(cookies) }
+        // AccountProbe supplies an already verified primary jar. It still needs this endpoint's login.
+        if !stored.isNous { transport.installRouteSession(stored.routeSession) }
     }
+
+    private var hasIndependentRoute: Bool { kind == .password && stored.routeSession != nil }
 
     func setRejectionHandler(_ handler: @escaping @Sendable (GatewayFailure) -> Void) { onRejected = handler }
 
@@ -154,7 +161,7 @@ actor GatewayAuth {
         // [kept-session] Only a 401 Hermes wrote is worth a refresh: one from whatever stands in front of it says nothing
         // about this session, and the refresh would go to the same wall.
         if response.statusCode == 401, retryOn401, route.contains(SettingsAuthPath.apiPrefix), GatewayRefusal.isHermes(data) {
-            try await refresh(sentAccess: sentAccess, trigger: "401")
+            try await refreshAfterRefusal(request, response: response, sentAccess: sentAccess, trigger: "401")
             if kind == .nous, let sentAccess, stored.nous?.accessToken == sentAccess {
                 AppLog.note("auth", "401 refresh returned the same access token; keeping session for later retry")
                 throw GatewayFailure.unavailable
@@ -163,6 +170,10 @@ actor GatewayAuth {
             if let left = try budgetLeft() { again.timeoutInterval = min(request.timeoutInterval, left) }
             return try await send(again, retryOn401: false, pool: pool)
         }
+        // A refusal on one route isn't a global sign-out. A session check handles its own
+        // refusal so refresh can first try the more recent cookies for that exact endpoint.
+        if hasIndependentRoute, route != SettingsAuthPath.authMe, response.statusCode == 401 || response.statusCode == 403,
+           GatewayRefusal.isHermes(data) { throw GatewayFailure.blocked }
         return (data, response)
     }
 
@@ -274,7 +285,7 @@ actor GatewayAuth {
             AppLog.note("auth", "transfer answered 401, not by Hermes: session kept")
             return false
         }
-        try await refresh(sentAccess: sentAccess, trigger: "401 transfer")
+        try await refreshAfterRefusal(request, response: response, sentAccess: sentAccess, trigger: "401 transfer")
         if kind == .nous, let sentAccess, stored.nous?.accessToken == sentAccess {
             AppLog.note("auth", "401 transfer refresh returned the same access token; keeping session")
             return false
@@ -296,6 +307,20 @@ actor GatewayAuth {
     }
 
     // MARK: Refresh (single flight)
+
+    /// A transfer can outlive a route change. Don't refresh an unrelated login or replay
+    /// the refused operation on a different endpoint after waiting for another refresh.
+    private func refreshAfterRefusal(_ request: URLRequest, response: HTTPURLResponse,
+                                     sentAccess: String?, trigger: String) async throws {
+        let hop = transport.routing.hop
+        if hasIndependentRoute {
+            guard let source = request.url, let destination = response.url, let active = hop?.selected,
+                  transport.routing.responseEndpoint(for: source, receivedAt: destination, binding: transport.routing.routeJar.withLock { $0 }) == active
+            else { throw GatewayFailure.connectionChanged }
+        }
+        try await refresh(sentAccess: sentAccess, trigger: trigger)
+        if hasIndependentRoute, hop != transport.routing.hop { throw GatewayFailure.connectionChanged }
+    }
 
     /// 401 recovery. Password: ask `/api/auth/me` (the gateway renews from the refresh cookie), then the Keychain's copy
     /// once. Nous: rotate the pair. A caller whose bearer was already replaced since it sent just retries; one that
@@ -362,7 +387,10 @@ actor GatewayAuth {
                 } else {
                     self.lastPendingAfter = nil
                 }
-                if failure.isRejection { self.reject(.sessionEnded) }
+                if failure.isRejection {
+                    if self.hasIndependentRoute { throw GatewayFailure.blocked }
+                    self.reject(.sessionEnded)
+                }
                 throw failure
             }
         }
@@ -434,15 +462,28 @@ actor GatewayAuth {
         } catch let failure as GatewayFailure where failure.isRejection {
             // Refused: the Keychain's copy of the cookies, once, if it differs from what was just tried.
         }
+        let hop = transport.routing.hop
         await vault.flush()
-        let saved = vault.peek(key)?.cookies ?? []
-        let current = tried.isEmpty ? (stored.cookies ?? []) : tried
-        guard !saved.isEmpty,
-              !SavedCookie.same(saved, current),
-              !SavedCookie.same(saved, stored.cookies ?? []) else { throw GatewayFailure.sessionEnded }
-        transport.installCookies(saved)
-        stored.cookies = saved
-        cookieLedger.set(saved)
+        guard !closed, hop == transport.routing.hop else { throw GatewayFailure.connectionChanged }
+        let snapshot = vault.peek(key)
+        if transport.usesRouteSession {
+            guard persisted, let prior = stored.routeSession, let saved = snapshot?.routeSession,
+                  saved.endpoint == prior.endpoint, saved.endpoint == hop?.selected, !saved.cookies.isEmpty,
+                  !SavedCookie.same(saved.cookies, transport.routeSession?.cookies ?? []),
+                  !SavedCookie.same(saved.cookies, prior.cookies) else { throw GatewayFailure.blocked }
+            transport.installRouteSession(saved)
+            stored.routeSession = saved
+            routeLedger.set(saved)
+        } else {
+            let saved = snapshot?.cookies ?? []
+            let current = tried.isEmpty ? (stored.cookies ?? []) : tried
+            guard !saved.isEmpty,
+                  !SavedCookie.same(saved, current),
+                  !SavedCookie.same(saved, stored.cookies ?? []) else { throw GatewayFailure.sessionEnded }
+            transport.installCookies(saved)
+            stored.cookies = saved
+            cookieLedger.set(saved)
+        }
         try await checkMe(retry: false, timeout: 15)
         verified = true
         persistCookies()
@@ -670,6 +711,7 @@ actor GatewayAuth {
                 break
             }
         } catch let failure as GatewayFailure where failure.isRejection {
+            if hasIndependentRoute { throw GatewayFailure.blocked }
             reject(.sessionEnded)
             throw GatewayFailure.sessionEnded
         }
@@ -732,6 +774,7 @@ actor GatewayAuth {
             }
             return ticket
         case 401, 403:
+            guard !hasIndependentRoute else { throw GatewayFailure.blocked }
             let failure = refusal(response.statusCode, data, on: "ticket")
             if failure.isRejection { reject(.sessionEnded) }
             throw failure
@@ -779,6 +822,7 @@ actor GatewayAuth {
     /// refusal, a sign-out or a new sign-in of the same account can never bring old cookies back.
     func persistCookies() {
         guard persisted, kind == .password, verified, rejection == nil, !closed else { return }
+        persistRouteSession()
         let cookies = transport.cookies(for: base)
         guard !cookies.isEmpty else { return }
         let persistedCookies = cookieLedger.value
@@ -789,6 +833,23 @@ actor GatewayAuth {
             let expected = ledger.value
             guard !SavedCookie.same(cookies, expected) || SavedCookie.extendsExpiry(cookies, over: expected) else { return }
             if vault.swapCookies(key, expected: expected, new: cookies) { ledger.set(cookies) }
+        }
+    }
+
+    /// Save even when the canonical jar is unchanged or has expired. The endpoint and previous
+    /// credentials are compared in Keychain, so a late response cannot revive an edited route.
+    private func persistRouteSession() {
+        guard let prior = routeLedger.value, let session = transport.routeSession,
+              session.endpoint == prior.endpoint, !session.cookies.isEmpty,
+              !SavedCookie.same(session.cookies, prior.cookies)
+                || SavedCookie.extendsExpiry(session.cookies, over: prior.cookies) else { return }
+        stored.routeSession = session
+        let vault = self.vault, key = self.key, ledger = routeLedger
+        vault.later {
+            guard let expected = ledger.value, expected.endpoint == session.endpoint,
+                  !SavedCookie.same(session.cookies, expected.cookies)
+                    || SavedCookie.extendsExpiry(session.cookies, over: expected.cookies) else { return }
+            if vault.swapRouteSession(key, expected: expected, new: session) { ledger.set(session) }
         }
     }
 

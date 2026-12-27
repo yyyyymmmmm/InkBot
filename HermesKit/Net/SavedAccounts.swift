@@ -206,10 +206,35 @@ nonisolated struct OpenClawCredentials: Codable, Sendable, Hashable {
     }
 }
 
+/// Independently authenticated HTTPS origin. No password or bearer is copied between origins.
+nonisolated struct GatewayRouteSession: Codable, Hashable, Sendable {
+    let endpoint: URL
+    var cookies: [SavedCookie]
+
+    // Hermes Webapp scopes cookies to a home, independently of scheme and process restarts.
+    // Different scopes disqualify a pair. A match alone is never proof of identity.
+    static func compatibleScopes(_ a: [SavedCookie], _ b: [SavedCookie]) -> Bool {
+        func scopes(_ cookies: [SavedCookie]) -> Set<String> {
+            Set(cookies.compactMap { cookie -> String? in
+                for stem in ["hermes_session_at_", "hermes_session_rt_"] {
+                    if let range = cookie.name.range(of: stem) {
+                        let value = cookie.name[range.upperBound...]
+                        if value.count == 16 && value.allSatisfy(\.isHexDigit) { return String(value) }
+                    }
+                }
+                return nil
+            })
+        }
+        let first = scopes(a), second = scopes(b)
+        return first.isEmpty || second.isEmpty || first == second
+    }
+}
+
 /// One saved account (the web app's `Credentials`, minus the password, which is never persisted).
 nonisolated struct StoredAccount: Codable, Sendable, Hashable {
     var url: String
     var routes: GatewayRoutes? = nil
+    var routeSession: GatewayRouteSession? = nil
     /// Password accounts: the typed username. Nous accounts: "nous:" + user id. OpenClaw accounts: "openclaw".
     var username: String
     var cookies: [SavedCookie]? = nil

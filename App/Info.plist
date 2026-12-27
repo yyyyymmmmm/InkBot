@@ -75,7 +75,7 @@
 			</dict>
 		</dict>
 	</dict>
-	<key>NSFaceIDUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses Face ID to unlock the Terminal before it opens a shell on your computer.</string>
+	<key>NSFaceIDUsageDescription</key><string>Use Face ID to unlock $(HQ_DISPLAY_NAME) and the terminal.</string>
 	<key>NSCameraUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses the camera to take photos for chats and scan gateway setup QR codes.</string>
 	<key>NSPhotoLibraryUsageDescription</key><string>Search photos by date when requested. You choose the image to share separately.</string>
 	<key>NSMicrophoneUsageDescription</key><string>$(HQ_DISPLAY_NAME) uses the microphone for voice memos, dictation and voice conversations you start.</string>
