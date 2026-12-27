@@ -1066,7 +1066,9 @@ extension LiveChatSession {
             let applies = !assistantText.isEmpty && extends && (!(structured && turn.streamId == id && m.isLocal) || shownText.isEmpty)
             AppLog.trace("turn", "inflight \(logIds): reply text → \(AppLog.tag(id)) (\(id == turn.streamId ? "live row" : "stored partial")), \(applies ? "text \(shownText.count) → \(assistantText.count) chars" : "text kept (\(assistantText.isEmpty ? "none" : extends ? "structured live row" : "doesn't extend shown"))"), running=\(running)")
             if !assistantText.isEmpty, extends, !(structured && turn.streamId == id && m.isLocal) || shownText.isEmpty {
-                updateMessage(id) { msg in msg.parts = TranscriptMerge.mergeFinalText(msg.parts, assistantText) }
+                updateMessage(id) { msg in
+                    msg.parts = TranscriptMerge.mergeFinalText(msg.parts, assistantText, sealedThrough: turn.sealedIndex(in: msg))
+                }
             }
             updateMessage(id) { msg in msg.isStreaming = running }
             if running { turn.streamId = id }
@@ -1082,7 +1084,9 @@ extension LiveChatSession {
         }
         if let sid = turn.streamId, let index = indexById[sid] {
             let parts = messages[index].parts
-            if case .text? = parts.last { turn.openPart = (parts.count - 1, false) } else { turn.openPart = nil }
+            if case .text? = parts.last, turn.sealedIndex(in: messages[index]) != parts.count - 1 {
+                turn.openPart = (parts.count - 1, false)
+            } else { turn.openPart = nil }
             if !assistantText.isEmpty { turn.sawAssistantPayload = true; turn.awaitingResponse = false }
         }
         if let error = inflight["error"]?.nonEmptyString, inflight["status"]?.string == "error" {

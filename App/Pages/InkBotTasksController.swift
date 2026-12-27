@@ -17,6 +17,47 @@ extension KanbanViewController: ListPaneContent {}
     }
 }
 
+/// Only navigation changes move the viewport. Store updates, layout passes and
+/// returning from a detail leave UIKit's live scroll position alone.
+@MainActor final class InkBotListHistory<Section: Hashable, ID> {
+    struct Place {
+        var depth: CGFloat = 0
+        var anchor: (id: ID, offset: CGFloat)?
+        var limit: Int?
+
+        @MainActor func restore(in list: UIScrollView, frame: (ID) -> CGRect?) {
+            UIView.performWithoutAnimation {
+                list.layoutIfNeeded()
+                let inset = list.adjustedContentInset
+                var target = depth - inset.top
+                if depth > 0, let anchor, let rect = frame(anchor.id) {
+                    target = rect.minY - max(anchor.offset, -rect.height + 24) - inset.top
+                }
+                let bottom = list.contentSize.height + inset.bottom - list.bounds.height
+                list.setContentOffset(CGPoint(x: 0, y: max(-inset.top, min(target, bottom))), animated: false)
+            }
+        }
+    }
+
+    private(set) var scope: String?
+    private var section: Section?
+    private var query = ""
+    private var places: [Section: Place] = [:]
+
+    /// Remember only the unfiltered list, never every search keystroke.
+    func move(to next: Section, scope profile: String, query text: String, capture: () -> Place) -> Place? {
+        defer { section = next; scope = profile; query = text }
+        guard let previous = section else { return nil }
+        guard scope == profile else {
+            places.removeAll()
+            return Place()
+        }
+        guard previous != next || query != text else { return nil }
+        if query.isEmpty { places[previous] = capture() }
+        return text.isEmpty ? places[next] ?? Place() : Place()
+    }
+}
+
 /// The category bar sits below the shared title and search rows. Only this
 /// layout reserves their combined safe area, including the selection toolbar.
 @MainActor struct InkBotCategoryLayout {
@@ -543,6 +584,12 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     private let statusButton = UIButton(type: .system)
     private var status: Status = .enabled
     private var phoneSource: Source = .jobs
+    private struct PhoneSection: Hashable {
+        let source: Source
+        let status: Status
+    }
+    private var lastStatus: [Source: Status] = [:]
+    private let history = InkBotListHistory<PhoneSection, String>()
     private var schedules: Bool { phone && phoneSource == .jobs }
     private var phoneStatuses: [Status] {
         switch phoneSource {
@@ -564,17 +611,14 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     fileprivate func selectSource(_ source: Source) {
         guard phone else { return }
-        if phoneSource != source {
-            requestedRefresh = false
-            query = ""
-            searchCapsule?.clearSearch()
-        }
-        phoneSource = source
-        status = .enabled
         loadViewIfNeeded()
+        guard source != phoneSource else { return }
+        releaseRefresh()
+        lastStatus[phoneSource] = status
+        phoneSource = source
+        status = lastStatus[source] ?? .enabled
         updatePhoneControls()
         refreshAvailability()
-        list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false)
     }
     private var templates: [Blueprint] = []
     private let searchScope = UIButton(type: .system)
@@ -590,6 +634,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     private var observation = 0
     private var timer: Timer?
     private var refreshing: Task<Void, Never>?
+    private var refreshGeneration = 0
     private var requestedRefresh = false
     private var scopeObserver: UUID?
     private let addItem = UIBarButtonItem(image: InkGlyph.barImage("plus"), style: .plain, target: nil, action: nil)
@@ -809,7 +854,6 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
                     guard let self, self.phoneStatuses.contains(value), self.status != value else { return }
                     self.status = value
                     self.draw()
-                    self.list.setContentOffset(CGPoint(x: 0, y: -self.list.adjustedContentInset.top), animated: false)
                 }
                 action.accessibilityIdentifier = "inkbot.tasks.status.\(value)"
                 return action
@@ -974,7 +1018,7 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         super.viewDidDisappear(animated)
         guard visible else { return }
         visible = false
-        requestedRefresh = false
+        releaseRefresh()
         observation += 1
         timer?.invalidate()
         timer = nil
@@ -1072,15 +1116,27 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         draw()
     }
 
+    // A store read can still serve other pages. Release only this pull's UI
+    // ownership so its late completion cannot stop a newer refresh.
+    private func releaseRefresh() {
+        refreshGeneration += 1
+        refreshing = nil
+        requestedRefresh = false
+        if list.refreshControl?.isRefreshing == true { list.refreshControl?.endRefreshing() }
+    }
+
     private func refresh() {
         guard refreshing == nil else { return }
         let source = phoneSource
+        let generation = refreshGeneration
         refreshing = Task { [weak self] in
-            guard let self else { return }
+            guard let self, generation == self.refreshGeneration else { return }
             defer {
-                self.list.refreshControl?.endRefreshing()
-                self.refreshing = nil
-                if self.canRefresh { self.draw() }
+                if generation == self.refreshGeneration {
+                    self.list.refreshControl?.endRefreshing()
+                    self.refreshing = nil
+                    if self.canRefresh { self.draw() }
+                }
             }
             guard self.canRefresh else { return }
             guard self.phoneSource == source else { return }
@@ -1102,7 +1158,9 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
 
     func updateSearchResults(for searchController: UISearchController) {
         searchCapsule?.updateSearchState()
-        query = (searchController.searchBar.text ?? "").pgTrim
+        let text = (searchController.searchBar.text ?? "").pgTrim
+        guard text != query else { return }
+        query = text
         draw()
     }
 
@@ -1267,8 +1325,21 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
         return status.loadState(jobs: jobs, todos: (todos.0, watching?.needsAddOn == true ? nil : todos.1), board: board)
     }
 
+    private func nextPhonePosition() -> InkBotListHistory<PhoneSection, String>.Place? {
+        guard phone else { return nil }
+        let scope = selectedProfile ?? PagesScope.all
+        if let previous = history.scope, previous != scope { releaseRefresh() }
+        return history.move(to: PhoneSection(source: phoneSource, status: status), scope: scope, query: query) {
+            let depth = max(0, list.contentOffset.y + list.adjustedContentInset.top)
+            guard let row = list.indexPathsForVisibleRows?.first, row.section == 0,
+                  let entries = sections.first?.1, entries.indices.contains(row.row) else { return .init(depth: depth) }
+            return .init(depth: depth, anchor: (entries[row.row].key, list.rectForRow(at: row).minY - depth))
+        }
+    }
+
     private func draw() {
         guard visible else { return }
+        let position = nextPhonePosition()
         if phone { updatePhoneControls() }
         let rows = schedules ? scheduleEntries() : entries()
         updateScopeHeader()
@@ -1338,6 +1409,10 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
             list.tableFooterView = footer
         } else { list.tableFooterView = nil }
         list.reloadData()
+        position?.restore(in: list) { key in
+            guard let index = rows.firstIndex(where: { $0.key == key }) else { return nil }
+            return list.rectForRow(at: IndexPath(row: index, section: 0))
+        }
     }
 
     private func loadFailureRow(detail: String?, hasRows: Bool) -> UIView {

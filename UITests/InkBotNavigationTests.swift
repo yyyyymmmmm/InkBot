@@ -655,7 +655,12 @@ final class InkBotNavigationTests: XCTestCase {
                 XCTAssertEqual(frame.minY, firstFrame.minY, accuracy: 1)
                 XCTAssertEqual(frame.minX, firstFrame.minX, accuracy: 1)
             } else { firstFrame = frame }
-            bar.buttons.firstMatch.tap()
+            if route == "config.safety" {
+                let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+                edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.5)))
+            } else {
+                bar.buttons.firstMatch.tap()
+            }
             XCTAssertTrue(item("settings.close").waitForExistence(timeout: 6))
             expectStep()
         }
@@ -3145,6 +3150,19 @@ final class InkBotNavigationTests: XCTestCase {
                 XCTAssertTrue(close.isHittable)
             }
         }
+        // Changing sections must not clear a search in this agent's chat history.
+        tabs.buttons["会话"].firstMatch.tap()
+        let history = app.tables["inkbot.space.list"].firstMatch
+        let search = elements["inkbot.space.search"].firstMatch
+        if !search.isHittable { history.swipeDown() }
+        XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        search.tap()
+        search.typeText("123")
+        tabs.buttons["资料"].firstMatch.tap()
+        XCTAssertTrue(elements["inkbot.space.current"].firstMatch.waitForExistence(timeout: 5))
+        tabs.buttons["会话"].firstMatch.tap()
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertEqual(search.value as? String, "123")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(title.wait(for: \.isHittable, toEqual: true, timeout: 6))

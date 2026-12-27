@@ -69,4 +69,25 @@ struct LiveChatSessionTerminalBoundaryTests {
         #expect(s.messages.contains { $0.plainText == "second reply" })
         #expect(s.queuedMessages.isEmpty)
     }
+
+    @Test func protectedLegacyTerminalNeedsTheActualAnswerAfterAnInterim() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        s.turnEndReadDelay = .seconds(30)
+        #expect(await h.open())
+        h.client.onCall { _, _ in ["status": "streaming"] }
+        s.send("first")
+        await h.emit([h.event("message.start"), h.event("message.delta", ["text": "Checking."]),
+                      h.event("session.info", ["running": false])])
+        s.send("second")
+        #expect(await waitUntil { h.client.calls("prompt.submit").count == 2 })
+        await h.emit([h.event("message.start"), h.event("message.interim", ["text": "Checking."]),
+                      h.event("message.complete", ["text": "Checking.", "status": "complete"])])
+        #expect(s.turn.busy)
+        await h.emit([h.event("message.delta", ["text": "New result."]),
+                      h.event("message.complete", ["text": "New result.", "status": "complete"])])
+        #expect(!s.turn.busy)
+        #expect(h.assistant?.parts == [.text("Checking."), .text("New result.")])
+    }
 }

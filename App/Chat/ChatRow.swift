@@ -186,10 +186,27 @@ nonisolated struct ToolRunRow {
     var group: UpdatesGroup? = nil
 }
 
-/// A bounded preview of the current turn's public checklist. The full list stays in Tasks.
+/// A bounded preview of the current turn's public checklist. The full list stays in its work sheet.
 nonisolated struct TurnPlan: Hashable {
     let key: String
     let text: String
+
+    static func count(_ items: [TodoItem]) -> String {
+        "\(items.lazy.filter { $0.status == .completed }.count)/\(items.count)"
+    }
+
+    var items: [TodoItem] = []
+    var folded = false
+    var showStatus = false
+    var foldKey: String { key + "|folded" }
+
+    var heading: String {
+        if folded, let focus = items.first(where: { $0.status == .inProgress }) {
+            let title = focus.content.prefix(160).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            if !title.isEmpty { return title }
+        }
+        return String(localized: "Plan for this turn")
+    }
 
     static func summary(_ items: [TodoItem]?) -> String? {
         guard let items else { return nil }
@@ -692,7 +709,12 @@ nonisolated enum ChatRowBuilder {
     private static func currentPlan(_ input: Input) -> TurnPlan? {
         guard input.isRunning, input.activity.style == .line,
               let text = input.activity.turnPlan, !ActivityRows.waitingForInput(input) else { return nil }
-        return TurnPlan(key: planKey(input.messages, anchor: input.activity.turnAnchor), text: text)
+        var plan = TurnPlan(key: planKey(input.messages, anchor: input.activity.turnAnchor), text: text,
+                            items: input.activity.planItems)
+        plan.folded = input.expanded.contains(plan.foldKey)
+        plan.showStatus = input.activity.compacting || input.activity.providerWait?.isEmpty == false
+            || input.activity.generatingTool.map { !ChatRunSummary.isSilent($0) } == true
+        return plan
     }
 
     /// A tool result says nothing about whether the model is finished. Only
@@ -705,12 +727,12 @@ nonisolated enum ChatRowBuilder {
         }
         if activity.compacting { return String(localized: "Organizing context…") }
         if let wait = activity.providerWait, !wait.isEmpty { return wait }
-        if activity.turnPlan != nil, let focus = activity.planFocus {
+        if activity.turnPlan != nil, activity.planItems.isEmpty, let focus = activity.planFocus {
             let words = focus.prefix(161).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
             if !words.isEmpty { return ToolNow.short(words) }
         }
         if !steps.isEmpty { return String(localized: "Working") }
-        return activity.turnPlan == nil ? String(localized: "Thinking") : String(localized: "Plan for this turn")
+        return activity.turnPlan == nil || !activity.planItems.isEmpty ? String(localized: "Thinking") : String(localized: "Plan for this turn")
     }
 
     private static func waitingRow(input: Input) -> ChatRow {
@@ -1548,7 +1570,15 @@ nonisolated enum ChatRowBuilder {
         }
         flushRun(endingAt: m.parts.count - 1)
         // At the Bottom: no line above a reply while its turn runs; the thinking row names its steps (ToolNowRows.holdsLine).
-        if oneLine, !folded.isEmpty || !thoughts.isEmpty, !ToolNowRows.holdsLine(m, input: input) {
+        // A checklist may follow a public update or arrive via an otherwise silent todo tool.
+        // Keep it accessible even when there are no visible tool calls or reasoning blocks.
+        let planOnly = compact && input.isRunning && input.activity.turnPlan != nil
+            && index == ActivityRows.latestReplyIndex(input.messages) && m.id != input.activity.turnAnchor
+            && !m.interrupted && m.error == nil && !ActivityRows.waitingForInput(input)
+            && folded.isEmpty && thoughts.isEmpty && spoke && !ActivityRows.showsWork(Array(rows[before...]))
+            && !m.parts.contains { if case .tool(let call) = $0 { return input.activity.consolidatedHelperCalls.contains(call.id) }; return false }
+        if oneLine, !folded.isEmpty || !thoughts.isEmpty || planOnly, !ToolNowRows.holdsLine(m, input: input) {
+            if planOnly, input.activity.interimPending { lineIndex = lastWordsEnd }
             rows.insert(oneLineRow(m, steps: folded, thoughts: thoughts, firstThought: firstThought,
                                    lastVisiblePart: lastVisiblePart, input: input, helpers: helpers), at: lineIndex)
         }

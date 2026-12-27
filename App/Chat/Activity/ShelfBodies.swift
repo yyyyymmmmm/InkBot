@@ -85,17 +85,21 @@ final class TasksBody: UIView, ShelfMeasuredBody {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    var orderedRows: [TaskRowView] { order.compactMap { rows[$0] } }
+
     /// `historical`: Previous tasks (an in-progress item shows the pending ring).
-    func update(_ todos: [TodoItem], historical: Bool) {
+    func update(_ todos: [TodoItem], historical: Bool, currentPlanItem: String? = nil, inlineFont: UIFont? = nil) {
         var h = Hasher()
         h.combine(todos); h.combine(historical)
         revision.note(h.finalize())
         let tree = TodoRules.tree(todos)
         let ids = tree.map(\.item.id)
-        for (id, row) in rows where !ids.contains(id) { row.removeFromSuperview(); rows[id] = nil }
+        let activeIDs = Set(ids)
+        for (id, row) in rows where !activeIDs.contains(id) { row.removeFromSuperview(); rows[id] = nil }
         for entry in tree {
             let row = rows[entry.item.id] ?? { let r = TaskRowView(); rows[entry.item.id] = r; return r }()
-            row.update(entry.item, depth: min(4, entry.depth), historical: historical)
+            row.accessibilityIdentifier = inlineFont != nil ? "chat.plan.item.\(entry.item.id)" : currentPlanItem == entry.item.id ? "steps.plan" : nil
+            row.update(entry.item, depth: min(4, entry.depth), historical: historical, inlineFont: inlineFont)
         }
         if ids != order {
             order = ids
@@ -107,24 +111,24 @@ final class TasksBody: UIView, ShelfMeasuredBody {
 
 final class TaskRowView: UIView {
     private let glyph = UIImageView()
-    private let spinner = GlyphSpinner(style: .braille, color: ChatPalette.label2, size: InkBotFont.symbolSize(14, like: .subheadline, cap: 24))
+    private var spinner: WorkProgressOrb?
+    private var lastItem: TodoItem?
+    private var wasHistorical = false
     private let title = ShelfText.label(ShelfText.footnote)
     private var indent: NSLayoutConstraint!
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         glyph.contentMode = .scaleAspectFit
-        for v: UIView in [glyph, spinner, title] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+        for v: UIView in [glyph, title] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
         indent = glyph.leadingAnchor.constraint(equalTo: leadingAnchor)
         // [ui-sizing 2026-11-09] A to-do is read, not tapped: 6 pt over and under (as a subagent's steps), no 44 pt
         // minimum. Ten to-dos took about 440 pt. The glyph's box is the spinner's size, so the two don't jump.
-        let side = max(16, InkBotFont.symbolSize(14, like: .subheadline, cap: 24))
+        let side = TurnPlan.markWidth
         NSLayoutConstraint.activate([
             indent,
             glyph.widthAnchor.constraint(equalToConstant: side), glyph.heightAnchor.constraint(equalToConstant: side),
             glyph.centerYAnchor.constraint(equalTo: title.firstBaselineAnchor, constant: -dp(4)),
-            spinner.centerXAnchor.constraint(equalTo: glyph.centerXAnchor),
-            spinner.centerYAnchor.constraint(equalTo: glyph.centerYAnchor),
             title.leadingAnchor.constraint(equalTo: glyph.trailingAnchor, constant: dp(10)),
             title.trailingAnchor.constraint(equalTo: trailingAnchor),
             title.topAnchor.constraint(equalTo: topAnchor, constant: dp(6)),
@@ -135,9 +139,18 @@ final class TaskRowView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func update(_ item: TodoItem, depth: Int, historical: Bool) {
+    func update(_ item: TodoItem, depth: Int, historical: Bool, inlineFont: UIFont? = nil) {
         indent.constant = CGFloat(depth) * 4
-        if title.text != item.content { title.text = item.content }
+        guard lastItem != item || historical != wasHistorical || (inlineFont != nil && title.font != inlineFont) else { return }
+        let justFinished = lastItem?.id == item.id && lastItem?.status != .completed && item.status == .completed
+        lastItem = item
+        wasHistorical = historical
+        if let inlineFont {
+            title.font = inlineFont
+            title.adjustsFontForContentSizeCategory = false
+        }
+        title.attributedText = NSAttributedString(string: item.content, attributes:
+            item.status == .completed ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue] : [:])
         let done = item.status == .completed || item.status == .cancelled
         title.textColor = done ? ChatPalette.label2 : ChatPalette.label
         let config = UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(15, like: .subheadline, cap: 24), weight: .regular)   // [ui-sizing] grows with the text
@@ -157,7 +170,20 @@ final class TaskRowView: UIView {
             glyph.image = UIImage(systemName: "circle.slash", withConfiguration: config); glyph.tintColor = ChatPalette.label3
         }
         glyph.isHidden = spinning
-        spinner.isHidden = !spinning
+        if spinning, spinner == nil {
+            let orb = WorkProgressOrb(frame: .zero)
+            orb.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(orb)
+            NSLayoutConstraint.activate([
+                orb.centerXAnchor.constraint(equalTo: glyph.centerXAnchor),
+                orb.centerYAnchor.constraint(equalTo: glyph.centerYAnchor),
+                orb.widthAnchor.constraint(equalTo: glyph.widthAnchor),
+                orb.heightAnchor.constraint(equalTo: glyph.heightAnchor),
+            ])
+            spinner = orb
+        }
+        spinner?.isHidden = !spinning
+        if justFinished, window != nil, !InkBotMotion.reduced { glyph.inkBotFadeIn(InkBotMotion.fade) }
         let status: String = {
             switch item.status {
             case .pending: return String(localized: "pending")
@@ -359,4 +385,93 @@ final class CriterionRow: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func setBusy(_ busy: Bool) { remove.isEnabled = !busy }
+}
+
+// MARK: - Inline checklist
+
+extension TurnPlan {
+    nonisolated static var markWidth: CGFloat { dp(18) }
+    nonisolated static func headerHeight(_ style: ChatStyle) -> CGFloat { max(dp(44), ceil(style.tool.lineHeight) + dp(16)) }
+
+    /// Same font, margins and indentation as TasksBody. The transcript measures on a background queue.
+    nonisolated func height(width: CGFloat, style: ChatStyle) -> CGFloat {
+        let header = Self.headerHeight(style)
+        guard !folded else { return header }
+        let column = width - dp(28) - Self.markWidth - dp(10)
+        return TodoRules.tree(items).reduce(header + dp(8)) { height, entry in
+            let size = CGSize(width: max(1, column - CGFloat(min(4, entry.depth)) * 4), height: .greatestFiniteMagnitude)
+            let text = (entry.item.content as NSString).boundingRect(with: size, options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                                                    attributes: [.font: style.tool], context: nil)
+            return height + ceil(max(style.tool.lineHeight, text.height)) + dp(12)
+        }
+    }
+}
+
+/// A disclosure distinct from the work-line button. Reading the checklist never opens or closes the tool sheet.
+final class InlinePlanCard: UIView {
+    let header = UIControl()
+    private let heading = UILabel()
+    private let count = UILabel()
+    private let arrow = UIImageView()
+    private let body = TasksBody()
+    private var rendered: TurnPlan?
+    private var font: UIFont?
+    var elements: [UIView] {
+        var result: [UIView] = [header]
+        if body.superview != nil { result.append(contentsOf: body.orderedRows) }
+        return result
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        addSubview(header)
+        header.isAccessibilityElement = true
+        header.accessibilityIdentifier = "chat.plan"
+        header.accessibilityTraits = .button
+        heading.textColor = ChatPalette.label
+        count.textColor = ChatPalette.label2
+        arrow.tintColor = ChatPalette.label2
+        arrow.contentMode = .scaleAspectFit
+        count.setContentCompressionResistancePriority(.required, for: .horizontal)
+        let labels = UIStackView(arrangedSubviews: [heading, count, arrow])
+        labels.spacing = dp(8)
+        labels.alignment = .center
+        labels.isUserInteractionEnabled = false
+        labels.translatesAutoresizingMaskIntoConstraints = false
+        header.addSubview(labels)
+        NSLayoutConstraint.activate([
+            labels.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: dp(14)),
+            labels.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -dp(14)),
+            labels.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            arrow.widthAnchor.constraint(equalToConstant: dp(14)),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func update(_ plan: TurnPlan, style: ChatStyle) {
+        let top = TurnPlan.headerHeight(style)
+        header.frame = CGRect(x: 0, y: 0, width: bounds.width, height: top)
+        body.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))
+        guard plan != rendered || font != style.tool else { return }
+        let opening = rendered?.key == plan.key && rendered?.folded == true && !plan.folded
+        rendered = plan
+        font = style.tool
+        heading.font = ChatStyle.weighted(style.tool, style.bold ? .bold : .semibold)
+        heading.text = plan.heading
+        count.font = style.toolMeta
+        count.text = TurnPlan.count(plan.items)
+        arrow.image = UIImage(systemName: plan.folded ? "chevron.forward" : "chevron.down",
+                              withConfiguration: UIImage.SymbolConfiguration(pointSize: dp(12), weight: .semibold))
+        header.accessibilityLabel = plan.heading + " · " + TurnPlan.count(plan.items)
+        header.accessibilityValue = plan.folded ? String(localized: "Collapsed") : String(localized: "Expanded")
+        if plan.folded {
+            body.removeFromSuperview()
+        } else {
+            if body.superview == nil { addSubview(body) }
+            body.update(plan.items, historical: false, inlineFont: style.tool)
+            if opening, !InkBotMotion.reduced { body.inkBotFadeIn(InkBotMotion.fade) }
+        }
+    }
 }

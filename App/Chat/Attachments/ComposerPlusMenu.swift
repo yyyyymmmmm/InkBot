@@ -709,6 +709,7 @@ struct ComposerModelCard: Equatable {
     }
 
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        NavigationFeedback.willShow(viewController, in: navigationController, animated: animated)
         if viewController is InlineCameraSheet {
             activePage = .camera
             resize(to: .camera)
@@ -721,6 +722,10 @@ struct ComposerModelCard: Equatable {
             activePage = .context
             resize(to: .context)
         }
+    }
+
+    func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        NavigationFeedback.didShow(viewController, in: navigationController)
     }
 
     func navigationController(_ navigationController: UINavigationController,

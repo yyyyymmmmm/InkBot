@@ -61,13 +61,16 @@ enum Haptics {
         didSet { lastActionAt = nil }
     }
 
-    // A selection or a confirmation can immediately pop a settings page.
-    // Let that more specific cue win over the navigation impact.
+    // A row selection, button or confirmation can itself trigger a push/pop. Consume the
+    // action once so a separate quick back gesture still gets its own cue.
     private static var lastActionAt: CFTimeInterval?
 
-    static func settingsTransition() {
-        if let lastActionAt, CACurrentMediaTime() - lastActionAt < 0.15 { return }
-        play(.soft)
+    static func navigationTransition(alreadySignalled: Bool = false) {
+        let action = lastActionAt
+        lastActionAt = nil
+        guard !alreadySignalled, isOn else { return }
+        if let action, CACurrentMediaTime() - action < 0.15 { return }
+        emit(.soft)
     }
 
     /// How many generators this process has asked the system for (the stress plan's L10: zero while off).
@@ -113,10 +116,11 @@ enum Haptics {
 
     static func play(_ kind: Kind) {
         guard isOn else { return }
-        switch kind {
-        case .selection, .success, .warning, .error: lastActionAt = CACurrentMediaTime()
-        default: break
-        }
+        lastActionAt = CACurrentMediaTime()
+        emit(kind)
+    }
+
+    private static func emit(_ kind: Kind) {
         if let sink { return sink(kind) }
         switch kind {
         case .selection: selectionGen().selectionChanged()

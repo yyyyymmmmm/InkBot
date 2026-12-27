@@ -122,6 +122,8 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private var grouping: GroupMode = UIDevice.current.userInterfaceIdiom == .phone ? .date :
         (GroupMode(rawValue: UserDefaults.standard.string(forKey: "inkbot.library.group") ?? "") ?? .date)
     private var category = Category.all
+    private let history = InkBotListHistory<Category, Item>()
+    private var missedGatewayReady = false
     private var selection = Set<String>()
     private var selecting = false
     private func groupName(_ record: ArtifactRecord, projects: [String: String]) -> String {
@@ -163,10 +165,13 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     private func chooseCategory(_ choice: Category) {
+        guard category != choice else { return }
         category = choice
         PagesHaptics.selection()
         select(filter: choice == .images ? .image : choice == .links ? .link : nil)
-        collectionView.setContentOffset(.init(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+        if !isPhoneLibrary {
+            collectionView.setContentOffset(.init(x: 0, y: -collectionView.adjustedContentInset.top), animated: false)
+        }
     }
     private func inCategory(_ record: ArtifactRecord) -> Bool {
         guard category != .all else { return true }
@@ -488,7 +493,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 
     func gatewayReady() {
-        guard viewIfLoaded?.window != nil, isCurrentLibrary else { return }
+        guard isCurrentLibrary else { return }
+        missedGatewayReady = viewIfLoaded?.window == nil
+        guard !missedGatewayReady else { return }
         store.retryInterruptedPass()
         retryTransientPreviews()
     }
@@ -516,6 +523,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         claimStore()
         store.setScope(currentScope)
         store.pageShown()
+        if missedGatewayReady, isCurrentLibrary {
+            missedGatewayReady = false
+            store.retryInterruptedPass()
+        }
         reload(animated: false)
         retryTransientPreviews()
         if let selected = collectionView.indexPathsForSelectedItems { selected.forEach { collectionView.deselectItem(at: $0, animated: animated) } }
@@ -1760,8 +1771,28 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
     }
 
+    private func nextPhonePosition() -> InkBotListHistory<Category, Item>.Place? {
+        guard isPhoneLibrary else { return nil }
+        return history.move(to: category, scope: store.scope, query: query.pgTrim) {
+            let depth = max(0, collectionView.contentOffset.y + collectionView.adjustedContentInset.top)
+            for path in collectionView.indexPathsForVisibleItems.sorted() {
+                guard let item = dataSource.itemIdentifier(for: path),
+                      let frame = collectionView.layoutAttributesForItem(at: path)?.frame, frame.maxY > depth else { continue }
+                switch item {
+                case .row, .image: return .init(depth: depth, anchor: (item, frame.minY - depth), limit: fileLimit)
+                default: continue
+                }
+            }
+            return .init(depth: depth, limit: fileLimit)
+        }
+    }
+
     func reload(animated: Bool, resetPhoneSelection: Bool = false) {
         guard isViewLoaded else { return }
+        let scopeChanged = isPhoneLibrary && history.scope != nil && history.scope != store.scope
+        let resetPhoneSelection = resetPhoneSelection || scopeChanged
+        let position = nextPhonePosition()
+        if let position { fileLimit = position.limit ?? 100 }
         syncLibraryPageHeader()
         let all = store.artifacts.filter(matches)
         records = Dictionary(store.artifacts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -1896,7 +1927,11 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         lastPinKeys = pinKeys
         lastOpeningRow = openingRow
         thumbnailsRounded = filter == nil || isGrid
-        dataSource.apply(snapshot, animatingDifferences: animated && !InkBotMotion.reduced)
+        dataSource.apply(snapshot, animatingDifferences: position == nil && animated && !InkBotMotion.reduced)
+        position?.restore(in: collectionView) { item in
+            guard let path = dataSource.indexPath(for: item) else { return nil }
+            return collectionView.layoutAttributesForItem(at: path)?.frame
+        }
         updateSelectionControls()
         refreshCountedHeads()
         restoreMark()
@@ -2241,7 +2276,7 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     /// Picks a segment (All when nil).
     func select(filter next: ArtifactRecord.Kind?) {
         filter = next
-        fileLimit = 100
+        if !isPhoneLibrary { fileLimit = 100 }
         reload(animated: false, resetPhoneSelection: true)
     }
 

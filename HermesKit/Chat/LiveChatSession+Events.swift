@@ -191,7 +191,16 @@ extension LiveChatSession {
         flushDeltas() // The last delta and complete often arrive in the same batch.
         guard let stream = turn.streamId, let i = indexById[stream], i > prompt,
               messages[i].isStreaming else { return false }
-        return TranscriptMerge.texts(messages[i].parts) == text
+        let parts = messages[i].parts
+        if let sealed = turn.sealedIndex(in: messages[i]) {
+            // A delayed, unscoped terminal can repeat the public note. Only
+            // authorize it once the new answer itself has actually streamed.
+            let boundary = max(sealed, parts.lastIndex(where: TranscriptMerge.isTool) ?? -1)
+            let answer = TranscriptMerge.texts(parts[(boundary + 1)...])
+            guard !ChatText.trimmed(answer).isEmpty else { return false }
+            if answer == text { return true }
+        }
+        return TranscriptMerge.texts(parts) == text
     }
 
     func releaseParked() {
@@ -219,6 +228,7 @@ extension LiveChatSession {
         if consumeQueueEvent(event) { return }
         let p = event.payload
         let type = event.type
+        if p["display_kind"]?.string == "hidden", type == "message.delta" || type == "message.interim" { return }
         // A replay may miss the matching compacted/ready edge. Once the model has
         // resumed work, an obsolete compression banner must not cover the next action.
         // Empty transport frames carry no answer and must not clear a live wait.
@@ -260,8 +270,10 @@ extension LiveChatSession {
         case "reasoning.available":
             flushDeltas(); onReasoningAvailable(LiveChatSession.coerceText(p["text"]))
         case "message.interim":
-            flushDeltas(); onInterim(LiveChatSession.coerceText(p["text"]))
+            flushDeltas()
+            onInterim(LiveChatSession.coerceText(p["text"]), streamed: p["already_streamed"]?.bool == true)
         case "tool.generating":
+            flushDeltas()
             let name = p["name"]?.nonEmptyString
             if turn.busy, !turn.interrupted, turn.generatingTool != name {
                 turn.generatingTool = name
@@ -422,7 +434,7 @@ extension LiveChatSession {
         turn.interimBoundaryPending = false
         turn.turnLive = true
         turn.turnStartedAt = turn.turnStartedAt ?? Date()
-        if !wasLive { turn.streamId = nil; turn.openPart = nil; turn.heartbeatSettledStreamId = nil }
+        if !wasLive { turn.streamId = nil; turn.openPart = nil; turn.heartbeatSettledStreamId = nil; turn.interimSeal = nil }
         changes.markState()
         armWatchdog()
         if foreign, turn.userAnchorId == nil, !mergeForeignPrompt(payload) { scheduleForeignPromptRead() }
@@ -553,29 +565,38 @@ extension LiveChatSession {
         turn.awaitingResponse = false
     }
 
-    private func onInterim(_ text: String) {
-        guard !turn.interrupted else { return }
-        defer { turn.interimBoundaryPending = true; turn.openPart = nil }
-        guard !ChatText.trimmed(text).isEmpty else { return }
-        turn.sawAssistantPayload = true
-        turn.awaitingResponse = false
-        if let sid = turn.streamId, indexById[sid] != nil {
-            updateMessage(sid) { m in
-                let lastTool = m.parts.lastIndex(where: TranscriptMerge.isTool) ?? -1
-                let segmentStart = lastTool + 1
-                var segment = Array(m.parts[segmentStart...])
-                segment.removeAll(where: TranscriptMerge.isText)
-                m.parts = Array(m.parts[..<segmentStart]) + segment + [.text(text)]
-            }
-            return
+    private func onInterim(_ text: String, streamed: Bool) {
+        guard !turn.interrupted, !ChatText.trimmed(text).isEmpty else { return }
+        let key = ChatText.flat(text)
+        func matches(_ part: ChatPart) -> Bool {
+            if case .text(let prior) = part { return prior == text || ChatText.flat(prior) == key }
+            return false
         }
-        let lastUser = turnAnchorIndex()
-        if messages[(lastUser + 1)...].contains(where: { ChatText.flat($0.plainText).contains(ChatText.flat(text)) }) {
-            AppLog.trace("turn", "interim on \(logIds) skipped: its text is already shown in this turn")
-            return
+        if turn.streamId.flatMap({ indexById[$0] }) == nil {
+            let afterPrompt = messages.dropFirst(turnAnchorIndex() + 1)
+            if afterPrompt.contains(where: { $0.role == .assistant && $0.parts.contains(where: { matches($0) }) }) { return }
         }
         let sid = ensureLiveMessage()
-        updateMessage(sid) { m in m.parts.append(.text(text)) }
+        guard let i = indexById[sid] else { return }
+        let m = messages[i]
+        let lastTool = m.parts.lastIndex(where: TranscriptMerge.isTool) ?? -1
+        let sealed = turn.sealedIndex(in: m) ?? -1
+        let start = max(lastTool, sealed) + 1
+        // Reconnect may replay the note under a new sequence, after the tool or
+        // even while its answer is streaming. Don't close or replace that answer.
+        if sealed >= 0 && matches(m.parts[sealed]) { return }
+        if streamed && m.parts[..<start].contains(where: { matches($0) }) { return }
+        let tail = m.parts[start...].filter { !TranscriptMerge.isText($0) }
+        let index = start + tail.count
+        updateMessage(sid) { message in
+            message.parts.replaceSubrange(start..., with: tail + [.text(text)])
+        }
+        turn.interimSeal = (sid, index, text)
+        turn.interimBoundaryPending = true
+        turn.openPart = nil
+        turn.sawAssistantPayload = true
+        turn.awaitingResponse = false
+        changes.markState()
     }
 
     // MARK: Tools (04 §4.3)
@@ -667,6 +688,12 @@ extension LiveChatSession {
         turn.awaitingResponse = false
         turn.openPart = nil
         if ToolPresentation.isSilent(name) {
+            // Some gateways send only public deltas before a silent tool.
+            if let sid = turn.streamId, let i = indexById[sid],
+               case .text(let note)? = messages[i].parts.last, !ChatText.trimmed(note).isEmpty {
+                turn.interimSeal = (sid, messages[i].parts.count - 1, note)
+                turn.interimBoundaryPending = true
+            }
             silentTools[toolId] = (name, args, argsText)
             return
         }
@@ -934,10 +961,17 @@ extension LiveChatSession {
             updateMessage(target) { m in
                 m.isStreaming = false
                 if stopFailed { m.interrupted = false }      // the stop never landed: this is a whole reply
-                if account.isOpenClaw, status == "interrupted" { m.interrupted = true }   // stopped on a different device
-                if !isError || partial { m.parts = TranscriptMerge.mergeFinalText(m.parts, text) }
+                if status == "interrupted" { m.interrupted = true }   // stopped on a different device
+                if !isError || partial {
+                    m.parts = TranscriptMerge.mergeFinalText(m.parts, text, sealedThrough: turn.sealedIndex(in: m))
+                }
                 if isError {
-                    if !partial { m.parts.removeAll(where: TranscriptMerge.isText) }
+                    if !partial {
+                        // Drop an unverified answer fragment, not public notes
+                        // the gateway explicitly committed before the failure.
+                        let start = (turn.sealedIndex(in: m) ?? -1) + 1
+                        m.parts = Array(m.parts[..<start]) + m.parts[start...].filter { !TranscriptMerge.isText($0) }
+                    }
                     m.error = errorText
                 }
                 LiveChatSession.sealTools(&m, summary: String(localized: "Result unavailable"))
@@ -948,7 +982,9 @@ extension LiveChatSession {
                 unhideRunningLiveVoiceTurn()
             }
             if !turn.sawAssistantPayload && !isError { turn.heartbeatSettledStreamId = nil }
-            if !isError, !turn.interrupted, let turnBegan { noteTurnDuration(messageId: target, seconds: Date().timeIntervalSince(turnBegan)) }
+            if !isError, status != "interrupted", !turn.interrupted, let turnBegan {
+                noteTurnDuration(messageId: target, seconds: Date().timeIntervalSince(turnBegan))
+            }
         }
         // The live bubble is always sealed, even when the final text landed elsewhere.
         if let sid = turn.streamId, sid != target, indexById[sid] != nil {
@@ -1010,7 +1046,7 @@ extension LiveChatSession {
         let end = turnScopeEnd(after: anchor)
         let turnMessages = messages[(anchor + 1)..<end].filter { $0.role == .assistant }
         guard let target = turnMessages.last else { AppLog.trace("turn", "interrupted partial: no stopped bubble to extend"); return }
-        let merged = TranscriptMerge.mergeFinalText(target.parts, text)
+        let merged = TranscriptMerge.mergeFinalText(target.parts, text, sealedThrough: turn.sealedIndex(in: target))
         let shown = ChatText.flat(target.plainText)
         let persisted = ChatText.flat(TranscriptMerge.texts(merged))
         guard persisted.count > shown.count, persisted.hasPrefix(shown) else {

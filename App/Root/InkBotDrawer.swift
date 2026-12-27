@@ -37,7 +37,7 @@ extension MainTabController {
     }
 
     func openGlobalSearch(query: String = "") {
-        guard let navigation = selectedViewController as? UINavigationController else { return }
+        guard let navigation = selectedViewController as? UINavigationController, !isReturningOnPhone else { return }
         if let search = navigation.topViewController as? InkBotGlobalSearch {
             search.focusSearch()
             return
@@ -158,7 +158,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         let velocity = pan.velocity(in: pan.view)
         guard abs(velocity.x) > 1.5 * abs(velocity.y) else { return false }
         if let current { return pan === current.pan && velocity.x < 0 }
-        guard tabs.split?.isDouble != true, stack.viewControllers.count == 1, velocity.x > 0,
+        guard tabs.split?.isDouble != true, stack.viewControllers.count == 1, velocity.x > 0, !tabs.isReturningOnPhone,
               tabs.view.bounds.width < 600, stack.topViewController?.navigationItem.searchController?.isActive != true else { return false }
         if let library = stack.topViewController as? ArtifactsViewController, library.reservesLayoutSwipe(pan) { return false }
         // Use the touch-down point. A fast drag can already be over a neighbouring row at recognition.
@@ -220,7 +220,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
         current?.search.becomeFirstResponder()
     }
     private func present() {
-        guard let tabs, current == nil else { return }
+        guard let tabs, current == nil, !tabs.isReturningOnPhone else { return }
         let parent: UIViewController = tabs.split ?? tabs
         guard let surface = parent.viewIfLoaded, surface.window != nil else { return }
         // Both the menu button and interactive pan capture the page as a moving snapshot.
@@ -311,7 +311,7 @@ final class InkBotDrawerPresentation: NSObject, UIGestureRecognizerDelegate {
     }
     func perform(returnToTools: Bool, _ action: @escaping () -> Void) {
         if phone {
-            guard let drawer = current, isOpen, let tabs, tabs.presentedViewController == nil else { return }
+            guard let drawer = current, isOpen, let tabs, tabs.presentedViewController == nil, !tabs.isReturningOnPhone else { return }
             revealDestination(in: tabs, drawer: drawer, action)
             return
         }
@@ -1029,6 +1029,9 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         placeInbox()
         phoneUsage.isHidden = InkBotToolLink.row("usage", account: tabs.services.account?.id) == nil
         let tools = InkBotDrawerTools(tabs: tabs)
+        // Inbox counters and agent activity update independently. Keep the
+        // workspace rows (and a press in progress) if their contents match.
+        if let phoneTools, phoneTools.common == tools.common, phoneTools.all.isEmpty == tools.all.isEmpty { return }
         phoneTools = tools
         var entries = tools.common.map { tool in
             Entry(id: tool.id, name: tool.title, icon: tool.icon, status: tool.status, enabled: tool.enabled) {
@@ -1047,7 +1050,8 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
 
     func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt path: IndexPath,
                    point: CGPoint) -> UIContextMenuConfiguration? {
-        guard usesAgentMenu, let tabs else { return nil }
+        guard usesAgentMenu, let tabs, groups.indices.contains(path.section),
+              groups[path.section].entries.indices.contains(path.row) else { return nil }
         let id = groups[path.section].entries[path.row].id
         return id == "tools" ? nil : InkBotDrawerTools.contextMenu(for: id, in: tabs)
     }
@@ -1165,6 +1169,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         return cell
     }
     func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        guard groups.indices.contains(path.section), groups[path.section].entries.indices.contains(path.row) else { return }
         tableView.deselectRow(at: path, animated: false)
         let section = groups[path.section]
         let item = section.entries[path.row]

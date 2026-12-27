@@ -38,7 +38,14 @@ extension ChatViewController {
     /// After a pop-up the keys were up for has closed: back up, unless something else is over the chat now. The
     /// closing pop-up can still count as shown for a moment after its view has gone; that is waited out (1 s at most).
     func returnKeys(attempt: Int = 0) {
-        guard view.window != nil, menus?.modelPanelOpen != true, !composer.isHidden else { return }
+        guard viewIfLoaded?.window != nil, menus?.modelPanelOpen != true, !composer.isHidden,
+              !isMovingFromParent, !isBeingDismissed else { return }
+        // The old chat can still be in the window while a sheet hands off to a
+        // different conversation. Its deferred focus must not steal the keyboard.
+        if let navigation = navigationController {
+            guard !navigation.isBeingDismissed,
+                  parent !== navigation || navigation.topViewController === self else { return }
+        }
         if let shown = presentedViewController {
             // Something else is open over the chat: the keys stay down.
             if !shown.isBeingDismissed, shown.view.window != nil { return }

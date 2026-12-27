@@ -13,6 +13,46 @@ import UIKit
 }
 
 @MainActor struct InkBotPageTests {
+    @Test func phoneReadingPositionSurvivesSearchAndCategoryChangesButNotScopeChanges() {
+        let history = InkBotListHistory<String, String>()
+        var captures = 0
+        func move(_ section: String, query: String = "", scope: String = "a") -> InkBotListHistory<String, String>.Place? {
+            history.move(to: section, scope: scope, query: query) {
+                captures += 1
+                return .init(depth: 450, anchor: ("weekly", -12), limit: 300)
+            }
+        }
+        #expect(move("all") == nil)
+        #expect(move("all") == nil)
+        #expect(move("all", query: "a")?.depth == 0)
+        #expect(move("all", query: "ab")?.depth == 0)
+        #expect(move("all", query: "ab") == nil)
+        #expect(move("all")?.anchor?.id == "weekly")
+        #expect(captures == 1)
+        #expect(move("images")?.depth == 0)
+        let restored = move("all")
+        #expect(restored?.depth == 450)
+        #expect(restored?.limit == 300)
+        #expect(restored?.anchor?.offset == -12)
+        #expect(move("all", scope: "b")?.depth == 0)
+        #expect(move("images", scope: "b")?.depth == 0)
+    }
+
+    @Test func phoneReadingPositionFollowsMovedItemAndClampsWhenContentShrinks() {
+        let list = UIScrollView(frame: CGRect(x: 0, y: 0, width: 390, height: 500))
+        list.contentInset = UIEdgeInsets(top: 60, left: 0, bottom: 20, right: 0)
+        list.contentSize = CGSize(width: 390, height: 1200)
+        let position = InkBotListHistory<String, String>.Place(depth: 200, anchor: ("weekly", -12))
+        position.restore(in: list) { _ in CGRect(x: 0, y: 300, width: 390, height: 80) }
+        #expect(list.contentOffset.y == 252)
+        list.contentSize.height = 530
+        position.restore(in: list) { _ in nil }
+        #expect(list.contentOffset.y == 50)
+        list.contentSize.height = 120
+        position.restore(in: list) { _ in nil }
+        #expect(list.contentOffset.y == -60)
+    }
+
     @Test func taskRowsFollowBackdropCards() {
         let cell = InkBotTaskRowCell(style: .default, reuseIdentifier: nil)
         cell.frame = CGRect(x: 0, y: 0, width: 390, height: 82)

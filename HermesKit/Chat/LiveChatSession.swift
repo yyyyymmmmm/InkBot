@@ -19,6 +19,14 @@ struct TurnState {
     var stopRetried = false
     var stopTerminalPending = false    // Stop sent; terminal frame not seen yet (holds the next send ≤ 6 s, §5.4)
     var interimBoundaryPending = false
+    // Silent tools (notably todo) leave no .tool part to separate a public note from
+    // the final answer. Keep the seal scoped to that row, including a late terminal.
+    var interimSeal: (id: String, index: Int, text: String)?
+    func sealedIndex(in message: ChatMessage) -> Int? {
+        guard let seal = interimSeal, seal.id == message.id,
+              message.parts.indices.contains(seal.index), message.parts[seal.index] == .text(seal.text) else { return nil }
+        return seal.index
+    }
     var streamId: String?              // the live assistant message
     var openPart: (index: Int, reasoning: Bool)?
     var heartbeatSettledStreamId: String?
@@ -1841,6 +1849,7 @@ final class LiveChatSession: ChatSessionModel {
         turn.streamId = nil
         turn.openPart = nil
         turn.heartbeatSettledStreamId = nil
+        turn.interimSeal = nil
         turn.userAnchorId = localId
         turn.anchorPromptKey = Hydration.userDisplayKey(text)                                           // MENUS: not `display`
         turn.idleConfirmed = false
@@ -2951,6 +2960,7 @@ final class LiveChatSession: ChatSessionModel {
         turn.streamId = nil
         turn.openPart = nil
         turn.interimBoundaryPending = false
+        if turn.heartbeatSettledStreamId == nil { turn.interimSeal = nil }
         turn.turnLive = false
         turn.turnStartedAt = nil
         turn.generatingTool = nil

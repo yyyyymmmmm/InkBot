@@ -33,21 +33,29 @@ import UIKit
         var letGo = false
         // iOS unhides the bar as the slide starts, after this call: hidden again a turn later, glass and all.
         DispatchQueue.main.async {
-            guard !letGo else { return }
+            guard !letGo, bar.mask === veil else { return }
             UIView.performWithoutAnimation { bar.isHidden = true }
         }
         coordinator.notifyWhenInteractionChanges { context in
             letGo = true
-            guard !context.isCancelled else { return }   // back to the page that hides it: it stays hidden
+            guard bar.mask === veil, !context.isCancelled else { return }   // back to the page that hides it: it stays hidden
             UIView.performWithoutAnimation { bar.isHidden = false }
             InkBotMotion.animate(InkBotMotion.pane, changes: { veil.alpha = 1 })
         }
-        coordinator.animate(alongsideTransition: nil, completion: { context in
+        let registered = coordinator.animate(alongsideTransition: nil, completion: { context in
             letGo = true
-            if bar.mask === veil { bar.mask = nil }
+            // A newer swipe may own this bar already. Never uncover it from an older callback.
+            guard bar.mask === veil else { return }
+            bar.mask = nil
             bar.alpha = 1
             if !context.isCancelled { bar.isHidden = false }
         })
+        if !registered, bar.mask === veil {
+            // UIKit declined the completion. Leave visibility to the system.
+            letGo = true
+            bar.mask = nil
+            bar.alpha = 1
+        }
     }
 
     /// Leaving `leaving` brings the tab bar back: it (or a page that goes with it) hid the bar, and no page that stays

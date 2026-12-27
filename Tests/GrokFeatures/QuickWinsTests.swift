@@ -268,14 +268,14 @@ import UIKit
             #expect((img?.size.height ?? 0) > 100)
         }
 
-        // Markdown integration: settled mermaid renders as `.mermaid`; streaming falls back to `.code`.
+        // Never flash unfinished diagram source while tokens are arriving.
         let md = "Here is the flow:\n\n```mermaid\nflowchart TD\nA[Start] --> B[End]\n```"
         let style = ChatStyleCache.shared.style(for: .large)
         let settled = MarkdownRenderer.render(md, style: style, streaming: false)
         #expect(settled.blocks.contains { if case .mermaid = $0 { return true } else { return false } })
         let streaming = MarkdownRenderer.render(md, style: style, streaming: true)
-        #expect(!streaming.blocks.contains { if case .mermaid = $0 { return true } else { return false } })
-        #expect(streaming.blocks.contains { if case .code = $0 { return true } else { return false } })
+        #expect(streaming.blocks.contains { if case .mermaid(let d) = $0 { return d.webKind == .pending && d.source.isEmpty } else { return false } })
+        #expect(!streaming.blocks.contains { if case .code = $0 { return true } else { return false } })
     }
 
     // MARK: 5. Accidental Hang-Up Guard
@@ -299,5 +299,56 @@ import UIKit
         #expect(!guardState.armed, "auto-disarms after confirming")
         let doubleConfirm = guardState.confirm()
         #expect(!doubleConfirm, "cannot double-fire")
+    }
+}
+
+@MainActor @Suite(.serialized) struct InkBotDiagramTests {
+    @Test func branchesNeverFlattenAndStreamingDoesNotShowSyntax() throws {
+        let branch = "sequenceDiagram\nA->>B: Ask\nalt ok\nB->>A: Ready\nelse retry\nB->>A: Busy\nend"
+        let diagram = try #require(MermaidParser.reply(branch, language: "mermaid", streaming: false))
+        #expect(diagram.webKind == .sequence)
+        #expect(diagram.source == branch)
+        let simple = try #require(MermaidParser.reply("sequenceDiagram\nA->>B: Ask", language: "mmd", streaming: false))
+        #expect(simple.webKind == nil)
+        for language in ["mermaid", "chart"] {
+            let unfinished = try #require(MermaidParser.reply("type: bar\nDay", language: language, streaming: true))
+            #expect(unfinished.webKind == .pending && unfinished.source.isEmpty)
+            #expect(MermaidParser.reply(String(repeating: "X", count: 64_000), language: language, streaming: false) == nil)
+        }
+        #expect(MermaidParser.reply("gantt", language: "mmd", streaming: false) == nil)
+    }
+
+    private func output(_ diagram: MermaidDiagram, dark: Bool) async -> OfflineDiagramRenderer.Output? {
+        await withCheckedContinuation { continuation in
+            OfflineDiagramRenderer.shared.render(diagram, dark: dark) { continuation.resume(returning: $0) }
+        }
+    }
+
+    @Test func realOfflineBrowserDrawsAndExports() async throws {
+        let samples: [(String, String, MermaidDiagram.WebKind)] = [
+            ("mermaid", "mindmap\n  root((Project))\n    Review\n    Build\n    Verify", .mindmap),
+            ("mermaid", "sequenceDiagram\nA->>B: Ask\nalt ok\nB->>A: Ready\nelse retry\nB->>A: Busy\nend", .sequence),
+            ("mermaid", "gantt\n  dateFormat YYYY-MM-DD\n  section Review\n  Test :a1, 2024-02-01, 2d", .gantt),
+            ("chart", "type: bar\ntitle: Count\nItem,Value\nA,12\nB,18", .chart),
+            ("chart", "type: line\nDay,Count\nMon,40\nTue,35", .chart)
+        ]
+        for (index, sample) in samples.enumerated() {
+            let (language, source, kind) = sample
+            let diagram = try #require(MermaidParser.reply(source, language: language, streaming: false))
+            #expect(diagram.webKind == kind)
+            let rendered = await output(diagram, dark: index.isMultiple(of: 2))
+            guard let rendered else { Issue.record("Missing offline preview for \(kind)"); continue }
+            #expect(rendered.image.size.width > 20)
+            #expect(rendered.image.size.height > 20)
+            #expect((rendered.image.pngData()?.count ?? 0) > 800)
+            if kind == .chart {
+                let table = try #require(rendered.table())
+                #expect(table.words == rendered.rows)
+                #expect(table.rows.count == 2)
+            }
+        }
+        let denied = try #require(MermaidParser.reply("mindmap\n  root((Map))\n    click A callback", language: "mmd", streaming: false))
+        let unsafe = await output(denied, dark: false)
+        #expect(unsafe == nil)
     }
 }

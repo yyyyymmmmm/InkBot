@@ -273,6 +273,37 @@ struct TablePageTests {
         #expect(page.frozen)
     }
 
+    @Test func longChinesePhrasesWrapInTheExpandedTableWithoutBreakingNumbers() throws {
+        let description = String(repeating: "中文说明可以自动换行", count: 3)
+        let markdown = "| 项目 | 说明 | 数量 |\n|---|---|---:|\n| 资料 | \(description) | 2026 |"
+        let page = shown(TableSheetController(table: try table(markdown)), width: 375)
+        let scroll = try #require(page.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        #expect(page.canFit && page.fitted)
+        #expect(scroll.contentSize.width <= 375.5)
+        #expect(page.shownRows[1] == ["资料", description, "2026"])
+    }
+
+    @Test func clearingSearchReturnsToTheSamePlaceInALongWideTable() throws {
+        let body = (1...180).map { "| Item \($0) | \(String(repeating: "info ", count: 15)) | \($0) |" }.joined(separator: "\n")
+        let page = shown(TableSheetController(table: try table("| Key | Detail | Position |\n|---|---|---:|\n" + body)))
+        page.setFitted(false)
+        let search = try #require(page.navigationItem.searchController)
+        let scroll = try #require(page.view.subviews.compactMap { $0 as? UIScrollView }.first)
+        scroll.setContentOffset(CGPoint(x: 20, y: 870), animated: false)
+        let before = scroll.contentOffset
+        search.searchBar.text = "Item 174"
+        page.updateSearchResults(for: search)
+        #expect(page.order == [173])
+        #expect(abs(scroll.contentOffset.y + scroll.adjustedContentInset.top) <= 1)
+        search.searchBar.text = "no such row"
+        page.updateSearchResults(for: search)
+        #expect(page.order.isEmpty)
+        search.searchBar.text = ""
+        page.updateSearchResults(for: search)
+        #expect(abs(scroll.contentOffset.x - before.x) <= 1)
+        #expect(abs(scroll.contentOffset.y - before.y) <= 1)
+    }
+
     @Test func aTableOfNamesAndNumbersScrollsWithItsFirstColumnPinned() throws {
         let body = (1...6).map { "| Ivy Longname \($0) | \(10 + $0).4% | Another Person \($0) | \($0).1% |" }.joined(separator: "\n")
         let page = shown(TableSheetController(table: try table("| Strong at follow-up | Reply rate | Weak at follow-up | Reply rate |\n|---|---|---|---|\n" + body)))

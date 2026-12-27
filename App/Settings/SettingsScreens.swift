@@ -46,7 +46,6 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
 
 /// Pushes and presents for SwiftUI pages that live on UIKit navigation.
 @MainActor final class SettingsRouter {
-    let navigationFeedback = SettingsNavigationFeedback()
     weak var navigation: UINavigationController?
     /// [mac] A chooser presented as a sheet (`openChooser`), while it is up.
     weak var chooserSheet: UINavigationController?
@@ -111,36 +110,6 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
 
     /// The controller to present alerts and sheets from.
     var presenter: UIViewController? { navigation?.topViewController ?? navigation }
-}
-
-/// Follow the visible destination, including nested UIKit and SwiftUI pages.
-/// Trigger at transition start. didShow only records where the gesture actually landed.
-@MainActor final class SettingsNavigationFeedback: NSObject, UINavigationControllerDelegate {
-    private weak var shown: UIViewController?
-
-    func attach(to navigation: UINavigationController) {
-        guard navigation.delegate == nil else { return }
-        shown = navigation.topViewController
-        navigation.delegate = self
-    }
-
-    static func inTab(_ navigation: UINavigationController) -> SettingsNavigationFeedback? {
-        guard UIDevice.current.userInterfaceIdiom == .phone,
-              let root = navigation.viewControllers.last(where: { $0 is SettingsRootController }) as? SettingsRootController else { return nil }
-        return root.router.navigationFeedback
-    }
-
-    func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController,
-                              animated: Bool) {
-        guard shown != nil, shown !== viewController, navigationController.viewIfLoaded?.window != nil,
-              !navigationController.isBeingPresented, !navigationController.isBeingDismissed else { return }
-        Haptics.settingsTransition()
-    }
-
-    func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController,
-                              animated: Bool) {
-        shown = viewController
-    }
 }
 
 @MainActor enum SettingsScreens {
@@ -225,9 +194,6 @@ enum KanbanTabOverride: String, CaseIterable, Identifiable {
                 navigation.setViewControllers([root] + pages, animated: false)
                 for page in pages { addClose(to: page, closing: navigation) }
             }
-        }
-        if UIDevice.current.userInterfaceIdiom == .phone {
-            root.router.navigationFeedback.attach(to: navigation)
         }
         return navigation
     }

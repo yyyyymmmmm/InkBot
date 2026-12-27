@@ -131,6 +131,7 @@ import UIKit
     private weak var stepsSheet: StepsListViewController?
     private var stepsSheetMessage: String??
     private var stepsSheetRequest: String?
+    private var foldedPlanRequest: String?
     private weak var openStepDetail: StepDetailViewController?
     /// [browser] The browser chip's words (App/Browser/BrowserChatCard.swift), nil while the bot isn't browsing.
     var browserChip: (words: String, asking: Bool)? {
@@ -259,6 +260,7 @@ import UIKit
         settingsObserver = NotificationCenter.default.addObserver(forName: ToolCallSettings.didChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.settingsChanged() }
         }
+        lastReportedTodos = provider?.activity.liveTodos
         provider?.onActivityChange = { [weak self] in self?.activityChanged() }
         updateShelf(animated: false)
         updateStatusTap()
@@ -562,10 +564,27 @@ import UIKit
         }
     }
 
-    /// Re-evaluates whether a latest-turn helper's inline row scrolled out of sight so the Activity pill surfaces it.
+    /// An open shelf is never removed from under the reader. Otherwise only surface a checklist here if
+    /// the transcript cannot show it (including an independent helper or image that owns the live line).
+    private var trackingPlan = false
+    private var planVisible = false
+    private func hasVisiblePlan(in chat: ChatViewController) -> Bool {
+        guard trackingPlan, chat.viewIfLoaded?.window != nil else { return false }
+        return chat.tableView.indexPathsForVisibleRows?.contains { path in
+            guard chat.rows.indices.contains(path.row), case .toolRun(let run) = chat.rows[path.row].kind else { return false }
+            return run.line?.plan != nil
+        } == true
+    }
+
+    /// Surface a helper or plan in the Activity pill only while its inline row is out of sight.
     func viewportChanged() {
-        guard installed, !shelfChanging, !trackedHelperAnchorRowIDs.isEmpty,
+        guard installed, !shelfChanging, trackingPlan || !trackedHelperAnchorRowIDs.isEmpty,
               let chat, chat.view.window != nil else { return }
+        if trackingPlan, planVisible != hasVisiblePlan(in: chat) {
+            updateShelf(animated: true)
+            return
+        }
+        guard !trackedHelperAnchorRowIDs.isEmpty else { return }
         let visible = Set(chat.tableView.visibleCells.compactMap { ($0 as? ChatBaseCell)?.rowId })
         guard !visible.isEmpty else { return }
         let shown = trackedHelperAnchorRowIDs.intersection(visible)
@@ -573,16 +592,17 @@ import UIKit
         updateShelf(animated: true)
     }
 
-    private var lastPlan: String?
-    private var lastFocus: String?
+    private var lastReportedTodos: [TodoItem]?
     private var checklist: [TodoItem]?
     private var checklistSummary: String?
+    private var checklistFocus: String?
 
     /// Transcript deltas usually share the same immutable task array.
     private func planSummary(_ items: [TodoItem]?) -> String? {
         if items != checklist {
             checklist = items
             checklistSummary = TurnPlan.summary(items)
+            checklistFocus = items?.first(where: { $0.status == .inProgress })?.content
         }
         return checklistSummary
     }
@@ -594,14 +614,13 @@ import UIKit
         // A checklist can arrive before the first assistant delta. Refresh just the tail
         // even if there was no change to the transcript or the helper roster.
         let todos = provider?.activity.liveTodos
-        let plan = planSummary(todos)
-        let focus = todos?.first(where: { $0.status == .inProgress })?.content
-        // A pending task may become active without changing the text or order of the checklist.
-        if plan != lastPlan || focus != lastFocus {
-            lastPlan = plan
-            lastFocus = focus
+        // A fourth item can change without changing the three-line preview. Reading rowsInput for
+        // the helper shelf must not consume a pending update to the sheet or the transcript.
+        if todos != lastReportedTodos {
+            lastReportedTodos = todos
             refreshStepsSheet()
-            if let last = chat.session.messages.last { chat.activityRebuild(messageIds: [last.id]) }
+            let messages = chat.session.messages
+            if let index = ActivityRows.latestReplyIndex(messages) { chat.activityRebuild(messageIds: [messages[index].id]) }
         }
         // The delegate cards follow their children (the ticker, statuses, timers). [perf] Only when what the cards read
         // changed: a todo tick, a goal or a tail read leaves them as they were.
@@ -692,10 +711,13 @@ import UIKit
             a.showReasoning = p.displayFlags.showReasoning
             a.toolProgressOff = p.displayFlags.toolProgressOff
             if a.style == .line {
-                lastPlan = planSummary(p.activity.liveTodos)
-                a.turnPlan = lastPlan
-                lastFocus = p.activity.liveTodos?.first(where: { $0.status == .inProgress })?.content
-                a.planFocus = lastFocus
+                a.turnPlan = planSummary(p.activity.liveTodos)
+                a.planFocus = checklistFocus
+                if let items = checklist, !items.isEmpty {
+                    a.planItems = items
+                    // Keep the last check visible for the gateway's short finished-list linger.
+                    if a.turnPlan == nil { a.turnPlan = String(localized: "Plan for this turn") }
+                }
             }
             rememberHelpers(p.activity)
             a.subagents = p.activity.subagents
@@ -704,6 +726,14 @@ import UIKit
             }
             a.providerWait = p.providerWait
             if let live = chat.session as? LiveChatSession {
+                // A standalone todo.updated can precede the first assistant part.
+                // Its checklist already shows progress. Keep real retry, queue,
+                // connectivity and compaction events, suppress only the local timer.
+                if !a.planItems.isEmpty, live.turn.providerWait == nil, let caption = a.providerWait,
+                   caption == ProviderWait.waiting(model: live.modelState.model)
+                    || caption == ProviderWait.starting(model: live.modelState.model) {
+                    a.providerWait = nil
+                }
                 a.initialDots = live.activityLink.showsInitialDots
                 a.interimPending = live.turn.interimBoundaryPending && live.turn.openPart == nil
                 a.compacting = live.turn.compacting
@@ -971,8 +1001,9 @@ import UIKit
         var thought: String?
         var request: String?
         var plan: String?
+        var planItems: [TodoItem] = []
         var running = false
-        var isEmpty: Bool { steps.isEmpty && thought == nil && plan == nil }
+        var isEmpty: Bool { steps.isEmpty && thought == nil && plan == nil && planItems.isEmpty }
     }
 
     /// Read only the range bounded by this request. A new prompt must never inherit the previous reply’s records.
@@ -1040,7 +1071,9 @@ import UIKit
         record.running = running
         if running {
             // A task list is independent of the tool display flag and can precede the first assistant message.
-            record.plan = planSummary(provider?.activity.liveTodos)
+            let todos = provider?.activity.liveTodos
+            record.plan = planSummary(todos)
+            if record.plan != nil { record.planItems = todos ?? [] }
         }
         return record
     }
@@ -1059,12 +1092,18 @@ import UIKit
         let host = presenter ?? chat
         guard host.presentedViewController == nil, !host.isBeingDismissed else { return }
         let target = messageId == "waiting" ? nil : messageId
-        let record = turnHistory(endingAt: target)
+        var record = turnHistory(endingAt: target)
+        // The live card owns its checklist. A concurrent tool sheet focuses on the operations.
+        if hasVisiblePlan(in: chat) { record.plan = nil; record.planItems = [] }
         #if targetEnvironment(macCatalyst)
         // [mac-layout] The live turn's steps open in the inspector beside the chat when the window has one.
         if messageId == nil, record.thought == nil, let inspector = MacInspector.beside(chat) { inspector.show(.steps); return }
         #endif
-        let list = StepsListViewController(steps: record.steps, live: record.running)
+        let list = StepsListViewController(steps: record.steps, live: record.running,
+                                           showsPlan: foldedPlanRequest == nil || foldedPlanRequest != record.request)
+        list.onPlanDisclosure = { [weak self, request = record.request] expanded in
+            self?.foldedPlanRequest = expanded ? nil : request
+        }
         list.apply(record)
         list.openStep = { [weak self] step in
             guard let self else { return UIViewController() }
@@ -1106,6 +1145,7 @@ import UIKit
             stepsSheetMessage = .some(request)
         }
         stepsSheetRequest = record.request
+        if let chat, hasVisiblePlan(in: chat) { record.plan = nil; record.planItems = [] }
         sheet.apply(record)
     }
 
@@ -1289,15 +1329,15 @@ import UIKit
                 } else {
                     if openPieces.contains(.subagents), announcedEnd != sel, selectedSnapshot?.isLive == true {
                         announcedEnd = sel
-                        InkBotAnnounce.say(String(localized: "Helper finished"))   // [updates] helpers, as the work line says (owner, 2026-10-28)
+                        InkBotAnnounce.say(HelperStatusRows.Group.summary([child]))
                     }
                     if !(steerDrafts[sel] ?? "").isEmpty { ended = sel }
                 }
                 selectedSnapshot = child
             } else if subagentsBody.isEditingSteer, !(steerDrafts[sel] ?? "").isEmpty,
                       var child = selectedSnapshot.flatMap({ $0.id == sel ? $0 : nil }) {
-                // Cleared from the roster while you were typing to it: kept, finished, until the field lets go.
-                if child.isLive { child.status = .completed }
+                // Keep the edit target until the field lets go. A roster refresh doesn't confirm success.
+                if child.isLive { child.status = .dispatched }
                 shown.append(child)
                 ended = sel
             }
@@ -1309,7 +1349,9 @@ import UIKit
         let teammateSummary = TeammateWaitsSummary(visibleTeammates)
         var present: Set<ShelfPieceKind> = []
         if goal != nil { present.insert(.goal) }
-        if a.liveTodos != nil { present.insert(.tasks) }
+        trackingPlan = !idle && a.liveTodos != nil && ToolCallSettings.presentationStyle == .line
+        planVisible = hasVisiblePlan(in: chat)
+        if let todos = a.liveTodos, !todos.isEmpty, !planVisible || shelf.expanded { present.insert(.tasks) }
         if !shown.isEmpty { present.insert(.subagents) }
         if previousShown { present.insert(.previousTasks) }
         if !backgroundTasks.isEmpty { present.insert(.background) }   // [background]
@@ -1337,7 +1379,7 @@ import UIKit
             piece.header.more.menu = goalMenu(goal, entry: a.control)
             goalBody.update(goal, entry: a.control)
         }
-        if let todos = a.liveTodos {
+        if let todos = a.liveTodos, present.contains(.tasks) {
             let piece = pieceView(.tasks)
             let spinning = !idle && todos.contains { $0.status == .inProgress }
             let done = todos.filter { $0.status == .completed }.count
@@ -1347,17 +1389,18 @@ import UIKit
         }
         if !shown.isEmpty {
             let piece = pieceView(.subagents)
-            let done = shown.count - live.count
+            let done = shown.filter { $0.status == .completed }.count
+            let summary = HelperStatusRows.Group.summary(shown)
             if live.isEmpty {
-                let failed = unreadFailures.count
+                let failed = shown.filter { $0.status == .failed }.count
                 piece.header.set(words: shown.count == 1 ? String(localized: "Helper") : String(localized: "Helpers"),
-                                 value: failed > 0 ? String(localized: "\(failed) failed") : String(localized: "\(shown.count) finished"),
-                                 spoken: shown.count == 1 ? String(localized: "Helper finished") : String(localized: "Helpers finished"), spinner: nil)
+                                 value: failed > 0 ? String(localized: "\(failed) failed") : done == shown.count
+                                    ? String(localized: "\(done) finished") : String(localized: "Result unconfirmed"),
+                                 spoken: summary, spinner: nil)
             } else {
-                let words = SubagentRules.chipWords(liveCount: live.count)
                 piece.header.set(words: live.count == 1 && done == 0 ? String(localized: "Helper") : String(localized: "Helpers"),
                                  value: Self.helperCounts(live: live.map(\.status), done: done),
-                                 spoken: done > 0 ? String(localized: "\(words) · \(done) done") : words,
+                                 spoken: summary,
                                  spinner: GlyphFrames.purple)
             }
             if let sel = selectedSubagent, !shown.contains(where: { $0.id == sel }) { selectedSubagent = nil }
@@ -1461,12 +1504,11 @@ import UIKit
                 words = teammateSummary.pillWords
                 accessibilityWords = teammateSummary.accessibilityWords
             case .subagents:
-                words = live.isEmpty ? String(localized: "Helpers finished") : live.count == 1 ? String(localized: "1 helper") : String(localized: "\(live.count) helpers")
+                words = live.isEmpty ? HelperStatusRows.Group.summary(shown) : live.count == 1 ? String(localized: "1 helper") : String(localized: "\(live.count) helpers")
                 historical = live.isEmpty
                 if !unreadFailures.isEmpty {
                     attention = true
                     words = unreadFailures.count == 1 ? String(localized: "1 helper failed") : String(localized: "\(unreadFailures.count) helpers failed")
-                    accessibilityWords = words + ", " + accessibilityWords
                 }
             case .goal:
                 if let goal {

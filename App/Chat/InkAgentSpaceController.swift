@@ -78,6 +78,7 @@ private final class AgentSpaceTable: UITableView {
     func show(from screen: UIViewController, source: UIView? = nil) {
         guard screen.presentedViewController == nil, presentingViewController == nil, parent == nil else { return }
         let nav = UINavigationController(rootViewController: self)
+        NavigationFeedback.install(on: nav)
         nav.setNavigationBarHidden(true, animated: false)
         nav.modalPresentationStyle = .fullScreen
         let chat = screen as? ChatViewController
@@ -165,7 +166,6 @@ private final class AgentSpaceTable: UITableView {
         configureTabMenu()
         list.endEditing(true)
         onTab?(index)
-        list.setContentOffset(CGPoint(x: 0, y: -list.adjustedContentInset.top), animated: false)
         if list.window != nil && !InkBotMotion.reduced {
             list.alpha = 0.65
             UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {

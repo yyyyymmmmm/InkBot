@@ -1451,11 +1451,13 @@ final class ActivityEndToEndTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 12) { line.exists && line.label.contains("整理上下文") })
         try event(account, "fixture.release", ["key": "resume-context"])
         XCTAssertTrue(waitUntil(timeout: 8) { line.exists && line.label.contains("example.md") && line.label.contains("25%") })
+        let plan = element(app, "chat.plan.item.read")
+        XCTAssertTrue(waitUntil(timeout: 5) { plan.exists && plan.label.contains("Check example") })
         shot("gateway-progress", afterSend: true)
         line.tap()
         let list = app.tables["steps.list"]
-        let plan = element(app, "steps.plan")
-        XCTAssertTrue(waitUntil(timeout: 5) { plan.exists && plan.label.contains("Check example") })
+        XCTAssertTrue(list.waitForExistence(timeout: 4))
+        XCTAssertFalse(element(app, "steps.plan").exists)
         let summary = list.buttons["steps.thought"].firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 4))
         summary.tap()
@@ -1464,11 +1466,12 @@ final class ActivityEndToEndTests: XCTestCase {
         shot("gateway-panel")
         try event(account, "fixture.release", ["key": "finish-read"])
         XCTAssertTrue(list.cells["steps.step.1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 5) { list.cells["steps.step.1"].label.contains("失败") })
         XCTAssertTrue(waitUntil(timeout: 6) { !plan.exists && list.exists })
         app.buttons["sheet.close"].firstMatch.tap()
         XCTAssertTrue(list.waitForNonExistence(timeout: 5))
         XCTAssertTrue(labelled(app, containing: "Finished.").waitForExistence(timeout: 6))
-        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("失败") })
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("工作过程") && !line.label.contains("已完成") })
         shot("gateway-result")
     }
 
@@ -1496,31 +1499,35 @@ final class ActivityEndToEndTests: XCTestCase {
                                                                       "整理本周的用户反馈，合并重复内容，生成一份周报。", "-hq.chat.toolCallsAfterReply", "keep"])
         let table = app.tables["chat.table"]
         let wait = element(app, "chat.waiting")
-        XCTAssertTrue(waitUntil(timeout: 12) { wait.exists && wait.label.contains("思考") })
+        XCTAssertTrue(waitUntil(timeout: 12) { wait.exists && (wait.label.contains("准备") || wait.label.contains("思考")) })
         shot("report-thinking", afterSend: true)
         let line = table.buttons["chat.work-line"].firstMatch
         let detail = element(app, "steps.plan")
+        let header = element(app, "chat.plan")
+        let readItem = element(app, "chat.plan.item.read")
+        let writeItem = element(app, "chat.plan.item.write")
         let panel = app.tables["steps.list"]
         let steps = panel.cells.matching(NSPredicate(format: "identifier BEGINSWITH 'steps.step.'"))
         let close = app.buttons["sheet.close"].firstMatch
         try event(account, "todo.updated", ["revision": 1, "todos": [
             ["id": "read", "content": "合并重复反馈", "status": "in_progress"],
             ["id": "write", "content": "生成本周周报", "status": "pending"]]])
-        XCTAssertTrue(waitUntil(timeout: 8) { line.exists && line.label.contains("合并重复反馈") && !wait.exists })
-        line.tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && element(app, "steps.plan.title").exists && detail.label.contains("合并重复反馈") })
+        XCTAssertTrue(waitUntil(timeout: 8) { header.exists && header.label.contains("0/2") && !wait.exists })
+        XCTAssertTrue(readItem.label.contains("进行中") && writeItem.label.contains("待处理"))
+        XCTAssertFalse(line.exists || panel.exists)
+        header.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { header.label.contains("合并重复反馈") && !readItem.exists && !panel.exists })
         shot("report-plan")
         try event(account, "todo.updated", ["revision": 2, "todos": [
             ["id": "read", "content": "合并重复反馈", "status": "completed"],
             ["id": "write", "content": "生成本周周报", "status": "in_progress"]]])
-        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && !detail.label.contains("合并重复反馈") && detail.label.contains("生成本周周报") })
+        XCTAssertTrue(waitUntil(timeout: 5) { header.label.contains("1/2") && header.label.contains("生成本周周报") && !readItem.exists })
+        header.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { readItem.exists && readItem.label.contains("已完成") && writeItem.label.contains("进行中") })
         try event(account, "fixture.release", ["key": "read-sheet"])
-        XCTAssertTrue(waitUntil(timeout: 8) { steps.count == 2 })
-        close.tap()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("周报") })
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("周报") && readItem.exists && writeItem.exists })
         line.tap()
-        XCTAssertTrue(waitUntil(timeout: 5) { steps.count == 2 })
+        XCTAssertTrue(waitUntil(timeout: 5) { steps.count == 2 && !detail.exists })
         let writeStep = panel.cells["steps.step.1"]
         let readStep = panel.cells["steps.step.0"]
         XCTAssertTrue(waitUntil(timeout: 4) { writeStep.isHittable && readStep.isHittable }, table.debugDescription)
@@ -1534,16 +1541,25 @@ final class ActivityEndToEndTests: XCTestCase {
         shot("report-checklist-done")
         try event(account, "todo.updated", ["revision": 4, "todos": [
             ["id": "write", "content": "核对周报", "status": "in_progress"]]])
-        XCTAssertTrue(waitUntil(timeout: 5) { detail.exists && detail.label.contains("核对周报") && steps.count == 2 })
+        XCTAssertTrue(waitUntil(timeout: 5) { !detail.exists && steps.count == 2 })
+        close.tap()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 5) { writeItem.exists && writeItem.label.contains("核对周报") && header.label.contains("0/1") })
         shot("report-plan-returned")
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { steps.count == 2 && !detail.exists })
         try event(account, "fixture.release", ["key": "finish-file"])
         XCTAssertTrue(waitUntil(timeout: 6) { panel.exists && !detail.exists && steps.count == 2 })
         close.tap()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
         XCTAssertTrue(labelled(app, containing: "去重后").waitForExistence(timeout: 8))
-        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.hasPrefix("已完成 · 2 步") && steps.count == 0 })
+        XCTAssertTrue(waitUntil(timeout: 5) { line.exists && line.label.contains("工作过程") && !line.label.contains("已完成") && steps.count == 0 })
         XCTAssertFalse(detail.exists)
         shot("report-done")
+        line.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { steps.count == 2 && !detail.exists })
+        XCTAssertFalse(readStep.label.contains("失败") || writeStep.label.contains("失败"))
+        close.tap()
     }
 
     // MARK: (19e) At the Bottom
@@ -1794,6 +1810,86 @@ final class ActivityEndToEndTests: XCTestCase {
         example.tap()
         XCTAssertTrue(element(preferences, "settings.work-example.steps").waitForExistence(timeout: 4))
         shot("large-text-work-summary")
+    }
+
+    /// Hold each revision until the phone has drawn it. This checks the inline card,
+    /// including the user's fold choice, independently of the work detail sheet.
+    @MainActor func testIncrementalPlanAndDiagram() throws {
+        let account = try FixtureAccount.load()
+        try reset(account)
+        try account.control("/__fixture/history", ["profile": "default", "count": 0])
+        let names = ["读取反馈", "合并同类项", "生成导图"]
+        let gates = ["plan-read", "plan-merge", "plan-draw", "plan-answer"]
+        var events: [[String: Any]] = []
+        for done in 0...names.count {
+            let todos: [[String: String]] = names.indices.map { i in
+                let state = i < done ? "completed" : (i == done ? "in_progress" : "pending")
+                return ["id": "item-\(i)", "content": names[i], "status": state]
+            }
+            var frame: [String: Any] = ["type": "todo.updated", "payload": ["revision": done + 1, "todos": todos]]
+            if done > 0 { frame["waitFor"] = gates[done - 1]; frame["waitTimeout"] = 45 }
+            events.append(frame)
+        }
+        let answer = """
+        反馈集中在搜索和阅读体验。
+
+        ```mermaid
+        mindmap
+          root((用户反馈))
+            搜索
+              保留关键词
+            阅读
+              恢复阅读位置
+        ```
+        """
+        events.append(["waitFor": gates[3], "waitTimeout": 45, "type": "message.delta", "payload": ["text": answer]])
+        cleanUpSyntheticTurnsAfterTest(account, gateKey: gates[0])
+        try account.control("/__fixture/plan", ["plans": [["events": events, "holdAfter": 0.2]]])
+        let app = try launchWorkFixture(account, chinese: true, args: [
+            "-InkBotDebugOpenBot", "default", "-InkBotDebugSend", "整理反馈，合并同类项，画一张思维导图。"])
+        let table = app.tables["chat.table"]
+        let header = table.descendants(matching: .any)["chat.plan"].firstMatch
+        let rows = table.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'chat.plan.item.'"))
+        for done in 0...names.count {
+            if done > 0 { try event(account, "fixture.release", ["key": gates[done - 1]]) }
+            let count = "\(done)/3"
+            XCTAssertTrue(waitUntil(timeout: 12) { header.exists && header.label.contains(count) }, count)
+            if done == 2 {
+                XCTAssertTrue(header.label.contains(names[done]))
+                XCTAssertEqual(rows.count, 0, "a progress event must not reopen the checklist")
+                shot("inline-plan-folded")
+                header.tap()
+            }
+            let expected = names.indices.map { i in
+                names[i] + ", " + (i < done ? "已完成" : (i == done ? "进行中" : "待处理"))
+            }
+            XCTAssertTrue(waitUntil(timeout: 5) {
+                rows.allElementsBoundByIndex.map(\.label) == expected
+            }, count)
+            shot("inline-plan-\(done)", afterSend: done == 0)
+            XCTAssertFalse(table.buttons["chat.work-line"].firstMatch.exists,
+                           "A plan without tool activity must not duplicate the initial model wait")
+            if done == 1 {
+                header.tap()
+                XCTAssertTrue(waitUntil(timeout: 5) { header.label.contains(names[done]) && rows.count == 0 })
+            }
+        }
+        try event(account, "fixture.release", ["key": gates[3]])
+        XCTAssertTrue(header.waitForNonExistence(timeout: 8))
+        let expand = table.buttons["mermaid.card.expand"].firstMatch
+        XCTAssertTrue(expand.waitForExistence(timeout: 12))
+        if !expand.isHittable { table.swipeUp() }
+        expand.tap()
+        let image = element(app, "mermaid.sheet.image")
+        let share = app.buttons["mermaid.share"].firstMatch
+        XCTAssertTrue(waitUntil(timeout: 15) { image.exists && share.exists && share.isEnabled && image.isHittable })
+        XCTAssertFalse(element(app, "mermaid.source").exists)
+        shot("inline-plan-diagram")
+        app.buttons["sheet.close"].firstMatch.tap()
+        XCTAssertTrue(image.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(expand.wait(for: \.isHittable, toEqual: true, timeout: 6))
+        XCTAssertFalse(header.exists)
+        shot("inline-plan-return")
     }
 
     // MARK: (10) Strict params

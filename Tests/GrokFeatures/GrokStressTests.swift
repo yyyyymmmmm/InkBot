@@ -269,6 +269,7 @@ nonisolated struct StressRNG: RandomNumberGenerator {
                 }
                 guard let diagram = MermaidParser.parse(source) else { continue }
                 switch diagram.kind {
+                case .web: Issue.record("Native parser should not create a web job")
                 case .flowchart(_, let nodes, let edges, _), .state(let nodes, let edges):
                     #expect(!nodes.isEmpty && nodes.count <= MermaidParser.maxNodes && edges.count <= MermaidParser.maxEdges)
                     let ids = Set(nodes.map(\.id))

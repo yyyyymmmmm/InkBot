@@ -2928,12 +2928,24 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         #endif
         ChatPerf.mark("chat.viewWillAppear")
+        // Returning to a retained phone chat: wait for its table to be back in the
+        // window before applying any replies that arrived behind a detail page.
+        if viewOnScreen || UIDevice.current.userInterfaceIdiom != .phone {
+            resumeChatDisplay()
+        }
+        if isMovingToParent { fadeBottomBarWithTabBar(appearing: true) }
+    }
+
+    private func resumeChatDisplay() {
         claimLandsNext()   // [notify] a kept screen, shown again for a tapped alert
+        let wasCovered = !viewOnScreen
         viewOnScreen = true
         refreshReceipts()
         repairLayouts()
         (session as? LiveChatSession)?.covered = false   // [784] uncovered: read again
-        if attached { activity.setAttached(true) }     // [activity] uncovered by a pop: this chat's polls run again
+        // attach() already started polls on first load. A cancelled swipe away
+        // hasn't stopped them, so neither case should restart them.
+        if wasCovered && attached { activity.setAttached(true) }
         if deferredApplyWhileHidden {
             deferredApplyWhileHidden = false
             if pendingReset {
@@ -2946,7 +2958,6 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         updateVerificationCodeBanner()
         startFill()
-        if isMovingToParent { fadeBottomBarWithTabBar(appearing: true) }
     }
 
     override func viewWillDisappear(_ animated: Bool) {
@@ -3032,6 +3043,19 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             view.layoutIfNeeded()
             updateInkTopEdge()
         }
+        if attached, !viewOnScreen {
+            // A peek under a detail page is not a read. In particular, uncovering
+            // a live chat withdraws its delivered notifications. Wait for commit.
+            if let coordinator = transitionCoordinator, coordinator.isInteractive {
+                coordinator.notifyWhenInteractionChanges { [weak self] context in
+                    guard !context.isCancelled, let self, self.attached, !self.viewOnScreen,
+                          self.viewIfLoaded?.window != nil else { return }
+                    self.resumeChatDisplay()
+                }
+            } else if transitionCoordinator?.isCancelled != true {
+                resumeChatDisplay()
+            }
+        }
         #endif
         if focusesOnAppear {
             focusesOnAppear = false
@@ -3099,6 +3123,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         activity.motionProbe?.auditDidAppear()   // Observation-only fresh measurement baseline.
         #endif
         ChatPerf.mark("chat.viewDidAppear")
+        if attached, !viewOnScreen { resumeChatDisplay() }
         chatAppeared = true
         // Recompute after the push has removed UIKit's temporary transforms and overlays.
         if let inkHeader {
@@ -3147,10 +3172,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
         if movingBetweenPanes || landedInOtherPane { return }   // [m9/ipad] the same screen is going to the other pane: nothing ends
+        let leaving = isMovingFromParent || isBeingDismissed || navigationController == nil || navigationController?.isBeingDismissed == true
+        // Cancelling a peek reports disappearance again for the covered chat.
+        guard viewOnScreen || leaving else { return }
         (session as? LiveChatSession)?.liveAttachmentCenter?.store.flushSoon()
         voice.screenLeft()   // VOICE: a take left behind becomes a draft chip here
         // [tasks] A chat inside a sheet (a task's own chat) leaves with the sheet: its navigation is the one going down.
-        if isMovingFromParent || isBeingDismissed || navigationController == nil || navigationController?.isBeingDismissed == true {
+        if leaving {
             detach()
             MainTrail.set("chatRows", nil)                // [diagnostics] build 292
         } else {
@@ -7376,6 +7404,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         // The newest row, opened while the chat sits at its end (the files card's "Show All N Files" is usually
         // there): the end stays put and the row grows up into view. Held by its top it grew down, under the composer.
+        if !(following && rows.first?.id == rowId) { holdRowId = rowId }
+        rebuildMessage(row.messageId)
+    }
+
+    func chatCellTogglePlan(rowId: String) {
+        guard let row = rows.first(where: { $0.id == rowId }), case .toolRun(let run) = row.kind,
+              let key = run.line?.plan?.foldKey else { return }
+        if !expanded.insert(key).inserted { expanded.remove(key) }
         if !(following && rows.first?.id == rowId) { holdRowId = rowId }
         rebuildMessage(row.messageId)
     }

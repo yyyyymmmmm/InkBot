@@ -61,7 +61,12 @@ nonisolated struct MermaidDiagram: Hashable, Sendable {
         var value: Double
     }
 
+    enum WebKind: Hashable, Sendable {
+        case chart, mindmap, gantt, sequence, diagram, pending
+    }
+
     enum Kind: Hashable, Sendable {
+        case web(WebKind)
         case flowchart(direction: Direction, nodes: [FlowNode], edges: [FlowEdge], subgraphs: [FlowSubgraph])
         case sequence(participants: [String], messages: [SequenceMessage])
         case state(nodes: [FlowNode], edges: [FlowEdge])
@@ -71,8 +76,31 @@ nonisolated struct MermaidDiagram: Hashable, Sendable {
     var source: String
     var kind: Kind
 
+    var webKind: WebKind? {
+        if case .web(let value) = kind { return value }
+        return nil
+    }
+
+    var previewFallback: String {
+        let lines = source.split(separator: "\n").dropFirst()
+        if webKind == .mindmap {
+            return lines.prefix(5).map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+        }
+        if webKind == .chart {
+            let rows = lines.filter { $0.contains(",") }
+            if rows.count >= 2 { return rows.prefix(5).map { $0.replacingOccurrences(of: ",", with: "  ") }.joined(separator: "\n") }
+        }
+        return String(localized: "inkbot.visual.unavailable", defaultValue: "Preview unavailable. Tap to view details.")
+    }
+
     var kindLabel: String {
         switch kind {
+        case .web(.chart): String(localized: "inkbot.visual.chart", defaultValue: "Chart")
+        case .web(.mindmap): String(localized: "inkbot.visual.mindmap", defaultValue: "Mind map")
+        case .web(.gantt): String(localized: "inkbot.visual.gantt", defaultValue: "Gantt chart")
+        case .web(.sequence): String(localized: "Sequence Diagram")
+        case .web(.diagram): String(localized: "Diagram")
+        case .web(.pending): String(localized: "inkbot.visual.pending", defaultValue: "Preparing diagram…")
         case .flowchart: String(localized: "Flowchart")
         case .sequence: String(localized: "Sequence Diagram")
         case .state: String(localized: "State Diagram")
@@ -95,6 +123,49 @@ nonisolated enum MermaidParser {
     static let maxNodes = 160, maxEdges = 400, maxParticipants = 16, maxMessages = 120, maxSlices = 24
 
     private static let initDirective = try? NSRegularExpression(pattern: #"%%\{[\s\S]*?\}%%"#)
+
+    // Only settled, bounded input can start a browser job. Keep the lightweight
+    // native parser for simple diagrams, but never flatten branches into a sequence.
+    static func reply(_ source: String, language: String?, streaming: Bool) -> MermaidDiagram? {
+        let chart = language?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "chart"
+        guard chart || isMermaidLanguage(language), source.utf16.count <= maxSourceLength else { return nil }
+        if streaming { return MermaidDiagram(source: "", kind: .web(.pending)) }
+        let raw = source.components(separatedBy: .newlines)
+        guard raw.count <= maxLines, raw.allSatisfy({ $0.utf16.count <= maxLineLength }) else { return nil }
+        if chart {
+            guard raw.count >= 3, raw.first?.lowercased().hasPrefix("type:") == true else { return nil }
+            return MermaidDiagram(source: source, kind: .web(.chart))
+        }
+        let lines = withoutFrontMatter(raw).compactMap(cleanLine)
+        guard let head = lines.first?.lowercased().split(whereSeparator: \.isWhitespace).first, lines.count > 1 else {
+            return parse(source)
+        }
+        let kind: MermaidDiagram.WebKind
+        switch head {
+        case "mindmap": kind = .mindmap
+        case "gantt" where lines.dropFirst().contains(where: { $0.contains(":") }): kind = .gantt
+        case "sequencediagram":
+            let controls: Set<Substring> = ["alt", "opt", "par", "loop", "else", "critical", "break",
+                "note", "rect", "box", "create", "destroy", "autonumber", "activate", "deactivate"]
+            guard lines.dropFirst().contains(where: { line in
+                guard let token = line.lowercased().split(whereSeparator: \.isWhitespace).first else { return false }
+                return controls.contains(token)
+            }) else { return parse(source) }
+            kind = .sequence
+        case "statediagram", "statediagram-v2":
+            guard lines.contains(where: { $0.contains("{") || $0.hasPrefix("note ") || $0.contains("<<") }) else { return parse(source) }
+            kind = .diagram
+        case "flowchart", "graph":
+            guard lines.contains(where: { $0.hasPrefix("subgraph ") || $0.contains(":::") || $0.hasPrefix("classDef ") }) else { return parse(source) }
+            kind = .diagram
+        case "classdiagram", "erdiagram", "timeline", "journey", "kanban", "quadrantchart",
+             "xychart-beta", "xychart", "sankey-beta", "sankey", "gitgraph", "block-beta", "requirementdiagram":
+            kind = .diagram
+        default: return parse(source)
+        }
+        guard lines.count <= maxNodes + 1, source.utf16.count <= 24_000 else { return nil }
+        return MermaidDiagram(source: source, kind: .web(kind))
+    }
 
     static func parse(_ source: String) -> MermaidDiagram? {
         guard source.utf16.count <= maxSourceLength else { return nil }

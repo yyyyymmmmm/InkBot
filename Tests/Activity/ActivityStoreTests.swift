@@ -81,6 +81,194 @@ struct ActivityStoreTests {
         #expect(store.activity(rid).liveTodos == nil)
     }
 
+    @Test func toolIntentDoesNotFinishClearOrReplaceTheConfirmedPlan() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "plan")
+        let original: JSONValue = [["id": "a", "content": "Read", "status": "in_progress"]]
+        let done: JSONValue = [["id": "a", "content": "Read", "status": "completed"]]
+        event("todo.updated", ["todos": original, "revision": 4])
+        event("tool.start", ["name": "todo", "tool_id": "write", "args": ["merge": true,
+            "todos": [["id": "a", "status": "completed"]]]])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        event("tool.complete", ["name": "todo", "tool_id": "write", "todos": done, "revision": 5, "is_error": true])
+        event("tool.start", ["name": "todo_list", "tool_id": "clear", "args": ["todos": []]])
+        #expect(store.activity(rid).liveTodos?.count == 1)
+        event("tool.complete", ["name": "todo_list", "tool_id": "clear", "is_error": false,
+                                "result": #"{"success":false,"todos":[],"revision":5}"#])
+        event("todo.updated", ["revision": 5])
+        event("todo.updated", ["revision": 5, "todos": [["id": "a", "content": "Read", "status": "completed"],
+                                                         ["id": "b", "status": "pending"]]])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        #expect(store.activity(rid).retainedTodos.first?.status == .inProgress)
+        event("tool.complete", ["name": "todo", "todos": done, "revision": 5, "is_error": false])
+        #expect(store.activity(rid).liveTodos?.first?.status == .completed)
+        event("todo.updated", ["todos": original, "revision": 5])
+        event("tool.complete", ["name": "todo", "todos": original, "is_error": false])
+        #expect(store.activity(rid).liveTodos?.first?.status == .completed)
+    }
+
+    @Test func firstPlanPreviewCanRollBackAndLegacyAcknowledgementMustMatch() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "plan")
+        let draft: JSONValue = ["name": "todo", "tool_id": "a",
+                                "args": ["todos": [["id": "1", "content": "Verify", "status": "pending"]]]]
+        event("tool.start", draft)
+        #expect(store.activity(rid).liveTodos?.first?.status == .pending)
+        #expect(store.activity(rid).retainedTodos.isEmpty)
+        event("tool.complete", ["tool_id": "a", "is_error": true])
+        #expect(store.activity(rid).liveTodos == nil)
+        event("tool.start", draft)
+        event("tool.complete", ["tool_id": "a", "is_error": false])
+        #expect(store.activity(rid).retainedTodos.first?.status == .pending)
+        event("tool.start", ["tool_id": "b", "name": "todo", "args": ["merge": true,
+            "todos": [["id": "1", "status": "completed"]]]])
+        event("tool.complete", ["name": "todo", "tool_id": "a", "is_error": false])
+        #expect(store.activity(rid).liveTodos?.first?.status == .pending)
+        event("tool.complete", ["tool_id": "b", "result": ["success": true]])
+        #expect(store.activity(rid).liveTodos?.first?.status == .completed)
+        #expect(store.activity(rid).liveTodos?.first?.content == "Verify")
+    }
+
+    @Test func terminalForAnotherTurnCannotSettleCurrentPlan() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "plan")
+        event("gateway.ready", ["replay_epoch": "epoch-a"])
+        let first: JSONValue = ["todos": [["id": "1", "content": "First", "status": "in_progress"]], "revision": 1]
+        let next: JSONValue = ["todos": [["id": "2", "content": "Next", "status": "in_progress"]], "revision": 2]
+        func frame(_ type: String, _ generation: Int, _ payload: JSONValue, _ seq: Int) {
+            store.handle(GatewayEvent(type: type, sessionId: rid, seq: seq, payload: payload, generation: generation))
+        }
+        frame("message.start", 1, ["admission_id": "one"], 1)
+        frame("todo.updated", 1, first, 2)
+        frame("message.start", 2, ["admission_id": "two"], 3)
+        store.applyResume(["execution_generation": 2, "running": true, "todo_state": first], runtimeId: rid)
+        #expect(store.activity(rid).liveTodos == nil)
+        frame("todo.updated", 2, next, 4)
+        frame("message.complete", 1, [:], 5)
+        frame("message.complete", 2, ["outcome": "steered", "admission_id": "queued"], 6)
+        event("message.complete", ["outcome": "cancelled", "admission_id": "queued"])
+        frame("todo.updated", 1, ["todos": [], "revision": 3], 7)
+        frame("todo.updated", 2, ["todos": [], "revision": 3], 3)
+        store.applyResume(["execution_generation": 1, "running": false], runtimeId: rid)
+        #expect(store.activity(rid).liveTodos?.first?.content == "Next")
+        frame("message.complete", 2, ["admission_id": "two"], 8)
+        frame("todo.updated", 2, ["todos": [], "revision": 3], 9)
+        #expect(store.activity(rid).liveTodos == nil)
+        #expect(store.activity(rid).retainedTodos.first?.content == "Next")
+        event("gateway.ready", ["replay_epoch": "epoch-b"])
+        frame("message.start", 1, [:], 1)
+        frame("todo.updated", 1, ["todos": [], "revision": 3], 2)
+        #expect(store.activity(rid).retainedTodos.isEmpty)
+    }
+
+    @Test func repeatedCompletionDoesNotExtendTheLingerAndNewerClearRemovesTheCard() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "plan")
+        var clock = 100.0
+        store.now = { clock }
+        event("tool.complete", ["name": "todo_list", "is_error": false,
+                                "result": #"{"todos":[{"id":"1","content":"Verify","status":"completed"}],"revision":3}"#])
+        #expect(store.activity(rid).liveTodos?.first?.status == .completed)
+        clock += 3
+        event("todo.updated", ["revision": 3, "todos": [["id": "1", "content": "Verify", "status": "completed"]]])
+        clock += 2
+        store.expireTodos()
+        #expect(store.activity(rid).liveTodos == nil)
+        #expect(store.activity(rid).retainedTodos.count == 1)
+        event("todo.updated", ["revision": 4, "todos": []])
+        #expect(store.activity(rid).liveTodos == nil)
+        #expect(store.activity(rid).retainedTodos.isEmpty)
+    }
+
+    @Test func deferredPlanUsesOneInnerCallAndTheOuterAcknowledgement() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "plan")
+        let initial: JSONValue = [["id": "1", "content": "Verify", "status": "in_progress"]]
+        let done: JSONValue = [["id": "1", "content": "Verify", "status": "completed"]]
+        let call: JSONValue = ["name": "todo_list", "arguments": ["todos": initial]]
+        let wrapped: JSONValue = ["calls": [call]]
+        event("tool.start", ["name": "tool_call", "tool_id": "a", "args": wrapped])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        event("tool.complete", ["name": "tool_call", "tool_id": "a", "is_error": false,
+                                "result": ["todos": initial, "revision": 1]])
+        #expect(store.activity(rid).retainedTodos.first?.status == .inProgress)
+
+        let patch: JSONValue = ["merge": true, "todos": [["id": "1", "status": "completed"]]]
+        let inner: JSONValue = ["name": "todo_list", "arguments": .string(ChatJSON.stringify(patch))]
+        let args: JSONValue = .string(ChatJSON.stringify(["calls": [inner]]))
+        event("tool.start", ["name": "tool_call", "tool_call_id": "b", "arguments": args])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        event("tool.complete", ["name": "tool_call", "tool_call_id": "b", "arguments": args,
+                                "is_error": true, "result": ["todos": done, "revision": 2]])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        event("tool.complete", ["name": "tool_call", "tool_id": "batch",
+                                "args": ["calls": [inner, ["name": "read_file"]]],
+                                "result": ["todos": done, "revision": 2]])
+        #expect(store.activity(rid).liveTodos?.first?.status == .inProgress)
+        event("tool.complete", ["name": "tool_call", "tool_id": "c", "args": args,
+                                "is_error": false, "result": ["todos": done, "revision": 2]])
+        #expect(store.activity(rid).retainedTodos.first?.status == .completed)
+    }
+
+    @Test func hermesPlanAdvancesAppendsRetriesAndReplaysInOneTurn() {
+        store.bind(runtimeId: rid, profile: "default", storedId: "report")
+        event("message.start", ["execution_generation": 7, "admission_id": "report-input"])
+        store.flush()
+        var readings: [String] = []
+        let observation = store.observe(rid) { [store, rid] in
+            guard let tasks = store.activity(rid).liveTodos else { return }
+            let reading = TurnPlan.count(tasks)
+            if readings.last != reading { readings.append(reading) }
+        }
+        defer { observation.cancel() }
+
+        let titles = ["Read", "Compare", "Write", "Export"]
+        func snapshot(_ version: Int, _ statuses: [TodoStatus]) -> JSONValue {
+            let rows: [JSONValue] = statuses.enumerated().map { index, status in
+                ["id": .string(String(index + 1)), "content": .string(titles[index]), "status": .string(status.rawValue)]
+            }
+            return ["revision": .number(Double(version)), "todos": .array(rows)]
+        }
+        // Hermes echoes the full saved list in tool.complete, then broadcasts todo.updated.
+        func write(_ toolID: String, _ saved: JSONValue, merge: Bool = false, fail: Bool = false) {
+            let rows = saved["todos"] ?? []
+            let args: JSONValue = ["merge": .bool(merge), "todos": merge ? .array([rows[3] ?? .null]) : rows]
+            event("tool.start", ["name": "todo_list", "tool_id": .string(toolID), "args": args])
+            store.flush()
+            if fail {
+                event("tool.complete", ["name": "todo_list", "tool_id": .string(toolID), "args": args,
+                                        "is_error": true, "result": #"{"error":"Write failed"}"#])
+            } else {
+                event("tool.complete", ["name": "todo_list", "tool_id": .string(toolID), "args": args,
+                                        "is_error": false, "result": .string(ChatJSON.stringify(saved)),
+                                        "todos": rows, "revision": saved["revision"] ?? .null])
+                event("todo.updated", saved)
+            }
+            store.flush()
+        }
+
+        write("plan", snapshot(1, [.inProgress, .pending, .pending]))
+        write("read", snapshot(2, [.completed, .inProgress, .pending]))
+        write("compare", snapshot(3, [.completed, .completed, .inProgress]))
+        let firstThree = snapshot(4, [.completed, .completed, .completed])
+        write("write", firstThree)
+        let expanded = snapshot(5, [.completed, .completed, .completed, .inProgress])
+        write("append", expanded, merge: true)
+        let finished = snapshot(6, [.completed, .completed, .completed, .completed])
+        write("attempt", finished, merge: true, fail: true)
+        #expect(TurnPlan.summary(store.activity(rid).liveTodos) == "Export")
+        #expect(readings == ["0/3", "1/3", "2/3", "3/3", "3/4"])
+
+        store.bind(runtimeId: rid, profile: "default", storedId: "report")
+        store.applyResume(["session_id": .string(rid), "execution_generation": 7,
+                           "running": true, "todo_state": expanded], runtimeId: rid)
+        store.handle(GatewayEvent(type: "todo.updated", sessionId: rid, seq: 18, payload: firstThree,
+                                  replayed: true, generation: 7))
+        store.flush()
+        #expect(store.activity(rid).liveTodos?.map(\.content) == titles)
+        #expect(store.activity(rid).retainedTodos.last?.status == .inProgress)
+        write("retry", finished, merge: true)
+        event("message.complete", ["execution_generation": 7, "admission_id": "report-input", "text": "Ready"])
+        store.flush()
+        #expect(readings == ["0/3", "1/3", "2/3", "3/3", "3/4", "4/4"])
+        #expect(store.activity(rid).retainedTodos.map(\.status) == Array(repeating: TodoStatus.completed, count: 4))
+    }
+
     @Test func resumeTodoStateWhileIdleKeepsOnlyThePreviousList() {
         store.bind(runtimeId: rid, profile: "default", storedId: "s1")
         store.applyResume(["session_id": .string(rid), "running": false,

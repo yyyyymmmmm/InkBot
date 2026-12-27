@@ -142,6 +142,7 @@ extension MainTabController {
         // attaches an implicit fluid spring animation from `.zero` to `UIViewControllerWrapperView`.
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        NavigationFeedback.silenceNextTransition(to: screen)
         UIView.performWithoutAnimation {
             navigation.setViewControllers([root, screen], animated: false)
         }
@@ -208,7 +209,12 @@ extension MainTabController {
             guard case .skip(let reason) = decideLaunchChat(chat, model: model) else { return }
             AppLog.note("restore", "closed the reopened chat: \(reason.rawValue)")
             // [m9/ipad] Two panes: the right pane goes back to its placeholder.
-            if split?.isDouble == true { leave(shown, animated: true) } else { navigation.popToRootViewController(animated: true) }
+            if split?.isDouble == true {
+                leave(shown, animated: true)
+            } else {
+                if let root = navigation.viewControllers.first { NavigationFeedback.silenceNextTransition(to: root) }
+                navigation.popToRootViewController(animated: true)
+            }
         }
     }
 }
@@ -437,6 +443,7 @@ extension MainTabController {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
+        NavigationFeedback.silenceNextTransition(to: screen)
         UIView.performWithoutAnimation { navigation.setViewControllers([root, screen], animated: false) }
         CATransaction.commit()
         return screen

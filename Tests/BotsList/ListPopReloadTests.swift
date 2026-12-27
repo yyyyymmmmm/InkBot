@@ -52,6 +52,92 @@ struct ListPopReloadTests {
         try await Task.sleep(for: .milliseconds(50))
     }
 
+    @Test func phoneAgentPickKeepsFilteredResultsAcrossRosterRefresh() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let services = TabRecordingServices()
+        services.bots = [bot("ivy"), bot("otto")]
+        let list = BotsViewController(services: services) { _ in Page() }
+        let (window, navigation) = try host(list)
+        defer { window.isHidden = true }
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        let search = try #require(list.bar.searchController)
+        list.navigationItem.searchController = search
+        search.searchBar.text = "ivy"
+        list.updateSearchResults(for: search)
+        let filtered = rows(list.collectionView)
+        #expect(filtered == 1)
+        list.open("ivy", animated: false)
+        #expect(navigation.topViewController is Page)
+        services.bots.append(bot("grace"))
+        services.onBotsChange?()
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        #expect(list.navigationItem.searchController === search)
+        #expect(list.bar.query == "ivy")
+        #expect(!search.searchBar.searchTextField.isFirstResponder)
+        #expect(rows(list.collectionView) == filtered)
+        search.searchBar.text = ""
+        list.updateSearchResults(for: search)
+        #expect(rows(list.collectionView) == 3)
+    }
+
+    @Test func phoneAgentPickFromAnotherTabReplacesOldDetailInOneStep() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let services = TabRecordingServices()
+        services.bots = [bot("ivy")]
+        let list = BotsViewController(services: services) { _ in Page() }
+        let navigation = UINavigationController(rootViewController: list)
+        let old = Page()
+        navigation.pushViewController(old, animated: false)
+        let tabs = UITabBarController()
+        tabs.viewControllers = [Page(), navigation]
+        tabs.selectedIndex = 0
+        list.open("ivy")
+        #expect(tabs.selectedViewController === navigation)
+        #expect(navigation.topViewController is Page)
+        #expect(navigation.topViewController !== old)
+        #expect(navigation.viewControllers.count == 2)
+        #expect(navigation.transitionCoordinator?.isAnimated != true)
+        navigation.popViewController(animated: false)
+        #expect(navigation.topViewController === list)
+    }
+
+    @Test func phoneSessionReturnPreservesTheVisibleRowsWhenNewChatsArriveAbove() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let services = TabRecordingServices()
+        services.sessions = (0..<60).map { session("sample-\($0)") }
+        let list = SessionsViewController(services: services) { _ in Page() }
+        let (window, navigation) = try host(list)
+        defer { window.isHidden = true }
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        let view = try #require(list.collectionView)
+        let key = SessionsViewController.key(services.sessions[30])
+        let before = try #require(list.dataSource.indexPath(for: key))
+        view.scrollToItem(at: before, at: .centeredVertically, animated: false)
+        view.layoutIfNeeded()
+        func position(_ path: IndexPath) throws -> CGFloat {
+            let frame = try #require(view.layoutAttributesForItem(at: path)?.frame)
+            return frame.minY - view.contentOffset.y - view.adjustedContentInset.top
+        }
+        let y = try position(before)
+        navigation.pushViewController(Page(), animated: false)
+        // UIKit installs even a nonanimated push on the next layout pass.
+        // Let the list leave the window before simulating the incoming chat.
+        window.layoutIfNeeded()
+        services.sessions.insert(session("newest"), at: 0)
+        services.onSessionsChange?()
+        #expect(list.needsReload)
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        #expect(!list.needsReload)
+        let after = try #require(list.dataSource.indexPath(for: key))
+        #expect(after != before)
+        let restored = try position(after)
+        #expect(abs(restored - y) <= 1)
+    }
+
     @Test func pickingChatTwiceDuringPhonePushOpensOnePage() async throws {
         guard UIDevice.current.userInterfaceIdiom == .phone, !InkBotMotion.reduced else { return }
         let services = TabRecordingServices()

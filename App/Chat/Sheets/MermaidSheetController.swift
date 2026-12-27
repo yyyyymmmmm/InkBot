@@ -9,6 +9,14 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
     private let imageView = UIImageView()
     private var sourceView: UITextView?
     private var showsSource = false
+    private var previewID = UUID()
+    private var chartTable: MarkdownTable?
+    private let status = UILabel()
+    private lazy var dataItem = UIBarButtonItem(title: String(localized: "inkbot.visual.data", defaultValue: "View data"),
+        image: UIImage(systemName: "tablecells"), primaryAction: UIAction { [weak self] _ in
+            guard let self, let table = self.chartTable else { return }
+            TableSheetController.open(table, from: self)
+        })
     private var copyItem: UIBarButtonItem?
     private var shareItem: UIBarButtonItem?
     private var toggleItem: UIBarButtonItem?
@@ -45,11 +53,27 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
         scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         view.addSubview(scroll)
+        if diagram.webKind != nil {
+            status.translatesAutoresizingMaskIntoConstraints = false
+            status.numberOfLines = 0
+            status.adjustsFontForContentSizeCategory = true
+            status.font = InkBotFont.preferred(.body)
+            status.textAlignment = .center
+            status.textColor = InkBotPalette.label2
+            view.addSubview(status)
+            NSLayoutConstraint.activate([
+                status.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+                status.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 20),
+                status.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+            ])
+        }
 
         imageView.contentMode = .scaleAspectFit
         imageView.isUserInteractionEnabled = true
         imageView.isAccessibilityElement = true
-        imageView.accessibilityLabel = diagram.kindLabel
+        imageView.accessibilityLabel = diagram.webKind == .mindmap
+            ? diagram.kindLabel + ", " + diagram.source.split(separator: "\n").dropFirst().joined(separator: ", ")
+            : diagram.kindLabel
         imageView.accessibilityIdentifier = "mermaid.sheet.image"
         imageView.addInteraction(UIContextMenuInteraction(delegate: self))
         scroll.addSubview(imageView)
@@ -100,6 +124,35 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
     }
 
     private func renderDiagram() {
+        if diagram.webKind != nil {
+            let id = UUID()
+            previewID = id
+            shareItem?.isEnabled = false
+            copyItem?.isEnabled = false
+            status.text = imageView.image == nil ? String(localized: "inkbot.visual.pending", defaultValue: "Preparing diagram…") : nil
+            OfflineDiagramRenderer.shared.render(diagram, dark: traitCollection.userInterfaceStyle == .dark) { [weak self] output in
+                guard let self, previewID == id else { return }
+                imageView.image = output?.image
+                status.text = output == nil ? diagram.previewFallback : nil
+                shareItem?.isEnabled = output != nil
+                copyItem?.isEnabled = output != nil
+                chartTable = output?.table()
+                if let table = chartTable {
+                    dataItem.accessibilityIdentifier = "mermaid.data"
+                    navigationItem.rightBarButtonItems = [shareItem, copyItem, dataItem, toggleItem].compactMap { $0 }
+                    imageView.accessibilityLabel = table.caption
+                }
+                if output == nil, !showsSource {
+                    toggleSource()
+                    // An unavailable preview must not leave a disabled share command.
+                    navigationItem.rightBarButtonItems = [toggleItem].compactMap { $0 }
+                } else if output != nil, chartTable == nil {
+                    navigationItem.rightBarButtonItems = [shareItem, copyItem, toggleItem].compactMap { $0 }
+                }
+                layoutDiagram()
+            }
+            return
+        }
         let natural = MermaidRenderer.naturalSize(for: diagram)
         let img = MermaidRenderer.renderImage(diagram: diagram, size: natural, traits: traitCollection, scale: max(2, traitCollection.displayScale))
         imageView.image = img
@@ -169,11 +222,13 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
                 ])
                 sourceView = tv
             }
+            status.isHidden = true
             sourceView?.isHidden = false
             scroll.isHidden = true
             toggleItem?.image = UIImage(systemName: "eye")
             toggleItem?.accessibilityLabel = String(localized: "Show Diagram")
         } else {
+            status.isHidden = false
             sourceView?.isHidden = true
             scroll.isHidden = false
             toggleItem?.image = UIImage(systemName: "chevron.left.forwardslash.chevron.right")
@@ -181,10 +236,15 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
         }
     }
 
+    private var exportPNG: Data? {
+        if diagram.webKind != nil { return imageView.image?.pngData() }
+        return MermaidRenderer.pngData(for: diagram, traits: traitCollection, scale: 3)
+    }
+
     /// Copies the diagram rendered as a crisp PNG image to the system clipboard.
     @discardableResult
     func copyPNG() -> Bool {
-        guard let png = MermaidRenderer.pngData(for: diagram, traits: traitCollection, scale: 3),
+        guard let png = exportPNG,
               UIImage(data: png) != nil else { return false }
         UIPasteboard.general.setData(png, forPasteboardType: "public.png")
         Haptics.play(.success)
@@ -198,7 +258,7 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
     }
 
     private func sharePNG() {
-        guard let png = MermaidRenderer.pngData(for: diagram, traits: traitCollection, scale: 3) else { return }
+        guard let png = exportPNG else { return }
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "mermaid-export-\(UUID().uuidString)", directoryHint: .isDirectory)
         let file = folder.appending(path: "mermaid-diagram.png")
@@ -230,7 +290,7 @@ final class MermaidSheetController: UIViewController, UIScrollViewDelegate, UICo
             let copyImg = UIAction(title: String(localized: "Copy Image"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 _ = self?.copyPNG()
             }
-            let copySrc = UIAction(title: String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
+            let copySrc = UIAction(title: self?.diagram.webKind == .chart ? String(localized: "Copy") : String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
                 UIPasteboard.general.string = self?.diagram.source
                 Haptics.play(.success)
                 InkBotAnnounce.say(String(localized: "Mermaid source copied"))

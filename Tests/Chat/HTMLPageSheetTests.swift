@@ -6,6 +6,21 @@ import Testing
 // Owner, 2026-10-31: a bot's ::preview page opens live, and its buttons message the bot (the desktop's talk-back).
 @Suite("HTML page sheet") @MainActor
 struct HTMLPageSheetTests {
+    @Test func equalPathsDoNotShareDeliveryActionsAcrossConversations() {
+        let context = MediaContext(accountId: "first", profile: "ivy", storedSessionId: "s1")
+        let path = "/workspace/report.html"
+        let original = FilePreviewPresenter.DeliveryKey(path: path, context: context)
+        var second = context
+        second.storedSessionId = "s2"
+        var otherAgent = context
+        otherAgent.profile = "otto"
+        var otherAccount = context
+        otherAccount.accountId = "second"
+        for scope in [second, otherAgent, otherAccount] {
+            #expect(FilePreviewPresenter.DeliveryKey(path: path, context: scope) != original)
+        }
+    }
+
     /// The page in a window on the app's screen: it loads only once it appears (it takes the app's look first), and a
     /// window with no scene never appears.
     private func open(_ html: String, sent: @escaping (String) -> Void) throws -> (page: HTMLPageSheet, window: UIWindow) {

@@ -797,7 +797,7 @@ nonisolated private struct BlockBuilder {
         if body.hasSuffix("\n") { body.removeLast() }
         body = body.replacingOccurrences(of: "\t", with: "  ")
         if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return }   // empty fences are dropped
-        if !streaming, MermaidParser.isMermaidLanguage(code.language), let diagram = MermaidParser.parse(body) {
+        if let diagram = MermaidParser.reply(body, language: code.language, streaming: streaming) {
             out.append(.mermaid(diagram))
             return
         }

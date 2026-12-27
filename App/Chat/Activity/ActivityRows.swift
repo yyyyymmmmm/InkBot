@@ -28,6 +28,8 @@ nonisolated struct ActivityRowsInput: @unchecked Sendable {
     /// Only the gateway's active checklist. No retained tasks or inferred reasoning.
     var turnPlan: String?
     var planFocus: String?
+    /// Confirmed items / total items in this request, independent of the number of tool calls.
+    var planItems: [TodoItem] = []
     var compacting = false
     var generatingTool: String?
     /// Measured reasoning seconds by message id and part index.

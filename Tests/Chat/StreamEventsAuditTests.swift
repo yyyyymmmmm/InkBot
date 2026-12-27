@@ -14,6 +14,88 @@ private func toolParts(_ m: ChatMessage?) -> [ToolCall] {
 @Suite("Live stream events (audit 863)", .serialized)
 @MainActor
 struct StreamEventsAuditTests {
+    private func startedTurn() async throws -> ChatHarness {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        s.turnEndReadDelay = .seconds(10)
+        try #require(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.send("Check a list")
+        await h.emit([h.event("message.start")])
+        return h
+    }
+
+    @Test func silentPlanUpdatesKeepPublicNotesSeparateFromTheAnswer() async throws {
+        let h = try await startedTurn()
+        await h.emit([h.event("message.delta", ["text": "Checking."]),
+                      h.event("message.interim", ["text": "Checking.", "already_streamed": true]),
+                      h.event("tool.start", ["tool_id": "plan", "name": "todo"]),
+                      h.event("tool.complete", ["tool_id": "plan", "name": "todo", "result": "ok"])])
+        let note = try #require(h.assistant)
+        #expect(note.parts == [.text("Checking.")])
+        #expect(h.session.isRunning)
+        h.session.graftInflight(["running": true, "inflight": ["assistant": "Checking."]])
+        #expect(h.session.turn.openPart == nil)
+        await h.emit([h.event("message.interim", ["text": "One item needs review."]),
+                      h.event("message.delta", ["text": "Draft"]),
+                      h.event("message.complete", ["status": "complete", "text": "Two items."])])
+        #expect(h.assistant?.id == note.id)
+        #expect(h.assistant?.parts == [.text("Checking."), .text("One item needs review."), .text("Two items.")])
+        #expect(!h.session.isRunning)
+    }
+
+    @Test func replayedCommentaryCannotReplaceAnAnswerAfterATool() async throws {
+        let h = try await startedTurn()
+        await h.emit([h.event("message.delta", ["text": "Checking."]),
+                      h.event("tool.start", ["tool_id": "read", "name": "read_file"]),
+                      h.event("tool.complete", ["tool_id": "read", "name": "read_file", "result": "ok"]),
+                      h.event("message.delta", ["text": "Result"]),
+                      h.event("message.interim", ["text": "Checking.", "already_streamed": true]),
+                      h.event("message.delta", ["text": " ready."])])
+        let reply = try #require(h.assistant)
+        #expect(reply.parts.count == 3)
+        #expect(reply.parts.first == .text("Checking."))
+        #expect(reply.parts.last == .text("Result ready."))
+        #expect(toolParts(reply).count == 1)
+        #expect(h.session.isRunning)
+        await h.emit([h.event("message.complete", ["status": "complete", "text": "Result ready."])])
+        #expect(h.assistant?.parts == reply.parts)
+    }
+
+    @Test func deltaOnlyNoteSurvivesSilentToolAndEarlyIdleSnapshot() async throws {
+        let h = try await startedTurn()
+        await h.emit([h.event("message.delta", ["text": "Counting."]),
+                      h.event("tool.start", ["tool_id": "plan", "name": "todo_list"]),
+                      h.event("tool.complete", ["tool_id": "plan", "name": "todo_list", "result": "ok"]),
+                      h.event("session.info", ["running": false]),
+                      h.event("message.complete", ["status": "complete", "text": "Three."])])
+        #expect(h.assistant?.parts == [.text("Counting."), .text("Three.")])
+    }
+
+    @Test func hiddenAndBlankNotesStayOutOfTheAnswerAndRemoteStopDoesNotLookSuccessful() async throws {
+        let h = try await startedTurn()
+        await h.emit([h.event("message.delta", ["text": "Part"]),
+                      h.event("message.delta", ["text": "Hidden", "display_kind": "hidden"]),
+                      h.event("message.interim", ["text": "Hidden", "display_kind": "hidden"]),
+                      h.event("message.interim", ["text": " "]),
+                      h.event("message.delta", ["text": "ial"]),
+                      h.event("message.complete", ["status": "interrupted", "text": "Partial"])])
+        #expect(h.assistant?.parts == [.text("Partial")])
+        #expect(h.assistant?.interrupted == true)
+        #expect(!h.session.isRunning)
+    }
+
+    @Test func failedAnswerDropsTheDraftButKeepsTheConfirmedNote() async throws {
+        let h = try await startedTurn()
+        await h.emit([h.event("message.interim", ["text": "Checking."]),
+                      h.event("message.delta", ["text": "Unconfirmed draft"]),
+                      h.event("message.complete", ["status": "error", "error": "Unavailable"])])
+        #expect(h.assistant?.parts == [.text("Checking.")])
+        #expect(h.assistant?.error == "Unavailable")
+        #expect(!h.session.isRunning)
+    }
+
     /// The late end of a turn a heartbeat settled early lands after the next send: it names the earlier prompt, so the
     /// running turn keeps Working… and no copy of the old reply is drawn under the new message.
     @Test func anEarlierTurnsLateEndLeavesTheNextTurnRunning() async throws {

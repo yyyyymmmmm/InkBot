@@ -8,6 +8,32 @@ import UIKit
         MainTabController(services: FakeAppServices()) { ChatViewController(session: $0) }
     }
 
+    @Test func switchingTabsPreservesTheStackAndAcknowledgesEachPickOnce() throws {
+        let controller = tabs()
+        controller.loadViewIfNeeded()
+        let origin = try #require(controller.selectedViewController as? UINavigationController)
+        let other = try #require(controller.viewControllers?.compactMap { $0 as? UINavigationController }.first { $0 !== origin })
+        let detail = UIViewController()
+        origin.pushViewController(detail, animated: false)
+
+        let previous = UserDefaults.standard.object(forKey: Haptics.key)
+        let oldSink = Haptics.sink
+        defer {
+            Haptics.sink = oldSink
+            if let previous { UserDefaults.standard.set(previous, forKey: Haptics.key) }
+            else { UserDefaults.standard.removeObject(forKey: Haptics.key) }
+        }
+        UserDefaults.standard.removeObject(forKey: Haptics.key)
+        var cues: [Haptics.Kind] = []
+        Haptics.sink = { cues.append($0) }
+        controller.pick(other, animated: false)
+        #expect(controller.selectedViewController === other)
+        controller.pick(origin, animated: false)
+        #expect(controller.selectedViewController === origin)
+        #expect(origin.topViewController === detail)
+        #expect(cues == [.selection, .selection])
+    }
+
     @Test func nativeTabColorsFollowTheWindowAppearance() throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let set = ThemeResolver.resolve(ThemeState(skinID: "deepseek"))

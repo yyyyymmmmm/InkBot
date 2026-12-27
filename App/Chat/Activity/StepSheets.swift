@@ -642,6 +642,11 @@ final class StepsListViewController: UITableViewController {
     private var copyItem: UIBarButtonItem?
     /// These fields have already passed the session's visibility checks. A plan never replaces the summary.
     private var visiblePlan: String?
+    private var planItems: [TodoItem] = []
+    private var showsPlan = true
+    private var planButton: UIButton?
+    private let planBody = TasksBody()
+    var onPlanDisclosure: ((Bool) -> Void)?
     private var visibleThought: String?
     private var thoughtButton: UIButton?
     private var planView: UIStackView?
@@ -654,9 +659,10 @@ final class StepsListViewController: UITableViewController {
     private var fittedWidth: CGFloat = 0
     private let thoughtPageSize = 480
 
-    init(steps: [Step], live: Bool) {
+    init(steps: [Step], live: Bool, showsPlan: Bool = true) {
         self.steps = steps
         self.live = live
+        self.showsPlan = showsPlan
         super.init(style: .plain)
         title = String(localized: "Work process")
     }
@@ -718,12 +724,14 @@ final class StepsListViewController: UITableViewController {
     }
 
     func apply(_ record: ChatActivityController.TurnHistory) {
-        let headerChanged = visiblePlan != record.plan || visibleThought != record.thought
+        let planChanged = visiblePlan != record.plan || planItems != record.planItems
+        let headerChanged = planChanged || visibleThought != record.thought
         let hadHeader = thoughtHeader != nil
         live = record.running
         visiblePlan = record.plan
+        planItems = record.planItems
         visibleThought = record.thought
-        if headerChanged, isViewLoaded { refreshThought() }
+        if headerChanged, isViewLoaded { refreshThought(planChanged: planChanged) }
         update(record.steps)
         guard isViewLoaded else { return }
         if steps.isEmpty, hadHeader != (thoughtHeader != nil) { tableView.reloadData() }
@@ -733,17 +741,31 @@ final class StepsListViewController: UITableViewController {
         live = false
     }
 
-    private func refreshThought() {
+    private func updatePlanDisclosure() {
+        guard let button = planButton else { return }
+        let count = planItems.isEmpty ? "" : " · " + TurnPlan.count(planItems)
+        button.configuration?.title = String(localized: "Plan for this turn") + count
+        button.configuration?.image = UIImage(systemName: showsPlan ? "chevron.down" : "chevron.forward")
+        button.accessibilityValue = showsPlan ? String(localized: "Expanded") : String(localized: "Collapsed")
+        // A live TasksBody owns spinner views and fixed margins. Remove it from the hierarchy when collapsed.
+        let body: UIView = planItems.isEmpty ? planText : planBody
+        if !showsPlan || body !== planBody { planBody.removeFromSuperview() }
+        if !showsPlan || body !== planText { planText.removeFromSuperview() }
+        if showsPlan, body.superview == nil { planView?.addArrangedSubview(body) }
+    }
+
+    private func refreshThought(planChanged: Bool = true) {
         guard !compact, visiblePlan != nil || visibleThought != nil else {
             if thoughtHeader != nil, !compact { tableView.tableHeaderView = nil }
             thoughtHeader = nil
             planView = nil
+            planButton = nil
             thoughtButton = nil
             thoughtBlock = nil
             thoughtPage = 0
             return
         }
-        if thoughtHeader != nil, planText.text == visiblePlan, (planView != nil) == (visiblePlan != nil),
+        if !planChanged, thoughtHeader != nil, (planView != nil) == (visiblePlan != nil),
            thoughtButton != nil, visibleThought != nil {
             // A new summary token in a collapsed section doesn't change any measured content.
             if thoughtBlock != nil { renderThought() }
@@ -758,23 +780,44 @@ final class StepsListViewController: UITableViewController {
         }
         if let plan = visiblePlan {
             if planView == nil {
-                let title = ShelfText.label(InkBotFont.preferred(.headline))
-                title.text = String(localized: "Plan for this turn")
-                title.accessibilityTraits = .header
-                title.accessibilityIdentifier = "steps.plan.title"
+                var config = UIButton.Configuration.plain()
+                config.imagePlacement = .trailing
+                config.imagePadding = dp(8)
+                config.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+                config.baseForegroundColor = ChatPalette.label
+                config.contentInsets = .zero
+                let button = UIButton(configuration: config, primaryAction: UIAction { [weak self] _ in
+                    guard let self else { return }
+                    showsPlan.toggle()
+                    updatePlanDisclosure()
+                    fitThought(force: true)
+                    onPlanDisclosure?(showsPlan)
+                    Haptics.play(.selection)
+                })
+                button.contentHorizontalAlignment = .leading
+                button.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
+                button.accessibilityIdentifier = "steps.plan.title"
+                planButton = button
                 planText.accessibilityIdentifier = "steps.plan"
-                let group = UIStackView(arrangedSubviews: [title, planText])
+                let group = UIStackView(arrangedSubviews: [button])
                 group.axis = .vertical
-                group.spacing = dp(6)
+                group.spacing = 0
                 group.isLayoutMarginsRelativeArrangement = true
                 group.directionalLayoutMargins = .init(top: dp(6), leading: 0, bottom: dp(8), trailing: 0)
                 header.insertArrangedSubview(group, at: 0)
                 planView = group
             }
-            if planText.text != plan { planText.text = plan }
+            if planItems.isEmpty {
+                planText.text = plan
+            } else {
+                let current = planItems.first { $0.status == .inProgress } ?? planItems.first { $0.status == .pending }
+                planBody.update(planItems, historical: !live, currentPlanItem: current?.id)
+            }
+            updatePlanDisclosure()
         } else {
             planView?.removeFromSuperview()
             planView = nil
+            planButton = nil
             planText.text = nil
         }
         if visibleThought == nil {
@@ -899,7 +942,8 @@ final class StepsListViewController: UITableViewController {
         guard !stable || !changed.isEmpty else { return }
         // Following the run: the reader hasn't scrolled, or the newest row is in sight, so the running one stays in
         // sight as rows arrive. A reader who scrolled back (to the top, too) keeps their place.
-        let follow = live && thoughtBlock == nil && isViewLoaded && !tableView.isDragging && !tableView.isDecelerating &&
+        let follow = live && thoughtBlock == nil && (visiblePlan == nil || !showsPlan)
+            && isViewLoaded && !tableView.isDragging && !tableView.isDecelerating &&
             !InkBotAccessibility.voiceOver && (steps.isEmpty || !userScrolled || lastRowVisible)
         let grew = next.count > steps.count
         steps = next

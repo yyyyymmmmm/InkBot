@@ -126,9 +126,9 @@ extension SettingsEndToEndTests {
         shot(app, "L173-chat-after-preview-tap")
     }
 
-    // MARK: - L174 A pick from search closes the search
+    // MARK: - L174 Return to the same filtered list on iPhone
 
-    @MainActor func testL07_PickFromSearchClosesTheSearch() throws {
+    @MainActor func testL07_PickFromSearchReturnsToList() throws {
         let app = launchSignedIn()
         let magnifier = searchButton(app)
         XCTAssertTrue(magnifier.waitForExistence(timeout: 5))
@@ -141,8 +141,15 @@ extension SettingsEndToEndTests {
         XCTAssertTrue(appears(app.tables["chat.table"], app, "L174-pick", timeout: 15), "the pick opens the chat")
         let back = app.navigationBars.buttons.element(boundBy: 0)
         back.tap()
-        XCTAssertTrue(appears(app.cells["bot-row-ivy"], app, "L174-back", timeout: 8), "back on the whole list")
-        XCTAssertFalse(app.searchFields.firstMatch.exists, "the search closed with the pick")
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(appears(app.cells["bot-row-research"], app, "L174-back", timeout: 8))
+            XCTAssertEqual(field.value as? String, "Research")
+            XCTAssertFalse(app.cells["bot-row-ivy"].exists)
+            XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        } else {
+            XCTAssertTrue(appears(app.cells["bot-row-ivy"], app, "L174-back", timeout: 8))
+            XCTAssertFalse(app.searchFields.firstMatch.exists)
+        }
         shot(app, "L174-list-after-pick")
     }
 

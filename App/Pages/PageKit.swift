@@ -60,6 +60,79 @@ enum PageChrome {
     }
 }
 
+/// One state per stack, including when multiple tabs share the same navigation delegate.
+/// Keep UIKit in charge of both pop gestures. willShow is the start of the transition,
+/// didShow tells us which controller actually landed, including on cancellation.
+@MainActor final class NavigationFeedback: NSObject, UINavigationControllerDelegate {
+    private static var feedbackKey: UInt8 = 0
+    private static var silentKey: UInt8 = 0
+    private weak var shown: UIViewController?
+    private weak var pending: UIViewController?
+
+    private static func state(in navigation: UINavigationController) -> NavigationFeedback {
+        if let existing = objc_getAssociatedObject(navigation, &feedbackKey) as? NavigationFeedback { return existing }
+        let feedback = NavigationFeedback()
+        objc_setAssociatedObject(navigation, &feedbackKey, feedback, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        return feedback
+    }
+
+    /// A sheet can be configured before its first controller or a shortcut stack is in place.
+    /// Only a visible, already-presented stack should seed its source page at install time.
+    static func install(on navigation: UINavigationController) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, navigation.delegate == nil else { return }
+        let feedback = state(in: navigation)
+        if navigation.viewIfLoaded?.window != nil { feedback.shown = navigation.topViewController }
+        navigation.delegate = feedback
+    }
+
+    /// For non-user transitions, e.g. closing a restored session after a server-side deletion.
+    /// Suppression belongs to this destination only, never to the next unrelated gesture.
+    static func silenceNextTransition(to destination: UIViewController) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        objc_setAssociatedObject(destination, &silentKey, true, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    /// Existing delegates forward here without giving up routing, titles or transition animations.
+    static func willShow(_ page: UIViewController, in navigation: UINavigationController, animated: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        state(in: navigation).navigationController(navigation, willShow: page, animated: animated)
+    }
+
+    static func didShow(_ page: UIViewController, in navigation: UINavigationController) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        state(in: navigation).landed(page)
+    }
+
+    func navigationController(_ navigation: UINavigationController, willShow page: UIViewController, animated: Bool) {
+        let silent = objc_getAssociatedObject(page, &Self.silentKey) != nil
+        if silent { objc_setAssociatedObject(page, &Self.silentKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+        guard let shown, shown !== page, pending == nil else { return }
+        pending = page
+        guard !silent, let window = navigation.viewIfLoaded?.window, !window.isHidden,
+              !navigation.isBeingPresented, !navigation.isBeingDismissed,
+              navigation.presentedViewController == nil || navigation.presentedViewController is UISearchController,
+              (navigation.tabBarController as? MainTabController)?.inkBotDrawer.routing != true,
+              animated || InkBotMotion.reduced || navigation.transitionCoordinator?.isInteractive == true else { return }
+        // The lists give immediate feedback before preparing the conversation. That preparation
+        // may outlast a short coalescing interval. A return from the chat remains tactile.
+        let listToChat = (shown is SessionsViewController || shown is BotsViewController) && page is ChatViewController
+        Haptics.navigationTransition(alreadySignalled: listToChat)
+    }
+
+    func navigationController(_ navigation: UINavigationController, didShow page: UIViewController, animated: Bool) {
+        landed(page)
+    }
+
+    private func landed(_ page: UIViewController) {
+        shown = page
+        pending = nil
+        // A staged destination can arrive directly at didShow during restoration.
+        if objc_getAssociatedObject(page, &Self.silentKey) != nil {
+            objc_setAssociatedObject(page, &Self.silentKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+    }
+}
+
 /// Pages pushed onto a tab's stack (Artifacts or Settings from More, a job, a skill…) get the standard small centred
 /// title. Only a tab's root keeps the large title, inline on the bar row: beside a Back button UIKit drops a large
 /// title onto its own row, which put every pushed page low on the screen (owner 2026-10-10, "header too far from the top").
@@ -69,8 +142,7 @@ final class PushedPageTitles: NSObject, UINavigationControllerDelegate {
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController,
                               animated: Bool) {
         AppLog.note("screen", "show \(String(describing: type(of: viewController))) (depth \(navigationController.viewControllers.count))")
-        SettingsNavigationFeedback.inTab(navigationController)?.navigationController(
-            navigationController, willShow: viewController, animated: animated)
+        NavigationFeedback.willShow(viewController, in: navigationController, animated: animated)
         InkBotHeader.prepareDestination(viewController, in: navigationController, animated: animated)
         SpringRowPan.dismissAll(animated: false)
         FrameMeter.shared.navigation(navigationController, to: viewController, animated: animated, chat: viewController is ChatViewController)   // [diagnostics]
@@ -100,8 +172,7 @@ final class PushedPageTitles: NSObject, UINavigationControllerDelegate {
     /// anyway (AppDelegate).
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController,
                               animated: Bool) {
-        SettingsNavigationFeedback.inTab(navigationController)?.navigationController(
-            navigationController, didShow: viewController, animated: animated)
+        NavigationFeedback.didShow(viewController, in: navigationController)
         (navigationController.tabBarController as? MainTabController)?.inkBotDrawer.didShow(viewController, in: navigationController)
         if animated { noteLaunchScreenSoon() } else { MainTabController.current?.noteLaunchScreen() }
         ListTrail.page(viewController)   // [diagnostics] Mac 479: a loop crash names a SwiftUI list by address only

@@ -15,6 +15,8 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
     private let scrollView = UIScrollView()
     private let imageView = UIImageView()
     private let tapControl = UIControl()
+    private let hint = UILabel()
+    private var previewID = UUID()
     /// Puts the copy glyph back after its checkmark.
     private var copyReset: Task<Void, Never>?
 
@@ -66,6 +68,13 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
         imageView.contentMode = .scaleAspectFit
         imageView.isUserInteractionEnabled = false
         scrollView.addSubview(imageView)
+        hint.numberOfLines = 5
+        hint.textAlignment = .center
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textColor = ChatPalette.label2
+        hint.font = InkBotFont.preferred(.footnote)
+        hint.isAccessibilityElement = false
+        scrollView.addSubview(hint)
 
         // [mermaid-a11y] Not a stop of its own: it does what Expand does.
         tapControl.isAccessibilityElement = false
@@ -108,6 +117,11 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
         let canvasSize = CGSize(width: max(viewport.width, sized.canvas.width), height: viewport.height)
         imageView.frame = CGRect(origin: .zero, size: canvasSize)
         tapControl.frame = imageView.frame
+        hint.frame = imageView.frame.insetBy(dx: 10, dy: 6)
+        let pending = diagram.webKind == .pending
+        tapControl.isUserInteractionEnabled = !pending
+        expandButton.isHidden = pending
+        if pending { titleLabel.text = nil }
         scrollView.contentSize = canvasSize
         scrollView.isScrollEnabled = canvasSize.width > viewport.width + 1
         if !sameDiagram { scrollView.contentOffset = .zero }
@@ -116,6 +130,8 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
 
     func reset() {
         diagram = nil
+        previewID = UUID()
+        hint.text = nil
         imageView.image = nil
         scrollView.contentOffset = .zero
         copyReset?.cancel()
@@ -142,6 +158,24 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
 
     private func redraw() {
         guard let diagram, imageView.bounds.width > 10, imageView.bounds.height > 10 else { return }
+        let id = UUID()
+        previewID = id
+        hint.text = nil
+        copyButton.isHidden = diagram.webKind != nil
+        if let kind = diagram.webKind {
+            imageView.image = nil
+            hint.text = String(localized: "inkbot.visual.pending", defaultValue: "Preparing diagram…")
+            guard kind != .pending else { return }
+            OfflineDiagramRenderer.shared.render(diagram, dark: traitCollection.userInterfaceStyle == .dark) { [weak self] output in
+                guard let self, previewID == id else { return }
+                imageView.image = output?.image
+                hint.text = output == nil ? diagram.previewFallback : nil
+                copyButton.isHidden = output == nil
+                expandButton.accessibilityValue = output?.title.isEmpty == false ? output?.title : diagram.kindLabel
+            }
+            return
+        }
+        expandButton.accessibilityValue = diagram.kindLabel
         imageView.image = MermaidRenderer.renderImage(
             diagram: diagram,
             size: imageView.bounds.size,
@@ -157,7 +191,7 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
     }
 
     private func copyPNG() {
-        guard let diagram, let png = MermaidRenderer.pngData(for: diagram, traits: traitCollection, scale: 3),
+        guard let diagram, let png = diagram.webKind == nil ? MermaidRenderer.pngData(for: diagram, traits: traitCollection, scale: 3) : imageView.image?.pngData(),
               UIImage(data: png) != nil else { return }
         UIPasteboard.general.setData(png, forPasteboardType: "public.png")
         Haptics.play(.success)
@@ -181,12 +215,12 @@ final class MermaidCardView: UIView, UIContextMenuInteractionDelegate {
             let copyImg = UIAction(title: String(localized: "Copy Image"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 self?.copyPNG()
             }
-            let copySrc = UIAction(title: String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
+            let copySrc = UIAction(title: diagram.webKind == .chart ? String(localized: "Copy") : String(localized: "Copy Mermaid Source"), image: UIImage(systemName: "chevron.left.forwardslash.chevron.right")) { _ in
                 UIPasteboard.general.string = diagram.source
                 Haptics.play(.success)
                 InkBotAnnounce.say(String(localized: "Mermaid source copied"))
             }
-            return UIMenu(children: [expand, copyImg, copySrc])
+            return UIMenu(children: self?.imageView.image == nil ? [expand, copySrc] : [expand, copyImg, copySrc])
         }
     }
 }

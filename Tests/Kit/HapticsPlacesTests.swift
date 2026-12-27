@@ -26,61 +26,119 @@ import UIKit
         return view.subviews.flatMap(buttons)
     }
 
-    @Test func settingsNavigationTapsOncePerPushAndBack() throws {
+    @Test func navigationStartsSilentAndRespectsExistingDelegates() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let root = UIViewController()
         let staged = UIViewController()
         let navigation = UINavigationController(rootViewController: root)
+        NavigationFeedback.install(on: navigation)
+        let feedback = try #require(navigation.delegate as? NavigationFeedback)
         navigation.setViewControllers([root, staged], animated: false)
-        let feedback = SettingsNavigationFeedback()
-        feedback.attach(to: navigation)
+        NavigationFeedback.install(on: navigation)
+        #expect(navigation.delegate === feedback)
+        let tab = UINavigationController(rootViewController: UIViewController())
+        tab.delegate = PushedPageTitles.shared
+        NavigationFeedback.install(on: tab)
+        #expect(tab.delegate === PushedPageTitles.shared)
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         let detail = UIViewController()
         defer { window.isHidden = true }
-        let cues = heard {
+        let startup = heard {
             window.rootViewController = navigation
             window.isHidden = false
             window.layoutIfNeeded()
+            feedback.navigationController(navigation, didShow: staged, animated: false)
+            // UIKit can coalesce a push and pop in the window's first layout pass.
+            // Drive both delegate paths explicitly: a restored page may arrive at
+            // didShow directly, then an automatic animated pop should stay silent.
+            NavigationFeedback.silenceNextTransition(to: detail)
+            feedback.navigationController(navigation, didShow: detail, animated: false)
+            NavigationFeedback.silenceNextTransition(to: staged)
+            feedback.navigationController(navigation, willShow: staged, animated: true)
             feedback.navigationController(navigation, didShow: staged, animated: true)
-            navigation.pushViewController(detail, animated: false)
-            navigation.view.layoutIfNeeded()
-            navigation.popViewController(animated: false)
-            navigation.view.layoutIfNeeded()
+        }
+        #expect(startup.isEmpty)
+        let cues = heard {
+            feedback.navigationController(navigation, willShow: detail, animated: true)
+            feedback.navigationController(navigation, didShow: detail, animated: true)
+            feedback.navigationController(navigation, willShow: staged, animated: true)
+            feedback.navigationController(navigation, didShow: staged, animated: true)
         }
         #expect(cues == [.soft, .soft])
     }
 
-    @Test func settingsPopTapsAtStartAndNeverAgainOnCancellation() {
+    @Test func popTapsAtStartAndNeverAgainOnCancellation() {
         let root = UIViewController()
         let navigation = UINavigationController(rootViewController: root)
-        let feedback = SettingsNavigationFeedback()
-        feedback.attach(to: navigation)
+        let feedback = NavigationFeedback()
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
         window.rootViewController = navigation
         window.makeKeyAndVisible()
         defer { window.isHidden = true }
         let page = UIViewController()
-        let cues = heard {
+        feedback.navigationController(navigation, didShow: page, animated: true)
+        let start = heard {
+            feedback.navigationController(navigation, willShow: root, animated: true)
+            feedback.navigationController(navigation, willShow: root, animated: true)
+        }
+        #expect(start == [.soft])
+        let cancellation = heard {
             feedback.navigationController(navigation, willShow: page, animated: true)
             feedback.navigationController(navigation, didShow: page, animated: true)
-            // A gesture already started the pop. Returning to the original page adds no second tap.
-            feedback.navigationController(navigation, willShow: root, animated: true)
-            feedback.navigationController(navigation, didShow: page, animated: true)
+        }
+        #expect(cancellation.isEmpty)
+        let next = heard {
             feedback.navigationController(navigation, willShow: root, animated: true)
             feedback.navigationController(navigation, didShow: root, animated: true)
             UserDefaults.standard.set(false, forKey: Haptics.key)
             feedback.navigationController(navigation, willShow: page, animated: true)
-            feedback.navigationController(navigation, didShow: page, animated: true)
+        }
+        #expect(next == [.soft])
+    }
+
+    @Test func eachForwardedStackTracksItsOwnVisiblePage() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let first = UIViewController()
+        let second = UIViewController()
+        let a = UINavigationController(rootViewController: first)
+        let b = UINavigationController(rootViewController: second)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = a
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        NavigationFeedback.didShow(first, in: a)
+        NavigationFeedback.didShow(second, in: b)
+        let detail = UIViewController()
+        let cues = heard {
+            NavigationFeedback.willShow(first, in: a, animated: true)
+            NavigationFeedback.willShow(detail, in: b, animated: true) // offscreen
+            NavigationFeedback.willShow(detail, in: a, animated: true)
+            NavigationFeedback.didShow(detail, in: a)
+            NavigationFeedback.silenceNextTransition(to: first)
+            NavigationFeedback.willShow(first, in: a, animated: true)
+            NavigationFeedback.didShow(first, in: a)
+            NavigationFeedback.willShow(detail, in: a, animated: true)
+            NavigationFeedback.didShow(detail, in: a)
+            NavigationFeedback.willShow(first, in: a, animated: true)
         }
         #expect(cues == [.soft, .soft, .soft])
     }
 
-    @Test func settingsSelectionAndAutomaticReturnShareACue() {
-        let cues = heard {
-            Haptics.play(.selection)
-            Haptics.settingsTransition()
+    @Test func actionAndNavigationShareOneCueWithoutMutingTheNextReturn() {
+        for cue in [Haptics.Kind.selection, .success, .soft, .light] {
+            let cues = heard {
+                Haptics.play(cue)
+                Haptics.navigationTransition()
+                Haptics.navigationTransition()
+            }
+            #expect(cues == [cue, .soft])
         }
-        #expect(cues == [.selection])
+        let chat = heard {
+            Haptics.navigationTransition(alreadySignalled: true)
+            Haptics.navigationTransition()
+        }
+        #expect(chat == [.soft])
     }
 
     @Test func drawerCommitsOneLightTapPerChange() {

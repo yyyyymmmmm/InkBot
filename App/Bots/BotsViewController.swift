@@ -632,6 +632,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if ListChatTransition.phone(tabBarController), !query.isEmpty { bar?.restoreIfTyped() }
         inkHeader?.willAppear(animated)
         if currentProfile != InkBotHeader.currentBot(in: services)?.id { needsReload = true }
         if needsReload {
@@ -643,16 +644,21 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
                !snapshot.sectionIdentifiers.contains(.loading) {
                 reloadWhenTransitionEnds(coordinator)
             } else {
-                reload(animated: false)
+                reloadOnReturn(animated: false)
             }
         }
         // As a table view controller does: the row you came back from fades its highlight with the pop.
         guard !paneKeepsSelection, let selected = collectionView.indexPathsForSelectedItems, !selected.isEmpty else { return }
         if let coordinator = transitionCoordinator {
+            let selectedIDs = selected.compactMap { dataSource.itemIdentifier(for: $0) }
             coordinator.animate(alongsideTransition: { _ in
                 selected.forEach { self.collectionView.deselectItem(at: $0, animated: true) }
             }, completion: { context in
-                if context.isCancelled { selected.forEach { self.collectionView.selectItem(at: $0, animated: false, scrollPosition: []) } }
+                guard context.isCancelled else { return }
+                for id in selectedIDs {
+                    guard let path = self.dataSource.indexPath(for: id) else { continue }
+                    self.collectionView.selectItem(at: path, animated: false, scrollPosition: [])
+                }
             })
         } else {
             selected.forEach { collectionView.deselectItem(at: $0, animated: animated) }
@@ -1398,6 +1404,12 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             guard let self else { return }
             self.reloadPending = false
             guard self.isVisiblyOnScreen else { self.needsReload = true; return }
+            // A tap can start a push after the update was queued.
+            if let coordinator = self.transitionCoordinator ?? self.navigationController?.transitionCoordinator {
+                self.needsReload = true
+                self.reloadWhenTransitionEnds(coordinator)
+                return
+            }
             self.reload(animated: animated)
         }
     }
@@ -1409,17 +1421,24 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         guard !reloadAfterTransition else { return }
         reloadAfterTransition = true
         coordinator.animate(alongsideTransition: nil) { [weak self] context in
-            guard let self else { return }
-            self.reloadAfterTransition = false
-            guard context.isCancelled else {
-                if self.needsReload, self.view.window != nil { self.reload(animated: true) }
-                return
-            }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.needsReload, self.view.window != nil else { return }
-                self.reload(animated: true)
+            if context.isCancelled {
+                DispatchQueue.main.async { [weak self] in self?.finishDeferredReload() }
+            } else {
+                self?.finishDeferredReload()
             }
         }
+    }
+
+    private func finishDeferredReload() {
+        reloadAfterTransition = false
+        guard needsReload, isVisiblyOnScreen else { return }
+        if ListChatTransition.phone(tabBarController), let navigationController,
+           navigationController.topViewController !== self { return }
+        reloadOnReturn(animated: true)
+    }
+
+    private func reloadOnReturn(animated: Bool) {
+        ListChatTransition.reloadOnReturn(collectionView, source: dataSource, animated: animated, reload: reload(animated:))
     }
 
     /// Rebuilds the snapshot from `services.bots` now. Same ids keep their cells; changed rows are reconfigured in
@@ -2093,7 +2112,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             var clear = UIButton.Configuration.inkBotPush()
             clear.title = String(localized: "Clear Search")
             empty.button = clear
-            empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.endSearchForPick() }
+            empty.buttonProperties.primaryAction = UIAction { [weak self] _ in self?.clearSearch() }
             config = empty
         } else if showsSkeleton {
             // [offline] §4.1: the first answer is still on its way and the list's skeleton rows stand in for it.
@@ -2312,27 +2331,35 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             (tabBarController as? MainTabController)?.split?.dismissInkBotPanels()
             return
         }
-        // [botslist] Asked while another tab shows (and this page was perhaps never built): the chat opens where it can
-        // be seen, on the Bots tab (L227).
-        if !isViewLoaded || view.window == nil, let tabs = navigation.tabBarController, tabs.selectedViewController !== navigation,
-           navigation.splitViewController == nil {
-            tabs.selectedViewController = navigation
-        }
         Haptics.play(.soft)
         let chat = makeChat(services.chat(for: bot))
         SessionStrip.configurePhoneEntry(chat, agent: true, services: services)
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
+        if prepareHiddenPhoneStack(chat, on: navigation) { return }
+        if !isViewLoaded || view.window == nil, let tabs = navigation.tabBarController, tabs.selectedViewController !== navigation,
+           navigation.splitViewController == nil {
+            tabs.selectedViewController = navigation
+        }
         opening = true
         ListChatTransition.push(chat, on: navigation, animated: animated) { [weak self] in
             self?.opening = false
-            // [botslist] A pick made from a search ends the search: Back shows the whole list (L174).
-            if let self, self.isViewLoaded, self.searchController.isActive || !self.query.isEmpty { self.endSearchForPick() }
+            self?.endSearchForPick()
         }
         // No read here: the dot clears once this open applied fresh history (spec 02 §6.7, `AppModel.chatOpened`).
     }
 
-    /// A chat push is waiting for its first rows: further taps wait too.
+    /// Switch tabs only once the final stack is ready, just like Sessions.
+    private func prepareHiddenPhoneStack(_ chat: UIViewController, on navigation: UINavigationController) -> Bool {
+        guard let tabs = navigation.tabBarController, ListChatTransition.phone(tabs),
+              tabs.selectedViewController !== navigation, navigation.viewControllers.first === self,
+              (navigation as? PaneNavigationController)?.standIn == nil else { return false }
+        navigation.setViewControllers([self, chat], animated: false)
+        tabs.selectedViewController = navigation
+        return true
+    }
+
+    /// Ignore repeated taps until the chat push finishes.
     private var opening = false
 
     /// [botslist] A pick made before the roster knew the bot: opened when the roster brings it, dropped after 10 s
@@ -2346,9 +2373,17 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         if services.bots.contains(where: { $0.id == pending.id }) { open(pending.id) }
     }
 
-    /// [botslist] A pick from elsewhere is about to open a chat over this list: a search in progress ends first, so
-    /// coming Back shows the whole list (parity §3 L174, `S/ui-bots/list-close.ts`).
+    /// The phone returns to the same results. Desktop keeps its full roster after a pick.
     func endSearchForPick() {
+        guard isViewLoaded, searchController.isActive || !query.isEmpty else { return }
+        if ListChatTransition.phone(tabBarController), !query.isEmpty {
+            searchController.searchBar.resignFirstResponder()
+            return
+        }
+        clearSearch()
+    }
+
+    private func clearSearch() {
         guard isViewLoaded else { return }
         if searchController.isActive { searchController.isActive = false }
         if !query.isEmpty {
@@ -2439,6 +2474,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         (chat as? ChatViewController)?.listFailureOnAppear = failure
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
+        if prepareHiddenPhoneStack(chat, on: navigation) { return }
         opening = true
         ListChatTransition.push(chat, on: navigation, animated: animated) { [weak self] in self?.opening = false }
     }

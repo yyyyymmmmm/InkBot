@@ -358,7 +358,12 @@ nonisolated enum SpokenMarkdown {
                 while body.last?.trimmingCharacters(in: .whitespaces).isEmpty == true { body.removeLast() }
                 guard !body.isEmpty else { continue }
                 // [mermaid-a11y] A diagram reads as what it is ("Flowchart diagram"), never its syntax.
-                if MermaidParser.isMermaidLanguage(String(trimmed.dropFirst(mark.count))) {
+                let fence = String(trimmed.dropFirst(mark.count)).trimmingCharacters(in: .whitespaces)
+                if let diagram = MermaidParser.reply(body.joined(separator: "\n"), language: fence, streaming: false), diagram.webKind != nil {
+                    out.append(diagram.kindLabel)
+                    continue
+                }
+                if MermaidParser.isMermaidLanguage(fence) {
                     let kind = MermaidParser.parse(body.joined(separator: "\n"))?.kindLabel
                     out.append(kind.map { $0.lowercased().hasSuffix("diagram") ? $0 : String(localized: "\($0) diagram") } ?? String(localized: "Diagram"))
                     continue

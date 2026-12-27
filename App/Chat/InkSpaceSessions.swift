@@ -232,12 +232,14 @@ final class InkSpaceSessions {
         if let activityTarget { open(activityTarget, process: true) }
     }
 
+    func showHistory(_ visible: Bool) {
+        store?.setBotChatsDrawer(self, shown: visible)
+    }
+
     func rows(tab: Int, filter: String) -> [InkSpaceItem] {
         guard let app = owner else { return [] }
         if tab == 0 { return updates(entries(app)) }
         guard tab == 1 else { return [] }
-        // Ask the existing session store for deeper recents only when browsing history.
-        store?.setBotChatsDrawer(self, shown: true)
         return chats(entries(app), app: app, filter: filter.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 

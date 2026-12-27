@@ -84,7 +84,7 @@ import UIKit
     }
 
     static func showAll(in tabs: MainTabController) {
-        guard let nav = tabs.selectedViewController as? UINavigationController,
+        guard !tabs.isReturningOnPhone, let nav = tabs.selectedViewController as? UINavigationController,
               !(nav.topViewController is InkBotToolDirectory) else { return }
         nav.pushViewController(InkBotToolDirectory(tabs: tabs), animated: !tabs.inkBotDrawer.routing && !InkBotMotion.reduced)
     }
@@ -206,6 +206,7 @@ private final class InkBotToolDirectory: UITableViewController, UISearchResultsU
     private var tools: InkBotDrawerTools
     private var groups: [Group] = []
     private var search: PageBarCapsule?
+    private var displayedQuery: String?
 
     init(tabs: MainTabController) {
         self.tabs = tabs
@@ -247,30 +248,49 @@ private final class InkBotToolDirectory: UITableViewController, UISearchResultsU
         let next = InkBotDrawerTools(tabs: tabs)
         guard tools.all != next.all || tools.common != next.common else { return }
         tools = next
-        filter()
+        filter(toolsChanged: true)
     }
 
     func updateSearchResults(for searchController: UISearchController) { filter() }
 
-    private func filter() {
+    private func filter(toolsChanged: Bool = false) {
         let query = (search?.query ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        groups = []
+        // Restoring an active search after a pop can notify the updater again.
+        // Don't rebuild the table under the user's finger for the same query.
+        let sameQuery = displayedQuery == query
+        guard toolsChanged || !sameQuery else { return }
+        displayedQuery = query
+        var next: [Group] = []
         if query.isEmpty {
             if !tools.common.isEmpty {
-                groups.append(Group(title: String(localized: "Common Tools"), rows: tools.common))
+                next.append(Group(title: String(localized: "Common Tools"), rows: tools.common))
             }
             let pinned = Set(tools.common.map(\.id))
             for item in tools.all where !pinned.contains(item.id) {
-                if let index = groups.firstIndex(where: { $0.title == item.group }) {
-                    groups[index].rows.append(item)
+                if let index = next.firstIndex(where: { $0.title == item.group }) {
+                    next[index].rows.append(item)
                 } else {
-                    groups.append(Group(title: item.group, rows: [item]))
+                    next.append(Group(title: item.group, rows: [item]))
                 }
             }
         } else {
             let matches = tools.all.filter { $0.matches(query) }
-            if !matches.isEmpty { groups.append(Group(title: nil, rows: matches)) }
+            if !matches.isEmpty { next.append(Group(title: nil, rows: matches)) }
         }
+        // A status or pin update with the same rows needs no list reset.
+        if sameQuery, !next.isEmpty, groups.elementsEqual(next, by: { old, new in
+            old.title == new.title && old.rows.elementsEqual(new.rows, by: { $0.id == $1.id && $0.account == $1.account })
+        }) {
+            groups = next
+            tableView.reconfigureRows(at: next.indices.flatMap { section in
+                next[section].rows.indices.map { IndexPath(row: $0, section: section) }
+            })
+            return
+        }
+        // Pinning moves an item across sections. Keep the first remaining
+        // visible neighbour in place, never the moved item or another account.
+        let anchor = sameQuery ? scrollAnchor(in: next) : nil
+        groups = next
         if groups.isEmpty {
             var empty = query.isEmpty ? UIContentUnavailableConfiguration.empty() : UIContentUnavailableConfiguration.search()
             empty.text = query.isEmpty ? String(localized: "No Tools") : String(localized: "No Results")
@@ -279,6 +299,27 @@ private final class InkBotToolDirectory: UITableViewController, UISearchResultsU
             contentUnavailableConfiguration = nil
         }
         tableView.reloadData()
+        if let (path, offset) = anchor {
+            tableView.layoutIfNeeded()
+            let y = tableView.rectForRow(at: path).minY - offset
+            let bottom = tableView.contentSize.height + tableView.adjustedContentInset.bottom - tableView.bounds.height
+            tableView.contentOffset.y = max(-tableView.adjustedContentInset.top, min(y, bottom))
+        }
+    }
+
+    private func scrollAnchor(in next: [Group]) -> (IndexPath, CGFloat)? {
+        guard tableView.contentOffset.y > -tableView.adjustedContentInset.top + 1,
+              !tableView.isDragging, !tableView.isDecelerating else { return nil }
+        for path in tableView.indexPathsForVisibleRows ?? [] {
+            guard groups.indices.contains(path.section), groups[path.section].rows.indices.contains(path.row) else { continue }
+            let old = groups[path.section]
+            let item = old.rows[path.row]
+            guard let section = next.firstIndex(where: { $0.title == old.title }),
+                  let row = next[section].rows.firstIndex(where: { $0.id == item.id && $0.account == item.account }) else { continue }
+            let offset = tableView.rectForRow(at: path).minY - tableView.contentOffset.y
+            return (IndexPath(row: row, section: section), offset)
+        }
+        return nil
     }
 
     override func numberOfSections(in tableView: UITableView) -> Int { groups.count }
@@ -328,14 +369,15 @@ private final class InkBotToolDirectory: UITableViewController, UISearchResultsU
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        guard groups.indices.contains(path.section), groups[path.section].rows.indices.contains(path.row) else { return }
         tableView.deselectRow(at: path, animated: true)
-        guard let tabs, MorePages.activeStack(from: self) != nil else { return }
+        guard let tabs, !tabs.isReturningOnPhone, MorePages.activeStack(from: self) != nil else { return }
         groups[path.section].rows[path.row].open(in: tabs)
     }
 
     override func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt path: IndexPath,
                             point: CGPoint) -> UIContextMenuConfiguration? {
-        guard let tabs else { return nil }
+        guard let tabs, groups.indices.contains(path.section), groups[path.section].rows.indices.contains(path.row) else { return nil }
         return InkBotDrawerTools.contextMenu(for: groups[path.section].rows[path.row].id, in: tabs)
     }
 }

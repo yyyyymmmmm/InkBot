@@ -1084,11 +1084,14 @@ nonisolated private struct Folder {
 
             let reply: String? = row["display_content"] != nil ? displayText
                 : ((displayText?.isEmpty == false) ? displayText : (codex.reply.isEmpty ? displayText : codex.reply))
-            let commentaryIsReply: Bool = {
+            let replyIncludesCommentary: Bool = {
                 guard let reply, !reply.isEmpty, !codex.commentary.isEmpty else { return false }
-                return ChatText.flat(codex.commentary.joined(separator: "\n\n")) == ChatText.flat(reply)
+                // A relay can return the complete public transcript in display_content
+                // as well as separate notes. Match whole paragraphs, never a substring.
+                let notes = codex.commentary.joined(separator: "\n\n")
+                return reply.hasPrefix(notes + "\n") || ChatText.flat(notes) == ChatText.flat(reply)
             }()
-            if !commentaryIsReply { parts += codex.commentary.map { HPart(kind: .text($0), timestamp: ts) } }
+            if !replyIncludesCommentary { parts += codex.commentary.map { HPart(kind: .text($0), timestamp: ts) } }
             if let reply, !reply.isEmpty { parts.append(HPart(kind: .text(reply), timestamp: ts)) }
             if role == "assistant", case .array(let calls)? = row["tool_calls"] {
                 let labels = row["tool_call_labels"]?.object

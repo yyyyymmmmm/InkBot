@@ -307,6 +307,21 @@ struct HistoryReadTests {
         #expect(TranscriptMerge.openWindow(messages, meta: ["m39": huge]).map(\.id) == ["m39"])
     }
 
+    @Test func restoredPublicCommentaryIsShownOnceAndOnlyWhenVisible() {
+        let rows: [JSONValue] = [
+            ["role": "assistant", "id": 1, "content": "", "display_kind": "hidden",
+             "display_commentary": ["Hidden."]],
+            ["role": "assistant", "id": 2, "content": "Checking.\n\nTwo rows.",
+             "display_commentary": ["Checking."]]
+        ]
+        let page = Hydration.fold(rows)
+        #expect(page.messages.map(\.plainText) == ["Checking.\n\nTwo rows."])
+        let notes: [ChatPart] = [.text("Checking."), .text("One more item."), .text("Partial")]
+        let merged = TranscriptMerge.mergeFinalText(notes, "Checking.\n\nOne more item.\n\nTwo rows.", sealedThrough: 1)
+        #expect(merged.count == 3)
+        #expect(TranscriptMerge.texts(merged) == "Checking.One more item.\n\nTwo rows.")
+    }
+
     @Test func finalTextMergeNeverWipesAndReplacesOnlyAfterTheLastTool() {
         let tool = ChatPart.tool(ToolCall(id: "t", name: "terminal", title: "Ran 1 command", argsText: nil, summary: nil, state: .done,
                                           durationSeconds: nil))

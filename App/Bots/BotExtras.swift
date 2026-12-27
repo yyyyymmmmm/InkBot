@@ -219,7 +219,7 @@ nonisolated enum BotExtrasRules {
         root.select(.bots)
         let list = root.botsViewController
         list.navigationController?.popToRootViewController(animated: false)
-        list.endSearchForPick()      // [botslist] no stale search left under the chat
+        list.endSearchForPick()
         return list
     }
 }

@@ -11,7 +11,9 @@ nonisolated enum HelperStatusRows {
         var helpers: [SubagentProgress] = []
         var members: [UpdateMemberRow] = []
 
-        var title: String {
+        var title: String { Self.summary(helpers) }
+
+        static func summary(_ helpers: [SubagentProgress]) -> String {
             let working = helpers.filter { $0.status == .running }.count
             let queued = helpers.filter { $0.status == .queued }.count
             let done = helpers.filter { $0.status == .completed }.count

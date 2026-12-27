@@ -66,9 +66,45 @@ nonisolated struct SessionsPull {
         UIDevice.current.userInterfaceIdiom == .phone && (tabs as? MainTabController)?.split?.isDouble != true
     }
 
+    /// A reply can move the opened chat to the top while its list is hidden.
+    /// Keep the surrounding rows in place. Their median is stable even if the
+    /// tapped row moved or disappeared. At the top, let new items come into view.
+    static func reloadOnReturn<Section: Hashable & Sendable, Item: Hashable & Sendable>(
+        _ list: UICollectionView, source: UICollectionViewDiffableDataSource<Section, Item>,
+        animated: Bool, reload: (Bool) -> Void
+    ) {
+        let top = list.contentOffset.y + list.adjustedContentInset.top
+        guard UIDevice.current.userInterfaceIdiom == .phone, top > 1,
+              !list.isTracking, !list.isDecelerating, !list.isDragging,
+              list.refreshControl?.isRefreshing != true else { return reload(animated) }
+        let anchors = list.indexPathsForVisibleItems.compactMap { path -> (Item, CGFloat)? in
+            guard let id = source.itemIdentifier(for: path),
+                  let frame = list.layoutAttributesForItem(at: path)?.frame, frame.maxY > top else { return nil }
+            return (id, frame.minY - top)
+        }
+        guard !anchors.isEmpty else { return reload(animated) }
+        UIView.performWithoutAnimation {
+            reload(false)
+            list.layoutIfNeeded()
+            let targets = anchors.compactMap { id, delta -> CGFloat? in
+                guard let path = source.indexPath(for: id),
+                      let frame = list.layoutAttributesForItem(at: path)?.frame else { return nil }
+                return frame.minY - delta
+            }.sorted()
+            guard !targets.isEmpty else { return }
+            let inset = list.adjustedContentInset
+            let bottom = list.contentSize.height - list.bounds.height + inset.bottom
+            let y = max(-inset.top, min(bottom, targets[targets.count / 2] - inset.top))
+            if abs(list.contentOffset.y - y) > 0.5 {
+                list.setContentOffset(CGPoint(x: list.contentOffset.x, y: y), animated: false)
+            }
+        }
+    }
+
     static func push(_ chat: UIViewController, on navigation: UINavigationController, animated: Bool,
                      done: @escaping () -> Void) {
         let single = phone(navigation.tabBarController)
+        if single { navigation.topViewController?.navigationItem.searchController?.searchBar.resignFirstResponder() }
         let animate = animated && (!single || !InkBotMotion.reduced)
         ChatViewController.push(chat, on: navigation, animated: animate) {
             if single, animate, let transition = navigation.transitionCoordinator,
@@ -567,6 +603,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if ListChatTransition.phone(tabBarController), !query.isEmpty { barCapsule?.restoreIfTyped() }
         inkHeader?.willAppear(animated)
         if inkHeader != nil { (tabBarController as? MainTabController)?.drawerInbox.update(force: true) }
         if needsReload {
@@ -574,7 +611,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             if animated, let coordinator = transitionCoordinator, dataSource.snapshot().numberOfItems > 0 {
                 reloadWhenTransitionEnds(coordinator)
             } else {
-                reload(animated: false)
+                reloadOnReturn(animated: false)
             }
         }
         if !didRequestFirstLoad {
@@ -585,10 +622,15 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         guard !paneKeepsSelection, let selected = collectionView.indexPathsForSelectedItems, !selected.isEmpty else { return }
         if let coordinator = transitionCoordinator {
+            let selectedIDs = selected.compactMap { dataSource.itemIdentifier(for: $0) }
             coordinator.animate(alongsideTransition: { _ in
                 selected.forEach { self.collectionView.deselectItem(at: $0, animated: true) }
             }, completion: { context in
-                if context.isCancelled { selected.forEach { self.collectionView.selectItem(at: $0, animated: false, scrollPosition: []) } }
+                guard context.isCancelled else { return }
+                for id in selectedIDs {
+                    guard let path = self.dataSource.indexPath(for: id) else { continue }
+                    self.collectionView.selectItem(at: path, animated: false, scrollPosition: [])
+                }
             })
         } else {
             selected.forEach { collectionView.deselectItem(at: $0, animated: animated) }
@@ -2244,6 +2286,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             // [project-unfold] A reload since (a header tap's, whose own store change asked for this one) has it all.
             guard self.reloads == asked else { return }
             guard self.isVisiblyOnScreen else { self.needsReload = true; return }
+            // A tap can start a push after the update was queued.
+            if let coordinator = self.transitionCoordinator ?? self.navigationController?.transitionCoordinator {
+                self.needsReload = true
+                self.reloadWhenTransitionEnds(coordinator)
+                return
+            }
             self.reload(animated: animated)
         }
     }
@@ -2254,17 +2302,24 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         guard !reloadAfterTransition else { return }
         reloadAfterTransition = true
         coordinator.animate(alongsideTransition: nil) { [weak self] context in
-            guard let self else { return }
-            self.reloadAfterTransition = false
-            guard context.isCancelled else {
-                if self.needsReload, self.view.window != nil { self.reload(animated: true) }
-                return
-            }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.needsReload, self.view.window != nil else { return }
-                self.reload(animated: true)
+            if context.isCancelled {
+                DispatchQueue.main.async { [weak self] in self?.finishDeferredReload() }
+            } else {
+                self?.finishDeferredReload()
             }
         }
+    }
+
+    private func finishDeferredReload() {
+        reloadAfterTransition = false
+        guard needsReload, isVisiblyOnScreen else { return }
+        if ListChatTransition.phone(tabBarController), let navigationController,
+           navigationController.topViewController !== self { return }
+        reloadOnReturn(animated: true)
+    }
+
+    private func reloadOnReturn(animated: Bool) {
+        ListChatTransition.reloadOnReturn(collectionView, source: dataSource, animated: animated, reload: reload(animated:))
     }
 
     /// Rebuilds the list from `services.sessions` and `services.bots` now. Same ids keep their cells; changed rows
@@ -3194,7 +3249,11 @@ extension SessionsViewController {
                 self.searchHits = batch.hits
                 self.searchDetails = batch.details
                 self.searchFailed = batch.failed
-                self.reload(animated: false)
+                if self.navigationController != nil {
+                    self.setNeedsReload(animated: false)
+                } else {
+                    self.reload(animated: false)
+                }
             }
             let final = await store.progressiveSearch(text, profiles: profiles, known: known, publish: receive)
             guard !Task.isCancelled else { return }

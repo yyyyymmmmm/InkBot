@@ -90,17 +90,35 @@ nonisolated enum TranscriptMerge {
     static func isText(_ p: ChatPart) -> Bool { if case .text = p { return true } else { return false } }
 
     /// Merges the authoritative final text into a turn's parts. An empty final never wipes streamed text.
-    static func mergeFinalText(_ parts: [ChatPart], _ finalText: String) -> [ChatPart] {
+    static func mergeFinalText(_ parts: [ChatPart], _ finalText: String, sealedThrough: Int? = nil) -> [ChatPart] {
         guard !ChatText.trimmed(finalText).isEmpty else { return parts }
         let reference = ChatText.flat(finalText)
         let streamed = ChatText.flat(texts(parts))
         if !streamed.isEmpty && streamed == reference { return parts }
-        if let lastTool = parts.lastIndex(where: isTool) {
-            let earlier = Array(parts[...lastTool])
+        let boundary = max(parts.lastIndex(where: isTool) ?? -1, sealedThrough ?? -1)
+        if parts.indices.contains(boundary) {
+            let earlier = Array(parts[...boundary])
             let earlierText = texts(earlier)
-            let suffix = Array(parts[(lastTool + 1)...])
+            let suffix = Array(parts[(boundary + 1)...])
             if !earlierText.isEmpty && finalText == earlierText { return earlier + suffix.filter { !isText($0) } }
-            let response = (!earlierText.isEmpty && finalText.hasPrefix(earlierText)) ? String(finalText.dropFirst(earlierText.count)) : finalText
+            let response: String
+            if !earlierText.isEmpty && finalText.hasPrefix(earlierText) {
+                response = String(finalText.dropFirst(earlierText.count))
+            } else if sealedThrough != nil {
+                // Some relays include the public notes, separated by blank lines,
+                // in the full snapshot. Strip only a complete matching prefix.
+                var remaining = finalText[...]
+                for case .text(let note) in earlier {
+                    let prefix = ChatText.trimmed(note)
+                    guard !prefix.isEmpty else { continue }
+                    let next = remaining.drop(while: { $0.isWhitespace })
+                    guard next.hasPrefix(prefix) else { remaining = finalText[...]; break }
+                    remaining = next.dropFirst(prefix.count)
+                }
+                response = String(remaining)
+            } else {
+                response = finalText
+            }
             return earlier + mergeFinalText(suffix, response)
         }
         let kept = parts.filter { part in

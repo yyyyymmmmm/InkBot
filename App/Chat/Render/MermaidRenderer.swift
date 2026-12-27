@@ -63,6 +63,12 @@ nonisolated enum MermaidRenderer {
 
     /// Viewport (visible inline card image area) and scrollable canvas sizes for an inline diagram at `maxWidth`.
     static func inlineCanvasSize(for diagram: MermaidDiagram, maxWidth: CGFloat) -> (viewport: CGSize, canvas: CGSize) {
+        if diagram.webKind != nil {
+            let width = max(1, maxWidth)
+            let height: CGFloat = diagram.webKind == .pending ? 76 : min(280, max(164, width * 0.75))
+            let size = CGSize(width: width, height: height)
+            return (size, size)
+        }
         let natural = naturalSize(for: diagram)
         let targetW = max(180, maxWidth)
         let fitW = min(1.0, targetW / max(1, natural.width))
@@ -89,6 +95,7 @@ nonisolated enum MermaidRenderer {
     /// Full natural canvas size for the expanded sheet and crisp PNG export.
     static func naturalSize(for diagram: MermaidDiagram) -> CGSize {
         switch diagram.kind {
+        case .web: return CGSize(width: 430, height: 320)
         case .flowchart(let dir, let nodes, let edges, let subgraphs):
             return flowLayout(direction: dir, nodes: nodes, edges: edges, subgraphs: subgraphs).size
         case .state(let nodes, let edges):
@@ -175,6 +182,7 @@ nonisolated enum MermaidRenderer {
 
     /// High-resolution PNG data for Copy Image and Share.
     static func pngData(for diagram: MermaidDiagram, traits: UITraitCollection, scale: CGFloat = 3) -> Data? {
+        guard diagram.webKind == nil else { return nil }
         let natural = naturalSize(for: diagram)
         var pal = palette(for: traits)
         // A solid picture: a see-through card colour is laid on the page colour first, as the chat shows it.
@@ -226,6 +234,7 @@ nonisolated enum MermaidRenderer {
                           edges: edges, palette: palette, cg: cg)
         case .sequence(let participants, let messages):
             drawSequence(sequenceLayout(participants: participants, messages: messages), palette: palette, cg: cg)
+        case .web: break // Web previews and export use the same asynchronous raster.
         case .pie(let title, let showData, let slices):
             drawPie(title: title, showData: showData, slices: slices, size: natural, palette: palette, cg: cg)
         }

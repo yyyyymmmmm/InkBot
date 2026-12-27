@@ -45,6 +45,44 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     private let files: InkSpaceFiles
     private var closed = false
     private var groups: [[InkSpaceItem]] = []
+    // Each presentation belongs to one account and agent. Never persist these anchors.
+    private var visibleTab = 0
+    private var positions: [Int: ReadingPosition] = [:]
+
+    private struct ReadingPosition {
+        let key: String?
+        let distance: CGFloat
+        let offset: CGFloat
+    }
+
+    private func position(in table: UITableView) -> ReadingPosition? {
+        let y = table.contentOffset.y
+        guard y > -table.adjustedContentInset.top + 1 else { return nil }
+        if y >= 0, let path = table.indexPathsForVisibleRows?.first,
+           groups.indices.contains(path.section), groups[path.section].indices.contains(path.row) {
+            let item = groups[path.section][path.row]
+            return ReadingPosition(key: item.artKey ?? item.id,
+                                   distance: table.rectForRow(at: path).minY - y, offset: y)
+        }
+        return ReadingPosition(key: nil, distance: 0, offset: y)
+    }
+
+    private func restore(_ position: ReadingPosition?, in table: UITableView) {
+        let top = -table.adjustedContentInset.top
+        var target = position?.offset ?? top
+        if let position {
+            table.layoutIfNeeded()
+            if let key = position.key {
+                for (section, items) in groups.enumerated() {
+                    guard let row = items.firstIndex(where: { ($0.artKey ?? $0.id) == key }) else { continue }
+                    target = table.rectForRow(at: IndexPath(row: row, section: section)).minY - position.distance
+                    break
+                }
+            }
+        }
+        let bottom = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.height
+        table.setContentOffset(CGPoint(x: 0, y: max(top, min(target, bottom))), animated: false)
+    }
     private let search = UISearchBar()
     private var agent: Bot? { app?.botStore?.bot(named: profile) }
     private var valid: Bool { !closed && host != nil && app?.account?.id == accountID }
@@ -126,12 +164,14 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
 
     private func changeTab(_ tab: Int) {
         guard let table = space?.tableView else { return }
+        positions[visibleTab] = position(in: table)
+        visibleTab = tab
+        sessions.showHistory(tab == 1)
         if tab == 1 {
             search.frame = CGRect(x: 0, y: 0, width: table.bounds.width, height: 54)
             table.tableHeaderView = search
         } else {
             table.tableHeaderView = nil
-            search.text = nil
         }
         if tab == 2 {
             files.start { [weak self] in
@@ -139,18 +179,17 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
                 self?.reload()
             }
         }
-        reload()
+        reload(changingTab: true)
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        reload()
-        if let table = space?.tableView {
-            table.setContentOffset(CGPoint(x: 0, y: -table.adjustedContentInset.top), animated: false)
-        }
+        guard visibleTab == 1 else { return }
+        positions[visibleTab] = nil
+        reload(changingTab: true)
     }
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) { searchBar.resignFirstResponder() }
 
-    private func reload() {
+    private func reload(changingTab: Bool = false) {
         guard let space, !space.switchingChat, !closed else { return }
         guard valid else {
             stop()
@@ -168,6 +207,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         default: entries = sessions.rows(tab: space.selectedTab, filter: search.text ?? "")
         }
         let table = space.tableView
+        let anchor = changingTab ? positions[visibleTab] : position(in: table)
         table.tableFooterView = nil
         if entries.isEmpty {
             if space.selectedTab == 2, files.isLoading {
@@ -199,6 +239,9 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
             else { indices[item.section] = groups.count; groups.append([item]) }
         }
         table.reloadData()
+        if changingTab || (anchor != nil && !table.isDragging && !table.isDecelerating && !table.isTracking) {
+            restore(anchor, in: table)
+        }
     }
 
     private func profileRows() -> [InkSpaceItem] {

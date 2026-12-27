@@ -211,7 +211,7 @@ import UIKit
             let detail = title == name ? source : name
             let index = common.count + favorites.count
             let item = InkSpaceItem(section: section, title: title, detail: detail.isEmpty || detail == title ? nil : detail,
-                                    icon: "doc.text", fileName: name, id: "inkbot.space.file.\(index)") { [weak host, weak app, weak space, profile] in
+                                    icon: "doc.text", fileName: name, artKey: pin.id, id: "inkbot.space.file.\(index)") { [weak host, weak app, weak space, profile] in
                 guard let host, let space, let app, app.account?.id == accountID, !hidden.isHidden(record) else { return }
                 if let chat = host as? ChatViewController, Self.owner(chat.session.profile) != profile { return }
                 Self.open(record, name: name, path: path, in: space, app: app)

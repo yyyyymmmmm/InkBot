@@ -153,6 +153,12 @@ import UIKit
         drawer.perform(returnToTools: true) {
             #expect(panel.viewIfLoaded?.window === window)
             InkBotDrawerTools.showAll(in: tabs)
+            // Reasserting the destination tab must not be read as a tab retap
+            // and pop the route we just staged under the drawer.
+            let destination = navigation.topViewController
+            tabs.pick(navigation, animated: false)
+            InkBotDrawerTools.showAll(in: tabs)
+            #expect(navigation.topViewController === destination)
         }
         let tool = try #require(navigation.topViewController as? UITableViewController)
         #expect(tool.tableView.accessibilityIdentifier == "inkbot.tools.list")

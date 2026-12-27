@@ -58,6 +58,105 @@ struct ActivityClockLifecycleTests {
         #expect(chat.activity.turnHistory(endingAt: nil).plan == nil)
     }
 
+    @Test func planCountsConfirmedItemsAndStaysVisibleBesidePublicUpdates() throws {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        session.messages = [ChatMessage(id: "request", role: .user, parts: [.text("Review the sample")], timestamp: nil, rowId: nil)]
+        session.activity.liveTodos = [
+            TodoItem(id: "read", content: "Read sample", status: .completed),
+            TodoItem(id: "skip", content: "Skipped task", status: .cancelled),
+            TodoItem(id: "compare", content: "Compare totals", status: .inProgress),
+            TodoItem(id: "write", content: "Write report", status: .pending),
+        ]
+        func lines(folding keys: Set<String> = []) -> [OneLineRow] {
+            var input = ChatRowBuilder.Input(messages: session.messages, isRunning: true, botName: "", expanded: keys)
+            input.activity = chat.activity.rowsInput()
+            return ChatRowBuilder.build(input).compactMap {
+                if case .toolRun(let run) = $0.kind { return run.line }
+                return nil
+            }
+        }
+        let early = try #require(lines().first)
+        let plan = try #require(early.plan)
+        #expect(!plan.folded)
+        #expect(TurnPlan.count(plan.items) == "1/4")
+        let style = ChatStyleCache.shared.style(for: .large)
+        let card = InlinePlanCard(frame: CGRect(x: 0, y: 0, width: 340, height: plan.height(width: 340, style: style)))
+        card.update(plan, style: style)
+        #expect(card.elements.count == 5)
+        let previousRow = card.elements[2]
+        #expect(previousRow.accessibilityIdentifier == "chat.plan.item.skip")
+        let silent = ToolCall(id: "update", name: "todo", title: "Updating tasks", argsText: nil,
+                              summary: nil, state: .done, durationSeconds: nil)
+        session.messages.append(ChatMessage(id: "reply", role: .assistant, parts: [.text("I found the sample."), .tool(silent)],
+                                            timestamp: nil, rowId: nil))
+        let shown = lines()
+        #expect(shown.count == 1)
+        #expect(shown.first?.plan?.key == early.plan?.key)
+        let folded = try #require(lines(folding: [plan.foldKey]).first?.plan)
+        #expect(folded.folded && folded.heading == "Compare totals")
+        card.update(folded, style: style)
+        #expect(card.elements.count == 1)
+        session.activity.liveTodos?[1].status = .completed
+        let tick = try #require(lines(folding: [plan.foldKey]).first?.plan)
+        #expect(tick.folded && TurnPlan.count(tick.items) == "2/4")
+        card.update(tick, style: style)
+        #expect(card.elements.count == 1 && card.header.accessibilityLabel == "Compare totals · 2/4")
+        let reopened = try #require(lines().first?.plan)
+        card.update(reopened, style: style)
+        #expect(card.elements[2] === previousRow)
+        let label = try #require(previousRow.subviews.compactMap { $0 as? UILabel }.first)
+        #expect(label.attributedText?.attribute(.strikethroughStyle, at: 0, effectiveRange: nil) != nil)
+        session.activity.liveTodos?[2].content = String(repeating: "测", count: 100)
+        let wrapped = try #require(lines().first?.plan)
+        #expect(wrapped.height(width: 340, style: style) > reopened.height(width: 340, style: style))
+        session.activity.liveTodos = nil
+        #expect(lines().isEmpty)
+    }
+
+    @Test func helperFailuresAndUnconfirmedDispatchNeverCountAsCompleted() {
+        let helpers = [SubagentStatus.running, .failed, .interrupted, .dispatched].enumerated().map { i, status in
+            SubagentProgress(id: "helper-\(i)", goal: "Sample", status: status, taskCount: 1, taskIndex: 0,
+                             startedAt: 1, updatedAt: 1)
+        }
+        let text = HelperStatusRows.Group.summary(helpers)
+        #expect(text.contains(String(localized: "working")))
+        #expect(text.contains(String(localized: "failed")))
+        #expect(!text.contains(String(localized: "done")))
+    }
+
+    @Test func planSheetShowsEveryItemAndKeepsAnExplicitCollapseAcrossTicks() throws {
+        let session = ActivityLifecycleSession()
+        let chat = ChatViewController(session: session)
+        session.messages = [ChatMessage(id: "request", role: .user, parts: [.text("Review")], timestamp: nil, rowId: nil)]
+        session.activity.liveTodos = (0..<6).map {
+            TodoItem(id: "item-\($0)", content: "Item \($0)", status: $0 == 0 ? .inProgress : .pending)
+        }
+        let sheet = StepsListViewController(steps: [], live: true)
+        sheet.apply(chat.activity.turnHistory(endingAt: nil))
+        sheet.loadViewIfNeeded()
+        sheet.view.frame = CGRect(x: 0, y: 0, width: 390, height: 640)
+        sheet.view.layoutIfNeeded()
+        func descendants(_ view: UIView) -> [UIView] {
+            [view] + view.subviews.flatMap { descendants($0) }
+        }
+        let header = try #require(sheet.tableView.tableHeaderView)
+        let button = try #require(descendants(header).first { $0.accessibilityIdentifier == "steps.plan.title" } as? UIButton)
+        #expect(descendants(header).compactMap { $0 as? TaskRowView }.count == 6)
+        #expect(button.configuration?.title?.contains("0/6") == true)
+        var disclosures: [Bool] = []
+        sheet.onPlanDisclosure = { disclosures.append($0) }
+        button.sendActions(for: .primaryActionTriggered)
+        session.activity.liveTodos?[4].status = .completed
+        sheet.apply(chat.activity.turnHistory(endingAt: nil))
+        #expect(button.configuration?.title?.contains("1/6") == true)
+        #expect(!descendants(header).contains { $0 is TaskRowView })
+        button.sendActions(for: .primaryActionTriggered)
+        #expect(disclosures == [false, true])
+        #expect(descendants(header).compactMap { $0 as? TaskRowView }.count == 6)
+        #expect(descendants(header).contains { $0.accessibilityIdentifier == "steps.plan" && $0.accessibilityLabel?.contains("Item 0") == true })
+    }
+
     @Test func workHistoryDoesNotRepeatVisibleProgressAsThought() {
         let session = ActivityLifecycleSession()
         let chat = ChatViewController(session: session)

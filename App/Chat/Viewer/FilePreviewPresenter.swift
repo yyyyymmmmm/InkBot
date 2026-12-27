@@ -14,20 +14,25 @@ import AVFoundation
     static let shared = FilePreviewPresenter()
 
     private var previewURL: URL?
-    private var downloads: [String: Task<Void, Never>] = [:]
-    private var tokens: [String: TransferProgressCenter.Token] = [:]
+    /// A tap in a second conversation must never change how another file is delivered.
+    nonisolated struct DeliveryKey: Hashable {
+        let path: String
+        let context: MediaContext
+    }
+    private var downloads: [DeliveryKey: Task<Void, Never>] = [:]
+    private var tokens: [DeliveryKey: TransferProgressCenter.Token] = [:]
     /// What a file does once it is on the phone: opens, goes to the share sheet, or ([mac-audit] Mac audit J1) to the
     /// Mac's save panel.
     enum Delivery { case open, share, save }
     /// What a running download does when it lands (the latest ask wins).
-    private var sharing: [String: Delivery] = [:]
+    private var sharing: [DeliveryKey: Delivery] = [:]
 
     /// The progress key of a file download.
     static func progressKey(_ path: String) -> String { "dl|" + path }
 
     /// The row while it still shows `path` (a reused cell may show another file by the time the download moves on).
-    private static func showing(_ row: FileRowView?, _ path: String) -> FileRowView? {
-        guard let row, row.item?.attachment.gatewayPath == path else { return nil }
+    private static func showing(_ row: FileRowView?, _ key: DeliveryKey) -> FileRowView? {
+        guard let row, row.item?.attachment.gatewayPath == key.path, row.item?.context == key.context else { return nil }
         return row
     }
 
@@ -125,7 +130,8 @@ import AVFoundation
     private func fetch(path: String, name: String, context: MediaContext, from vc: UIViewController, row: FileRowView?,
                        share: Delivery) {
         let name = MediaStore.fileName(name, path: path)   // a label without the file's type kept it from opening
-        let key = Self.progressKey(path)
+        let key = DeliveryKey(path: path, context: context)
+        let progress = Self.progressKey(path)
         if downloads[key] != nil {
             // Share… while it downloads to open (or the reverse) changes what it does when it lands (review: it cancelled).
             if sharing[key] != share { sharing[key] = share; return }
@@ -136,8 +142,8 @@ import AVFoundation
             downloads[key] = nil
             tokens[key] = nil
             sharing[key] = nil
-            TransferProgressCenter.shared.set(key, nil)
-            Self.showing(row, path)?.showCancelled()
+            TransferProgressCenter.shared.set(progress, nil)
+            Self.showing(row, key)?.showCancelled()
             AppLog.trace("chatui", "file \(share) cancelled (second tap)")
             return
         }
@@ -151,34 +157,34 @@ import AVFoundation
         }
         row?.showDownload(0)
         // [page-open] Under way from the first moment (before any byte): a page card reads "Opening…" until it lands.
-        TransferProgressCenter.shared.set(key, 0)
+        TransferProgressCenter.shared.set(progress, 0)
         sharing[key] = share
         let started = ContinuousClock.now
         AppLog.trace("chatui", "file \(share) downloading")
-        tokens[key] = TransferProgressCenter.shared.observe(key) { [weak row] fraction in
-            if let fraction { Self.showing(row, path)?.showDownload(fraction) }
+        tokens[key] = TransferProgressCenter.shared.observe(progress) { [weak row] fraction in
+            if let fraction { Self.showing(row, key)?.showDownload(fraction) }
         }
         downloads[key] = Task { [weak self, weak vc, weak row] in
             do {
-                let url = try await MediaLoader.shared.file(path: path, name: name, context: context, progressKey: key, fresh: page)
-                TransferProgressCenter.shared.set(key, nil)
-                guard let self else { return }
+                let url = try await MediaLoader.shared.file(path: path, name: name, context: context, progressKey: progress, fresh: page)
+                guard !Task.isCancelled, let self else { return }
                 self.downloads[key] = nil
                 self.tokens[key] = nil
                 let share = self.sharing.removeValue(forKey: key) ?? share
-                Self.showing(row, path)?.showDownload(nil)
+                TransferProgressCenter.shared.set(progress, nil)
+                Self.showing(row, key)?.showDownload(nil)
                 AppLog.trace("chatui", "file downloaded: \(Self.byteSize(url)) bytes in \(AppLog.ms(since: started)) ms")
-                if let vc { self.deliver(url, from: vc, anchor: Self.showing(row, path), share: share, gateway: (path, context)) }
-            } catch is CancellationError {
-                TransferProgressCenter.shared.set(key, nil)
+                if let vc { self.deliver(url, from: vc, anchor: Self.showing(row, key), share: share, gateway: (path, context)) }
             } catch {
-                TransferProgressCenter.shared.set(key, nil)
-                guard let self else { return }
+                // A user cancel already removed this task. Its delayed result must not
+                // clear a new download or dismiss progress after a quick retry.
+                guard !Task.isCancelled, let self else { return }
                 self.downloads[key] = nil
                 self.tokens[key] = nil
                 self.sharing[key] = nil
-                if Task.isCancelled { return }
-                Self.showing(row, path)?.showDownload(nil)
+                TransferProgressCenter.shared.set(progress, nil)
+                Self.showing(row, key)?.showDownload(nil)
+                if error is CancellationError { return }
                 let message = (error as? MediaLoadError)?.fileMessage ?? MediaLoadError.unreachable.fileMessage
                 let known = (error as? MediaLoadError).map { String(describing: $0) } ?? "\(type(of: error))"
                 AppLog.note("chatui", "file download failed (\(known)) after \(AppLog.ms(since: started)) ms: \(AppLog.scrub(message))")

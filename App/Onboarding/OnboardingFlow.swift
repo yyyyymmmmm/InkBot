@@ -76,6 +76,7 @@ final class OnboardingNavigationController: UINavigationController {
         self.owner = nil
         flow = nil
         setViewControllers([root], animated: owner.animated && !InkBotMotion.reduced)
+        NavigationFeedback.install(on: self)
     }
 
     /// The sheet was closed, or went with its presenter (the window's root was replaced under it): let the flow go.
@@ -376,7 +377,13 @@ extension OnboardingNavigationController: UINavigationControllerDelegate, UIGest
         return true
     }
 
+    func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
+        guard let flow, !flow.isBusy, !flow.isLocked, viewController is OnboardingStepController else { return }
+        NavigationFeedback.willShow(viewController, in: navigationController, animated: animated)
+    }
+
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
+        NavigationFeedback.didShow(viewController, in: navigationController)
         guard let flow, !flow.isBusy, !flow.isLocked, viewControllers.count > 1,
               viewController is OnboardingStepController else { return }
         interactivePopGestureRecognizer?.isEnabled = true

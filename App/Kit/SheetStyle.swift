@@ -26,6 +26,8 @@ import UIKit
     /// whose tabs change its list (Bot Info), so switching tabs never changes its height; the page scrolls instead.
     static func apply(_ navigation: UINavigationController, from presenter: UIViewController?,
                       detents: [UISheetPresentationController.Detent] = [.large()], fixed: CGFloat? = nil) {
+        // A sheet opening is silent. Only moves inside its own stack get feedback.
+        NavigationFeedback.install(on: navigation)
         if PanePopover.take(navigation, detents: detents) { return }   // [ipad-polish] hung off its button in two panes
         navigation.modalPresentationStyle = twoPanes(presenter) ? .formSheet : .pageSheet
         navigation.sheetPresentationController?.detents = detents

@@ -105,6 +105,44 @@ private final class KeyboardScrollTestSession: ChatSessionModel, ChatActivityPro
         await settle(chat, seconds: 0.15)
     }
 
+    @Test func detailReturnAppliesHiddenMessagesOnceAndKeepsDraftAndReadingLine() async throws {
+        let session = KeyboardScrollTestSession(messages: makeHistory(count: 24))
+        let (chat, window, _) = try await open(session)
+        defer { window.isHidden = true; window.rootViewController = nil }
+        let navigation = try #require(chat.navigationController)
+        await settle(chat, seconds: 1) { chat.didAppear }
+        chat.composer.text = "Unsent question"
+        chat.debugScroll(by: 440)
+        await settle(chat)
+        let table = chat.tableViewForTests
+        let path = try #require(table.indexPathForRow(at: CGPoint(x: table.bounds.midX, y: table.bounds.midY)))
+        let row = chat.rows[path.row].id
+        let offset = table.rectForRow(at: path).maxY - table.contentOffset.y
+        var visibility: [Bool] = []
+        chat.activity.onAttachedChange = { visibility.append($0) }
+        defer { chat.activity.onAttachedChange = nil }
+
+        navigation.pushViewController(UIViewController(), animated: false)
+        window.layoutIfNeeded()
+        await settle(chat, seconds: 1) { visibility.last == false }
+        #expect(visibility == [false])
+        session.send("Check a detail")
+        session.deliverReply("Additional information")
+        let reply = try #require(session.messages.last?.id)
+        #expect(!chat.rows.contains { $0.messageId == reply })
+        navigation.popViewController(animated: false)
+        window.layoutIfNeeded()
+        await settle(chat, seconds: 1.5) { chat.rows.contains { $0.messageId == reply } }
+
+        #expect(visibility == [false, true])
+        #expect(chat.composer.text == "Unsent question")
+        #expect(chat.rows.contains { $0.messageId == reply })
+        #expect(!chat.followingForTests)
+        let current = try #require(chat.rows.firstIndex { $0.id == row })
+        let restored = table.rectForRow(at: IndexPath(row: current, section: 0)).maxY - table.contentOffset.y
+        #expect(abs(restored - offset) < 2)
+    }
+
     /// Reproduces the everyday iPhone case: sending with the keyboard up leaves ~284 pt of room above the composer,
     /// so a medium reply (~380 pt) engages the top hold (`following = false`). Closing the keyboard lets the whole
     /// reply fit on screen at the bottom; reopening the keyboard must then move the chat to the bottom rather than

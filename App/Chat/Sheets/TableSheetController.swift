@@ -21,6 +21,12 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
     /// The column the rows are sorted by, nil = the reply's order.
     private(set) var sort: (column: Int, ascending: Bool)?
     private(set) var query = ""
+    private struct SearchOrigin {
+        let row: Int
+        let distance: CGFloat
+        let horizontal: CGFloat
+    }
+    private var searchOrigin: SearchOrigin?
     /// Fit to Screen: columns share the page's width, wrapping their words, when they can all fit. Until it is picked
     /// in the ⋯ menu the page chooses: fitted, unless that would break most short cells (names, numbers) onto more
     /// lines and the first column can stay pinned while the rest scroll, the way a spreadsheet reads.
@@ -493,8 +499,20 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
     private func longestWord(_ text: NSAttributedString) -> CGFloat {
         guard text.length > 0 else { return 0 }
         let font = text.attribute(.font, at: 0, effectiveRange: nil) as? UIFont ?? bodyFont
-        return text.string.split(whereSeparator: \.isWhitespace)
+        // Han and kana wrap without spaces. Keep a few characters together, but don't
+        // make an entire sentence the minimum width of its column. Latin identifiers
+        // and numbers embedded in the sentence still need their own unbroken width.
+        var wrapsWithoutSpaces = false
+        let words = text.string.split { character in
+            if character.isWhitespace { return true }
+            guard let scalar = character.unicodeScalars.first,
+                  scalar.properties.isIdeographic || (0x3040...0x30FF).contains(scalar.value) else { return false }
+            wrapsWithoutSpaces = true
+            return true
+        }
+        let widest = words
             .map { ceil((String($0) as NSString).size(withAttributes: [.font: font]).width) }.max() ?? 0
+        return max(widest, wrapsWithoutSpaces ? ceil(font.pointSize * 4) : 0)
     }
 
     // MARK: Layout
@@ -767,10 +785,37 @@ final class TableSheetController: UIViewController, UIScrollViewDelegate, UISear
     }
 
     func updateSearchResults(for searchController: UISearchController) {
-        let text = searchController.searchBar.text ?? ""
+        let text = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != query else { return }
+        if query.isEmpty, heights.count == rows.count {
+            let inset = scroll.adjustedContentInset
+            var distance = max(0, scroll.contentOffset.y + inset.top)
+            for row in order {
+                let height = heights[row + 1]
+                if distance < height {
+                    searchOrigin = SearchOrigin(row: row, distance: distance, horizontal: scroll.contentOffset.x + inset.left)
+                    break
+                }
+                distance -= height
+            }
+        }
         query = text
         applyOrder(animated: false)
+        let inset = scroll.adjustedContentInset
+        if !text.isEmpty {
+            // A filtered table starts with its first match, even when the old offset
+            // would still fit. Keep the same columns in view during the search.
+            scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: -inset.top), animated: false)
+        } else if let origin = searchOrigin {
+            searchOrigin = nil
+            guard heights.count == rows.count, let index = order.firstIndex(of: origin.row) else { return }
+            let top = order.prefix(index).reduce(CGFloat.zero) { $0 + heights[$1 + 1] }
+            let y = top + min(origin.distance, heights[origin.row + 1]) - inset.top
+            let limitY = scroll.contentSize.height - scroll.bounds.height + inset.bottom
+            let limitX = scroll.contentSize.width - scroll.bounds.width + inset.right
+            scroll.setContentOffset(CGPoint(x: max(-inset.left, min(origin.horizontal - inset.left, limitX)),
+                                            y: max(-inset.top, min(y, limitY))), animated: false)
+        }
     }
 
     @objc private func tapped(_ gr: UITapGestureRecognizer) {

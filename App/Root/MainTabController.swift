@@ -395,7 +395,9 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
     /// one on show goes back to its root.
     func pick(_ target: UIViewController, animated: Bool = true) {
         if selectedViewController === target {
-            if !inkBotDrawer.routing { Haptics.play(.selection) } // A drawer selection already confirmed the close.
+            // A drawer destination is an explicit route, never a second tap on a tab.
+            guard !inkBotDrawer.routing, !isReturningOnPhone else { return }
+            Haptics.play(.selection)
             // [tabretap] At the root already: back to the top of the page.
             if !TabRetap.scrollToTop(target, animated: animated) {
                 _ = (target as? UINavigationController)?.popToRootViewController(animated: animated)
@@ -403,7 +405,10 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
             return
         }
         guard delegate?.tabBarController?(self, shouldSelect: target) ?? true, let index = slotIndex(for: target) else { return }
-        if !inkBotDrawer.routing { Haptics.play(.selection) }
+        // On a visible system bar our delegate has already acknowledged this tap.
+        if !inkBotDrawer.routing, delegate !== self || !Self.systemBarTicks(barHidden: isTabBarHidden, ownBar: DesktopTabBar.wanted != nil) {
+            Haptics.play(.selection)
+        }
         selectedIndex = index
         delegate?.tabBarController?(self, didSelect: target)
     }
@@ -508,16 +513,28 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         #endif
     }
 
+    /// UIKit removes the outgoing page from the stack at the *start* of a pop.
+    /// Until it settles, a second gesture must not treat the underlying list as the visible root.
+    var isReturningOnPhone: Bool {
+        guard UIDevice.current.userInterfaceIdiom == .phone,
+              let stack = selectedViewController as? UINavigationController,
+              let transition = stack.transitionCoordinator,
+              let source = transition.viewController(forKey: .from) else { return false }
+        return source.isMovingFromParent || (transition.isInteractive &&
+            (source.navigationController === stack || transition.viewController(forKey: .to)?.navigationController === stack))
+    }
+
     /// [tabretap] The system bar's second tap of the tab on show: at its root page, the page scrolls to the top (a
     /// pushed page still goes back to the root first, which the system does).
     func tabBarController(_ tabBarController: UITabBarController, shouldSelect viewController: UIViewController) -> Bool {
+        guard !isReturningOnPhone else { return false }
         cancelPendingChatRestore()
         SpringRowPan.dismissAll(animated: false)
         // [tab-haptic] Owner 2026-11-11: "I want taptic feedback when you tap on a menu button in the nav bar in the
         // bottom of the screen." A tick on every tap of the system bar, a second tap of the tab on show too. The app's
         // own bars (the Desktop Look's, the Mac's sidebar) ask here with the system bar hidden and play their own.
         if !inkBotDrawer.routing, Self.systemBarTicks(barHidden: isTabBarHidden, ownBar: DesktopTabBar.wanted != nil) { Haptics.play(.selection) }
-        if viewController === selectedViewController { TabRetap.scrollToTop(viewController) }
+        if !inkBotDrawer.routing, viewController === selectedViewController { TabRetap.scrollToTop(viewController) }
         return true
     }
 

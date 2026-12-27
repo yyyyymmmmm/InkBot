@@ -45,6 +45,11 @@ final class ActivityObservation {
         var unreadHelperFailures: [String: SubagentProgress] = [:]
         var readHelperFailures: Set<String> = []
         var todos = TodoState()
+        // Session authority can deliver a prior turn's terminal after a new admission starts.
+        var generation: Int?
+        var admission: String?
+        var ended = false
+        var lastTurnSeq: Int?
         var control = ControlEntry()
         var nativeSubagentEvents = false
         var interrupted = false
@@ -64,6 +69,7 @@ final class ActivityObservation {
     private var ticker: FrameTicker!
     private var eventsTask: Task<Void, Never>?
     private var started = false
+    private var replayEpoch: String?
     private var appActive = true
     private var visibleRid: String?
     private var openSubagent: String?
@@ -109,6 +115,7 @@ final class ActivityObservation {
 
     init(client: any GatewayClient, frameMode: FrameTicker.Mode = .displayLink) {
         self.client = client
+        replayEpoch = client.latestReady?["replay_epoch"]?.nonEmptyString
         display = DisplayConfigCache(client: client)
         ticker = FrameTicker(mode: frameMode) { [weak self] in self?.deliver() }
     }
@@ -154,7 +161,7 @@ final class ActivityObservation {
 
     func activity(_ runtimeId: String?) -> ChatActivity {
         guard let runtimeId, let chat = chats[runtimeId] else { return ChatActivity() }
-        return ChatActivity(runtimeId: runtimeId, subagents: chat.roster.items, liveTodos: chat.todos.live, retainedTodos: chat.todos.retained,
+        return ChatActivity(runtimeId: runtimeId, subagents: chat.roster.items, liveTodos: chat.todos.displayed, retainedTodos: chat.todos.retained,
                             control: chat.control, nativeSubagentEvents: chat.nativeSubagentEvents, tails: chat.tails,
                             unreadHelperFailures: chat.unreadHelperFailures.values.sorted { $0.id < $1.id })
     }
@@ -312,6 +319,9 @@ final class ActivityObservation {
         } else if let storedId, let old = chats.first(where: { $0.value.storedId == storedId && $0.value.profile == profile })?.key {
             AppLog.trace("jobs", "bind \(tag): rebound from \(AppLog.tag(old))")
             var moved = chats.removeValue(forKey: old)!
+            moved.generation = nil
+            moved.admission = nil
+            moved.lastTurnSeq = nil
             moved.listStopped = false
             moved.listFailures = 0
             chats[runtimeId] = moved
@@ -346,20 +356,30 @@ final class ActivityObservation {
     func applyResume(_ result: JSONValue, runtimeId: String) {
         guard var chat = chats[runtimeId], !chat.interrupted else { return }
         let running = result["running"]?.bool
-        let changed: Bool
+        var changed = false
+        if let generation = result["execution_generation"]?.int {
+            if let current = chat.generation {
+                guard generation >= current else { return }
+                if generation == current, chat.ended, running == true { return }
+                if generation > current {
+                    changed = chat.todos.beginTurn()
+                    chat.admission = nil
+                }
+            }
+            chat.generation = generation
+        }
+        if running == true { chat.ended = false }
+        if running == true, let id = result["admission_id"]?.nonEmptyString { chat.admission = id }
         if let state = result["todo_state"], state != .null {
-            // An empty placeholder without a run state says nothing about a live turn.
-            if running == nil, (TodoRules.parseRevision(state) ?? 0) == 0,
-               TodoRules.parseTodos(state)?.isEmpty == true { return }
-            changed = chat.todos.restore(state, running: running == true, now: now())
+            if chat.todos.restore(state, running: running ?? (chat.todos.displayed != nil), now: now()) { changed = true }
         } else {
             // Reconnect may have missed message.complete. An explicitly idle
             // gateway ends the live plan even if it omitted the task snapshot.
-            changed = running == false && chat.todos.dropActive()
+            if running == false, chat.todos.dropActive() { changed = true }
         }
+        if changed { chat.version += 1 }
+        chats[runtimeId] = chat
         if changed {
-            chat.version += 1
-            chats[runtimeId] = chat
             markDirty(runtimeId)
             scheduleLinger()
         }
@@ -400,6 +420,10 @@ final class ActivityObservation {
     /// Stop was pressed (true) until the next send clears it (false): late subagent and task events of the stopped
     /// turn are dropped meanwhile.
     func setInterrupted(runtimeId: String, _ value: Bool) {
+        if !value, chats[runtimeId]?.interrupted == true, chats[runtimeId]?.generation == nil {
+            chats[runtimeId]?.ended = false
+            chats[runtimeId]?.admission = nil
+        }
         chats[runtimeId]?.interrupted = value
     }
 
@@ -407,6 +431,7 @@ final class ActivityObservation {
     func stopped(runtimeId: String) {
         guard var chat = chats[runtimeId] else { return }
         chat.interrupted = true
+        chat.ended = true
         let a = chat.roster.clear(), b = chat.todos.clear()
         if a || b {
             chat.version += 1
@@ -428,7 +453,7 @@ final class ActivityObservation {
     ])
 
     func handle(_ event: GatewayEvent) {
-        if event.type == "gateway.ready" { connectionReady(); return }
+        if event.type == "gateway.ready" { connectionReady(epoch: event.payload["replay_epoch"]?.nonEmptyString); return }
         let rid = event.sessionId
         guard var chat = chats[rid] else { return }
         let p = event.payload
@@ -436,9 +461,34 @@ final class ActivityObservation {
         var changed = false
         var readControlAfter = false
 
+        if event.type == "message.start" || event.type == "message.complete" || event.type == "error" ||
+           event.type == "tool.start" || event.type == "tool.complete" || event.type == "todo.updated" {
+            let generation = event.generation ?? p["execution_generation"]?.int
+            let admission = event.admissionId ?? p["admission_id"]?.nonEmptyString
+            let start = event.type == "message.start"
+            if let seq = event.seq, let last = chat.lastTurnSeq, seq <= last { return }
+            if event.type == "message.complete" {
+                let outcome = p["outcome"]?.string
+                if outcome == "steered" || (outcome == "cancelled" && generation == nil && admission != chat.admission) { return }
+            }
+            var newer = false
+            if let current = chat.generation, let generation {
+                guard generation >= current, generation != current || !chat.ended else { return }
+                newer = generation > current
+            }
+            if !start, !newer, let admission, let active = chat.admission, admission != active { return }
+            if newer || (start && (chat.ended || (admission != nil && admission != chat.admission))) {
+                changed = chat.todos.beginTurn()
+                chat.admission = nil
+            }
+            if start || newer { chat.ended = false }
+            if let generation { chat.generation = generation }
+            if let admission { chat.admission = admission }
+            if let seq = event.seq { chat.lastTurnSeq = seq }
+        }
         switch event.type {
         case "message.start":
-            changed = chat.roster.pruneFinished()
+            if chat.roster.pruneFinished() { changed = true }
             if chat.nativeSubagentEvents { chat.nativeSubagentEvents = false; changed = true }
         case let type where Self.subagentEvents.contains(type):
             guard !chat.interrupted, case .object(let payload) = p else { break }
@@ -454,18 +504,14 @@ final class ActivityObservation {
             let create = type == "subagent.spawn_requested" || type == "subagent.start"
             if chat.roster.upsert(payload, createIfMissing: create, eventType: type, now: t) { changed = true }
         case "todo.updated":
-            guard !chat.interrupted else { break }
-            let todos = TodoRules.parseTodos(p) ?? []
+            guard !chat.interrupted, !chat.ended, !TodoRules.rejected(p),
+                  let todos = TodoRules.parseTodos(p, strict: true) else { break }
             if chat.todos.set(todos, revision: TodoRules.parseRevision(p), now: t) { changed = true }
         case "tool.start", "tool.complete":
             guard !chat.interrupted else { break }
             let complete = event.type == "tool.complete"
             let name = p["name"]?.string
-            let anonymousTodos = name == nil && p["todos"] != nil
-            if TodoRules.isTodoTool(name) || anonymousTodos {
-                if let todos = TodoRules.nextTodos(current: chat.todos.live ?? [], payload: p),
-                   chat.todos.set(todos, revision: TodoRules.parseRevision(p), now: t) { changed = true }
-            }
+            if !chat.ended, chat.todos.tool(p, complete: complete, now: t) { changed = true }
             if name == "delegate_task", !chat.nativeSubagentEvents {
                 for payload in SubagentRules.delegatePayloads(p, complete: complete, sourceEventType: event.type) {
                     if chat.roster.upsert(payload, createIfMissing: true, eventType: complete ? "delegate.complete" : "delegate.running", now: t) {
@@ -483,6 +529,7 @@ final class ActivityObservation {
                 chat.controlVersion += 1
             }
         case "message.complete", "error":
+            chat.ended = true
             if chat.todos.dropActive() { changed = true }
             if event.type == "message.complete", chat.roster.pruneLiveDelegateStandIns() { changed = true }
             readControlAfter = true
@@ -499,12 +546,22 @@ final class ActivityObservation {
         if readControlAfter, chat.control.capability == .supported { readControl(rid) }
     }
 
-    private func connectionReady() {
+    private func connectionReady(epoch: String?) {
+        let restarted = replayEpoch != nil && epoch != nil && replayEpoch != epoch
+        if let epoch { replayEpoch = epoch }
         listUnsupported = false
         controlUnsupported = false
         agentsListUnsupported = false      // [offline]
         rosterUnsupported = false          // [background]
-        for rid in chats.keys { chats[rid]?.listStopped = false; chats[rid]?.listFailures = 0 }
+        for rid in chats.keys {
+            chats[rid]?.listStopped = false
+            chats[rid]?.listFailures = 0
+            if restarted || epoch == nil { chats[rid]?.lastTurnSeq = nil }
+            if restarted {
+                chats[rid]?.generation = nil
+                chats[rid]?.admission = nil
+            }
+        }
         scheduleStaleCheck(after: staleSettle)
     }
 

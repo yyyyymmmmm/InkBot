@@ -52,16 +52,21 @@ nonisolated enum TodoRules {
     }
 
     /// An array, a JSON string of one, or `{todos: …}` (≤ 2 levels deep); nil when it is none of them.
-    static func parseTodos(_ value: JSONValue?, depth: Int = 0) -> [TodoItem]? {
+    static func parseTodos(_ value: JSONValue?, depth: Int = 0, strict: Bool = false) -> [TodoItem]? {
         guard depth <= 2, let value else { return nil }
         switch value {
-        case .array(let a): return parseArray(a)
+        case .array(let a):
+            let todos = parseArray(a)
+            // A partial snapshot could drop the only unfinished item. Lenient parsing remains
+            // useful for display, but never use a damaged list as a replacement in the store.
+            if strict, todos.count != a.count || Set(todos.map(\.id)).count != todos.count { return nil }
+            return todos
         case .string(let s):
             guard !trimmed(s).isEmpty, let parsed = ChatJSON.parse(string: s) else { return nil }
-            return parseTodos(parsed, depth: depth + 1)
+            return parseTodos(parsed, depth: depth + 1, strict: strict)
         case .object(let o):
             guard let todos = o["todos"] else { return nil }
-            return parseTodos(todos, depth: depth + 1)
+            return parseTodos(todos, depth: depth + 1, strict: strict)
         default: return nil
         }
     }
@@ -69,7 +74,10 @@ nonisolated enum TodoRules {
     static func parsePatch(_ value: JSONValue?, depth: Int = 0) -> [TodoPatch]? {
         guard depth <= 2, let value else { return nil }
         switch value {
-        case .array(let a): return parsePatchArray(a)
+        case .array(let a):
+            let patch = parsePatchArray(a)
+            guard patch.count == a.count, Set(patch.map(\.id)).count == patch.count else { return nil }
+            return patch
         case .string(let s):
             guard !trimmed(s).isEmpty, let parsed = ChatJSON.parse(string: s) else { return nil }
             return parsePatch(parsed, depth: depth + 1)
@@ -140,13 +148,23 @@ nonisolated enum TodoRules {
 
     /// `nextTodosFromToolEvent`: a full list from `todos` / `result`, else `args` (a merge patch when `merge: true`).
     static func nextTodos(current: [TodoItem], payload: JSONValue) -> [TodoItem]? {
-        if let full = parseTodos(payload["todos"]) ?? parseTodos(payload["result"]) { return full }
-        let args = payload["args"] ?? payload["arguments"]
+        if let value = payload["todos"] { return parseTodos(value, strict: true) }
+        if let full = parseTodos(payload["result"], strict: true) { return full }
+        let raw = payload["args"] ?? payload["arguments"]
+        let args = raw?.string.flatMap { ChatJSON.parse(string: $0) } ?? raw
         if case .object(let o)? = args, o["merge"] == .bool(true) {
             guard let patch = parsePatch(args), !patch.isEmpty else { return nil }
             return merge(current, patch)
         }
-        return parseTodos(args)
+        return parseTodos(args, strict: true)
+    }
+
+    /// Tool invocation arguments describe intent, including when echoed in a failed response.
+    static func rejected(_ payload: JSONValue) -> Bool {
+        if payload["is_error"]?.bool == true || payload["success"]?.bool == false || payload["ok"]?.bool == false ||
+           payload["error"].isTruthy { return true }
+        let status = payload["status"]?.string?.lowercased()
+        return ["failed", "failure", "error", "cancelled", "canceled", "skipped", "interrupted", "aborted"].contains(status ?? "")
     }
 
     // MARK: Words
@@ -168,22 +186,86 @@ nonisolated struct TodoState: Hashable, Sendable {
     /// When a finished live list goes away (seconds since 1970).
     private(set) var dropAt: Double?
 
-    /// `acceptRevision`: an older versioned snapshot is ignored; an unversioned one applies and leaves the watermark.
-    private mutating func accept(_ revision: Int?) -> Bool {
-        guard let revision else { return true }
-        if let current = self.revision, revision < current { return false }
-        self.revision = revision
-        return true
+    /// The gateway can send args only at start and a bare acknowledgement on completion.
+    /// Keep one tentative write, separate from both the last committed list and its revision.
+    private struct Write: Hashable, Sendable {
+        let id: String?
+        let proposed: [TodoItem]
+    }
+    private var write: Write?
+
+    var displayed: [TodoItem]? {
+        if let live { return live }
+        guard let proposed = write?.proposed, !proposed.isEmpty,
+              proposed.allSatisfy({ $0.status == .pending || $0.status == .inProgress }) else { return nil }
+        return proposed
     }
 
-    /// `setSessionTodos`.
+    mutating func tool(_ payload: JSONValue, complete: Bool, now: Double) -> Bool {
+        let name = payload["name"]?.nonEmptyString ?? payload["tool_name"]?.nonEmptyString
+        let id = payload["tool_id"]?.nonEmptyString ?? payload["tool_call_id"]?.nonEmptyString
+        let matches = write != nil && write?.id == id
+        var request = payload
+        if name == "tool_call" {
+            // Older bridges keep the deferred tool's wrapper. Never attribute a batch to
+            // a single plan, or use its arguments as the result of a failed invocation.
+            let args = ActivityJSON.object(payload["args"] ?? payload["arguments"] ?? payload["args_text"])
+            if let inner = ToolNow.unwrap("tool_call", args: args), TodoRules.isTodoTool(inner.name) {
+                request = ["args": .object(inner.args)]
+            } else if !complete || !args.isEmpty || !matches || id == nil {
+                return false
+            }
+        } else if !TodoRules.isTodoTool(name) && !(name == nil && (payload["todos"] != nil || (matches && id != nil))) {
+            return false
+        }
+        let before = self
+        if !complete {
+            guard let proposed = TodoRules.nextTodos(current: live ?? [], payload: request) else { return false }
+            write = Write(id: id, proposed: proposed)
+            return before.displayed != displayed
+        }
+
+        let proposed = matches ? write?.proposed : nil
+        if matches { write = nil }
+        let raw = payload["result"] ?? payload["result_text"]
+        let result = raw?.string.flatMap { ChatJSON.parse(string: $0) } ?? raw
+        guard !TodoRules.rejected(payload), result != .bool(false),
+              result.map(TodoRules.rejected) != true,
+              !ToolPresentation.callFailed(isError: false, result: result) else { return before.displayed != displayed }
+        let snapshot = payload["todos"] ?? result?["todos"] ?? (result?.array != nil ? result : nil)
+        if let snapshot {
+            if let items = TodoRules.parseTodos(snapshot, strict: true) {
+                let version = TodoRules.parseRevision(payload) ?? TodoRules.parseRevision(result)
+                _ = set(items, revision: version, now: now)
+            }
+        } else if let proposed, payload["is_error"]?.bool == false || payload["success"]?.bool == true ||
+                    payload["ok"]?.bool == true || result?["success"]?.bool == true || result?["ok"]?.bool == true || result?.bool == true {
+            // A versioned gateway must confirm the version too. A slow acknowledgement
+            // cannot overwrite a newer authoritative snapshot, which cleared the proposal.
+            _ = set(proposed, revision: TodoRules.parseRevision(payload), now: now)
+        }
+        return before.displayed != displayed || before.retained != retained || before.dropAt != dropAt
+    }
+
+    mutating func beginTurn() -> Bool {
+        let changed = displayed != nil
+        write = nil
+        live = nil
+        dropAt = nil
+        return changed
+    }
+
+    /// Once the gateway provides revisions, only a newer snapshot can replace the list.
+    /// In particular, tool.complete and todo.updated can carry the very same revision.
     @discardableResult
     mutating func set(_ todos: [TodoItem], revision: Int?, now: Double) -> Bool {
+        if let current = self.revision, (revision ?? -1) <= current { return false }
         let before = self
-        guard accept(revision) else { return false }
-        if revision != nil { retained = todos }
-        live = todos
-        dropAt = TodoRules.active(todos) ? nil : now + TodoRules.finishedLinger
+        self.revision = revision
+        write = nil
+        retained = todos
+        live = todos.isEmpty ? nil : todos
+        dropAt = todos.isEmpty || TodoRules.active(todos) ? nil : now + TodoRules.finishedLinger
         return self != before
     }
 
@@ -199,7 +281,9 @@ nonisolated struct TodoState: Hashable, Sendable {
     /// Turn end: a still-active live list is dropped (`clearActiveSessionTodos`).
     @discardableResult
     mutating func dropActive() -> Bool {
-        guard let live, TodoRules.active(live) else { return false }
+        let hadPreview = write != nil
+        write = nil
+        guard let live, TodoRules.active(live) else { return hadPreview }
         self.live = nil
         dropAt = nil
         return true
@@ -223,19 +307,28 @@ nonisolated struct TodoState: Hashable, Sendable {
     /// before settling", build 223). A finished list already showing (its turn just ended on screen) keeps its linger.
     @discardableResult
     mutating func restore(_ snapshot: JSONValue, running: Bool, now: Double) -> Bool {
-        guard let todos = TodoRules.parseTodos(snapshot) else { return false }
+        guard let todos = TodoRules.parseTodos(snapshot, strict: true) else { return false }
         let revision = TodoRules.parseRevision(snapshot)
         // A placeholder contains no new tasks. Keep the previous list and its
         // watermark, but don't carry an active indicator into the next turn.
         if todos.isEmpty && (revision == nil || revision == 0) {
             return !running && dropActive()
         }
+        if let current = self.revision {
+            guard let revision, revision >= current else { return false }
+            if revision == current {
+                guard retained == todos else { return false }
+                // A resume of a new turn can still include the previous turn's snapshot.
+                return !running && dropActive()
+            }
+        }
         if running || (!TodoRules.active(todos) && live != nil) {
             return set(todos, revision: revision, now: now)
         }
         let before = self
-        guard accept(revision) else { return false }
-        if revision != nil { retained = todos }
+        self.revision = revision
+        write = nil
+        retained = todos
         live = nil
         dropAt = nil
         return self != before

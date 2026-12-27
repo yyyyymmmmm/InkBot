@@ -7,6 +7,7 @@ import UIKit
 @MainActor protocol ChatCellDelegate: AnyObject {
     /// A tool run, a thought, or your clamped message's Show More.
     func chatCellToggle(rowId: String)
+    func chatCellTogglePlan(rowId: String)
     /// A code block's clamp toggle (block index inside the bubble).
     func chatCellToggleCode(rowId: String, block: Int)
     /// [files] A folded "N files changed" line was tapped: its card opens under it, or folds back.
@@ -58,6 +59,7 @@ import UIKit
 }
 
 extension ChatCellDelegate {
+    func chatCellTogglePlan(rowId: String) {}
     func chatCellToggleFiles(rowId: String) {}
     func chatCellOpenThread(key: String) {}
     func chatCellLinkMenu(url: URL, source: UIView) -> UIMenu? { nil }
@@ -2137,6 +2139,12 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private let guide = UIView()
     private var orb: WorkProgressOrb?
     private var process: OneLineRow?
+    private var inlinePlan: InlinePlanCard?
+
+    @objc private func togglePlan() {
+        Haptics.play(.selection)
+        delegate?.chatCellTogglePlan(rowId: rowId)
+    }
     /// A long opened One Line card: "Show All N Steps" above its last steps, "Show Less" under them.
     private let showAllRow = UIControl(), showAllLabel = UILabel()
     private let showLessRow = UIControl(), showLessLabel = UILabel(), showLessRule = UIView()
@@ -2289,6 +2297,32 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         live = t.live
         let isProcess = process != nil
         let style = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory)
+        if let frame = t.planFrame, let plan = process?.plan {
+            let view = inlinePlan ?? {
+                let view = InlinePlanCard()
+                view.header.addTarget(self, action: #selector(togglePlan), for: .touchUpInside)
+                contentView.addSubview(view)
+                inlinePlan = view
+                return view
+            }()
+            styleChatCard(view)
+            view.frame = frame
+            view.update(plan, style: style)
+        } else {
+            inlinePlan?.removeFromSuperview()
+            inlinePlan = nil
+        }
+        rowButton.isHidden = t.rowFrame.isEmpty
+        if rowButton.isHidden {
+            live = false
+            setLive(false)
+            syncProcessAnimation()
+            placeBacking(nil, radius: 0)
+            card.isHidden = true
+            rowButton.accessibilityIdentifier = nil
+            accessibilityElements = inlinePlan?.elements
+            return
+        }
         rowButton.frame = t.rowFrame
         let h = t.rowFrame.height
         let g = isProcess ? WorkLineMetrics.side(style) : style.toolGlyph
@@ -2382,7 +2416,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         }
         setLive(t.live)
         if isProcess, case .toolRun(let run) = row.kind {
-            let opens = !run.tools.isEmpty || process?.hasDetail == true
+            let opens = !run.tools.isEmpty || process?.thought != nil || (inlinePlan == nil && process?.hasDetail == true)
             #if targetEnvironment(macCatalyst)
             if process?.plan != nil && !t.expanded { rowButton.accessibilityHint = String(localized: "Plan for this turn") }
             #else
@@ -2441,7 +2475,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         // can leave the old actions reachable after the card is folded.
         card.accessibilityElementsHidden = !t.expanded
         if isProcess {
-            var elements: [UIView] = [rowButton]
+            var elements: [UIView] = (inlinePlan?.elements ?? []) + [rowButton]
             if t.expanded {
                 if !thoughtText.isHidden { elements.append(thoughtText) }
                 if !showAllRow.isHidden { elements.append(showAllRow) }
@@ -2724,6 +2758,8 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         super.prepareForReuse()
         live = false
         process = nil
+        inlinePlan?.removeFromSuperview()
+        inlinePlan = nil
         syncProcessAnimation()
         orb?.isHidden = true
         spinner.isHidden = true
