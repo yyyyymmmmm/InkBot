@@ -468,13 +468,38 @@ struct VoiceGatewayLiveTests {
         }
     }
 
+    @Test func aConversationContinuesOnThePhoneAfterTheStreamDrops() async throws {
+        try await control(["reset": true])
+        try await control(["streamMode": "drop", "streamDropAfterMs": 200, "streamPace": 0.2])
+        let client = try await signIn()
+        defer { finish(client) }
+        let (speaker, output) = speaker()
+        let renderer = FixturePhoneSpeechRenderer()
+        renderer.msPerCharacter = 1
+        let memory = PhoneVoiceFallback()
+        speaker.fallback = memory
+        speaker.choice = { .computer }
+        speaker.makePhoneRenderer = { renderer }
+        let session = speaker.open(messageId: "m1", profile: "ivy", client: client, owner: .conversation, host: nil)
+        let sentence = "Continue reading this sentence after the connection drops."
+        session.append(sentence)
+        session.finish()
+        #expect(await session.outcome == .done)
+        #expect(speaker.phoneSessions == 1)
+        #expect(renderer.spoken == [sentence])
+        #expect(output.scheduledBytes > 0)
+        #expect(!memory.isFailing(PhoneVoiceFallback.key(account: client.account.id, profile: "ivy")))
+        #expect(speaker.state == .idle)
+    }
+
     @Test func aStreamThatDiesMidReplySaysSoAndStops() async throws {
         try await control(["reset": true])
         try await control(["streamMode": "drop", "streamDropAfterMs": 200, "streamPace": 0.2])
         let client = try await signIn()
         defer { finish(client) }
         let (speaker, output) = speaker()
-        let session = speaker.open(messageId: "m1", profile: "ivy", client: client, owner: .conversation, host: nil)
+        // Diagnostics must expose the transport failure without a local voice masking it.
+        let session = speaker.open(messageId: "m1", profile: "ivy", client: client, owner: .diagnostics, host: nil)
         session.append("A long reply that will not be finished because the socket goes away in the middle of it.")
         session.finish()
         let outcome = await session.outcome
