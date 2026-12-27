@@ -89,29 +89,27 @@ import Testing
     }
 
     @Test func badgesMeetSmallTextContrastOnEverySupportedSurface() {
-        for side in ThemeSide.allCases {
-            for skin in side.skins {
-                for desktop in [false, true] {
-                    let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: desktop, side: side))
-                    for dark in set.forcedDark.map({ [$0] }) ?? [false, true] {
-                        for high in [false, true] {
-                            let t = set.isStandardLook && high
-                                ? (dark ? ThemedColor.increasedDark : ThemedColor.increasedLight)
-                                : set.tokens(dark: dark, increaseContrast: high)
-                            let page = t.page.over(.white)
-                            for tone in InkBotTone.allCases {
-                                for style in InkBotBadgeStyle.allCases {
-                                    for opaque in [false, true] {
-                                        let badge = InkBotBadgeColors.resolve(tone, style: style, tokens: t,
-                                                                          dark: dark, high: high, opaque: opaque)
-                                        let backgrounds = opaque ? [RGBA.white, .black] :
-                                            [page, t.grouped, t.groupedCard, t.lifted, t.decisionCard]
-                                        let minimum = backgrounds.map { surface in
-                                            let ground = badge.fill.over(surface.over(page))
-                                            return badge.ink.over(ground).contrast(with: ground)
-                                        }.min() ?? 0
-                                        #expect(minimum >= 4.5, "\(skin.id) \(style) \(tone), dark \(dark), increased \(high)")
-                                    }
+        for skin in SkinCatalog.all {
+            for desktop in [false, true] {
+                let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, desktopLook: desktop))
+                for dark in set.forcedDark.map({ [$0] }) ?? [false, true] {
+                    for high in [false, true] {
+                        let t = set.isStandardLook && high
+                            ? (dark ? ThemedColor.increasedDark : ThemedColor.increasedLight)
+                            : set.tokens(dark: dark, increaseContrast: high)
+                        let page = t.page.over(.white)
+                        for tone in InkBotTone.allCases {
+                            for style in InkBotBadgeStyle.allCases {
+                                for opaque in [false, true] {
+                                    let badge = InkBotBadgeColors.resolve(tone, style: style, tokens: t,
+                                                                      dark: dark, high: high, opaque: opaque)
+                                    let backgrounds = opaque ? [RGBA.white, .black] :
+                                        [page, t.grouped, t.groupedCard, t.lifted, t.decisionCard]
+                                    let minimum = backgrounds.map { surface in
+                                        let ground = badge.fill.over(surface.over(page))
+                                        return badge.ink.over(ground).contrast(with: ground)
+                                    }.min() ?? 0
+                                    #expect(minimum >= 4.5, "\(skin.id) \(style) \(tone), dark \(dark), increased \(high)")
                                 }
                             }
                         }

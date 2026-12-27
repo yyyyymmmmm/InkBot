@@ -11,13 +11,10 @@ struct ProactivePluginTests {
             #expect(SettingsDestination(storageKey: key) == nil)
             #expect(SettingsDestination.section(forRootID: key) == nil)
         }
-        for openClaw in [true, false] {
-            let directory = SettingsDirectory(openClaw: openClaw, connected: true, hasConfig: true,
-                                              moreIDs: [PluginCatalogEntry.gbrainRowID, "profiles"])
-            #expect(!directory.contains(.more(PluginCatalogEntry.gbrainRowID)))
-            #expect(directory.contains(.more("profiles")))
-            #expect(directory.contains(.appearance))
-        }
+        let directory = SettingsDirectory(hasConfig: true, moreIDs: [PluginCatalogEntry.gbrainRowID, "profiles"])
+        #expect(!directory.contains(.more(PluginCatalogEntry.gbrainRowID)))
+        #expect(directory.contains(.more("profiles")))
+        #expect(directory.contains(.appearance))
     }
 
     @Test func searchExcludesRetiredSettingsAndKeepsGeneralPluginTools() {

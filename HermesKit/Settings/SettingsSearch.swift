@@ -92,7 +92,6 @@ nonisolated enum SettingsSearch {
     /// Row names the pages and this index share (UX study #68, #69, #71: they say what the row does, and the old names
     /// stay searchable as keywords).
     static let workSummaryLabel = String(localized: "Show summary after reply")
-    static let showTaskProgressLabel = String(localized: "Show Task Progress")
     static let sendWhileBusyLabel = String(localized: "Send While Replying")   // [send-while-busy]
     static let swipeLeftLabel = String(localized: "Swipe Left in a Bot's Chat")   // [swipe-left]
     static let openLinksInLabel = String(localized: "Open Links In")   // [links-browser]
@@ -130,24 +129,10 @@ nonisolated enum SettingsSearch {
         .init(id: "app:desktop-radius", label: String(localized: "Corners"), context: String(localized: "Appearance"), keywords: ["border radius", "corner radius", "corners", "rounded", "boxy", "square", "hermes look", "desktop look"], target: .root("row:desktop-radius")),
     ] : [])
 
-    private static func busySendKeywords(allowAuto: Bool) -> [String] {
+    private static func busySendKeywords() -> [String] {
         ["steer", "queue", "send mode", "busy", "while running", "interrupt", "busy input mode", "command return",
          "default send", "follow-ups", "follow up", ChatRowNotes.sendSteer, ChatRowNotes.sendQueue, ChatRowNotes.sendOverride()]
-            + (allowAuto ? ["auto", "automatic", "background work", "delegate", ChatRowNotes.sendAuto] : [])
-    }
-
-    /// Desktop layout controls use the active gateway’s name. Appearance is device-wide.
-    static func appRows(for side: ThemeSide) -> [SettingsSearchEntry] {
-        guard side == .openClaw else { return appRows }
-        return appRows.map { row in
-            var row = row
-            if row.id == "app:desktop-look" { row.label = side.lookName }
-            if row.id == "app:dictation-shortcut" { row.label = String(localized: "Dictation Shortcut") }
-            if row.id == "app:app-icon" { row.keywords.removeAll { $0 == "hermes" } }
-            if row.id == "app:send-while-busy" { row.keywords = busySendKeywords(allowAuto: false) }
-            row.keywords = row.keywords.map { $0 == "hermes look" ? "openclaw look" : $0 == "desktop app" ? "control ui" : $0 }
-            return row
-        }
+            + ["auto", "automatic", "background work", "delegate", ChatRowNotes.sendAuto]
     }
 
     private static let appRowsAlways: [SettingsSearchEntry] = [
@@ -189,7 +174,7 @@ nonisolated enum SettingsSearch {
               keywords: ["work activity", "thinking", "reasoning", "tool call style", "tool calls after reply", "steps", "hide steps", "keep",
                          "工作过程", "过程摘要", "思考", "推理", "步骤", "工具调用样式", "回复后的工具调用"],
               target: .root("row:work-summary")),
-        .init(id: "app:send-while-busy", label: sendWhileBusyLabel, context: String(localized: "Chat"), keywords: busySendKeywords(allowAuto: true), target: .root("row:send-while-busy")),   // [send-while-busy]
+        .init(id: "app:send-while-busy", label: sendWhileBusyLabel, context: String(localized: "Chat"), keywords: busySendKeywords(), target: .root("row:send-while-busy")),   // [send-while-busy]
         .init(id: "app:swipe-left", label: swipeLeftLabel, context: String(localized: "Chat"), keywords: ["swipe", "swipe left", "edge", "right edge", "gesture", "drawer", "chats", "side question", "btw", "threads", "browser", "off", "tab"], target: .root("row:swipe-left")),   // [swipe-left]
         .init(id: "app:open-links-in", label: openLinksInLabel, context: String(localized: "Chat"), keywords: ["browser", "links", "urls", "web", "safari", "chrome", "firefox", "edge", "brave", "external browser", "default browser", "in-app browser", ChatRowNotes.openLinksIn], target: .root("row:open-links-in")),   // [links-browser]
         .init(id: "app:new-chat-mode", label: String(localized: "⌘N Opens"), context: String(localized: "Chat"), keywords: ["command n", "cmd n", "shortcut", "keyboard", "bot chat", "new session", "persistent", "existing chat", "focus", ChatRowNotes.newChatMode(botChat: true), ChatRowNotes.newChatMode(botChat: false)], target: .root("row:new-chat-mode")),
@@ -340,178 +325,8 @@ nonisolated enum SettingsSearch {
         return out
     }
 
-    /// Prefer the selected gateway when its saved side is still catching up.
-    static func index(schema: [String: ConfigFieldSchema] = [:], side: ThemeSide = .current,
+    static func index(schema: [String: ConfigFieldSchema] = [:],
                       tasks: Bool = true, calls: Bool = false) -> [SettingsSearchEntry] {
-        configEntries(schema: schema, tasks: tasks, calls: calls) + rootPages + appRows(for: side).filter { (hasHaptics || $0.id != "app:haptics") && (liveActivities || ($0.id != "app:live-activities" && $0.id != "app:live-activities-group")) && (!hasHaptics || !$0.id.hasPrefix("app:new-chat-")) && (hasHaptics || $0.id != "app:shortcut-default-bot") && (hasHaptics || $0.id != "app:swipe-left") } + actions
-    }
-
-    /// Root targets that apply to a stock OpenClaw gateway. Allowlist so Hermes-only features
-    /// (Capabilities, Marketplace, Providers, Keys, Passwords, Billing, Proactivity, Device Access,
-    /// Notifications push add-on, Plugin Updates, Hermes Desktop sync, workspace files/projects, etc.)
-    /// never leak into OpenClaw search results.
-    private static let openClawAllowedRootTargets: Set<String> = [
-        "gateway", "help", "feedback", "about", "diagnostics", "licenses", "row:language", "device-lock",
-        "about:privacy", "about:terms", "about:detailed-log",
-        "appearance", "chat", "sounds", "background:app",
-        "app-icon", "row:work-summary", "sound-picker", "attachment-limit",
-        "row:desktop-look", "row:high-contrast", "row:desktop-radius", "row:chat-background",
-        "row:ui-scale", "row:appearance",
-        "row:haptics", "row:completion-sound",
-        "row:dictation-shortcut", "row:send-while-busy",
-        "row:open-links-in", "row:new-chat-mode", "row:new-chat-key", "row:shortcut-default-bot",
-        "row:tips", "row:session-strip", "row:swipe-left", "row:show-task-progress",
-        "row:share-menu", "row:window-transparency",
-    ]
-
-    /// OpenClaw-native Settings pages shown when signed into an OpenClaw gateway.
-    /// Kept separate from Hermes `index()` so Hermes search stays byte-identical and disconnected OpenClaw
-    /// accounts never advertise gateway pages that aren't currently shown.
-    static let openClawPages: [SettingsSearchEntry] = [
-        .init(id: "openclaw:models", label: OpenClawPageTitle.models, context: "OpenClaw",
-              keywords: ["model providers", "models", "providers", "api key", "oauth", "openai", "anthropic", "claude", "gemini", "ollama", "fallback"],
-              target: .root("openclaw:models"), isPage: true),
-        .init(id: "openclaw:search", label: OpenClawPageTitle.search, context: "OpenClaw",
-              keywords: ["search", "web search", "brave", "perplexity", "tavily", "exa", "firecrawl"],
-              target: .root("openclaw:search"), isPage: true),
-        .init(id: "openclaw:config", label: OpenClawPageTitle.config, context: "OpenClaw",
-              keywords: ["config", "json", "json5", "gateway config", "schema", "communications", "automation", "security", "infrastructure", "advanced"],
-              target: .root("openclaw:config"), isPage: true),
-        .init(id: "openclaw:approvals", label: OpenClawPageTitle.approvals, context: "OpenClaw",
-              keywords: ["exec approvals & grants", "approvals", "exec", "allowlist", "grants", "security", "permissions", "confirm"],
-              target: .root("openclaw:approvals"), isPage: true),
-        .init(id: "openclaw:questions", label: OpenClawPageTitle.questions, context: "OpenClaw",
-              keywords: ["questions", "ask", "clarify", "inbox", "prompts", "secret store"],
-              target: .root("openclaw:questions"), isPage: true),
-        .init(id: "openclaw:voice", label: OpenClawPageTitle.voice, context: "OpenClaw",
-              keywords: ["voice", "speech", "tts", "talk", "voice wake", "audio", "elevenlabs"],
-              target: .root("openclaw:voice"), isPage: true),
-        .init(id: "openclaw:devices", label: OpenClawPageTitle.devices, context: "OpenClaw",
-              keywords: ["devices", "nodes", "pairing", "qr", "setup code", "tokens", "companion"],
-              target: .root("openclaw:devices"), isPage: true),
-        .init(id: "openclaw:status", label: OpenClawPageTitle.status, context: "OpenClaw",
-              keywords: ["status, updates & logs", "status", "updates", "logs", "health", "version", "tail", "connection"],
-              target: .root("openclaw:status"), isPage: true),
-        .init(id: "openclaw:labs", label: OpenClawPageTitle.labs, context: "OpenClaw",
-              keywords: ["labs", "experimental", "code mode", "tool search", "feature flags"],
-              target: .root("openclaw:labs"), isPage: true),
-        .init(id: "openclaw:debug", label: OpenClawPageTitle.debug, context: "OpenClaw",
-              keywords: ["debug & diagnostics", "debug", "diagnostics", "rpc", "lanes", "events", "presence", "profile"],
-              target: .root("openclaw:debug"), isPage: true),
-        .init(id: "openclaw:about", label: OpenClawPageTitle.about, context: "OpenClaw",
-              keywords: ["about openclaw", "about", "version", "runtime", "docs", "github", "changelog", "diagnostics"],
-              target: .root("openclaw:about"), isPage: true),
-        .init(id: "openclaw:secrets", label: OpenClawPageTitle.secrets, context: String(localized: "Secrets & Profile"),
-              keywords: ["secrets", "env", "environment", "api keys", "credentials", "dotenv", "vault"],
-              target: .root("openclaw:secrets"), isPage: true),
-        .init(id: "openclaw:profile", label: OpenClawPageTitle.profile, context: String(localized: "Secrets & Profile"),
-              keywords: ["profile, github & artifacts", "profile", "github", "artifacts", "users", "avatar", "display name", "personal"],
-              target: .root("openclaw:profile"), isPage: true),
-        .init(id: "openclaw:skills", label: OpenClawPageTitle.skills, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["skills, workshop & tools", "skills", "clawhub", "library", "tools", "catalog"],
-              target: .root("openclaw:skills"), isPage: true),
-        .init(id: "openclaw:skill-workshop", label: OpenClawPageTitle.skillWorkshop, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["workshop", "proposals", "self-learning", "skill proposals"],
-              target: .root("openclaw:skill-workshop"), isPage: true),
-        .init(id: "openclaw:plugins", label: OpenClawPageTitle.plugins, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["plugins", "extensions", "marketplace", "add-ons"],
-              target: .root("openclaw:plugins"), isPage: true),
-        .init(id: "openclaw:mcp", label: OpenClawPageTitle.mcp, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["mcp servers & apps", "mcp", "servers", "apps", "connectors", "oauth"],
-              target: .root("openclaw:mcp"), isPage: true),
-        .init(id: "openclaw:channels", label: OpenClawPageTitle.channels, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["channels & pairing", "channels", "whatsapp", "telegram", "discord", "slack", "signal", "imessage", "pairing", "qr"],
-              target: .root("openclaw:channels"), isPage: true),
-        .init(id: "openclaw:dreaming", label: OpenClawPageTitle.dreaming, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["dreaming", "dreams", "dream diary", "sleep", "consolidate", "memory health", "embeddings"],
-              target: .root("openclaw:dreaming"), isPage: true),
-        .init(id: "openclaw:memory", label: OpenClawPageTitle.memory, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["memory", "wiki", "search", "embeddings", "active memory", "memory engine"],
-              target: .root("openclaw:memory"), isPage: true),
-        .init(id: "openclaw:memory-import", label: OpenClawPageTitle.memoryImport, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["memory import", "migration", "claude", "codex", "backfill", "session backfill"],
-              target: .root("openclaw:memory-import"), isPage: true),
-        .init(id: "openclaw:workboard", label: OpenClawPageTitle.workboard, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["workboard", "kanban", "board", "cards", "tasks", "sessions board"],
-              target: .root("openclaw:workboard"), isPage: true),
-        .init(id: "openclaw:dashboards", label: OpenClawPageTitle.dashboards, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["dashboards", "widgets", "boards", "progress cards"],
-              target: .root("openclaw:dashboards"), isPage: true),
-        .init(id: "openclaw:activity", label: OpenClawPageTitle.activity, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["activity", "audit", "runs", "suggestions", "timeline"],
-              target: .root("openclaw:activity"), isPage: true),
-        .init(id: "openclaw:systems", label: OpenClawPageTitle.systems, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["systems, workers & worktrees", "systems", "cloud workers", "crabbox", "worktrees", "backup", "storage", "portals", "environments"],
-              target: .root("openclaw:systems"), isPage: true),
-        .init(id: "openclaw:portals", label: OpenClawPageTitle.portals, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["portals", "preview", "localhost", "web app", "port", "tunnel"],
-              target: .root("openclaw:portals"), isPage: true),
-        .init(id: "openclaw:live", label: OpenClawPageTitle.live, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["terminal, browser & desktop", "terminal", "browser", "desktop", "shell", "screencast", "live workspace"],
-              target: .root("openclaw:live"), isPage: true),
-        .init(id: "openclaw:custodian", label: OpenClawPageTitle.custodian, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["ask openclaw (custodian)", "custodian", "ask openclaw", "system agent", "assistant", "changes"],
-              target: .root("openclaw:custodian"), isPage: true),
-        .init(id: "openclaw:meetings", label: OpenClawPageTitle.meetings, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["meetings & logbook", "meetings", "transcripts", "logbook", "standup", "timeline"],
-              target: .root("openclaw:meetings"), isPage: true),
-        .init(id: "openclaw:files", label: OpenClawPageTitle.files, context: String(localized: "Skills, Plugins & Tools"),
-              keywords: ["agent files & workspace", "agent files", "soul", "memory.md", "workspace", "bootstrap", "files"],
-              target: .root("openclaw:files"), isPage: true),
-    ]
-
-    /// The same page can be a tab, a More row, or a Mac Settings sidebar section. Keep its
-    /// existing destination and add the native search vocabulary wherever it already appears.
-    private static func moreID(forOpenClawPage page: SettingsSearchEntry) -> String {
-        switch page.id {
-        case "openclaw:channels": "messaging"
-        case "openclaw:status": "command-center"
-        case "openclaw:files": "files"
-        default: page.id.replacingOccurrences(of: "openclaw:", with: "openclaw-")
-        }
-    }
-
-    static let openClawMoreKeywords = Dictionary(uniqueKeysWithValues: openClawPages.map { page in
-        (moreID(forOpenClawPage: page), ["OpenClaw", page.label] + page.keywords)
-    })
-
-    // Local controls remain available offline. Keep OpenClaw-only preferences out of the Hermes catalog
-    // even if the saved theme side has not yet caught up with the selected gateway.
-    private static let openClawLocalRows = index(side: .openClaw).filter(isAvailableOnOpenClaw) + [
-        SettingsSearchEntry(id: "app:show-task-progress", label: showTaskProgressLabel, context: String(localized: "Chat"),
-                            keywords: ["OpenClaw", "progress cards", "progress pill", "task plan", "checklist", "hide"],
-                            target: .root("row:show-task-progress")),
-    ]
-
-    // Keep a single search result across looks. Native opens the picture chooser, while the OpenClaw Look
-    // has its own picker directly on Appearance. Cache both so changing looks never leaves a stale target.
-    private static let openClawLookRows = openClawLocalRows.map { entry in
-        guard entry.id == "app:chat-background" else { return entry }
-        return SettingsSearchEntry(id: entry.id, label: String(localized: "Chat Background"), context: String(localized: "Appearance"),
-                                   keywords: ["OpenClaw Look", "plain", "contour lines", "wallpaper", "no background", "hide pattern"],
-                                   target: .root("row:chat-background"))
-    }
-
-    static func openClawIndex(connected: Bool, excludingMoreIDs: Set<String> = [], openClawLook: Bool = false) -> [SettingsSearchEntry] {
-        let local = openClawLook ? openClawLookRows : openClawLocalRows
-        guard connected else { return local }
-        return local + openClawPages.compactMap { page in
-            guard !excludingMoreIDs.contains(moreID(forOpenClawPage: page)) else { return nil }
-            var page = page
-            page.keywords.append("OpenClaw")
-            return page
-        }
-    }
-
-    /// Whether a Settings search entry applies when signed into (or disconnected from) an OpenClaw gateway.
-    static func isAvailableOnOpenClaw(_ entry: SettingsSearchEntry) -> Bool {
-        switch entry.target {
-        case .root(let id):
-            return openClawAllowedRootTargets.contains(id) || id.hasPrefix("openclaw:")
-        case .action("clear-models"):
-            return true
-        case .page, .field, .action:
-            return false
-        }
+        configEntries(schema: schema, tasks: tasks, calls: calls) + rootPages + appRows.filter { (hasHaptics || $0.id != "app:haptics") && (liveActivities || ($0.id != "app:live-activities" && $0.id != "app:live-activities-group")) && (!hasHaptics || !$0.id.hasPrefix("app:new-chat-")) && (hasHaptics || $0.id != "app:shortcut-default-bot") && (hasHaptics || $0.id != "app:swipe-left") } + actions
     }
 }

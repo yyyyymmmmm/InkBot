@@ -82,7 +82,7 @@ extension AppModel {
     // Bridge stores these five renderer flags per server, not per profile.
     func refreshInkBotCards() {
         cardDeclaration?.cancel()
-        guard !readOnlyGateway, connection == .ready, let account, account.engine == .hermes,
+        guard !readOnlyGateway, connection == .ready, let account,
               let client, client.account.id == account.id else { return }
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return }
@@ -509,15 +509,7 @@ extension AppModel {
     /// [all-gateways] A finished or failed reply on a pooled secondary gateway raises a local alert / peek tagged with its gateway.
     func notificationsSecondaryTurnEnded(account secondaryAccount: GatewayAccount, event: GatewayEvent, profile: String, bot: Bot?) {
         guard isAllGatewaysActive, secondaryAccount.id != account?.id else { return }
-        let failed = event.type == "error" || event.payload["status"]?.string == "error"
-        let text: String
-        if failed {
-            let surface = event.payload["error_surface"]
-            text = NotificationText.errorReason(event.payload["error"]?.string ?? event.payload["message"]?.string ?? event.payload["text"]?.string ?? "",
-                                                code: surface?["code"]?.string, provider: surface?["provider_label"]?.string ?? surface?["provider"]?.string)
-        } else {
-            text = String((event.payload["text"]?.string ?? event.payload["rendered"]?.string ?? "").prefix(4000))
-        }
+        guard let (failed, text) = NotificationText.turn(event) else { return }
         let gatewayTitle = settingsHub.accounts.first(where: { $0.id == secondaryAccount.id })?.title
             ?? GatewayNaming.title(url: secondaryAccount.baseURL, label: secondaryAccount.label)
         let sender = bot?.name ?? profile
@@ -557,15 +549,7 @@ extension AppModel {
 
     /// A turn ended in a chat this run opened (its screen may be gone): another chat's alert, or the peek.
     func notificationsTurnEnded(_ event: GatewayEvent, profile: String, storedId: String?) {
-        let failed = event.type == "error" || event.payload["status"]?.string == "error"
-        let text: String
-        if failed {
-            let surface = event.payload["error_surface"]
-            text = NotificationText.errorReason(event.payload["error"]?.string ?? event.payload["message"]?.string ?? event.payload["text"]?.string ?? "",
-                                                code: surface?["code"]?.string, provider: surface?["provider_label"]?.string ?? surface?["provider"]?.string)
-        } else {
-            text = String((event.payload["text"]?.string ?? event.payload["rendered"]?.string ?? "").prefix(4000))
-        }
+        guard let (failed, text) = NotificationText.turn(event) else { return }
         let entry = notificationEntry(runtime: event.sessionId, profile: profile, storedId: storedId)
         NotificationHub.shared.observeTurnEnd(runtime: event.sessionId, seq: event.seq, failed: failed, text: text, entry: entry)
     }
@@ -607,8 +591,9 @@ extension AppModel {
                   let self else { return }
             let entries = answer["processes"]?.array ?? []
             guard let entry = entries.first(where: { $0["session_id"]?.string == process }) else { return }
-            let text = BackgroundTaskText.line(command: entry["command"]?.string, status: entry["status"]?.string,
-                                               exitCode: entry["exit_code"]?.int, tail: entry["output_tail"]?.string)
+            // Process commands, paths and output belong in the task detail, never on the lock screen.
+            let text = BackgroundTaskText.failed(exitCode: entry["exit_code"]?.int)
+                ? String(localized: "Background task failed") : String(localized: "A background task finished")
             let known = self.notificationEntry(runtime: runtime, profile: profile, storedId: storedId)
             NotificationHub.shared.observeBackground(processId: process, runtime: runtime, stored: storedId, text: text, entry: known)
         }
@@ -647,7 +632,8 @@ extension AppModel {
     func askNotificationsOnce(after event: GatewayEvent) {
         guard event.type == "message.complete", UIApplication.shared.applicationState == .active,
               !UserDefaults.standard.bool(forKey: Self.askedKey), !Self.asking,
-              let readySince = notificationsReadySince, Date().timeIntervalSince(readySince) > 10 else { return }
+              let readySince = notificationsReadySince, Date().timeIntervalSince(readySince) > 10,
+              NotificationText.turn(event)?.failed == false else { return }
         Self.asking = true
         Task { @MainActor in
             defer { Self.asking = false }

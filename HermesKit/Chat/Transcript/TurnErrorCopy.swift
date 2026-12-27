@@ -309,9 +309,8 @@ nonisolated struct SessionProblem: Equatable, Sendable {
         let bot = botName.trimmingCharacters(in: .whitespaces)
         let title = known?.title ?? (TurnErrors.isReopenFailure(raw) ? String(localized: "Couldn’t reopen this chat")
                                      : String(localized: "\(bot.isEmpty ? "Hermes" : bot) reported a problem"))
-        let short = raw.count <= 240 && !raw.contains(where: \.isNewline)
-        let body = known?.body ?? (short ? raw : String(localized: "Something went wrong with this chat. Copy the details if it keeps happening."))
-        let choose = !room && (known?.kind == .usageLimit || known?.kind == .modelStart)
+        let body = known?.body ?? String(localized: "Try opening the chat again.")
+        let choose = !room && known?.primary == .chooseModel
         return SessionProblem(title: title, body: body, detail: raw, primary: choose ? .chooseModel : .tryAgain)
     }
 
@@ -320,7 +319,7 @@ nonisolated struct SessionProblem: Equatable, Sendable {
     static var chatLockedTitle: String { String(localized: "This chat can’t take messages") }
     static func chatLocked(detail: String) -> SessionProblem {
         SessionProblem(title: chatLockedTitle,
-                       body: String(localized: "Hermes won’t open this chat any more, so messages sent here can’t reach it. Your message is still in the box below. Continue in a new chat with the same bot."),
+                       body: String(localized: "Your draft will carry over to the new chat."),
                        detail: detail, primary: .newChat)
     }
 
@@ -340,20 +339,25 @@ nonisolated struct SendFailure: Equatable, Sendable {
 
     static var title: String { String(localized: "Couldn’t Send") }
 
+    /// Timeouts on an in-flight submit go through delivery verification in LiveChatSession.
+    /// Keep a legacy, unclassified timeout conservative rather than offering a duplicate send.
+    var canRetry: Bool {
+        !timedOut && !offline && !TurnErrors.owned.test(reason) && !TurnErrors.ownerBusy.test(reason)
+            && !TurnErrors.handOffRefused.test(reason) && !TimelineNotes.isFailedTurnNote(reason)
+            && TurnErrors.copy(reason)?.primary != .chooseModel
+    }
+
     var body: String {
-        if timedOut { return String(localized: "\(HostWord.sentence) didn’t answer in time. Your message is still in the box below.") }
-        if offline { return String(localized: "You’re offline. Your message is still in the box below.") }
-        // 4090 SESSION_NOT_OWNED: the gateway's "another Hermes window/terminal" is often this phone's own earlier
-        // connection (it opens chats as "desktop"), so the card says it plainly; the Details line is behind Copy.
+        if timedOut { return String(localized: "Check the chat before sending again.") }
+        if offline { return String(localized: "You’re offline. Your draft is saved.") }
         if TurnErrors.owned.test(reason) {
-            return String(localized: "Your message is still in the box below. Hermes has this chat open somewhere else, like the Hermes desktop app. Close it there and try again, or start a new chat.")
+            return String(localized: "Close this chat on the other device first.")
         }
-        // 4090 SESSION_OWNER_BUSY: the gateway's own words name "the gateway" twice and an internal queue (build 337).
-        if TurnErrors.ownerBusy.test(reason) {
-            return String(localized: "Your message is still in the box below. Hermes is still running a reply in this chat. Send it again when that reply is done.")
+        if TurnErrors.ownerBusy.test(reason) || TurnErrors.handOffRefused.test(reason) {
+            return String(localized: "Wait for the current reply to finish.")
         }
-        let words = SendFailure.oneSentence(reason)
-        return words.isEmpty ? String(localized: "Your message is still in the box below.") : String(localized: "Your message is still in the box below. \(words)")
+        if let known = TurnErrors.copy(reason), known.primary == .chooseModel { return known.title }
+        return String(localized: "Your message is still in the box below.")
     }
 
     /// The gateway's whole refusal, for the card's Copy, when it carries a `Details:` line (who holds the chat, and

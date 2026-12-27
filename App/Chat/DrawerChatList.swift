@@ -77,12 +77,6 @@ nonisolated enum DrawerChatFilter: String, CaseIterable, Sendable {
             cancel()
             self.store = store
         }
-        if store.account.isOpenClaw {
-            let keep = currentProfile.map { SessionStripRules.sameBot($0, profile ?? "default") } ?? true
-            let rows = SessionStripRules.phoneChats(bot: nil, sessions: store.sessionsOutsideKeptProjects(keeping: keep ? currentID : nil),
-                                                    profile: profile ?? "default", hidden: hidden)
-            return Result(rows: rows)
-        }
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let bot = projectKey == nil ? profile : nil
         let sources = filter == .otherApps || filter == .runs

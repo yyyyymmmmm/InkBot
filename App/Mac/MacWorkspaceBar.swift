@@ -807,7 +807,7 @@ final class MacWorkspaceBar: UIView {
         } else if unified {
             var loaded = WorkspaceTabList.loadUnified()
             if let appModel {
-                let validIds = Set(AllGatewaysMode.eligibleAccounts(appModel.signIn.store.accounts).map(\.id))
+                let validIds = Set(appModel.signIn.store.accounts.map(\.id))
                 if loaded.prune(keepingAccounts: validIds) { loaded.saveUnified() }
             }
             tabList = loaded
@@ -1854,13 +1854,6 @@ extension MacWorkspaceBar: UIGestureRecognizerDelegate {
                            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         gestureRecognizer === tabDragGesture && otherGestureRecognizer === scroll.panGestureRecognizer
     }
-}
-
-@MainActor
-private final class DisplayLinkProxy: NSObject {
-    private let handler: (CADisplayLink) -> Void
-    init(_ handler: @escaping (CADisplayLink) -> Void) { self.handler = handler }
-    @objc func tick(_ link: CADisplayLink) { handler(link) }
 }
 
 // MARK: - Sub-controls

@@ -96,7 +96,7 @@ extension LiveChatSession: ChatVoiceMemos {
 
     func sendMemo(_ memo: MemoFile, text: String, attachments: [DraftAttachment], mode: SendWhileBusy) {
         let toQueue = queuesNextSend || mode == .queue
-        let auto = !toQueue && mode == .auto && !client.account.isOpenClaw
+        let auto = !toQueue && mode == .auto
         let protectReport = auto && turn.reportingHelper && attachments.isEmpty
         queuesNextSend = false
         sendFailure = nil

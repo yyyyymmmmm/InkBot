@@ -206,7 +206,7 @@ struct ChatTextAuditTests {
 
     @Test func theAppsOwnFallbackIsNotShownUnderTheBotsName() {
         let reason = ChatRowBuilder.errorReason("Hermes couldn't finish this turn.", retry: false, bot: "Luna")
-        #expect(!reason.contains("Hermes") && reason.contains("Luna"))
+        #expect(reason == "Reply incomplete")
     }
 
     // MARK: 01-13 .. 01-15 VoiceOver

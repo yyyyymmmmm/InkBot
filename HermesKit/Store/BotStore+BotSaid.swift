@@ -64,7 +64,8 @@ nonisolated enum BotSaidRules {
     /// bot, a process or system note, nor a bare [SILENT].
     static func isOwnWords(_ text: String) -> Bool {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !RosterPreview.isSilentOnly(trimmed) else { return false }
+        guard !trimmed.isEmpty, !RosterPreview.isSilentOnly(trimmed),
+              MessagePresentation.preview(trimmed, role: "assistant") != nil else { return false }
         if CronDeliveries.mayBeCron(trimmed) || CronDeliveries.processNote(trimmed) != nil { return false }
         if RosterPreview.isDelivery(trimmed) || RosterPreview.isMachineNote(trimmed) { return false }
         return !RosterPreview.cleanPreviewText(trimmed).isEmpty
@@ -79,7 +80,7 @@ extension BotStore {
             guard let entry = said[row.name], var canonical = row.canonicalSession,
                   canonical.openId == entry.session || canonical.ids.contains(entry.session) else { return row }
             var row = row
-            canonical.preview = entry.text ?? BotSaidRules.nothingShown
+            canonical.preview = entry.text.flatMap { MessagePresentation.preview($0, role: "assistant") } ?? BotSaidRules.nothingShown
             if let newest = entry.newest, newest > (canonical.lastActive ?? 0) { canonical.lastActive = newest }
             row.canonicalSession = canonical
             return row

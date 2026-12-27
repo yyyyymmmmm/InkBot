@@ -50,9 +50,6 @@ struct UsageDashboard: View {
                         if !usage.models.isEmpty { modelsCard }
                         if !usage.skills.isEmpty { skillsCard }
                     }
-                    if let extra = model.openClawExtra {
-                        openClawMacCards(extra)
-                    }
                 }
             }
             // [macpass-tools] Mac full pass 2026-11-14 (round 2): the Tools' one side inset (`MacInset.side`), under the
@@ -121,18 +118,18 @@ struct UsageDashboard: View {
     // MARK: The chart
 
     private var chartCard: some View {
-        let secondaryTitle = model.isOpenClaw ? String(localized: "Daily Messages") : String(localized: "Daily Sessions")
-        let secondMetricTitle = model.isOpenClaw ? String(localized: "Messages") : String(localized: "Sessions")
+        let secondaryTitle = String(localized: "Daily Sessions")
+        let secondMetricTitle = String(localized: "Sessions")
         return MacDashCard(title: metric == .tokens ? "Daily Tokens" : secondaryTitle) {
             Group {
                 if let day = hovered {
-                    let countText = model.isOpenClaw ? "\(day.sessions) messages" : UsageFormat.sessions(day.sessions)
+                    let countText = UsageFormat.sessions(day.sessions)
                     Text("\(day.date.formatted(Self.dayFormat)) · \(UsageFormat.compact(day.tokens)) tokens · \(countText)")
                         .foregroundStyle(Color.inkBotLabel).monospacedDigit()
                 } else if metric == .tokens {
                     HStack(spacing: dp(14)) {
-                        key(model.isOpenClaw ? String(localized: "Input + Cache") : String(localized: "Read"), Color.inkBotTint)
-                        key(model.isOpenClaw ? String(localized: "Output") : String(localized: "Written"), Color.inkBotTint.opacity(0.4))
+                        key(String(localized: "Read"), Color.inkBotTint)
+                        key(String(localized: "Written"), Color.inkBotTint.opacity(0.4))
                     }
                 }
             }
@@ -179,58 +176,12 @@ struct UsageDashboard: View {
     private var skillsCard: some View {
         let rows = Array(usage.skills.prefix(12))
         let top = max(1, rows.map(\.count).max() ?? 1)
-        return MacDashCard(title: model.isOpenClaw ? String(localized: "Top Tools") : String(localized: "Top Skills")) {
+        return MacDashCard(title: String(localized: "Top Skills")) {
             Text("by how often bots used them").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
         } content: {
             VStack(spacing: dp(14)) {
                 ForEach(rows) { row in
                     share(name: row.id, value: UsageFormat.actions(row.count), part: Double(row.count) / Double(top), note: nil)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func openClawMacCards(_ extra: OpenClawUsageExtraModel) -> some View {
-        if !extra.quotas.isEmpty {
-            MacDashCard(title: String(localized: "Provider Quotas")) {
-                Text(extra.quotasRefreshing ? String(localized: "Refreshing…") : String(localized: "Live plan windows"))
-                    .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-            } content: {
-                VStack(alignment: .leading, spacing: dp(12)) {
-                    ForEach(extra.quotas) { prov in
-                        VStack(alignment: .leading, spacing: dp(6)) {
-                            Text(prov.displayName).font(Font.inkBot(.subheadline, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                            ForEach(prov.windows) { w in
-                                share(
-                                    name: w.label,
-                                    value: "\(Int((w.leftFraction * 100).rounded()))% left",
-                                    part: w.leftFraction,
-                                    note: w.resetAt.map { "Resets \(UsageDates.until($0, now: Date()))" }
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        MacDashCard(title: String(localized: "Cache & Agent Breakdown")) {
-            Text("Input \(UsageFormat.compact(extra.totalInput)) · Output \(UsageFormat.compact(extra.totalOutput)) · Cache \(UsageFormat.compact(extra.totalCacheRead + extra.totalCacheWrite))")
-                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-        } content: {
-            VStack(spacing: dp(10)) {
-                if extra.byAgent.isEmpty {
-                    Text("No per-agent breakdown yet.").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                } else {
-                    let top = max(1, extra.byAgent.map(\.tokens).max() ?? 1)
-                    ForEach(extra.byAgent.prefix(8)) { row in
-                        share(
-                            name: row.label,
-                            value: UsageFormat.compact(row.tokens),
-                            part: Double(row.tokens) / Double(top),
-                            note: row.cost.map { UsageFormat.cost($0) }
-                        )
-                    }
                 }
             }
         }

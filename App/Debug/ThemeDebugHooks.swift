@@ -1,9 +1,6 @@
 // desktoplook: DEBUG launch hooks for UI tests and the screenshot tour (spec 3x-desktoplook §11.3). They write the
 // stored theme state before the first frame, exactly as the Theme page would.
 //
-// - `-InkBotDebugThemeSide openclaw|hermes`   [openclaw-themes] that side's themes and look names whatever the account
-//                                   (screenshots without an OpenClaw gateway); comes before -InkBotDebugSkin, so an `oc-` id
-//                                   is picked on OpenClaw's side
 // - `-InkBotDebugSkin <id>`             the skin (as if picked)
 // - `-InkBotDebugDesktopLook YES|NO`    Desktop Look
 // - `-InkBotDebugHighContrast YES|NO`   High Contrast
@@ -27,7 +24,6 @@
 // - `-InkBotDebugAppBackground <path | id>` the same for Theme › App Background (`none` for either: as never chosen)
 // - `-InkBotDebugChatBackgroundDim <percent>`, `-InkBotDebugChatBackgroundBlur YES|NO`  its Dim and Blur (and `…AppBackground…`)
 // - `-InkBotDebugChatBackgroundSame YES|NO` Chat Background's Use App Background
-// - `-InkBotDebugChatBackgroundLines YES|NO` [openclaw-chat] the OpenClaw Look's contour lines behind chats (on until set)
 // - `-InkBotDebugChatBackgroundPick <path>` Your Own Photo takes that file instead of opening a system picker (UI tests)
 // - `-InkBotDebugThemeBackground YES`   with -InkBotDebugOpenTheme, Backgrounds opens instead ([theme-pages] its own page)
 // - `-InkBotDebugNoThemeFile YES`       the installer behaves as if the bundled theme file were missing (stress item 11)
@@ -56,15 +52,6 @@ import SwiftUI
 import UIKit
 
 enum ThemeDebugHooks {
-    /// [openclaw-themes] `-InkBotDebugThemeSide`: the side `Theme.follow` keeps whatever the account.
-    static var forcedSide: ThemeSide? {
-        switch UserDefaults.standard.string(forKey: "InkBotDebugThemeSide")?.lowercased() {
-        case "openclaw": .openClaw
-        case "hermes": .hermes
-        default: nil
-        }
-    }
-
     static func applyBeforeLaunch() {
         let defaults = UserDefaults.standard
         let store = ThemeStore()
@@ -73,10 +60,8 @@ enum ThemeDebugHooks {
         let hostsUnitTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         if hostsUnitTests || defaults.bool(forKey: "InkBotDebugResetTheme") || defaults.bool(forKey: "InkBotDebugResetAccounts") {
             store.reset()
-            store.setSide(.hermes)   // [openclaw-themes] Reset keeps the side (it follows the account); these start on Hermes
             defaults.removeObject(forKey: AppearanceSetting.key)
         }
-        if let side = forcedSide { store.setSide(side) }
         if let skin = defaults.string(forKey: "InkBotDebugSkin"), !skin.isEmpty { store.pick(skin: skin) }
         if defaults.object(forKey: "InkBotDebugDesktopLook") != nil { store.setDesktopLook(defaults.bool(forKey: "InkBotDebugDesktopLook")) }
         if defaults.object(forKey: "InkBotDebugHighContrast") != nil { store.setHighContrast(defaults.bool(forKey: "InkBotDebugHighContrast")) }
@@ -137,11 +122,6 @@ enum ThemeDebugHooks {
         }
         if defaults.object(forKey: "InkBotDebugChatBackgroundSame") != nil {
             defaults.set(defaults.bool(forKey: "InkBotDebugChatBackgroundSame"), forKey: Backdrop.keys(.chats).sameAsApp)
-        }
-        // [openclaw-chat] `-InkBotDebugChatBackgroundLines YES|NO`: the OpenClaw Look's contour lines behind chats.
-        if defaults.object(forKey: "InkBotDebugChatBackgroundLines") != nil {
-            let keys = Backdrop.keys(.chats)
-            if defaults.bool(forKey: "InkBotDebugChatBackgroundLines") { defaults.removeObject(forKey: keys.lookLines) } else { defaults.set(false, forKey: keys.lookLines) }
         }
     }
 
@@ -273,7 +253,7 @@ enum ThemeDebugHooks {
     /// Mac 479 crash (2026-10-30): a skin picked on the open Theme page sent its List into a layout loop.
     private static func cycleSkins(from index: Int) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            let all = Theme.shared.state.side.skins   // [openclaw-themes] the grid's own list
+            let all = SkinCatalog.all
             let skin = all[index % all.count]
             if UserDefaults.standard.bool(forKey: "InkBotDebugCycleScale") {
                 let presets = ThemeState.scalePresets

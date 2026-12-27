@@ -42,7 +42,7 @@ import UIKit
                 model?.refreshBadge()
             }
         }
-        if account.isOpenClaw || !client.capabilities.contains(.configEdit) {
+        if !client.capabilities.contains(.configEdit) {
             capabilitiesStore = nil
             configStore = nil
             ServerIssues.shared.use(account: account.id)
@@ -71,11 +71,6 @@ import UIKit
         }
         if versionFor != account.id { version = nil; versionReadAt = nil; versionFor = account.id }
         switcher.start()
-        if account.isOpenClaw {
-            if let raw = RosterText.trimmed(client.latestReady?["version"]) {
-                version = Self.cleanVersion(raw)
-            }
-        }
         notify()
     }
 
@@ -91,13 +86,6 @@ import UIKit
     /// again when Settings opens if older than 60 s and connected.
     func refreshVersion(force: Bool) {
         guard let client = model?.client else { return }
-        if model?.account?.isOpenClaw == true {
-            if let raw = RosterText.trimmed(client.latestReady?["version"]) {
-                let shown = Self.cleanVersion(raw)
-                if shown != version { version = shown; notify() }
-            }
-            return
-        }
         if let at = versionReadAt {
             guard force, Date().timeIntervalSince(at) >= 60, model?.connection == .ready else { return }
         }
@@ -168,8 +156,7 @@ import UIKit
         guard switcher.hasUsableSession(account) else { throw GatewaySwitchError.needsSignIn(account) }
         let tag = AppLog.tag(id)
         let start = ContinuousClock.now
-        let keepPool = AllGatewaysMode.effective(accounts: signIn.store.accounts, activeAccount: account)
-            && model.account?.isOpenClaw != true
+        let keepPool = AllGatewaysMode.effective(accountCount: signIn.store.accounts.count)
         switchEpoch += 1
         let op = switchEpoch
         switchingTo = id
@@ -308,7 +295,6 @@ import UIKit
         PhoneCallController.signOut(accountID: account.id)
         OnePasswordAllowModel.reset(accountId: account.id)
         LinkWalletModel.reset(accountId: account.id)
-        ChatExecApprovals.forget(accountId: account.id)
     }
 
     func checkSoon() { switcher.checkSoon() }
@@ -470,7 +456,7 @@ extension AppModel: SettingsServices {
 
     var supportsGatewayRoutes: Bool {
         guard let account, let stored = signIn.store.stored(account) else { return false }
-        return !stored.isOpenClaw && stored.ssh == nil
+        return stored.ssh == nil
     }
 
     var gatewayRoutes: GatewayRoutes? { account.flatMap { signIn.store.stored($0)?.routes } }

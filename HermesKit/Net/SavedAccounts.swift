@@ -171,41 +171,6 @@ nonisolated struct NousTokens: Codable, Sendable, Hashable {
     }
 }
 
-/// Credentials and persistent Ed25519 device identity for an OpenClaw gateway sign-in (Keychain only).
-nonisolated struct OpenClawCredentials: Codable, Sendable, Hashable {
-    /// Shared gateway auth token (optional if authenticating via password, bootstrapToken, or deviceToken).
-    var token: String? = nil
-    /// Single-use setup bootstrap token from `/pair qr` or `openclaw qr` (cleared once deviceToken is issued).
-    var bootstrapToken: String? = nil
-    /// Shared gateway password (optional alternative to `token`).
-    var password: String? = nil
-    /// Device-scoped token returned in `hello-ok.auth.deviceToken` after pairing approval.
-    var deviceToken: String? = nil
-    /// The operator scopes usable with this device's token. Legacy accounts request InkBot's default set.
-    var operatorScopes: [String]? = nil
-    /// Raw 32-byte Curve25519/Ed25519 signing private key for `connect.challenge` device auth.
-    var devicePrivateKey: Data
-    /// OpenClaw client id used when this keypair was paired (e.g. `"openclaw-ios"` or `"openclaw-macos"`).
-    var clientId: String
-
-    init(token: String? = nil, bootstrapToken: String? = nil, password: String? = nil, deviceToken: String? = nil,
-         devicePrivateKey: Data, clientId: String) {
-        self.token = token
-        self.bootstrapToken = bootstrapToken
-        self.password = password
-        self.deviceToken = deviceToken
-        self.devicePrivateKey = devicePrivateKey
-        self.clientId = clientId
-    }
-
-    var hasSecret: Bool {
-        !(token?.isEmpty ?? true)
-            || !(bootstrapToken?.isEmpty ?? true)
-            || !(password?.isEmpty ?? true)
-            || !(deviceToken?.isEmpty ?? true)
-    }
-}
-
 /// Independently authenticated HTTPS origin. No password or bearer is copied between origins.
 nonisolated struct GatewayRouteSession: Codable, Hashable, Sendable {
     let endpoint: URL
@@ -235,7 +200,7 @@ nonisolated struct StoredAccount: Codable, Sendable, Hashable {
     var url: String
     var routes: GatewayRoutes? = nil
     var routeSession: GatewayRouteSession? = nil
-    /// Password accounts: the typed username. Nous accounts: "nous:" + user id. OpenClaw accounts: "openclaw".
+    /// Password accounts: the typed username. Nous accounts: "nous:" + user id.
     var username: String
     var cookies: [SavedCookie]? = nil
     var provider: String? = nil
@@ -243,36 +208,23 @@ nonisolated struct StoredAccount: Codable, Sendable, Hashable {
     var nous: NousTokens? = nil
     /// [cf-access] The gateway's Cloudflare Access service token, when it stands behind one (`CloudflareAccess`).
     var access: CloudflareAccess? = nil
-    /// Gateway runtime (`.hermes` when omitted for backward compatibility with existing Keychain items).
-    var engine: GatewayEngine? = nil
-    /// OpenClaw token/password + Ed25519 device identity when `resolvedEngine == .openclaw`.
-    var openclaw: OpenClawCredentials? = nil
     /// [ssh] The SSH tunnel this gateway is reached through (`SSHTunnel`); `url` is then the tunnel's local end.
     var ssh: SSHTunnel? = nil
 
     init(url: String, username: String, cookies: [SavedCookie]? = nil, provider: String? = nil, label: String? = nil,
-         nous: NousTokens? = nil, access: CloudflareAccess? = nil, engine: GatewayEngine? = nil,
-         openclaw: OpenClawCredentials? = nil, ssh: SSHTunnel? = nil) {
+         nous: NousTokens? = nil, access: CloudflareAccess? = nil, ssh: SSHTunnel? = nil) {
         self.url = url; self.username = username; self.cookies = cookies; self.provider = provider
         self.label = label; self.nous = nous; self.access = access; self.ssh = ssh
-        self.engine = engine ?? (openclaw != nil ? .openclaw : nil)
-        self.openclaw = openclaw
     }
 
     /// [cf-access] The headers every request to this gateway carries besides its session.
     var accessHeaders: [String: String] { access?.headers ?? [:] }
 
     var key: String { GatewayAddress.accountKey(url: url, username: username) }
-    /// Resolved gateway engine (nil in older Keychain records means `.hermes`).
-    var resolvedEngine: GatewayEngine { engine ?? (openclaw != nil || username == Self.openClawUsername ? .openclaw : .hermes) }
-    var isOpenClaw: Bool { resolvedEngine == .openclaw }
     /// A browser sign-in (a bearer pair): Nous, or [own-login] the gateway's own login provider.
-    var isNous: Bool { !isOpenClaw && (nous != nil || username.hasPrefix("nous:")) }
-    /// Holds a session a launch can resume (cookies, bearer pair, or OpenClaw credentials).
-    var hasSession: Bool {
-        if isOpenClaw { return openclaw != nil }
-        return !(cookies ?? []).isEmpty || nous != nil
-    }
+    var isNous: Bool { nous != nil || username.hasPrefix("nous:") }
+    /// Holds a cookie session or bearer pair a launch can resume.
+    var hasSession: Bool { !(cookies ?? []).isEmpty || nous != nil }
 
     /// The contract's account value. `id` is `<url>|<username>` (filesystem-safe after hashing; never a secret).
     var gatewayAccount: GatewayAccount? {
@@ -280,30 +232,33 @@ nonisolated struct StoredAccount: Codable, Sendable, Hashable {
         // [ssh] The address is this device's loopback: the computer's own name says where the gateway is.
         let host = ssh?.host ?? base.host(percentEncoded: false) ?? url
         let name = label?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let kind: GatewayAccount.Kind = isOpenClaw ? .openclaw : (isNous ? .nous : .password)
+        let kind: GatewayAccount.Kind = isNous ? .nous : .password
         return GatewayAccount(id: url + "|" + username, baseURL: base, kind: kind,
                               username: kind == .password ? username : nil,
                               label: name?.isEmpty == false ? name! : host,
-                              provider: isNous ? (nous?.provider ?? provider) : nil,
-                              engine: resolvedEngine)
+                              provider: isNous ? (nous?.provider ?? provider) : nil)
     }
 
     /// What a refused session leaves behind: the prefilled sign-in form's address and username.
     var withoutSession: StoredAccount {
-        var account = StoredAccount(url: url, username: username, provider: provider, label: label, access: access,
-                      engine: isOpenClaw ? .openclaw : nil, ssh: ssh)   // [cf-access] [ssh] kept
+        var account = StoredAccount(url: url, username: username, provider: provider, label: label, access: access, ssh: ssh)   // [cf-access] [ssh] kept
         account.routes = routes
         return account
     }
 
     static func nousUsername(userId: String) -> String { "nous:" + userId }
-    static let openClawUsername = "openclaw"
 }
 
 /// The Keychain item's JSON: `{current, accounts}`, most recently used first (spec 01 §2.4).
 nonisolated struct SavedAccounts: Codable, Sendable, Hashable {
     var current: String?
     var accounts: [StoredAccount]
+
+    // Inert rows remain in the same protected item for rollback. They never reach the
+    // account roster, SSH tunnels, route selection, credential rotation or share targets.
+    private var retired: [JSONValue] = []
+    private var retiredCurrent: Int?
+    var isEmpty: Bool { accounts.isEmpty && retired.isEmpty }
 
     init(current: String? = nil, accounts: [StoredAccount] = []) { self.current = current; self.accounts = accounts }
 
@@ -315,10 +270,11 @@ nonisolated struct SavedAccounts: Codable, Sendable, Hashable {
         var account = account
         let key = account.key
         if account.label == nil { account.label = accounts.first { $0.key == key }?.label }
-        if account.routes == nil, !account.isOpenClaw, account.ssh == nil { account.routes = self.account(key)?.routes }
+        if account.routes == nil, account.ssh == nil { account.routes = self.account(key)?.routes }
         accounts.removeAll { $0.key == key }
         accounts.insert(account, at: 0)
         current = key
+        retiredCurrent = nil
     }
 
     /// Changed in place (order and `current` untouched); false when not saved.
@@ -333,6 +289,7 @@ nonisolated struct SavedAccounts: Codable, Sendable, Hashable {
         guard let index = accounts.firstIndex(where: { $0.key == key }) else { return false }
         accounts.insert(accounts.remove(at: index), at: 0)
         current = key
+        retiredCurrent = nil
         return true
     }
 
@@ -352,12 +309,69 @@ nonisolated struct SavedAccounts: Codable, Sendable, Hashable {
         return removed
     }
 
+    /// A sign-out pending at upgrade targets the original row. Never transfer it to
+    /// another saved gateway, even when the retired account was the only current one.
+    mutating func clearCurrent() {
+        if let current { remove(current) }
+        else if let retiredCurrent { retired.remove(at: retiredCurrent) }
+        retiredCurrent = nil
+    }
+
+    private enum CodingKeys: String, CodingKey { case current, accounts }
+
+    init(from decoder: Decoder) throws {
+        self.init()
+        let list = try decoder.container(keyedBy: CodingKeys.self)
+        if list.contains(.accounts) {
+            let selected = try list.decodeIfPresent(String.self, forKey: .current)
+            var rows = try list.nestedUnkeyedContainer(forKey: .accounts)
+            while !rows.isAtEnd { try appendRecord(from: rows.superDecoder(), selected: selected) }
+        } else {
+            // The web app through build 89 stored a single account. Decoding it as
+            // StoredAccount also drops its obsolete plaintext password field.
+            try appendRecord(from: decoder, selected: nil, single: true)
+        }
+    }
+
+    private mutating func appendRecord(from decoder: Decoder, selected: String?, single: Bool = false) throws {
+        let fields = try decoder.container(keyedBy: GatewayRecordFormat.self)
+        let username = try? fields.decode(String.self, forKey: .username)
+        let engine = fields.contains(.engine) ? (try? fields.decode(String.self, forKey: .engine)) ?? "" : nil
+        guard GatewayRecordFormat.supports(username: username, engine: engine, hasPayload: fields.contains(.retired)) else {
+            var record = try [String: JSONValue](from: decoder)
+            record.removeValue(forKey: "password")
+            if single {
+                retiredCurrent = retired.count
+            } else if let username, let url = record["url"]?.string,
+                      GatewayAddress.accountKey(url: url, username: username) == selected {
+                retiredCurrent = retired.count
+            }
+            retired.append(.object(record))
+            return
+        }
+        let account = try StoredAccount(from: decoder)
+        accounts.append(account)
+        if single || account.key == selected { current = account.key }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var list = encoder.container(keyedBy: CodingKeys.self)
+        try list.encodeIfPresent(current, forKey: .current)
+        var rows = list.nestedUnkeyedContainer(forKey: .accounts)
+        for account in accounts {
+            // A real Hermes user can choose a name reserved by the retired format.
+            let row = rows.superEncoder()
+            try account.encode(to: row)
+            if account.username == GatewayRecordFormat.retired.rawValue {
+                var fields = row.container(keyedBy: GatewayRecordFormat.self)
+                try fields.encode("hermes", forKey: .engine)
+            }
+        }
+        for record in retired { try rows.encode(record) }
+    }
+
     func encoded() throws -> Data { try JSONEncoder().encode(self) }
-    /// The list, or (the web app's item from build ≤ 89) one bare account made current. A web item's extra keys (an old
-    /// `password` field) are ignored, never written back.
     static func decode(_ data: Data) -> SavedAccounts? {
-        if let list = try? JSONDecoder().decode(SavedAccounts.self, from: data) { return list }
-        guard let single = try? JSONDecoder().decode(StoredAccount.self, from: data) else { return nil }
-        return SavedAccounts(current: single.key, accounts: [single])
+        try? JSONDecoder().decode(SavedAccounts.self, from: data)
     }
 }

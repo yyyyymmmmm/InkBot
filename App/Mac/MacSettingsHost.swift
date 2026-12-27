@@ -535,7 +535,7 @@ final class MacSettingsController {
         let directory = SettingsDirectory(services: model.services, moreRows: state.moreRows)
         let available = directory.contains(section)
         let resolved: MacSettingsSection = !available ? .appearance :
-            (section == .sounds && !model.isOpenClaw ? .notifications : section)
+            (section == .sounds ? .notifications : section)
         let owner = directory.owner(of: resolved)
         flushActiveConfigIfNeeded()
         state.setSelected(resolved, persist: available)
@@ -763,11 +763,6 @@ final class MacSettingsController {
             return SettingsPageController(title: String(localized: "Keys"), KeysPageView(router: router))
         case .billing:
             return SettingsPageController(title: String(localized: "Billing"), BillingPageView(router: router))
-        case .openClaw:
-            if let app = model.services as? AppModel, let page = SettingsNavigator.openClawPage(section.storageKey, app: app) {
-                return page
-            }
-            return AppearancePage.make(model: model, router: router)
         case .more(let id):
             if let row = state.moreRows.first(where: { $0.id == id }), let vc = row.make() {
                 return vc

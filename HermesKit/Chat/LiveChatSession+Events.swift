@@ -148,9 +148,7 @@ extension LiveChatSession {
         }
         // A fresh transport sequence (even after start) doesn't attribute a legacy
         // terminal to the replacement. Never fold its text or let it drain the queue.
-        // OpenClawChatRuns deduplicates by run ID before dispatch. Its finals can be
-        // the only text in a reply and do not carry Hermes transcript row IDs.
-        if !account.isOpenClaw, event.generation == nil, turn.busy, !turn.submitHeld, !turn.interrupted, !turn.forwarded,
+        if event.generation == nil, turn.busy, !turn.submitHeld, !turn.interrupted, !turn.forwarded,
            let anchor = protectedAnchor, turn.userAnchorId == anchor,
            event.type == "message.complete" || (event.type == "session.info" && event.payload["running"]?.bool == false) {
             let p = event.payload
@@ -228,13 +226,16 @@ extension LiveChatSession {
         if consumeQueueEvent(event) { return }
         let p = event.payload
         let type = event.type
-        if p["display_kind"]?.string == "hidden", type == "message.delta" || type == "message.interim" { return }
+        if type == "message.delta" || type == "message.interim" || type == "reasoning.delta"
+            || type == "reasoning.available" || type == "thinking.delta" {
+            let kind = p["display_kind"]?.string
+            if MessagePresentation.isInternal(kind) || kind == "failed_turn" { return }
+        }
         // A replay may miss the matching compacted/ready edge. Once the model has
         // resumed work, an obsolete compression banner must not cover the next action.
         // Empty transport frames carry no answer and must not clear a live wait.
-        // Preserve whitespace tokens (indentation) and OpenClaw replacements.
-        let emptyFrame = !account.isOpenClaw
-            && (type == "message.delta" || type == "reasoning.delta" || type == "reasoning.available" || type == "message.interim")
+        // Preserve whitespace tokens (indentation).
+        let emptyFrame = (type == "message.delta" || type == "reasoning.delta" || type == "reasoning.available" || type == "message.interim")
             && LiveChatSession.coerceText(p["text"]).isEmpty
         if !emptyFrame && ProviderWait.clearingEvents.contains(type) {
             if type != "tool.generating", turn.generatingTool != nil {
@@ -254,18 +255,11 @@ extension LiveChatSession {
         }
         switch type {
         case "message.start": onStart(p)
-        case "message.delta":
-            let text = LiveChatSession.coerceText(p["text"])
-            if account.isOpenClaw, p["openclaw_replace"]?.bool == true {
-                replaceOpenClawReply(text)
-            } else {
-                onDelta(text, reasoning: false)
-            }
+        case "message.delta": onDelta(LiveChatSession.coerceText(p["text"]), reasoning: false)
         case "reasoning.delta": onDelta(LiveChatSession.coerceText(p["text"]), reasoning: true)
         case "thinking.delta":
             // [activity] Only the core's explained waits show; spinner rewrites clear one (§8.2).
-            let status = account.isOpenClaw ? p["openclaw_status"]?.nonEmptyString : nil
-            let wait = status ?? ProviderWait.text(p["text"]?.string)
+            let wait = ProviderWait.text(p["text"]?.string)
             if (turn.providerWait ?? "") != wait { turn.providerWait = wait.isEmpty ? nil : wait; changes.markState() }
         case "reasoning.available":
             flushDeltas(); onReasoningAvailable(LiveChatSession.coerceText(p["text"]))
@@ -415,6 +409,8 @@ extension LiveChatSession {
             turn.anchorPromptKey = nil
             liveVoiceActiveQueuedSteerId = nil
             if liveVoiceActive, !liveVoiceQueuedTurnIds.isEmpty,
+               !MessagePresentation.isInternal(payload["display_kind"]?.string ?? payload["inflight"]?["display_kind"]?.string),
+               payload["automation"]?.bool != true, payload["inflight"]?["automation"]?.bool != true,
                let queuedIdx = messages.firstIndex(where: { $0.role == .user && liveVoiceQueuedTurnIds.contains($0.id) }),
                !messages[(queuedIdx + 1)...].contains(where: { ($0.role == .user && ($0.sender != nil || $0.job != nil)) || ($0.role == .system && $0.job != nil) }) {
                 let queued = messages[queuedIdx]
@@ -451,11 +447,15 @@ extension LiveChatSession {
             return true
         }
         guard row > (OpenJoint.savedThrough(messages, meta: metaById) ?? 0),
-              let prompt = payload["inflight"]?["user"]?.nonEmptyString else { return false }
-        let raw: JSONValue = ["role": "user", "content": .string(prompt), "row_id": .number(Double(row))]
-        let page = InlineMediaStore.$accountId.withValue(account.id) { Hydration.fold([raw]) }
-        guard let user = Self.sentTitles.applied(to: page.messages).first, user.role == .user,
+              let fields = PendingAdmissions.inflight(payload),
+              let prompt = PendingAdmission.snapshotUser(fields) else { return false }
+        var raw: [String: JSONValue] = ["role": "user", "content": fields["user"] ?? .string(prompt), "row_id": .number(Double(row))]
+        raw["display_metadata"] = fields["display_metadata"]
+        raw["display_kind"] = fields["display_kind"]
+        let page = InlineMediaStore.$accountId.withValue(account.id) { Hydration.fold([.object(raw)]) }
+        guard var user = Self.sentTitles.applied(to: page.messages).first, user.role == .user,
               user.rowId == row, indexById[user.id] == nil else { return false }
+        if PendingAdmission.authoredByUser(fields, prompt: prompt) { user.authoredByUser = true }
         appendMessage(user)
         metaById[user.id] = page.meta[user.id]
         turn.userAnchorId = user.id
@@ -480,23 +480,6 @@ extension LiveChatSession {
             AppLog.trace("history", "foreign prompt read \(self.logIds): a turn this device didn't send started, reading its prompt")
             self.startRefresh(force: true)
         }
-    }
-
-    /// A full OpenClaw correction supersedes all visible reply text, including a delta still
-    /// waiting for the next frame. Keep the steps and reasoning already shown in the same row.
-    private func replaceOpenClawReply(_ text: String) {
-        guard !turn.interrupted else { return }
-        flushDeltas()
-        guard !text.isEmpty || turn.streamId != nil else { return }
-        let sid = ensureLiveMessage()
-        updateMessage(sid) { message in
-            message.parts.removeAll(where: TranscriptMerge.isText)
-            if !text.isEmpty { message.parts.append(.text(text)) }
-            turn.openPart = text.isEmpty ? nil : (message.parts.count - 1, false)
-        }
-        turn.sawAssistantPayload = !text.isEmpty
-        turn.awaitingResponse = text.isEmpty
-        changes.markState()
     }
 
     private func onDelta(_ text: String, reasoning: Bool) {
@@ -811,9 +794,13 @@ extension LiveChatSession {
     // MARK: Turn end (04 §4.5)
 
     private func onComplete(_ p: JSONValue) {
-        let text = LiveChatSession.coerceText(p["text"])
+        // The terminal frame must still settle the turn. Never merge a private payload
+        // into the public reply, and treat failed-turn templates as errors, not answers.
+        let kind = p["display_kind"]?.string
+        let hidden = MessagePresentation.isInternal(kind)
+        let text = hidden ? "" : LiveChatSession.coerceText(p["text"])
         let status = p["status"]?.string
-        let isError = status == "error"
+        let isError = !hidden && (status == "error" || kind == "failed_turn")
         let persisted = p["persisted_turn"]
         let finalRow = persisted?["final_assistant_row_id"]?.positiveInt ?? p["row_id"]?.positiveInt
         let userRow = persisted?["user_row_id"]?.positiveInt
@@ -874,7 +861,7 @@ extension LiveChatSession {
                 // The stop never reached the turn: never drop a completed reply (§5.6 step 4).
                 AppLog.note("turn", "complete on \(lids): the stop never reached the turn; reply kept, \"Couldn't stop\" shown")
                 turn.interrupted = false
-                onNotice?(String(localized: "Couldn't stop — \(account.engine.displayName) finished the reply."))
+                onNotice?(String(localized: "Couldn't stop — Hermes finished the reply."))
             } else {
                 // Extend-only, and only a real interrupted partial (04 §4.5 step 3): a stand-in's bare `complete`
                 // (or one racing the Stop) never adds a bubble the stored chat doesn't have.
@@ -935,7 +922,7 @@ extension LiveChatSession {
         }
         AppLog.trace("turn", "complete on \(lids): final text → \(AppLog.tag(target)) (\(targetWhy)), error=\(isError), already shown=\(alreadyShown), live row \(AppLog.tag(turn.streamId)) sealed, warning=\(p["warning"]?.nonEmptyString != nil)")
         if let target {
-            let partial = p["partial"]?.bool == true
+            let partial = kind != "failed_turn" && p["partial"]?.bool == true
             let errorText = (p["error"]?.nonEmptyString) ?? (ChatText.trimmed(text).isEmpty ? String(localized: "Hermes couldn't finish this turn.") : text)
             // Verify a foreign-started queued steer actually owns this completed turn: if `user_row_id` belongs to a
             // non-voice message (cron/bot DM/another device), unhide this reply and restore the queued steer.
@@ -992,11 +979,11 @@ extension LiveChatSession {
         }
         // `persisted_turn.user_row_id` belongs to this turn's own prompt only.
         let ownPrompt = heldBehindStop ? turn.stoppedAnchorId : turn.userAnchorId
-        if let userRow, let anchor = ownPrompt, let index = indexById[anchor], messages[index].isLocal,
+        if !hidden, let userRow, let anchor = ownPrompt, let index = indexById[anchor], messages[index].isLocal,
            messages[index].role == .user {
             updateMessage(anchor) { m in if m.rowId == nil { m.rowId = userRow }; m.isPending = false }
         }
-        if let warning = p["warning"]?.nonEmptyString { onNotice?(warning) }
+        if !hidden, let warning = p["warning"]?.nonEmptyString { onNotice?(warning) }
         // The turn's end landed: a reply sealed early by a heartbeat is done with, so a later end that comes without a
         // start of its own (a cut-short replay) never writes into it.
         turn.heartbeatSettledStreamId = nil
@@ -1005,7 +992,7 @@ extension LiveChatSession {
         changes.markState()
         scheduleTurnEndRead()
         scheduleQueueDrain(after: turn.idleConfirmed ? .zero : queueDrainFallback, checkIdle: true)
-        if !replayedEnd, !isError, status != "interrupted" {
+        if !hidden, !replayedEnd, !isError, status != "interrupted" {
             shortenTitleIfNeeded()
             NotificationCenter.default.post(name: Self.turnCompleted, object: self,
                                             userInfo: ["account": account.id, "profile": profileParam ?? ""])

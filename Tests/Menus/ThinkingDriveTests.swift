@@ -1,7 +1,6 @@
-// [thinking-drive] The thinking bar's drive (App/Chat/Menus/ThinkingDrive.swift): how it feels as it climbs, and the
-// choice in Settings. No network, no haptic engine.
+// First Snow and the legacy rendering profiles. No network or haptic engine.
 
-import Foundation
+import UIKit
 import Testing
 @testable import InkBot
 
@@ -41,12 +40,32 @@ struct ThinkingDriveTests {
         #expect(ThinkingDrive.afterburner.makeFill() is AfterburnerFill)
     }
 
-    @Test func legacyEffectsNeverOverrideCalm() {
+    @Test func legacyEffectsNeverOverrideFirstSnow() {
         let before = UserDefaults.standard.object(forKey: ThinkingDrive.key)
         defer { if let before { UserDefaults.standard.set(before, forKey: ThinkingDrive.key) } else { UserDefaults.standard.removeObject(forKey: ThinkingDrive.key) } }
+        UserDefaults.standard.removeObject(forKey: ThinkingDrive.key)
+        #expect(ThinkingDrive.chosen == .snow)
         UserDefaults.standard.set("afterburner", forKey: ThinkingDrive.key)
-        #expect(ThinkingDrive.chosen == .calm)
+        #expect(ThinkingDrive.chosen == .snow)
         #expect(UserDefaults.standard.string(forKey: ThinkingDrive.key) == "afterburner")
+    }
+
+    @MainActor @Test func firstSnowKeepsTheThemeTintAndClearsAtRest() throws {
+        #expect(ThinkingDrive.snow.feel == nil, "no continuous haptics")
+        let fill = try #require(ThinkingDrive.snow.makeFill() as? FirstSnowFill)
+        fill.layer.frame = CGRect(x: 0, y: 0, width: 320, height: 84)
+        var frame = ThinkingFrame(drive: 1, heat: 1, engaged: 1, time: 1, dt: 1.0 / 60,
+                                  start: CGPoint(x: 16, y: 52), knob: CGPoint(x: 304, y: 52),
+                                  lineWidth: 13, tint: .systemTeal, lightspeed: nil)
+        fill.render(frame)
+        #expect(fill.layer.opacity > 0)
+        #expect(fill.litColor(frame) == frame.tint)
+        #expect(fill.knobColor(frame) == frame.tint)
+        frame.engaged = 0
+        frame.heat = 0
+        frame.dt = 0
+        fill.render(frame)
+        #expect(fill.layer.opacity == 0, "the last frame clears the snow before the display link stops")
     }
 
     // MARK: Lightspeed's timeline

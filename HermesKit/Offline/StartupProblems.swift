@@ -79,7 +79,6 @@ nonisolated struct LastGatewayHint: Codable, Equatable, Sendable {
     var accountName: String
     var label: String?
     var username: String?
-    var engine: GatewayEngine? = nil
 
     static let key = "hqn.offline.lastGateway"
 
@@ -94,6 +93,24 @@ nonisolated struct LastGatewayHint: Codable, Equatable, Sendable {
     }
 
     static func clear(_ defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key) }
+}
+
+nonisolated extension LastGatewayHint {
+    // Old builds tagged hints by gateway. A different runtime's saved address must
+    // never prefill Hermes sign-in, even while the Keychain is locked.
+    private enum LegacyKeys: String, CodingKey { case engine }
+
+    init(from decoder: Decoder) throws {
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        if let kind = try legacy.decodeIfPresent(String.self, forKey: .engine), kind != "hermes" {
+            throw DecodingError.dataCorruptedError(forKey: .engine, in: legacy, debugDescription: "Unsupported gateway hint")
+        }
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        url = try fields.decode(String.self, forKey: .url)
+        accountName = try fields.decode(String.self, forKey: .accountName)
+        label = try fields.decodeIfPresent(String.self, forKey: .label)
+        username = try fields.decodeIfPresent(String.self, forKey: .username)
+    }
 }
 
 extension AccountStorage {

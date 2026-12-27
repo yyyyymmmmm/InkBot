@@ -1,4 +1,5 @@
 import GameController
+import Observation
 import UIKit
 
 // Re-resolve on selection so a connection change cannot open another account's page.
@@ -510,9 +511,27 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
                                                      title: String(localized: "Search Everywhere")) { [weak self] in
         self?.choose { $0.openGlobalSearch() }
     }
+    private var subscriptions: SubscriptionStore?
+    private weak var subscriptionClient: (any GatewayClient)?
+    private var subscriptionProfile: String?
     private lazy var phoneUsage = DrawerPhoneAction("usage", symbol: "chart.bar",
         title: String(localized: "inkbot.drawer.usage", defaultValue: "Usage Statistics")) { [weak self] in
-        self?.choose { _ = $0.openDrawerTool("usage") }
+        self?.openPhoneUsage()
+    }
+    // Only unread releases get a shortcut. Stage the final page before presentation so no
+    // intermediate Settings or Capabilities screen flashes during the drawer transition.
+    private lazy var phoneUpdates = DrawerPhoneAction("plugin-updates", symbol: "arrow.down.circle",
+                                                      title: String(localized: "Plugin Update Available")) { [weak self] in
+        guard let tabs = self?.tabs, CapabilitiesHubView.canUpdatePlugins(tabs.services as? AppModel),
+              !AddOnUpdate.shared.busy else { return }
+        let presenter: UIViewController = tabs.split ?? tabs
+        guard presenter.presentedViewController == nil, !presenter.isBeingDismissed, !presenter.isBeingPresented else { return }
+        let finish = tabs.inkBotDrawer.prepareForSheet()
+        let nav = SettingsScreens.makeSheet(from: presenter, services: tabs.services) { navigation in
+            guard let root = navigation.viewControllers.first as? SettingsRootController else { return }
+            SettingsNavigator.openRoot("row:inkbot-deployment", router: root.router)
+        }
+        presenter.present(nav, animated: !InkBotMotion.reduced, completion: finish)
     }
     private lazy var phoneSettings = DrawerPhoneAction("settings", symbol: "gearshape",
                                                       title: String(localized: "Settings")) { [weak self] in
@@ -586,7 +605,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
             phoneActions.addSubview(phoneSearch)
             phoneActions.addSubview(inboxRow)
             footer.axis = .vertical
-            [manageTitle, phoneUsage, phoneSettings].forEach { footer.addArrangedSubview($0) }
+            [manageTitle, phoneUsage, phoneUpdates, phoneSettings].forEach { footer.addArrangedSubview($0) }
             // Resolve the roster and recovery action on demand. A reconnect can
             // finish while this drawer is visible.
             agentButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] complete in
@@ -748,7 +767,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         if usesAgentMenu {
             agentButton.updateFonts()
             list.rowHeight = DrawerPhoneStyle.rowHeight(traitCollection)
-            for row in [phoneSearch, phoneUsage, phoneSettings] {
+            for row in [phoneSearch, phoneUsage, phoneUpdates, phoneSettings] {
                 row.invalidateIntrinsicContentSize()
                 row.setNeedsLayout()
             }
@@ -884,6 +903,9 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         let name = pinned ? "InkBot" : (bot?.name ?? "InkBot")
         if usesAgentMenu {
             agentButton.display(bot, account: services.account)
+            let count = PluginUpdateReminder.shared.unreadCount(account: services.account?.id)
+            phoneUpdates.isHidden = count == 0 || !CapabilitiesHubView.canUpdatePlugins(services as? AppModel)
+            phoneUpdates.accessibilityValue = count > 1 ? String(localized: "\(count) Updates") : nil
             reloadWorkspace(tabs)
             return
         }
@@ -943,7 +965,7 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         for group in toolGroups {
             for row in group.rows() where seen.insert(row.id).inserted {
                 let id = row.id
-                if SettingsDirectory.isSetupPage(id) || (TabChoice.pageIDs.contains(id) && tabs.placedTab(tagged: TabChoice.page(id).tag) != nil) { continue }
+                if TabChoice.pageIDs.contains(id), tabs.placedTab(tagged: TabChoice.page(id).tag) != nil { continue }
                 // Keep the full registry searchable, including tools added by plugins.
                 if !isFiltering && ![QuickTileStore.rowID, "files", "jobs", "artifacts"].contains(id) {
                     hasOtherTools = true
@@ -1002,7 +1024,6 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
         list.reloadData()
     }
     static func remoteActions(for bot: Bot, in tabs: MainTabController) -> [BotMenuNode] {
-        guard tabs.services.account?.isOpenClaw != true else { return [] }
         return [BotMenuHooks.Slot.screen, .watchBrowser].compactMap { BotMenuHooks.item($0, bot, tabs) }.filter { !$0.disabled }
     }
 
@@ -1023,11 +1044,80 @@ final class InkBotDrawerController: UIViewController, UITableViewDataSource, UIT
     }
 
     func numberOfSections(in tableView: UITableView) -> Int { groups.count }
+
+    override func willMove(toParent parent: UIViewController?) {
+        if parent == nil {
+            subscriptions?.stop()
+            subscriptions = nil
+        }
+        super.willMove(toParent: parent)
+    }
+
+    /// The same drawer survives roster and inbox changes. Rebind only for a new
+    /// gateway or agent, and ignore observations queued by a previous scope.
+    private func bindPhoneUsage(_ tabs: MainTabController) {
+        let services = tabs.services
+        let account = services.account
+        phoneUsage.isHidden = InkBotToolLink.row("usage", account: account?.id) == nil
+        guard !phoneUsage.isHidden, let account,
+              let client = (services as? PagesServices)?.gateway, client.account.id == account.id else {
+            if let subscriptions {
+                subscriptions.stop()
+                self.subscriptions = nil
+                phoneUsage.showSubscriptions([], stale: false)
+            }
+            return
+        }
+        let profile = InkBotHeader.currentBot(in: services)?.id
+        if subscriptions != nil, subscriptionClient === client, subscriptionProfile == profile { return }
+        subscriptions?.stop()
+        let store = SubscriptionStore(services: services, profile: profile)
+        subscriptions = store
+        subscriptionClient = client
+        subscriptionProfile = profile
+        store.start()
+        observeSubscriptions(store)
+    }
+
+    private func observeSubscriptions(_ store: SubscriptionStore) {
+        let (accounts, stale) = withObservationTracking {
+            (store.accounts, store.stale)
+        } onChange: { [weak self, weak store] in
+            Task { @MainActor in
+                guard let self, let store, self.subscriptions === store else { return }
+                self.observeSubscriptions(store)
+            }
+        }
+        phoneUsage.showSubscriptions(accounts, stale: stale)
+    }
+
+    private func openPhoneUsage() {
+        guard let tabs, tabs.inkBotDrawer.isOpen, !tabs.isReturningOnPhone,
+              let account = tabs.services.account?.id else { return }
+        bindPhoneUsage(tabs)
+        guard !phoneUsage.isHidden else { return }
+        let openStatistics: () -> Void = { [weak self] in
+            guard let self, self.tabs?.services.account?.id == account,
+                  InkBotToolLink.row("usage", account: account) != nil else { return }
+            self.choose { _ = $0.openDrawerTool("usage") }
+        }
+        guard let store = subscriptions, !store.accounts.isEmpty else {
+            openStatistics()
+            return
+        }
+        // The half sheet belongs to this row. Dismissing it returns to the open
+        // drawer; only an explicit trip to the history page consumes the drawer.
+        let presenter: UIViewController = tabs.split ?? tabs
+        guard presenter.presentedViewController == nil, !presenter.isBeingPresented, !presenter.isBeingDismissed else { return }
+        let sheet = SubscriptionSheet.make(store: store, openUsage: openStatistics)
+        presenter.present(sheet, animated: !InkBotMotion.reduced)
+    }
+
     private func reloadWorkspace(_ tabs: MainTabController) {
         let inbox = tabs.drawerInbox.inbox
         inboxRow.bind(inbox?.isCurrent == true ? inbox : nil)
         placeInbox()
-        phoneUsage.isHidden = InkBotToolLink.row("usage", account: tabs.services.account?.id) == nil
+        bindPhoneUsage(tabs)
         let tools = InkBotDrawerTools(tabs: tabs)
         // Inbox counters and agent activity update independently. Keep the
         // workspace rows (and a press in progress) if their contents match.

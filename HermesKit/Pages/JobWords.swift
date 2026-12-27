@@ -58,7 +58,6 @@ nonisolated enum JobWords {
     static let shortDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
     static let months = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
                          "October", "November", "December"]
-    static let shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
     /// The scheduler's grace before a run is overdue (`CRON_OVERDUE_GRACE_MS`, `NEXT_RUN_OVERDUE_GRACE_MS`).
     static let overdueGrace: TimeInterval = 15 * 60

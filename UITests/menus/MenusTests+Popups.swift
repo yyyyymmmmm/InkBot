@@ -66,7 +66,7 @@ extension MenusTests {
         Thread.sleep(forTimeInterval: 0.8)
         closes.append(measure(app, "models", title: navTitle(app, "Models")))
         shot(app, "popup-models")
-        closeAndConfirm(app) { !app.navigationBars["Models"].exists }
+        closeAndConfirm(app) { !app.navigationBars["All Models"].exists }
 
         // ⋯ › More › Info: Chat Info (a sibling ChatSheet).
         openMore(app)

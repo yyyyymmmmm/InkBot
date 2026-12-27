@@ -309,6 +309,7 @@ extension LiveChatSession {
             let id = "local-user-lost-" + UUID().uuidString.prefix(8).lowercased()
             AppLog.trace("send", "lost send \(AppLog.tag(entry.id)) restored as \(AppLog.tag(id)) at \(lostSendPlace(entry)) of \(messages.count) in \(AppLog.tag(chatId)) (after row \(entry.after.map(String.init) ?? "-"))")
             var message = ChatMessage(id: id, role: .user, parts: [.text(entry.text)], timestamp: entry.at, rowId: nil)
+            message.authoredByUser = true
             message.error = LiveChatSession.unconfirmedMark
             insertMessage(message, at: lostSendPlace(entry))
             lostSends.rekey(accountId: account.id, profile: profile, chatId: chatId, from: entry.id, to: id)

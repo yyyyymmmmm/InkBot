@@ -173,14 +173,6 @@ nonisolated enum EnvKeys {
         return nil
     }
 
-    /// Fallback description shown in `EnvKeyEditor` when the gateway doesn't supply one for a known key.
-    static func fallbackDescription(for key: String) -> String {
-        if key == "CLAUDE_CODE_OAUTH_TOKEN" {
-            return String(localized: "Only for a long-lived token from claude setup-token (starts with sk-ant-). Leave unset if you signed in with claude auth login — setting this key overrides that login.")
-        }
-        return ""
-    }
-
     // MARK: Switches (`booleanEnvKey`, `envSwitchState`)
 
     /// On/off keys: the name or the "(true/false)" / "default: false" wording says so.

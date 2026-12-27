@@ -146,22 +146,3 @@ nonisolated enum GatewayPoolPolicy {
         return host
     }
 }
-
-/// [all-gateways] Decides which theme side (`openClaw: Bool`) `Theme.shared` should follow when the focused gateway
-/// changes, preventing jarring full-window theme swaps while hopping between Hermes and OpenClaw bots in a mixed fleet.
-nonisolated enum AllGatewaysThemePolicy {
-    /// Returns the target `openClaw` theme side to apply, or `nil` to keep the current theme side stable.
-    static func targetOpenClawSide(focusedIsOpenClaw: Bool,
-                                   allGatewaysActive: Bool,
-                                   savedOpenClawFlags: [Bool]) -> Bool? {
-        guard allGatewaysActive, savedOpenClawFlags.count > 1 else {
-            return focusedIsOpenClaw
-        }
-        let hasOpenClaw = savedOpenClawFlags.contains(true)
-        let hasHermes = savedOpenClawFlags.contains(false)
-        if hasOpenClaw && hasHermes {
-            return nil
-        }
-        return hasOpenClaw
-    }
-}

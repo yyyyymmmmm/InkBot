@@ -16,6 +16,7 @@ import Testing
                         [
                             "index": 1,
                             "id": "acc1",
+                            "usage_account_id": "opaque-one",
                             "label": "Personal",
                             "auth_type": "oauth",
                             "source": "manual:hermes_pkce",
@@ -48,11 +49,13 @@ import Testing
         #expect(list[0].entries.count == 2)
         #expect(list[0].entries[0].label == "Personal")
         #expect(list[0].entries[0].isOAuth)
+        #expect(list[0].entries[0].usageAccountID == "opaque-one")
+        #expect(list[0].entries[1].usageAccountID == nil)
         #expect(list[0].entries[1].lastStatus == "exhausted")
         #expect(list[0].entries[1].index == 2)
     }
 
-    @Test func mergesLiveUsageAndMarksActiveAndCoolingDown() throws {
+    @Test func mergesExplicitLiveUsageAndMarksCoolingDown() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let inTwoHours = now.addingTimeInterval(2 * 3600)
         let inFourHours = now.addingTimeInterval(4 * 3600)
@@ -60,10 +63,10 @@ import Testing
         let entries = [
             CredentialPoolEntry(index: 1, id: "acc1", label: "Personal", authType: "oauth",
                                 source: "manual:hermes_pkce", priority: 0, lastStatus: "exhausted",
-                                tokenPreview: "…a1b2", hasRefresh: true),
+                                tokenPreview: "…a1b2", hasRefresh: true, usageAccountID: "opaque-one"),
             CredentialPoolEntry(index: 2, id: "acc2", label: "Work", authType: "oauth",
                                 source: "manual:hermes_pkce", priority: 1, lastStatus: "ok",
-                                tokenPreview: "…c3d4", hasRefresh: true),
+                                tokenPreview: "…c3d4", hasRefresh: true, usageAccountID: "opaque-two"),
             CredentialPoolEntry(index: 3, id: "key1", label: "ANTHROPIC_API_KEY", authType: "api_key",
                                 source: "env:ANTHROPIC_API_KEY", priority: 2, lastStatus: "ok",
                                 tokenPreview: "…99ff"),
@@ -72,7 +75,7 @@ import Testing
         let iso = ISO8601DateFormatter()
         let usageAccounts = [
             UsageAccount(json: [
-                "id": "acc1",
+                "id": "opaque-one",
                 "label": "Personal",
                 "state": "limited",
                 "resets_at": .string(iso.string(from: inTwoHours)),
@@ -81,7 +84,7 @@ import Testing
                 ],
             ])!,
             UsageAccount(json: [
-                "id": "acc2",
+                "id": "opaque-two",
                 "label": "Work",
                 "state": "ready",
                 "windows": [
@@ -99,22 +102,57 @@ import Testing
         )
         #expect(views.count == 3)
 
-        // Personal is exhausted/cooling down, so Work becomes the active primary seat.
+        // Health and quota are observable. The active login in a particular chat isn't.
         #expect(views[0].displayName == "Personal")
         #expect(views[0].tone == .limited)
-        #expect(!views[0].isPrimary)
         #expect(views[0].detailLine.contains("Cooling down"))
         #expect(views[0].detailLine.contains("in 2h"))
 
         #expect(views[1].displayName == "Work")
         #expect(views[1].tone == .ready)
-        #expect(views[1].isPrimary)
         #expect(views[1].detailLine.contains("Session 82% left"))
         #expect(views[1].kindBadge == "Claude")
 
         #expect(views[2].displayName == "Anthropic API Key")
         #expect(views[2].kindBadge == "API Key")
-        #expect(!views[2].isPrimary)
+        #expect(views[2].leftFraction == nil)
+    }
+
+    @Test func neverJoinsByLabelPoolIDOrderOrAmbiguousLinks() throws {
+        let usage = try #require(UsageAccount(json: [
+            "id": "same", "label": "Work", "state": "limited",
+            "windows": [["label": "Weekly", "used_percent": 100]]
+        ]))
+        let entry = CredentialPoolEntry(index: 1, id: "same", label: "Work", authType: "oauth")
+        let linked = CredentialPoolEntry(index: 2, id: "pool-two", label: "Work", authType: "oauth", usageAccountID: "same")
+        let duplicate = CredentialPoolEntry(index: 3, id: "pool-three", label: "Team", authType: "oauth", usageAccountID: "same")
+        for (entries, accounts) in [([entry], [usage]), ([linked], [usage, usage]), ([linked, duplicate], [usage])] {
+            let views = CredentialPoolSupport.accountViews(providerId: "xai-oauth", entries: entries, usageAccounts: accounts)
+            #expect(views.count == entries.count)
+            #expect(views.allSatisfy { $0.leftFraction == nil && $0.tone == .ready && !$0.detailLine.contains("Active") })
+        }
+    }
+
+    @Test func poolOnlyUsesFreshAccountWindows() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let entry = CredentialPoolEntry(index: 1, id: "pool-one", label: "Work", authType: "oauth", usageAccountID: "account")
+        var usage = try #require(UsageAccount(json: [
+            "id": "account", "state": "ready", "windows": [
+                ["label": "Weekly", "used_percent": 95, "resets_at": .string(ISO8601DateFormatter().string(from: now))],
+                ["label": "Specific", "scope": "model", "used_percent": 100],
+                ["label": "Unknown", "used_percent": -1]
+            ]
+        ]))
+        func view(_ account: UsageAccount) -> CredentialPoolAccountView? {
+            CredentialPoolSupport.accountViews(providerId: "xai-oauth", entries: [entry], usageAccounts: [account], now: now).first
+        }
+        #expect(view(usage)?.leftFraction == nil)
+        #expect(view(usage)?.tone == .ready)
+        usage.windows.append(UsageWindow(label: "Weekly", usedPercent: 27))
+        #expect(view(usage)?.leftFraction == 0.73)
+        usage.state = .unavailable
+        #expect(view(usage)?.leftFraction == nil)
+        #expect(view(usage)?.tone == .expired)
     }
 
     @Test func sanitizesLabelsAndBuildsSafeOAuthCommands() {

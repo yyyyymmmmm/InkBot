@@ -80,8 +80,9 @@ nonisolated struct GatewaySettingsAPI: Sendable {
     /// [sidebar-usage] The same catalog as the chat's model menu reads it (`model.options`): each row's plan usage and
     /// limits too, with no chat open. The gateway answers from what it last heard and asks the providers again behind
     /// the read, so a second read a few seconds on often knows more (`UsageLimitsModel.worthAskingAgain`).
-    func modelCatalog() async throws -> ModelOptions {
-        ModelOptions(json: try await client.settingsModelOptions(profileQuery: profileQuery))
+    func modelCatalog(refreshQuota: Bool = false) async throws -> ModelOptions {
+        try await ModelCatalogCache.shared.fetchSettingsCatalog(client: client, profile: profile,
+                                                               refreshQuota: refreshQuota, query: profileQuery)
     }
 
     func auxiliary() async throws -> [AuxiliaryAssignment] {

@@ -21,6 +21,46 @@ nonisolated struct AccountVault: Sendable {
         self.service = service; self.account = account; self.signedOutKey = signedOutKey
     }
 
+    // A locally signed Catalyst app may have no eligible access group at all.
+    // Ask once, using a unique, empty-of-secrets item in the default group. A
+    // missing Share entitlement alone, a locked keychain or a transient error
+    // must never cause a signed installation to switch to temporary storage.
+    #if targetEnvironment(macCatalyst)
+    private static let missingKeychainEntitlement: Bool = {
+        let probe: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.inkbot.app.session-probe",
+            kSecAttrAccount as String: UUID().uuidString,
+            kSecAttrSynchronizable as String: false
+        ]
+        var item = probe
+        item[kSecValueData as String] = Data([1])
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(item as CFDictionary, nil)
+        if status == errSecSuccess { SecItemDelete(probe as CFDictionary) }
+        return status == errSecMissingEntitlement
+    }()
+    #endif
+
+    var isSessionOnly: Bool {
+        #if targetEnvironment(macCatalyst)
+        return Self.missingKeychainEntitlement
+        #else
+        return false
+        #endif
+    }
+
+    // All access goes through the same serialized lane as Keychain. Matching
+    // vault instances see the same session, including asynchronous renewals.
+    #if targetEnvironment(macCatalyst)
+    nonisolated private struct SessionKey: Hashable {
+        let service: String
+        let account: String
+    }
+    private var sessionKey: SessionKey { SessionKey(service: service, account: account) }
+    nonisolated(unsafe) private static var sessions: [SessionKey: SavedAccounts] = [:]
+    #endif
+
     /// One lane for every vault (re-entrant, so a rule may call another rule inside it).
     private static let lane = NSRecursiveLock()
     private func serialized<T, E: Error>(_ work: () throws(E) -> T) throws(E) -> T {
@@ -59,7 +99,10 @@ nonisolated struct AccountVault: Sendable {
 
     /// One saved account by key, without writing anything.
     func peek(_ key: String) -> StoredAccount? {
-        serialized { (try? raw())?.account(key) }
+        serialized {
+            guard let list = try? raw(), !signedOutPending || list.current != key else { return nil }
+            return list.account(key)
+        }
     }
 
     /// True while the phone is locked and the item can't be read (`errSecInteractionNotAllowed`). With the sign-in
@@ -105,7 +148,7 @@ nonisolated struct AccountVault: Sendable {
         try serialized { () throws(GatewayFailure) -> SavedAccounts in
             guard !signedOutPending, var list = try raw(), let current = list.active,
                   current.key == expected.key, current.routes == expected.routes, current.access == expected.access,
-                  current.hasSession, !current.isOpenClaw, current.ssh == nil else { throw .connectionChanged }
+                  current.hasSession, current.ssh == nil else { throw .connectionChanged }
             if let validated {
                 guard validated.key == current.key, validated.routes == routes,
                       validated.access == current.access else { throw .connectionChanged }
@@ -274,6 +317,12 @@ nonisolated struct AccountVault: Sendable {
     /// Deletes the whole item (tests, "forget everything").
     func removeAll() {
         serialized {
+            #if targetEnvironment(macCatalyst)
+            if isSessionOnly {
+                Self.sessions[sessionKey] = nil
+                return
+            }
+            #endif
             _ = SecItemDelete(query as CFDictionary)
             if let legacy = KeychainGroups.legacyAppGroup(migratingTo: .share) {
                 _ = SecItemDelete(baseQuery(group: legacy) as CFDictionary)
@@ -299,8 +348,11 @@ nonisolated struct AccountVault: Sendable {
 
     // MARK: Lane internals
 
-    private var signedOutPending: Bool { UserDefaults.standard.bool(forKey: signedOutKey) }
+    // A prior signed build may still need its pending sign-out. Session-only
+    // writes are infallible and must neither apply nor erase that marker.
+    private var signedOutPending: Bool { !isSessionOnly && UserDefaults.standard.bool(forKey: signedOutKey) }
     private func markSignedOut(_ value: Bool) {
+        guard !isSessionOnly else { return }
         if value { UserDefaults.standard.set(true, forKey: signedOutKey) } else { UserDefaults.standard.removeObject(forKey: signedOutKey) }
     }
 
@@ -308,7 +360,7 @@ nonisolated struct AccountVault: Sendable {
         var next: StoredAccount?
         do throws(GatewayFailure) {
             if var list = try raw() {
-                if let current = list.current { list.remove(current) } else { list = SavedAccounts() }
+                list.clearCurrent()
                 try store(list)
                 next = list.active
             }
@@ -325,6 +377,9 @@ nonisolated struct AccountVault: Sendable {
     }
 
     private func raw() throws(GatewayFailure) -> SavedAccounts? {
+        #if targetEnvironment(macCatalyst)
+        if isSessionOnly { return Self.sessions[sessionKey] }
+        #endif
         var q = query
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -370,7 +425,7 @@ nonisolated struct AccountVault: Sendable {
         var list: SavedAccounts
         do throws(GatewayFailure) { list = try raw() ?? SavedAccounts() }
         catch .keychainUnreadable { list = SavedAccounts() }
-        if signedOutPending, let current = list.current { list.remove(current) }
+        if signedOutPending { list.clearCurrent() }
         return list
     }
 
@@ -379,7 +434,13 @@ nonisolated struct AccountVault: Sendable {
     /// whoever is current" at the next launch, and after this write that is another gateway (a switch, or a renewal
     /// written while the next one became current).
     private func store(_ list: SavedAccounts) throws(GatewayFailure) {
-        if list.accounts.isEmpty {
+        #if targetEnvironment(macCatalyst)
+        if isSessionOnly {
+            Self.sessions[sessionKey] = list.isEmpty ? nil : list
+            return
+        }
+        #endif
+        if list.isEmpty {
             let status = SecItemDelete(query as CFDictionary)
             if let legacy = KeychainGroups.legacyAppGroup(migratingTo: .share) {
                 _ = SecItemDelete(baseQuery(group: legacy) as CFDictionary)

@@ -62,6 +62,8 @@ nonisolated struct PlanUsage: Hashable, Sendable {
         var title: String
         var leftFraction: Double
         var resetsAt: Date?
+        /// PlanUsageGauge.scope is "all" or "top_tier". Only the former limits the entire subscription.
+        var modelScoped = false
     }
     var kind: String? = nil
     var plan: String?
@@ -93,7 +95,8 @@ nonisolated struct PlanUsage: Hashable, Sendable {
         gauges = (json["gauges"]?.array ?? []).compactMap { g in
             guard let label = g["label"]?.string, let left = g["left_fraction"]?.double, left.isFinite else { return nil }
             let reset = g["resets_at_ms"]?.double.map { Date(timeIntervalSince1970: $0 / 1000) }
-            return Gauge(label: label, title: g["title"]?.string ?? "", leftFraction: left, resetsAt: reset)
+            let scoped = g["scope"]?.string.map { $0 != "all" } ?? (label == "top_tier")
+            return Gauge(label: label, title: g["title"]?.string ?? "", leftFraction: left, resetsAt: reset, modelScoped: scoped)
         }
     }
 }
@@ -122,12 +125,6 @@ nonisolated enum PromptCacheClock {
         let remaining = max(0, warmUntil - now.timeIntervalSince1970)
         let nextEpoch = warmUntil - 60 * floor(remaining / 60)
         return Date(timeIntervalSince1970: nextEpoch)
-    }
-
-    /// Widest label `timeLeft` can show from `now` until deadline.
-    static func widestTimeLeft(warmUntil: Double, now: Date = Date()) -> String {
-        let hours = Int(floor(max(0, warmUntil - now.timeIntervalSince1970) / 3600))
-        return hours > 0 ? "\(hours)h 59m" : "<1m"
     }
 
     /// Status-bar label: `"Cache live · 4m"`, `"Cache live · <1m"`, `"Cache cold"`, or `nil` when unknown.
@@ -249,16 +246,6 @@ nonisolated enum PlanUsageMultiplier {
         let mult = format(value).replacingOccurrences(of: "×", with: "")
         return String(localized: "Uses about \(mult)× as much of your plan's usage per request as \(basisName).")
     }
-
-    static func splitRecommended(_ row: ModelProviderRow?, models: [String]) -> (recommended: [String], other: [String])? {
-        guard let row, isWindowPlan(row) else { return nil }
-        let listed = Set(models)
-        var seen: Set<String> = []
-        let recommended = (row.plan?.featuredModelIds ?? []).filter { listed.contains($0) && seen.insert($0).inserted }
-        guard !recommended.isEmpty else { return nil }
-        let head = Set(recommended)
-        return (recommended, models.filter { !head.contains($0) })
-    }
 }
 
 /// `ProviderLimit`: the whole login is rate-limited until a time, or only some of its models are.
@@ -303,6 +290,8 @@ nonisolated enum UsageDates {
 nonisolated struct UsageGauge: Hashable, Sendable, Identifiable {
     var id: String
     var title: String
+    /// A model-specific allowance belongs in detail views and cannot stand in for the account.
+    var modelScoped: Bool
     /// 0…1 of the allowance still left.
     var left: Double
     /// "resets in 6d 3h"
@@ -324,8 +313,9 @@ nonisolated struct UsageGauge: Hashable, Sendable, Identifiable {
     var pace: UsagePace?
 
     init(id: String, title: String, left: Double, reset: String? = nil, resetsAt: Date? = nil,
-         elapsed: Double? = nil, pace: UsagePace? = nil) {
+         elapsed: Double? = nil, pace: UsagePace? = nil, modelScoped: Bool = false) {
         self.id = id; self.title = title; self.left = left; self.reset = reset
+        self.modelScoped = modelScoped
         self.resetsAt = resetsAt; self.elapsed = elapsed; self.pace = pace
     }
 }
@@ -365,7 +355,6 @@ nonisolated struct UsageBlock: Hashable, Sendable, Identifiable {
 
 nonisolated enum UsageLimitsModel {
     static var notReported: String { String(localized: "Not reported yet") }
-    static var refilledNote: String { String(localized: "Refilled") }
 
     private static func passed(_ date: Date?, _ now: Date) -> Bool { date.map { $0 <= now } ?? false }
 
@@ -386,32 +375,44 @@ nonisolated enum UsageLimitsModel {
                     limitNotes.append(back.map { String(localized: "\(limit.models.count) models rate limited · back \($0)") } ?? String(localized: "\(limit.models.count) models rate limited"))
                 }
             }
-            if let plan = row.plan {
+            if let plan = row.plan, row.usage?.accounts?.isEmpty != false {
                 var notes = limitNotes
                 if let paused = plan.pausedReason, !paused.isEmpty { notes.append(paused) }
-                let gauges = plan.gauges.enumerated().map { i, g in
-                    gauge(id: "\(row.slug).plan.\(i)", title: planWord(g), left: g.leftFraction, resetsAt: g.resetsAt, now: now)
+                let gauges = plan.gauges.enumerated().compactMap { i, g in
+                    gauge(id: "\(row.slug).plan.\(i)", title: planWord(g), left: g.leftFraction,
+                          resetsAt: g.resetsAt, modelScoped: g.modelScoped, now: now)
                 }
+                if notes.isEmpty && gauges.isEmpty { notes.append(notReported) }
                 out.append(UsageBlock(id: "\(row.slug).plan", provider: row.slug, title: title, account: plan.plan, current: current, gauges: gauges, notes: notes))
             } else if let accounts = row.usage?.accounts, !accounts.isEmpty {
+                let ids = Dictionary(grouping: accounts, by: \.id)
+                let aliases = accounts.map { $0.label == $0.id ? "" : SubscriptionAccount.safeName($0.label) }
+                let counts = Dictionary(grouping: aliases, by: { $0.lowercased() })
                 for (i, account) in accounts.enumerated() {
-                    var notes = i == 0 ? limitNotes : []
+                    // Keep pool rows separate. A provider-wide limit can't be assigned to its first login.
+                    var notes = accounts.count == 1 ? limitNotes : []
+                    let identified = !account.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && ids[account.id]?.count == 1
+                    let id = identified ? "\(row.slug).\(account.id)" : "unknown.\(i).\(row.slug)"
+                    let gauges = identified && account.state != .unavailable
+                        ? windowGauges(account.windows, id: id, now: now) : []
                     switch account.state {
                     case .unavailable: notes.append(String(localized: "Signed out"))
-                    case .unknown where account.windows.isEmpty: notes.append(notReported)
-                    case .limited where account.windows.isEmpty && passed(account.resetsAt, now): notes.append(refilledNote)
-                    case .limited where account.windows.isEmpty:
+                    case .limited where identified && gauges.isEmpty && !passed(account.resetsAt, now):
                         notes.append(account.resetsAt.map { String(localized: "Used up · resets \(UsageDates.until($0, now: now))") } ?? String(localized: "Used up"))
                     default: break
                     }
-                    let label = account.label.trimmingCharacters(in: .whitespacesAndNewlines)
-                    out.append(UsageBlock(id: "\(row.slug).\(account.id)", provider: row.slug, title: title, account: label.isEmpty ? String(localized: "Account \(i + 1)") : label,
-                                          current: current, gauges: windowGauges(account.windows, id: "\(row.slug).\(account.id)", now: now),
-                                          notes: notes))
+                    if notes.isEmpty && gauges.isEmpty { notes.append(notReported) }
+                    let label = aliases[i]
+                    let alias = !label.isEmpty && counts[label.lowercased()]?.count == 1
+                        ? label : String(localized: "Account \(i + 1)")
+                    out.append(UsageBlock(id: id, provider: row.slug, title: title, account: alias,
+                                          current: current, gauges: gauges, notes: notes))
                 }
             } else if let windows = row.usage?.windows, !windows.isEmpty {
+                let gauges = windowGauges(windows, id: row.slug, now: now)
+                if gauges.isEmpty && limitNotes.isEmpty { limitNotes.append(notReported) }
                 out.append(UsageBlock(id: row.slug, provider: row.slug, title: title, account: nil, current: current,
-                                      gauges: windowGauges(windows, id: row.slug, now: now), notes: limitNotes))
+                                      gauges: gauges, notes: limitNotes))
             } else if !limitNotes.isEmpty {
                 out.append(UsageBlock(id: row.slug, provider: row.slug, title: title, account: nil, current: current, gauges: [], notes: limitNotes))
             }
@@ -427,7 +428,8 @@ nonisolated enum UsageLimitsModel {
     /// login with no balance (owner, 2026-10-30).
     static func worthAskingAgain(_ options: ModelOptions) -> Bool {
         options.providers.contains { row in
-            guard row.authenticated != false, !row.models.isEmpty else { return false }
+            // Grok's dedicated bridge handles warming and backoff. A second catalog read cannot warm it.
+            guard row.slug != "xai-oauth", row.authenticated != false, !row.models.isEmpty else { return false }
             if let accounts = row.usage?.accounts { return accounts.contains { $0.state == .unknown && $0.windows.isEmpty } }
             return row.usage == nil && row.plan == nil
         }
@@ -435,28 +437,27 @@ nonisolated enum UsageLimitsModel {
 
     /// The ⋯ row's subtitle: the chat's provider's tightest allowance ("Weekly · 86% left"), or its rate limit.
     static func menuSubtitle(_ options: ModelOptions?, provider: String, now: Date = Date()) -> String? {
-        guard let options, let row = options.row(matching: provider) else { return nil }
+        guard let options, let row = options.row(matching: provider), row.authenticated != false else { return nil }
         if let limit = row.limit, limit.account, !passed(limit.resetsAt, now) { return limit.resetsAt.map { String(localized: "Rate limited · back \(UsageDates.until($0, now: now))") } ?? String(localized: "Rate limited") }
-        let gauges = blocks(ModelOptions(providers: [row]), currentProvider: provider, now: now).flatMap(\.gauges)
-        guard let tightest = gauges.min(by: { $0.left < $1.left }) else { return nil }
+        let rows = blocks(ModelOptions(providers: [row]), currentProvider: row.slug, now: now)
+        guard let tightest = headline(rows)?.gauge else { return nil }
         return "\(tightest.title) · \(tightest.leftText)"
     }
 
     private static func windowGauges(_ windows: [UsageWindow], id: String, now: Date) -> [UsageGauge] {
-        windows.enumerated().map { i, w in
-            gauge(id: "\(id).\(i)", title: w.label, left: 1 - w.usedPercent / 100, resetsAt: w.resetsAt, now: now)
+        windows.enumerated().compactMap { i, w in
+            gauge(id: "\(id).\(i)", title: w.label, left: (100 - w.usedPercent) / 100,
+                  resetsAt: w.resetsAt, modelScoped: w.modelScoped, now: now)
         }
     }
 
-    private static func gauge(id: String, title: String, left: Double, resetsAt: Date?, now: Date) -> UsageGauge {
-        // The catalog can be hours old: a window whose reset time has passed has filled again, whatever it said then
-        // (the page's next read confirms it).
-        if passed(resetsAt, now) { return UsageGauge(id: id, title: title.isEmpty ? String(localized: "Allowance") : title, left: 1, reset: refilledNote.lowercased()) }
-        let clamped = max(0, min(1, left.isFinite ? left : 0))
-        let (elapsed, pace) = pace(left: clamped, resetsAt: resetsAt, length: windowLength(title), now: now)
-        return UsageGauge(id: id, title: title.isEmpty ? String(localized: "Allowance") : title, left: clamped,
+    private static func gauge(id: String, title: String, left: Double, resetsAt: Date?, modelScoped: Bool, now: Date) -> UsageGauge? {
+        // A reset invalidates the old observation. Only the next reading can establish the new amount.
+        guard (0...1).contains(left), resetsAt?.timeIntervalSince1970.isFinite != false, !passed(resetsAt, now) else { return nil }
+        let (elapsed, pace) = pace(left: left, resetsAt: resetsAt, length: windowLength(title), now: now)
+        return UsageGauge(id: id, title: title.isEmpty ? String(localized: "Allowance") : title, left: left,
                           reset: resetsAt.map { String(localized: "resets \(UsageDates.until($0, now: now))") },
-                          resetsAt: resetsAt, elapsed: elapsed, pace: pace)
+                          resetsAt: resetsAt, elapsed: elapsed, pace: pace, modelScoped: modelScoped)
     }
 
     /// A window's length from its name, as Hermes words them (H:agent/account_usage.py: "Current session", "Session",
@@ -497,8 +498,10 @@ nonisolated enum UsageLimitsModel {
 
     /// The allowance the page leads with: the chat's provider's tightest, or nil when it has none to show.
     static func headline(_ blocks: [UsageBlock]) -> (block: UsageBlock, gauge: UsageGauge)? {
-        let pairs = blocks.filter(\.current).flatMap { block in block.gauges.map { (block: block, gauge: $0) } }
-        return pairs.min { $0.gauge.left < $1.gauge.left }
+        let current = blocks.filter(\.current)
+        guard current.count == 1, let block = current.first,
+              let gauge = block.gauges.filter({ !$0.modelScoped }).min(by: { $0.left < $1.left }) else { return nil }
+        return (block, gauge)
     }
 
     /// Under the page's title: how old its numbers are ("Updated just now", "Updated 4 min ago", "Updated at 9:12 AM"),

@@ -85,9 +85,21 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     }
     private let search = UISearchBar()
     private var agent: Bot? { app?.botStore?.bot(named: profile) }
-    private var valid: Bool { !closed && host != nil && app?.account?.id == accountID }
+    private var valid: Bool {
+        guard !closed, let host, app?.account?.id == accountID else { return false }
+        if let chat = host as? ChatViewController {
+            return SessionStripRules.sameBot(chat.session.profile, profile)
+        }
+        return true
+    }
+    private let toolbar = UIStackView()
+    private let heading = UILabel()
+    private let create = UIButton(type: .system)
+    private let find = UIButton(type: .system)
+    private var queries: [Int: String] = [:]
+    private var searchingChats = false
     private var canEdit: Bool {
-        valid && agent != nil && app?.botEditing?.isReadOnly == false && app?.account?.isOpenClaw == false
+        valid && agent != nil && app?.botEditing?.isReadOnly == false && app?.account != nil
     }
 
     static func present(app: AppModel, screen: ChatViewController, history: Bool = false) {
@@ -97,7 +109,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
                                    profile: live.profile, chat: screen,
                                    sessions: InkSpaceSessions(app: app, screen: screen),
                                    files: InkSpaceFiles(app: app, screen: screen))
-        source.show(tab: history ? 1 : 0)
+        source.show(searchVisible: history)
     }
 
     static func present(app: AppModel, bot: Bot, from host: UIViewController, history: Bool = false) {
@@ -107,7 +119,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
                                    profile: bot.id, chat: nil,
                                    sessions: InkSpaceSessions(app: app, bot: bot, from: host),
                                    files: InkSpaceFiles(app: app, bot: bot, from: host))
-        source.show(tab: history ? 1 : 3)
+        source.show(searchVisible: history)
     }
 
     private init(app: AppModel, host: UIViewController, account: String, profile: String,
@@ -122,7 +134,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         super.init()
     }
 
-    private func show(tab: Int) {
+    private func show(searchVisible: Bool) {
         guard let host else { return }
         let page = InkAgentSpaceController()
         space = page
@@ -137,21 +149,23 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         table.register(SpaceCell.self, forCellReuseIdentifier: "entry")
         table.rowHeight = UITableView.automaticDimension
         table.estimatedRowHeight = 68
-        search.searchBarStyle = .minimal
-        search.searchTextField.accessibilityIdentifier = "inkbot.space.search"
-        search.placeholder = String(localized: "inkbot.space.search", defaultValue: "Search chats")
-        search.delegate = self
-        search.autocapitalizationType = .none
-        search.autocorrectionType = .no
+        prepareToolbar()
+        searchingChats = searchVisible
         page.onClose = { [weak self] in self?.stop() }
         page.onAppear = { [weak self] in self?.reload() }
         page.onName = { [weak self] in self?.nameTapped() }
         page.onPhoto = { [weak self] in self?.edit() }
-        page.onMore = { [weak self] in self?.manage() }
+        page.menuItems = { [weak self] in self?.menuItems() ?? [] }
+        page.onModel = { [weak self] in
+            guard let self, self.valid, let app = self.app, let space = self.space,
+                  space.presentedViewController == nil, space.navigationController?.topViewController === space else { return }
+            guard let bot = self.agent else { self.chat?.menus?.presentModelPanel(from: space); return }
+            InkSpaceModel.present(app: app, bot: bot, chat: self.chat, from: space) { [weak self] in self?.reload() }
+        }
         page.onActivity = { [weak self] in self?.sessions.openActivity() }
         page.onTab = { [weak self] in self?.changeTab($0) }
         sessions.start { [weak self] in self?.reload() }
-        if tab == 0 { reload() } else { page.selectTab(tab) }
+        changeTab(0)
         page.show(from: host)
     }
 
@@ -162,31 +176,98 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         files.stop()
     }
 
+    private func prepareToolbar() {
+        toolbar.axis = .horizontal
+        toolbar.alignment = .center
+        toolbar.isLayoutMarginsRelativeArrangement = true
+        toolbar.directionalLayoutMargins = .init(top: 0, leading: 20, bottom: 0, trailing: 10)
+        heading.font = InkBotFont.scaled(16, weight: .semibold, like: .headline, cap: 23)
+        heading.textColor = InkBotPalette.label
+        heading.accessibilityTraits = .header
+        toolbar.addArrangedSubview(heading)
+        for button in [find, create] {
+            button.tintColor = InkBotPalette.tint
+            toolbar.addArrangedSubview(button)
+            let width = button.widthAnchor.constraint(equalToConstant: 44)
+            width.priority = .init(999)
+            width.isActive = true
+            button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        }
+        find.setImage(InkGlyph.barImage("magnifyingglass", size: 21), for: .normal)
+        find.accessibilityIdentifier = "inkbot.space.find"
+        find.addAction(UIAction { [weak self] _ in
+            guard let self, self.valid, self.visibleTab == 0 else { return }
+            self.searchingChats = true
+            self.installToolbar()
+            self.search.becomeFirstResponder()
+        }, for: .primaryActionTriggered)
+        create.accessibilityLabel = String(localized: "inkbot.space.newChat", defaultValue: "New Chat")
+        create.accessibilityIdentifier = "inkbot.space.new"
+        create.setImage(InkGlyph.barImage("square.and.pencil", size: 22), for: .normal)
+        create.addAction(UIAction { [weak self] _ in self?.sessions.create() }, for: .primaryActionTriggered)
+        search.searchBarStyle = .minimal
+        search.searchTextField.accessibilityIdentifier = "inkbot.space.search"
+        search.delegate = self
+        search.autocapitalizationType = .none
+        search.autocorrectionType = .no
+    }
+
+    private func installToolbar() {
+        guard let table = space?.tableView else { return }
+        guard visibleTab < 2 else { table.tableHeaderView = nil; return }
+        let chats = visibleTab == 0
+        search.placeholder = chats ? String(localized: "inkbot.space.search", defaultValue: "Search chats") : String(localized: "Search Files")
+        search.text = queries[visibleTab]
+        find.accessibilityLabel = search.placeholder
+        search.showsCancelButton = chats
+        create.isHidden = !sessions.canCreate
+        let header: UIView = chats && !searchingChats ? toolbar : search
+        header.frame = CGRect(x: 0, y: 0, width: max(table.bounds.width, 320), height: 52)
+        table.tableHeaderView = header
+    }
+
     private func changeTab(_ tab: Int) {
         guard let table = space?.tableView else { return }
-        positions[visibleTab] = position(in: table)
-        visibleTab = tab
-        sessions.showHistory(tab == 1)
-        if tab == 1 {
-            search.frame = CGRect(x: 0, y: 0, width: table.bounds.width, height: 54)
-            table.tableHeaderView = search
-        } else {
-            table.tableHeaderView = nil
+        if tab != visibleTab {
+            positions[visibleTab] = position(in: table)
+            search.resignFirstResponder()
         }
-        if tab == 2 {
+        visibleTab = tab
+        sessions.showHistory(tab == 0)
+        installToolbar()
+        if tab == 1 {
             files.start { [weak self] in
-                guard self?.space?.selectedTab == 2 else { return }
+                guard self?.space?.selectedTab == 1 else { return }
                 self?.reload()
             }
         }
         reload(changingTab: true)
     }
 
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        if visibleTab == 1 { searchBar.setShowsCancelButton(true, animated: !InkBotMotion.reduced) }
+    }
+
+    func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
+        if visibleTab == 1 { searchBar.setShowsCancelButton(false, animated: !InkBotMotion.reduced) }
+    }
+
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        guard visibleTab == 1 else { return }
+        guard visibleTab < 2 else { return }
+        queries[visibleTab] = searchText
         positions[visibleTab] = nil
         reload(changingTab: true)
     }
+
+    func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
+        search.resignFirstResponder()
+        if visibleTab == 0 { searchingChats = false }
+        queries[visibleTab] = nil
+        positions[visibleTab] = nil
+        installToolbar()
+        reload(changingTab: true)
+    }
+
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) { searchBar.resignFirstResponder() }
 
     private func reload(changingTab: Bool = false) {
@@ -200,22 +281,29 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         space.update(name: bot?.name ?? chat?.botName ?? String(localized: "Agent"),
                      raw: bot?.head ?? chat?.session.head, profile: profile,
                      accountId: accountID, activity: sessions.activity)
+        let modelName: String?
+        if let bot, let app { modelName = InkSpaceModel.name(app: app, bot: bot, chat: chat) }
+        else { modelName = chat?.menus?.composerModelCard()?.name }
+        space.setModel(modelName, inChat: chat != nil)
         var entries: [InkSpaceItem]
         switch space.selectedTab {
-        case 2: entries = files.rows()
-        case 3: entries = profileRows()
-        default: entries = sessions.rows(tab: space.selectedTab, filter: search.text ?? "")
+        case 1: entries = files.rows(filter: queries[1] ?? "")
+        case 2: entries = capabilityRows()
+        default:
+            entries = sessions.rows(filter: queries[0] ?? "")
+            heading.text = entries.first?.section ?? String(localized: "inkbot.space.chats", defaultValue: "Chats")
+            create.isHidden = !sessions.canCreate
         }
         let table = space.tableView
         let anchor = changingTab ? positions[visibleTab] : position(in: table)
         table.tableFooterView = nil
         if entries.isEmpty {
-            if space.selectedTab == 2, files.isLoading {
+            if space.selectedTab == 1, files.isLoading {
                 let spinner = UIActivityIndicatorView(style: .medium)
                 spinner.frame.size.height = 90
                 spinner.startAnimating()
                 table.tableFooterView = spinner
-            } else if space.selectedTab == 2, let message = files.problem {
+            } else if space.selectedTab == 1, let message = files.problem {
                 entries = [InkSpaceItem(section: "", title: message, detail: String(localized: "Try Again"),
                                         icon: "arrow.clockwise", id: "retry") { [weak self] in self?.files.refresh() }]
             } else {
@@ -224,9 +312,8 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
                 empty.font = InkBotFont.preferred(.subheadline)
                 empty.textAlignment = .center
                 switch space.selectedTab {
-                case 0: empty.text = String(localized: "inkbot.space.quiet", defaultValue: "No recent activity")
-                case 1: empty.text = String(localized: "inkbot.space.noChats", defaultValue: "No matching chats")
-                case 2: empty.text = String(localized: "inkbot.space.noFiles", defaultValue: "No files yet")
+                case 0: empty.text = String(localized: "inkbot.space.noChats", defaultValue: "No matching chats")
+                case 1: empty.text = files.rows().isEmpty ? String(localized: "inkbot.space.noFiles", defaultValue: "No files yet") : String(localized: "No Results")
                 default: empty.text = String(localized: "Agent")
                 }
                 table.tableFooterView = empty
@@ -244,84 +331,157 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         }
     }
 
-    private func profileRows() -> [InkSpaceItem] {
-        var rows: [InkSpaceItem] = []
+    private func capabilityRows() -> [InkSpaceItem] {
+        guard let app, let bot = agent else { return [] }
+        let online = app.connection == .ready
+        let computer = String(localized: "Computer")
         let agentTitle = String(localized: "Agent")
-        if let bot = agent {
-            if canEdit {
-                rows.append(InkSpaceItem(section: agentTitle, title: String(localized: "Name"), meta: bot.name,
-                                         icon: "InkSpacePerson", id: "renameAgent") { [weak self] in self?.nameTapped() })
-                rows.append(InkSpaceItem(section: agentTitle, title: String(localized: "inkbot.space.avatar", defaultValue: "Avatar"),
-                                         icon: "InkSpacePhoto", id: "edit") { [weak self] in self?.edit() })
-                if let app, app.gateway != nil {
-                    rows.append(InkSpaceItem(section: agentTitle, title: String(localized: "inkbot.space.preferences", defaultValue: "Communication preferences"),
-                                             icon: "InkSpaceHeart", id: "preferences") { [weak self] in
-                        guard let self, self.canEdit, let app = self.app, let space = self.space, let bot = self.agent else { return }
-                        let model = BotInfoModel(botId: bot.id, fallback: bot, services: app)
-                        model.host = space
-                        guard model.soulAvailable else { return }
-                        space.navigationController?.setNavigationBarHidden(false, animated: false)
-                        model.openSoul()
-                    })
-                }
-            } else {
-                rows.append(InkSpaceItem(section: agentTitle, title: bot.name, detail: app?.botEditing?.botDescription(bot),
-                                         icon: "InkSpacePerson", id: "about") { [weak self] in self?.manage(.about) })
-            }
-        }
-        if let chat {
-            let section = String(localized: "inkbot.space.current", defaultValue: "Current chat")
-            let title = (chat.inkSpaceSessionTitle ?? chat.session.title).trimmingCharacters(in: .whitespacesAndNewlines)
-            rows.append(InkSpaceItem(section: section, title: title.isEmpty ? chat.botName : title,
-                                     icon: "InkSpaceTalk", id: "current", enabled: chat.menus?.menuBarRow(.rename) != nil) { [weak self] in
-                guard let self, let space = self.space, let menus = self.chat?.menus else { return }
-                InkTitleDetail.editChat(menus: menus, from: space, prefill: nil)
+        var result: [InkSpaceItem] = []
+        // Re-resolve all services at tap time. Reconnecting can replace the client while
+        // the space stays open. A terminal must never use another window's MorePages context.
+        func append(_ section: String, _ title: String, _ icon: String, _ id: String, enabled: Bool,
+                    run: @escaping @MainActor (InkAgentSpace, AppModel, Bot, InkAgentSpaceController) -> Void) {
+            result.append(InkSpaceItem(section: section, title: title, icon: icon, id: id, enabled: enabled) { [weak self] in
+                guard let self, self.valid, let app = self.app, let bot = self.agent, let space = self.space else { return }
+                run(self, app, bot, space)
             })
-            if let card = chat.menus?.composerModelCard() {
-                rows.append(InkSpaceItem(section: section, title: String(localized: "Model"), detail: card.name,
-                                         icon: "InkSpaceLayers", id: "model") { [weak self, weak chat] in
-                    guard let space = self?.space else { return }
-                    chat?.menus?.presentModelPanel(from: space)
-                })
+        }
+        if app.screen?.client.account.id == accountID {
+            append(computer, String(localized: "Screen Sharing"), "display", "screen", enabled: true) { owner, app, bot, space in
+                guard app.screen?.client.account.id == owner.accountID else { return }
+                app.openScreen(bot, from: space)
             }
         }
-        return rows
+        if app.browser?.rest.account.id == accountID {
+            append(computer, String(localized: "Browser"), "globe", "browser", enabled: online) { owner, app, bot, space in
+                guard app.connection == .ready, app.browser?.rest.account.id == owner.accountID else { return }
+                app.openBrowser(BrowserScope(profile: bot.id, title: bot.name), from: space)
+            }
+        }
+        if app.client is any GatewayTerminalSockets {
+            append(computer, String(localized: "Terminal"), "terminal", "terminal", enabled: online) { owner, app, _, space in
+                guard app.connection == .ready, let account = app.account, let client = app.client,
+                      client.account.id == owner.accountID, let sockets = client as? any GatewayTerminalSockets else { return }
+                let terminal = TerminalViewController(account: account, client: client, sockets: sockets, presented: true)
+                Haptics.play(.selection)
+                PaneViewer.present(UINavigationController(rootViewController: terminal), from: space)
+            }
+        }
+        if app.capabilities != nil {
+            func catalog(_ tab: CapabilitiesTab, icon: String) {
+                append(agentTitle, tab.title, icon, tab.rawValue, enabled: online) { owner, app, bot, space in
+                    guard app.connection == .ready, app.capabilities != nil else { return }
+                    owner.push(CapabilitiesViewController(services: app, profile: bot.id, tab: tab, botLocked: true), in: space)
+                }
+            }
+            catalog(.skills, icon: "puzzlepiece.extension")
+            if let store = app.capabilities as? CapabilitiesStore, store.client.account.id == accountID, !bot.hidden {
+                append(agentTitle, String(localized: "Memory"), "folder", "memory", enabled: online) { owner, app, bot, space in
+                    guard app.connection == .ready, !bot.hidden,
+                          let store = app.capabilities as? CapabilitiesStore, store.client.account.id == owner.accountID else { return }
+                    let memory = InkBotPromptDeploymentView(services: app, profile: bot.id, templateID: "MEMORY.md",
+                                                           title: String(localized: "Memory"))
+                    space.present(UIHostingController(rootView: InkBotScaledRoot(memory)), animated: !InkBotMotion.reduced)
+                }
+            }
+            catalog(.tools, icon: "square.grid.2x2")
+        }
+        return result
+    }
+
+    private func menuItems() -> [UIMenuElement] {
+        guard valid else { return [] }
+        var actions: [UIMenuElement] = []
+        func add(_ title: String, _ symbol: String, _ id: String, _ perform: @escaping @MainActor (InkAgentSpace) -> Void) {
+            let item = UIAction(title: title, image: InkGlyph.barImage(symbol, size: 19)) { [weak self] _ in
+                guard let self, self.valid, let space = self.space, !space.switchingChat,
+                      space.navigationController?.topViewController === space, space.presentedViewController == nil else { return }
+                perform(self)
+            }
+            item.accessibilityIdentifier = "inkbot.space." + id
+            actions.append(item)
+        }
+        if let title = space?.collapsedModelTitle {
+            add(title, "cpu", "model.compact") { $0.space?.onModel?() }
+        }
+        if canEdit {
+            add(String(localized: "inkbot.space.editProfile", defaultValue: "Edit profile"), "pencil", "editProfile") { $0.edit(pictureOnly: false) }
+        }
+        if chat?.menus?.menuBarRow(.rename) != nil {
+            add(String(localized: "Rename Chat"), "square.and.pencil", "current") { owner in
+                guard let menus = owner.chat?.menus, let space = owner.space, menus.menuBarRow(.rename) != nil else { return }
+                InkTitleDetail.editChat(menus: menus, from: space, prefill: nil)
+            }
+        }
+        if let bot = agent {
+            if BotMenuHooks.providers[.memo] != nil, app?.connection == .ready {
+                add(String(localized: "Voice Memo"), "mic", "memo") { owner in
+                    guard let app = owner.app, let bot = owner.agent, let space = owner.space, app.connection == .ready else { return }
+                    let info = BotInfoModel(botId: bot.id, fallback: bot, services: app)
+                    info.host = space
+                    info.memo()
+                }
+            }
+            let muted = BotMuteCenter.shared.mute(of: bot.id) != nil
+            add(muted ? String(localized: "Unmute") : String(localized: "Mute"), muted ? "bell" : "bell.slash", "mute") { owner in
+                guard let bot = owner.agent else { return }
+                BotExtras.setMute(bot, muted ? .off : .always)
+            }
+            add(String(localized: "Agent Settings"), "gearshape", "settings") { $0.manage() }
+        }
+        return actions
     }
 
     private func nameTapped() {
         guard canEdit, let app, let space, let bot = agent else {
-            space?.selectTab(3)
+            manage(.about)
             return
         }
         InkTitleDetail.renameAgent(app: app, bot: bot, from: space) { [weak self] in self?.reload() }
     }
 
-    private func edit() {
+    private func edit(pictureOnly: Bool = true) {
         guard canEdit, let app, let bot = agent, let space else { manage(.about); return }
         let info = BotInfoController(botId: bot.id, fallback: bot, services: app)
         info.model.source = host
-        let editor = EditBotController(info: info, pictureOnly: true)
+        let editor = EditBotController(info: info, pictureOnly: pictureOnly)
         push(editor, in: space)
     }
 
     private func manage(_ tab: BotInfoTab = .settings) {
-        guard valid, let app, let space, let bot = agent else { space?.selectTab(3); return }
+        guard valid, let app, let space, let bot = agent else { return }
+        push(Self.settingsPage(app: app, bot: bot, source: host, tab: tab), in: space)
+    }
+
+    static func presentSettings(app: AppModel, bot: Bot, from host: UIViewController) {
+        guard host.presentedViewController == nil, app.account != nil,
+              let current = app.botStore?.bot(named: bot.id) else { return }
+        let page = settingsPage(app: app, bot: current, source: host, tab: .settings)
+        let nav = MenusSheet.wrap(page, title: String(localized: "Agent Settings"))
+        nav.sheetPresentationController?.detents = [.large()]
+        NavigationFeedback.install(on: nav)
+        SheetEditGuard.install(on: nav)
+        host.present(nav, animated: !InkBotMotion.reduced)
+    }
+
+    private static func settingsPage(app: AppModel, bot: Bot, source: UIViewController?, tab: BotInfoTab) -> UIViewController {
         let model = BotInfoModel(botId: bot.id, fallback: bot, services: app)
-        model.source = host
+        model.source = source
         model.tab = tab
         model.online = app.connection == .ready
-        let settings = SpaceSettings(model: model) { [weak self, weak model] in
-            guard let self, self.canEdit, let app = self.app, let bot = self.agent,
-                  let page = model?.host, let nav = page.navigationController,
-                  nav.topViewController === page else { return }
+        let accountID = app.account?.id
+        let settings = SpaceSettings(model: model) { [weak app, weak model] in
+            guard let app, let model, let accountID, app.account?.id == accountID, app.botEditing?.isReadOnly == false,
+                  let bot = app.botStore?.bot(named: model.botId), let page = model.host,
+                  let nav = page.navigationController, nav.topViewController === page else { return }
             let info = BotInfoController(botId: bot.id, fallback: bot, services: app)
-            info.model.source = self.host
+            info.model.source = model.source
             nav.pushViewController(EditBotController(info: info), animated: !InkBotMotion.reduced)
         }
         let page = UIHostingController(rootView: InkBotScaledRoot(settings))
         model.host = page
-        page.title = tab.title
-        push(page, in: space)
+        page.title = tab == .settings ? String(localized: "Agent Settings") : tab.title
+        return page
     }
 
     private func push(_ page: UIViewController, in space: InkAgentSpaceController) {
@@ -334,9 +494,13 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     func numberOfSections(in tableView: UITableView) -> Int { groups.count }
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { groups[section].count }
     func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
-        groups[section][0].section.isEmpty ? .leastNormalMagnitude : UITableView.automaticDimension
+        firstHeaderInToolbar(section) || groups[section][0].section.isEmpty ? .leastNormalMagnitude : UITableView.automaticDimension
+    }
+    private func firstHeaderInToolbar(_ section: Int) -> Bool {
+        visibleTab == 0 && section == 0 && !searchingChats
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        if firstHeaderInToolbar(section) { return nil }
         let text = groups[section][0].section
         guard !text.isEmpty else { return nil }
         let label = UILabel()
@@ -358,7 +522,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     }
     func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "entry", for: path) as! SpaceCell
-        cell.configure(groups[path.section][path.row], opensDetail: space?.selectedTab == 3,
+        cell.configure(groups[path.section][path.row], opensDetail: space?.selectedTab == 2,
                        last: path.row == groups[path.section].count - 1)
         return cell
     }
@@ -382,20 +546,47 @@ private struct SpaceSettings: View {
             Group {
                 switch model.tab {
                 case .settings:
-                    if !model.isOpenClaw, model.editing?.isReadOnly == false {
+                    if model.editing?.isReadOnly == false {
                         Section {
                             NavRow(title: String(localized: "Edit Bot"), systemImage: "pencil", action: edit)
                                 .accessibilityIdentifier("inkbot.space.editBot")
                                 .disabled(!model.online)
                         }
                     }
+                    Section {
+                        NavRow(title: String(localized: "About"), systemImage: "info.circle") { show(.about) }
+                        NavRow(title: String(localized: "Model"), systemImage: "square.stack.3d.up") { show(.brain) }
+                        if model.soulAvailable && model.editing?.isReadOnly == false {
+                            NavRow(title: String(localized: "inkbot.space.preferences", defaultValue: "Communication preferences"),
+                                   systemImage: "heart") { model.openSoul() }.disabled(!model.online)
+                        }
+                    }
+                    ForEach(Array(BotInfoHooks.afterConversations.enumerated()), id: \.offset) { _, make in
+                        if let host = model.host, let view = make(model.bot, host) { view }
+                    }
                     BotInfoSettingsTab(model: model)
+                case .brain: BotInfoModelSection(model: model)
                 default: BotInfoAboutTab(model: model)
                 }
             }.inkBotMacSettingsRowInsets()
         }
         .inkBotGroupedPage()
         .inkBotSettingsList()
+        .task {
+            if model.tab != .about && model.online { await model.loadContextWindow() }
+        }
+    }
+
+    private func show(_ tab: BotInfoTab) {
+        guard let host = model.host, let nav = host.navigationController, nav.topViewController === host else { return }
+        let detail = BotInfoModel(botId: model.botId, fallback: model.bot, services: model.services)
+        detail.source = model.source
+        detail.online = model.services.connection == .ready
+        detail.tab = tab
+        let page = UIHostingController(rootView: InkBotScaledRoot(SpaceSettings(model: detail, edit: edit)))
+        detail.host = page
+        page.title = tab == .brain ? String(localized: "Model") : tab.title
+        nav.pushViewController(page, animated: !InkBotMotion.reduced)
     }
 }
 
@@ -483,7 +674,13 @@ private final class SpaceCell: UITableViewCell {
         time.text = item.meta
         time.isHidden = item.meta?.isEmpty != false
         hairline.isHidden = last
-        if let name = item.fileName, let file = InkSpaceFileArt.image(for: name) {
+        tile.contentMode = .scaleAspectFit
+        tile.tintColor = InkBotPalette.tint
+        if opensDetail {
+            artwork = nil
+            tile.image = InkGlyph.barImage(item.icon)
+            tile.contentMode = .center
+        } else if let name = item.fileName, let file = InkSpaceFileArt.image(for: name) {
             artwork = nil
             tile.image = file
         } else {

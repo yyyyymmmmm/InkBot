@@ -329,7 +329,7 @@ import UIKit
 
     private static func openingList(_ account: GatewayAccount) -> InkBotTab? {
         let tag = PagesTabs.savedTabTag(for: account) ?? InkBotTab.bots.rawValue
-        if tag == InkBotTab.bots.rawValue { return account.isOpenClaw ? .sessions : .bots }
+        if tag == InkBotTab.bots.rawValue { return .bots }
         return tag == InkBotTab.sessions.rawValue ? .sessions : nil
     }
 
@@ -542,8 +542,7 @@ import UIKit
         if let account = model.account ?? account {
             return LastGatewayHint(url: account.baseURL.absoluteString, accountName: GatewayNaming.accountName(account),
                                    label: model.signIn.store.stored(account)?.label,
-                                   username: account.kind == .password ? account.username : nil,
-                                   engine: account.engine)
+                                   username: account.kind == .password ? account.username : nil)
         }
         return LastGatewayHint.load()
     }
@@ -553,7 +552,6 @@ import UIKit
         screen.url = gateway.flatMap { URL(string: $0.url) }
         screen.label = gateway?.label
         screen.accountName = gateway?.accountName
-        screen.engine = gateway?.engine ?? account?.engine ?? .hermes
         // UX study #125: the other saved gateways, only once the saved sign-in was read (an unreadable one is never
         // left behind without the Sign In Again confirmation).
         if let current = account {

@@ -34,7 +34,6 @@ nonisolated struct CommandsCatalog: Sendable {
     /// [v0.23.6] `/old` (lowercase hyphen spelling) → notice naming its replacement.
     var retired: [String: String] = [:]
     var warning: String?
-    var openClaw: OpenClawCommands?
     /// Negotiated by this connection, never inferred from optional catalog fields.
     var sessionAuthority = false
 
@@ -502,13 +501,6 @@ nonisolated enum SlashCatalog {
     /// The catalog as the Commands sheet's sections: its own categories, then "Skills" (ranked by use, never-used
     /// bundled skills dropped). `isBotChat`: the bot's own chat (no /title).
     static func sections(_ catalog: CommandsCatalog, isBotChat: Bool = false, forDrawer: Bool = false) -> [Section] {
-        if let native = catalog.openClaw {
-            return native.sections.map { group in
-                Section(title: group.title, rows: group.rows.filter {
-                    (forDrawer || $0.command != "/help") && (!isBotChat || $0.command != "/title")
-                })
-            }.filter { !$0.rows.isEmpty }
-        }
         var seen = Set<String>()
         func row(_ command: String, _ meta: String, skill: Bool) -> Row {
             seen.insert(withSlash(command).lowercased())
@@ -618,7 +610,6 @@ nonisolated enum SlashCatalog {
     /// What a pick does (`pickAction`, S:ui-chat/commands.ts:52-56): a skill or a command that takes more inserts
     /// "/cmd "; /model opens the Models sheet; anything else sends.
     static func pickAction(_ row: Row, catalog: CommandsCatalog?) -> PickAction {
-        if let native = catalog?.openClaw { return native.pick(row.command) }
         if row.skill { return .insert }
         let surface = resolve(row.command, catalog: catalog)?.surface
         if surface == .picker("model") { return .models }

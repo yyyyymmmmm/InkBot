@@ -55,7 +55,7 @@ nonisolated enum ChatFind {
                 if !hasMedia, VoiceChatRecord.isRecord(text) {
                     continue
                 }
-                if let memo = VoiceMemo.parse(text) {
+                if let memo = ChatTranscript.visibleUserMemo(text) {
                     // The memo's own bubble is an audio message (its transcript folds away): only what was typed with it.
                     if !memo.rest.isEmpty { out.append(ChatFindUnit(rowId: "\(m.id)|b1", messageId: m.id, text: memo.rest)) }
                 } else if isFolded, !hasMedia, m.error == nil, m.reactions.isEmpty {
@@ -64,13 +64,14 @@ nonisolated enum ChatFind {
                     continue
                 } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     // [cards] a card's answer as its bubble reads ("Pay $140.39"), never its wire words
-                    out.append(ChatFindUnit(rowId: "\(m.id)|b0", messageId: m.id, text: RosterPreview.cardBubbleWords(text) ?? text))
+                    out.append(ChatFindUnit(rowId: "\(m.id)|b0", messageId: m.id, text: RosterPreview.cardBubbleWords(text) ?? ChatTranscript.visibleUserQuote(text)))
                 }
             case .assistant:
                 for (i, part) in m.parts.enumerated() {
-                    guard case .text(let raw) = part, !ReasoningTags.isBlank(raw) else { continue }
+                    guard case .text(let raw) = part, !ReasoningTags.isBlank(raw),
+                          let visible = MessagePresentation.preview(raw, role: "assistant") else { continue }
                     if isFolded, !hasMedia, !VoiceChatRecord.textHasDeliverable(raw) { continue }
-                    out.append(ChatFindUnit(rowId: "\(m.id)|b\(i)", messageId: m.id, text: drawnText(raw)))
+                    out.append(ChatFindUnit(rowId: "\(m.id)|b\(i)", messageId: m.id, text: drawnText(visible)))
                 }
             }
         }

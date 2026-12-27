@@ -205,14 +205,16 @@ nonisolated final class TranscriptCache: Sendable {
 
     /// [perf] `savedAt` without the decode: the warmer asks this of ~30 chats per check, and through `loadEntry` each
     /// miss read and decoded a whole tail on main and pushed it into the 8-entry memory LRU, evicting the tails the owner
-    /// actually opens. This reads the pending, in-memory, or loaded-index copy, else the file's 13-byte header, and
+    /// actually opens. This reads the pending, in-memory, or loaded-index copy, else the file's fixed header, and
     /// touches no LRU.
     func savedAtPeek(account: String, profile: String, storedId: String) -> Date? {
         if let known = cachedSavedAt(account: account, profile: profile, storedId: storedId) { return known }
         let key = Self.key(account: account, profile: profile, storedId: storedId)
         guard let handle = try? FileHandle(forReadingFrom: fileURL(relativePath(key))) else { return nil }
         defer { try? handle.close() }
-        guard let head = try? handle.read(upToCount: 13), head.count == 13 else { return nil }
+        // Magic, savedAt as a Double, and one flags byte. Never assume a fixed brand prefix.
+        let headerSize = TranscriptEntry.magic.count + MemoryLayout<Double>.size + 1
+        guard let head = try? handle.read(upToCount: headerSize), head.count == headerSize else { return nil }
         return TranscriptEntry.peekSavedAt(head)
     }
 

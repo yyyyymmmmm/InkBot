@@ -14,26 +14,25 @@ import UIKit
         let target: TabChoice
 
         init?(row: MoreRow, account: GatewayAccount, workspace: String, saved: [TabChoice]) {
-            guard !account.id.isEmpty, row.card == nil, !row.dimmed, !SettingsDirectory.isSetupPage(row.id) else { return nil }
+            guard !account.id.isEmpty, row.card == nil, !row.dimmed else { return nil }
             let choice: TabChoice
             switch row.id {
-            case PagesTabs.botsRowID where !account.isOpenClaw: choice = .main(.bots)
+            case PagesTabs.botsRowID: choice = .main(.bots)
             case "jobs": choice = .main(.jobs)
             case "kanban", "artifacts":
-                guard !account.isOpenClaw, TabChoice.pageIDs.contains(row.id) else { return nil }
+                guard TabChoice.pageIDs.contains(row.id) else { return nil }
                 choice = row.id == workspace ? .main(.workspace) : .page(row.id)
             default:
                 guard TabChoice.pageIDs.contains(row.id) else { return nil }
                 choice = .page(row.id)
             }
-            let shown = TabOrder.displayed(saved, openClaw: account.isOpenClaw)
-            guard !shown.contains(choice) else { return nil }
+            guard !saved.contains(choice) else { return nil }
             accountID = account.id
             rowID = row.id
             title = row.title
             self.workspace = workspace
             original = saved
-            tabs = shown
+            tabs = saved
             target = choice
         }
 
@@ -42,7 +41,6 @@ import UIKit
             return tabs.count < TabOrder.barLimit ? tabs + [target] : nil
         }
 
-        /// Undo restores the saved layout, including positions OpenClaw does not currently display.
         func canUndo(_ change: [TabChoice], on account: String?, current: [TabChoice]) -> Bool {
             account == accountID && current == change
         }

@@ -8,7 +8,7 @@ private struct IntroActiveKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// The companion picker is already mounted below the paper. Start its type only after the reveal.
+    /// The welcome screen is already mounted below the paper. Start its type only after the reveal.
     var inkBotIntroActive: Bool {
         get { self[IntroActiveKey.self] }
         set { self[IntroActiveKey.self] = newValue }
@@ -25,7 +25,7 @@ nonisolated enum IntroMotion {
         return p * p * (3 - 2 * p)
     }
 
-    /// Analytic position and speed keep the keystrokes and picker on time even when a frame is skipped.
+    /// Analytic position and speed keep the keystrokes and reveal on time even when a frame is skipped.
     static func spring(_ age: Double, decay a: Double, frequency b: Double) -> (value: Double, speed: Double) {
         let t = max(0, age)
         let e = exp(-a * t)
@@ -103,7 +103,7 @@ private struct IntroPaper: View {
             }
         }
         // This is a UIKit-hosted scene. Mounting starts the clock, independent of
-        // SwiftUI scenePhase. Even if rendering stalls, the picker unlocks on time.
+        // SwiftUI scenePhase. Even if rendering stalls, the welcome screen unlocks on time.
         .task {
             started = ProcessInfo.processInfo.systemUptime
             do { try await Task.sleep(for: .seconds(IntroMotion.period)) }
@@ -149,7 +149,7 @@ private struct IntroSheet {
         g.fill(circle(r), with: .color(.inkBotTint))
         guard age > 0 else { return }
 
-        // Cut through this canvas to the live picker. The blue lip widens at peak speed.
+        // Cut through this canvas to the live welcome screen. The blue lip widens at peak speed.
         let duration = IntroMotion.period - IntroMotion.turn
         let p = min(1, age / duration)
         let arch = p * (1 - p)

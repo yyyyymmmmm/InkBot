@@ -109,12 +109,6 @@ nonisolated struct SessionListInput: Sendable {
     var projectRowsOpenPages = false
     /// Only the mobile Projects directory. Other lists can link to the same projects as pages.
     var inlineProjects = false
-    /// OpenClaw gateway: uses OpenClaw's untitled Main Chat top slot + Adaptive Zones / Custom Groups pipeline.
-    var openClaw = false
-    var openClawGroups: [OpenClawCustomGroup] = []
-    /// OpenClaw gateway: the job runs (one session a run), folded into one quiet "N automation sessions" line at the
-    /// foot of the list. Never mixed into the other sections.
-    var automations: [SessionSummary] = []
     var now = Date()
     var calendar = Calendar.current
 }
@@ -163,47 +157,7 @@ nonisolated enum SessionListPipeline {
     static let freshProjectRows = 2
     static let projectsId = "projects"
     static let chipId = "chip"
-    // OpenClaw-native Chats section identifiers.
-    static let openClawMainId = "oc-main"
-    static let openClawSessionsId = "oc-zone-other"
-    static let openClawMessagesId = "oc-zone-messages"
-    static let openClawGroupsId = "oc-zone-groups"
-    static let openClawCodingId = "oc-zone-coding"
-    static let openClawSnoozedId = "oc-snoozed"
-    static let openClawGroupPrefix = "oc-group-"
-    static let openClawRepoPrefix = "oc-repo-"
-    /// [openclaw-chats] The job runs' fold at the foot of the list ("3 automation sessions").
-    static let openClawAutomationsId = "oc-automations"
-    /// [openclaw-chats] The side chats' caption (they were "Sessions"; "Side chats" pairs with "Main chat"), and the
-    /// caption over the gateway's own groups ("Groups" stays the channel rooms).
-    static var openClawSideChatsTitle: String { String(localized: "Side chats") }
-    static var openClawYourGroupsTitle: String { String(localized: "Your groups") }
-    /// [openclaw-chats] "Your groups" closed (its caption tapped): the gateway's groups as one closed header.
-    static let openClawYourGroupsId = "oc-your-groups"
-
-    static func isOpenClawSideSection(_ groupId: String) -> Bool {
-        groupId == openClawSessionsId || groupId == openClawMessagesId || groupId == openClawGroupsId || groupId == openClawCodingId
-            || groupId == openClawSnoozedId || groupId == openClawAutomationsId || groupId.hasPrefix(openClawGroupPrefix)
-            || groupId.hasPrefix(openClawRepoPrefix)
-    }
-
-    /// [openclaw-chats] One of the gateway's own groups ("Your groups"): a one-line row that opens into a card, as a
-    /// project does.
-    static func isOpenClawGroup(_ groupId: String) -> Bool { groupId.hasPrefix(openClawGroupPrefix) }
-
-    /// A group drawn as a row that opens into a card: a project, or one of an OpenClaw gateway's own groups.
-    static func isCard(_ groupId: String) -> Bool { isProject(groupId) || isOpenClawGroup(groupId) }
-
-    /// [openclaw-chats] The OpenClaw sections that start folded and open with a tap (both states are kept): Coding,
-    /// Snoozed, the automations line, and each of the gateway's own groups.
-    static func openClawStartsClosed(_ groupId: String) -> Bool {
-        groupId == openClawCodingId || groupId == openClawSnoozedId || groupId == openClawAutomationsId || isOpenClawGroup(groupId)
-    }
-
-    /// "1 automation session", "3 automation sessions": the job runs' one line.
-    static func automationWords(_ count: Int) -> String {
-        String(localized: "\(count) automation sessions")
-    }
+    static func isCard(_ groupId: String) -> Bool { isProject(groupId) }
 
     /// A row's identity in the saved orders: its profile and stored id (as the list's item ids).
     static func key(_ session: SessionSummary) -> String { session.profile + "\u{1F}" + session.id }
@@ -282,9 +236,6 @@ nonisolated enum SessionListPipeline {
         // (on the project's own page every chat counts).
         let kept = picked.isEmpty ? input.keptProjects : []
         for session in input.live where input.botFilter == nil || session.profile == input.botFilter {
-            // [openclaw-chats] A snoozed OpenClaw chat waits in Snoozed and is in no pill's list, so no pill counts it
-            // (never on a Hermes gateway: its chats are never snoozed).
-            if !session.isMainChat, session.isSnoozed(at: input.now) { continue }
             var away = false
             if !picked.isEmpty || !hidden.isEmpty || !kept.isEmpty {
                 let found = SessionProjects.key(projectId: session.projectId, cwd: session.cwd, profile: session.profile, projectsByProfile: input.projectsByProfile)
@@ -318,14 +269,13 @@ nonisolated enum SessionListPipeline {
         let pool = prefs.showArchived ? input.live + input.archived : input.live
         let picked = prefs.projectFilter.intersection(input.projects.map(\.key))
         let hidden = hiddenProjects(input)
-        let kept = picked.isEmpty && !input.openClaw ? input.keptProjects : []
+        let kept = picked.isEmpty ? input.keptProjects : []
         var seen = Set<String>()
         var counts: [SessionStatus: Int] = [:]
         for session in pool {
             if let bot = input.botFilter, session.profile != bot { continue }
-            if input.openClaw, !session.isMainChat, session.isSnoozed(at: input.now) { continue }
             guard seen.insert(key(session)).inserted else { continue }
-            if !input.openClaw, (!picked.isEmpty || !hidden.isEmpty || !kept.isEmpty) {
+            if !picked.isEmpty || !hidden.isEmpty || !kept.isEmpty {
                 let found = SessionProjects.key(projectId: session.projectId, cwd: session.cwd, profile: session.profile, projectsByProfile: input.projectsByProfile)
                 if !picked.isEmpty, !picked.contains(found) { continue }
                 if picked.isEmpty, hidden.contains(found) { continue }
@@ -343,9 +293,6 @@ nonisolated enum SessionListPipeline {
     }
 
     static func groups(_ input: SessionListInput) -> [SessionGroup] {
-        if input.openClaw {
-            return foldedOpenClawGroups(folded(openClawListed(input), input), input)
-        }
         let input = withArchivedOutside(input)
         var out = foldedProjects(folded(listed(input), input), input)
         let folders = out.filter { $0.source != nil }
@@ -931,7 +878,7 @@ nonisolated enum SessionListPipeline {
             // "collapse all of the categories on the sessions page for every view").
             let freshPinned = isFresh(input.prefs) && group.id == "pinned"
             let closed = isProject(group.id) ? !input.openGroups.contains(group.id)
-                : (group.id == recentOlderId && olderStartsClosed) || openClawStartsClosed(group.id)
+                : (group.id == recentOlderId && olderStartsClosed)
                     ? !input.openGroups.contains(group.id) || input.collapsedGroups.contains(group.id)
                 : input.collapsedGroups.contains(group.id)
             let first = group.id == newId ? newFirstRows : freshPinned ? freshPinnedRows : projectFirstRows
@@ -997,22 +944,6 @@ nonisolated enum SessionListPipeline {
         return out
     }
 
-    /// [openclaw-chats] "Your groups" closed: the gateway's own groups in a row draw as one closed "Your groups"
-    /// header counting the groups (and their unread chats), as "Projects" closes. Not while a status filter narrows
-    /// the list.
-    static func foldedOpenClawGroups(_ groups: [SessionGroup], _ input: SessionListInput) -> [SessionGroup] {
-        guard input.prefs.statusFilter.isEmpty, input.collapsedGroups.contains(openClawYourGroupsId),
-              let first = groups.firstIndex(where: { isOpenClawGroup($0.id) }) else { return groups }
-        let end = groups[first...].firstIndex { !isOpenClawGroup($0.id) } ?? groups.endIndex
-        let own = groups[first..<end]
-        var closed = SessionGroup(id: openClawYourGroupsId, title: openClawYourGroupsTitle, sessions: [], collapsed: true,
-                                  total: own.count, unread: own.reduce(0) { $0 + $1.unread })
-        closed.working = own.contains(where: \.working)
-        var out = groups
-        out.replaceSubrange(first..<end, with: [closed])
-        return out
-    }
-
     /// [sessions-collapse] The projects' caption, and the closed "Projects" header's title.
     static var projectsTitle: String { String(localized: "Projects") }
 
@@ -1038,186 +969,8 @@ nonisolated enum SessionListPipeline {
     static func folds(_ group: SessionGroup) -> Bool {
         guard group.source == nil, !group.title.isEmpty, group.id != otherAppsId else { return false }
         return isTriage(group.id) || group.id == newId || group.id == "pinned" || isRecent(group.id) || group.id == projectsId
-            || group.id == openClawYourGroupsId
             || isPageSection(group.id) || group.id.hasPrefix("status-") || group.id.hasPrefix(projectPrefix)
-            || group.id.hasPrefix(botPrefix) || isOpenClawSideSection(group.id)
-    }
-
-    // MARK: OpenClaw-native Chats layout
-
-    /// Builds OpenClaw's native Chats layout: an untitled Main Chat top slot (no "Pinned" header), optional real
-    /// user-pinned side chats, then the side chats by Kind (Your groups -> Side chats -> Messages -> Groups -> Coding,
-    /// folded by default), flat, Recent calendar buckets, Repo, or Agent; then Snoozed and the job runs, each one
-    /// folded line at the foot.
-    /// [openclaw-chats] The archived side (the iPhone's Active | Archived switch, the Mac's Done pill; both are the
-    /// Done chip) lists the archived chats alone, newest first. Show › Archived still adds them to the active list.
-    private static func openClawListed(_ input: SessionListInput) -> [SessionGroup] {
-        let prefs = input.prefs
-        let archivedOnly = input.statusChip == .done
-        let pool = archivedOnly ? input.archived + input.live.filter(\.archived)
-            : prefs.showArchived ? input.live + input.archived : input.live
-        var seen = Set<String>()
-        var rows: [SessionSummary] = []
-        rows.reserveCapacity(pool.count)
-        for session in pool {
-            if let bot = input.botFilter, session.profile != bot { continue }
-            if !prefs.statusFilter.isEmpty, !prefs.statusFilter.contains(session.status) { continue }
-            let id = key(session)
-            guard seen.insert(id).inserted else { continue }
-            rows.append(session)
-        }
-        if let chip = input.statusChip {
-            // A snoozed chat waits in Snoozed: it is not in a status pill's run (a Main chat is never snoozed away).
-            let run = sort(rows.filter { matches(chip, $0, keep: input.keepNew) && ($0.isMainChat || !$0.isSnoozed(at: input.now)) },
-                           by: .updated)
-            return run.isEmpty ? [] : [SessionGroup(id: chipId, title: "", sessions: run)]
-        }
-        // [openclaw-chats] The job runs: one folded line under everything else, newest first. The bot pill and the
-        // status filter narrow them as they narrow the rest.
-        var seenRuns = seen
-        let runs = input.automations.filter { session in
-            if let bot = input.botFilter, session.profile != bot { return false }
-            if !prefs.statusFilter.isEmpty, !prefs.statusFilter.contains(session.status) { return false }
-            return !session.archived && seenRuns.insert(key(session)).inserted
-        }.enumerated().sorted { a, b in
-            let ta = recency(a.element), tb = recency(b.element)
-            return ta != tb ? ta > tb : a.offset < b.offset
-        }.map(\.element)
-        var automations: [SessionGroup] = []
-        if !runs.isEmpty {
-            var group = SessionGroup(id: openClawAutomationsId, title: automationWords(runs.count), sessions: runs)
-            group.newest = runs.first.flatMap { $0.lastActive ?? $0.startedAt }
-            automations = [group]
-        }
-        guard !rows.isEmpty else { return automations }
-
-        let manual = prefs.sortBy == .manual
-        func ranked(_ items: [SessionSummary]) -> [SessionSummary] {
-            manual ? SessionManualOrder.ordered(items, id: key, by: input.chatOrder) : items
-        }
-
-        func isMain(_ session: SessionSummary) -> Bool {
-            session.isMainChat
-                || OpenClawWorkspaceParser.isMainSessionKey(session.id)
-                || session.title.trimmingCharacters(in: .whitespacesAndNewlines) == "Main chat"
-        }
-        // Lift Needs You chats to the top (zero duplication below) so approvals/questions stay visible without a triage pill bar.
-        let triages = prefs.statusFilter.isEmpty && !archivedOnly
-        let triageNeeds = triages ? ranked(sort(rows.filter {
-            !$0.archived && $0.status == .needsInput && (isMain($0) || !$0.isSnoozed(at: input.now))
-        }, by: .updated)) : []
-        let triageNeedsKeys = Set(triageNeeds.map(key))
-        let remainingRows = triageNeedsKeys.isEmpty ? rows : rows.filter { !triageNeedsKeys.contains(key($0)) }
-        let mainChats = sort(remainingRows.filter(isMain), by: .updated)
-        let sideChats = remainingRows.filter { !isMain($0) }
-        let snoozed = sort(sideChats.filter { $0.isSnoozed(at: input.now) }, by: prefs.sortBy)
-        let unsnoozed = sideChats.filter { !$0.isSnoozed(at: input.now) }
-        let pinned = ranked(sort(unsnoozed.filter { $0.pinned && !$0.archived }, by: prefs.sortBy))
-        let rest = ranked(sort(unsnoozed.filter { !($0.pinned && !$0.archived) }, by: prefs.sortBy))
-        // [openclaw-chats] A group holds its pinned chats too (they are in Pinned as well, as a project's are).
-        let groupable = ranked(sort(unsnoozed, by: prefs.sortBy))
-
-        var out: [SessionGroup] = []
-        if !triageNeeds.isEmpty {
-            out.append(SessionGroup(id: triageNeedsId, title: String(localized: "Needs You"), sessions: triageNeeds))
-        }
-        if !mainChats.isEmpty {
-            out.append(SessionGroup(id: openClawMainId, title: "", sessions: mainChats))
-        }
-        if !pinned.isEmpty {
-            out.append(SessionGroup(id: "pinned", title: String(localized: "Pinned"), sessions: pinned))
-        }
-        if isFlat(prefs) {
-            if !rest.isEmpty {
-                out.append(SessionGroup(id: openClawSessionsId, title: openClawSideChatsTitle, sessions: rest))
-            }
-        } else if !rest.isEmpty || (prefs.openClawGrouping == .zones && !pinned.isEmpty) {
-            switch prefs.openClawGrouping {
-            case .zones:
-                // [openclaw-chats] "Your groups": each of the gateway's own groups is one row that opens into its card.
-                var assigned = Set<String>()
-                var listedGroups = Set<String>()
-                for group in input.openClawGroups where listedGroups.insert(group.id).inserted {
-                    let members = groupable.filter { $0.openClawGroupId == group.id }
-                    guard !members.isEmpty else { continue }
-                    members.forEach { assigned.insert(key($0)) }
-                    out.append(SessionGroup(id: openClawGroupPrefix + group.id, title: group.name, sessions: members))
-                }
-                let remaining = rest.filter { !assigned.contains(key($0)) }
-                let otherRows = remaining.filter { ($0.openClawZone ?? "other") == "other" }
-                let messageRows = remaining.filter { $0.openClawZone == "messages" }
-                let groupRows = remaining.filter { $0.openClawZone == "groups" }
-                let codingRows = remaining.filter { $0.openClawZone == "coding" }
-                if !otherRows.isEmpty {
-                    out.append(SessionGroup(id: openClawSessionsId, title: openClawSideChatsTitle, sessions: otherRows))
-                }
-                // [openclaw-messages] Chats with people on Telegram, WhatsApp, iMessage…, only when there are some.
-                if !messageRows.isEmpty {
-                    out.append(SessionGroup(id: openClawMessagesId, title: String(localized: "Messages"), sessions: messageRows))
-                }
-                if !groupRows.isEmpty {
-                    out.append(SessionGroup(id: openClawGroupsId, title: String(localized: "Groups"), sessions: groupRows))
-                }
-                if !codingRows.isEmpty {
-                    out.append(SessionGroup(id: openClawCodingId, title: String(localized: "Coding"), sessions: codingRows))
-                }
-            case .flat:
-                out.append(SessionGroup(id: openClawSessionsId, title: openClawSideChatsTitle, sessions: rest))
-            case .recent:
-                if prefs.sortBy == .updated || prefs.sortBy == .created {
-                    let today = input.calendar.startOfDay(for: input.now)
-                    var parts: [String: [SessionSummary]] = [:]
-                    for session in rest {
-                        let date = (prefs.sortBy == .created ? session.startedAt ?? session.lastActive : session.lastActive ?? session.startedAt)
-                        let days = date.flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }.map {
-                            input.calendar.dateComponents([.day], from: input.calendar.startOfDay(for: $0), to: today).day ?? .max
-                        } ?? .max
-                        parts[days <= 0 ? "today" : days == 1 ? "yesterday" : days < 7 ? "week" : "older", default: []].append(session)
-                    }
-                    for (part, title) in recentParts {
-                        if let chats = parts[part] { out.append(SessionGroup(id: recentId + "-" + part, title: title, sessions: chats)) }
-                    }
-                } else {
-                    out.append(SessionGroup(id: openClawSessionsId, title: openClawSideChatsTitle, sessions: rest))
-                }
-            case .repo:
-                var byRepo: [String: [SessionSummary]] = [:]
-                var unbucketed: [SessionSummary] = []
-                for session in rest {
-                    if let repo = session.openClawRepo, !repo.isEmpty {
-                        byRepo[repo, default: []].append(session)
-                    } else {
-                        unbucketed.append(session)
-                    }
-                }
-                for repo in byRepo.keys.sorted(by: { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }) {
-                    if let chats = byRepo[repo], !chats.isEmpty {
-                        out.append(SessionGroup(id: openClawRepoPrefix + repo, title: repo, sessions: chats))
-                    }
-                }
-                if !unbucketed.isEmpty {
-                    out.append(SessionGroup(id: openClawSessionsId, title: openClawSideChatsTitle, sessions: unbucketed))
-                }
-            case .agent:
-                var groups = bucketed(rest) { session in
-                    (botPrefix + session.profile, input.botNames[session.profile] ?? session.profile)
-                }
-                let newest = Dictionary(groups.map { ($0.id, $0.sessions.map(recency).max() ?? -.infinity) }, uniquingKeysWith: { first, _ in first })
-                let order = Dictionary(groups.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-                groups.sort { a, b in
-                    let ta = newest[a.id] ?? -.infinity, tb = newest[b.id] ?? -.infinity
-                    return ta != tb ? ta > tb : (order[a.id] ?? 0) < (order[b.id] ?? 0)
-                }
-                groups = SessionManualOrder.groups(groups, key: { botProfile($0.id) ?? "" }, order: input.botOrder)
-                out += groups
-            }
-        }
-        // [openclaw-chats] Snoozed is always there while something is snoozed: one folded line at the foot (it showed
-        // only with Show › Snoozed). The job runs' line comes last.
-        if !snoozed.isEmpty {
-            out.append(SessionGroup(id: openClawSnoozedId, title: String(localized: "Snoozed"), sessions: snoozed))
-        }
-        return out + automations
+            || group.id.hasPrefix(botPrefix)
     }
 
     /// A project's group (Group By Project), Home's too.

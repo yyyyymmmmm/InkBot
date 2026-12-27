@@ -78,14 +78,12 @@ import UserNotifications
     @Test func availableOfflineAndSearchable() {
         guard !DeviceWord.isMac else { return }
         #expect(SettingsDestination(storageKey: "device-lock") == .deviceLock)
-        for claw in [false, true] {
-            for online in [false, true] {
-                let directory = SettingsDirectory(openClaw: claw, connected: online, hasConfig: online)
-                #expect(directory.groups.contains { $0.items.first == .deviceLock })
-                let index = claw ? SettingsSearch.openClawIndex(connected: online) : SettingsSearch.index()
-                for term in ["Face ID", "应用锁", "指纹"] {
-                    #expect(SettingsSearch.results(term, in: index).first?.target == .root("device-lock"))
-                }
+        for online in [false, true] {
+            let directory = SettingsDirectory(hasConfig: online)
+            #expect(directory.groups.contains { $0.items.first == .deviceLock })
+            let index = SettingsSearch.index()
+            for term in ["Face ID", "应用锁", "指纹"] {
+                #expect(SettingsSearch.results(term, in: index).first?.target == .root("device-lock"))
             }
         }
     }

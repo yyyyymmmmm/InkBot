@@ -40,7 +40,6 @@ extension SessionStore {
 
     /// The drawer filters the same recent chats as the bot chip. Only the first open drawer needs to request them.
     func setBotChatsDrawer(_ owner: AnyObject, shown: Bool) {
-        guard !account.isOpenClaw else { return }
         let id = ObjectIdentifier(owner)
         guard shown else { botChatsDrawers.remove(id); return }
         let wasDeep = wantsDeepRead
@@ -54,8 +53,6 @@ extension SessionStore {
         let projects = projectEntries(order: order, bot: botFilter)
         return SessionFilterState(prefs: view, showBackgroundRuns: showBackgroundRuns, showOutsideChats: showOutsideChats, botFilter: botFilter,
                                   projects: projects, botCount: botCount, anySpend: anySpend, hasUnread: anyUnread,
-                                  openClaw: account.isOpenClaw,
-                                  anyOpenClawRepo: account.isOpenClaw && sessions.contains { ($0.openClawRepo?.isEmpty == false) },
                                   statusCounts: statusCounts(projects: projects))
     }
 
@@ -64,8 +61,7 @@ extension SessionStore {
         SessionListPipeline.statusCounts(SessionListInput(live: sessions, archived: archivedSessions, prefs: view, botFilter: botFilter,
                                                           projectsByProfile: displayProjectsByProfile,
                                                           projects: projects ?? projectEntries(bot: botFilter),
-                                                          archivedProjects: archivedProjects, keptProjects: keptProjects,
-                                                          openClaw: account.isOpenClaw))
+                                                          archivedProjects: archivedProjects, keptProjects: keptProjects))
     }
 
     /// Takes the menu's (or the strip's, or a chip's) new choices: kept on the device, the list redrawn, and the page
@@ -423,8 +419,6 @@ extension SessionStore {
                                                     projectPipelineBucket: projectPipelineFilter.flatMap { view.projectFilter == [$0.key] && isCodingProject($0.key) ? $0.bucket : nil },
                                                     liveUnderProjects: false, projectRowsOpenPages: projectRowsOpenPages,
                                                     inlineProjects: inlineProjects,
-                                                    openClaw: account.isOpenClaw, openClawGroups: openClawGroups,
-                                                    automations: account.isOpenClaw ? cronSessions : [],
                                                     now: now, calendar: calendar))
     }
 
@@ -555,7 +549,7 @@ extension SessionStore {
             onChange?()
             return
         }
-        if SessionListPipeline.isPageSection(id) || id == SessionListPipeline.recentOlderId || SessionListPipeline.openClawStartsClosed(id) {
+        if SessionListPipeline.isPageSection(id) || id == SessionListPipeline.recentOlderId {
             // [project-sections] A project page's pile, [sessions-shape] and Recent's Older: one that starts closed, so
             // both are kept: closed by the user, and opened by the user.
             var closed = collapsedGroups, opened = openGroups

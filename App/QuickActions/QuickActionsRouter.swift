@@ -51,11 +51,11 @@ import UIKit
             for row in pages.quickActionChoices().flatMap({ $0.rows() }) where byID[row.id] == nil { byID[row.id] = row.title }
             // Pinned actions keep using the original IDs even when the pages are primary tabs.
             if root?.controller(for: .jobs) != nil { byID["jobs"] = String(localized: "Jobs") }
-            if root?.controller(for: .workspace) != nil, pages.account?.isOpenClaw == false {
+            if root?.controller(for: .workspace) != nil, pages.account != nil {
                 byID["artifacts"] = String(localized: "Work Library")
             }
             #if !targetEnvironment(macCatalyst)
-            if let account = pages.account, !account.isOpenClaw {
+            if let account = pages.account {
                 if !TasksHub.isOff(account), !MoreAvailability.unavailable(account).contains("tasks") {
                     byID["tasks"] = String(localized: "To Do")
                     byID["goals"] = String(localized: "Goals")
@@ -358,7 +358,7 @@ import UIKit
         case .jobDetail(let key):
             root.showScheduledJob(key)
         case .kanban(let board, let status):
-            guard let pages = root.pages, pages.account?.isOpenClaw == false, pages.availability != .absent else {
+            guard let pages = root.pages, pages.account != nil, pages.availability != .absent else {
                 return notice(String(localized: "Kanban isn’t available on this gateway."), root: root)
             }
             if let store = root.pages?.kanbanStore {

@@ -90,7 +90,6 @@ nonisolated extension ChatMessage {
             && error == other.error && reactions == other.reactions && reactionRow == other.reactionRow
             && helperReport == other.helperReport && job == other.job && fallbackText == other.fallbackText
             && pluginCard == other.pluginCard && contentRefusedNotice == other.contentRefusedNotice
-            && source == other.source && replyTo == other.replyTo && externalIds == other.externalIds   // [openclaw-chat]
     }
 
     /// All prose text joined (no reasoning).

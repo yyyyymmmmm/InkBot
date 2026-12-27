@@ -35,6 +35,24 @@ nonisolated struct NotificationBadge: Equatable, Sendable {
     mutating func becameActive() { alerted.removeAll() }
 }
 nonisolated enum NotificationText {
+    /// Decide before clipping, redaction, deduplication or badging. Empty completions can carry attachments.
+    static func turn(_ event: GatewayEvent) -> (failed: Bool, text: String)? {
+        let payload = event.payload
+        let failed = event.type == "error" || payload["status"]?.string == "error"
+        let kind = payload["display_kind"]?.string ?? payload["kind"]?.string
+        guard payload["hidden"]?.bool != true, !MessagePresentation.isInternal(kind), kind != "failed_turn",
+              !["user", "tool", "system"].contains(payload["role"]?.string ?? "") else { return nil }
+        let reply = payload["text"]?.nonEmptyString ?? payload["rendered"]?.string ?? ""
+        let raw = failed ? (payload["error"]?.string ?? payload["message"]?.string ?? reply) : reply
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.isEmpty || MessagePresentation.preview(text, role: "assistant", kind: kind, metadata: payload) == text else { return nil }
+        if !failed { return (false, String(text.prefix(4000))) }
+        let surface = payload["error_surface"]
+        return (true, errorReason(text, code: surface?["code"]?.string,
+                                  provider: surface?["provider_label"]?.string ?? surface?["provider"]?.string,
+                                  resetsAt: surface?["resets_at"]?.double, includeDetails: false))
+    }
+
     /// A local alert's userInfo: the chat a tap opens, the request an Approve/Deny answers and (D22) the bot's profile
     /// (its avatar key, as the renderer names it), so the answer goes to that bot's own profile.
     static func localInfo(session: String, stored: String, request: String, kind: String, profile: String,
@@ -193,7 +211,8 @@ nonisolated enum NotificationText {
     }
     /// Why a turn failed, in a few words (phone-notices.ts turnErrorCopy's words for the ones it knows): a usage
     /// limit and when it lifts, a chat open elsewhere, a known error code, else the gateway's first sentence.
-    static func errorReason(_ error: String, code: String? = nil, provider: String? = nil, resetsAt: Double? = nil, now: Date = Date(), locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    static func errorReason(_ error: String, code: String? = nil, provider: String? = nil, resetsAt: Double? = nil, now: Date = Date(), locale: Locale = .current, timeZone: TimeZone = .current,
+                            includeDetails: Bool = true) -> String {
         let limit = "\\b429\\b|usage[_ ]limit|rate[_ ]?limit|quota (?:is )?(?:exhausted|exceeded)|too many requests"
         if code == "rate_limit" || code == "upstream_rate_limit" || matches(error, limit, .caseInsensitive) {
             var at = resetsAt
@@ -218,6 +237,7 @@ nonisolated enum NotificationText {
                      "model_not_found": String(localized: "this model isn’t available"), "content_policy_blocked": String(localized: "the AI service declined this request"),
                      "disk_full": String(localized: "the disk on \(HostWord.phrase) is full"), "loop_error": String(localized: "Hermes got stuck in a loop")]
         if let code, let words = known[code] { return words }
+        guard includeDetails else { return "" } // Unknown provider details stay off the lock screen.
         let plain = preview(error, max: 150)
         return errorSentence(first(plain, "^(.{12,}?[.!?])\\s") ?? plain)
     }

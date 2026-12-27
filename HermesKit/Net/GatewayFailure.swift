@@ -15,9 +15,6 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
     case invalidDestination
     case missingFields
     case notHermes
-    case notOpenClaw
-    case pairingRequired(String?)  // OpenClaw device not yet approved on gateway (optional request id)
-    case bootstrapTokenInvalid     // OpenClaw /pair qr setup code expired or already redeemed
     case hostRejected
     case gatewayOutdated
     // Reachability
@@ -70,9 +67,6 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
         case .invalidDestination: "invalid-url"
         case .missingFields: "missing-fields"
         case .notHermes: "not-hermes"
-        case .notOpenClaw: "not-openclaw"
-        case .pairingRequired: "pairing-required"
-        case .bootstrapTokenInvalid: "bootstrap-token-invalid"
         case .hostRejected: "host-rejected"
         case .gatewayOutdated: "gateway-outdated"
         case .unreachable: "unreachable"
@@ -149,15 +143,6 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
         case .insecureURL: String(localized: "Use an https:// address. Plain http:// works only for private addresses: your local network, a VPN such as Tailscale or WireGuard, and names ending in .local, .lan, .internal or .home.arpa.")
         case .missingFields: String(localized: "Enter the address, username and password.")
         case .notHermes: String(localized: "That address answered, but it isn’t Hermes. Check the address, including any :port at the end.")
-        case .notOpenClaw: String(localized: "That address answered, but it isn’t an OpenClaw gateway. Check the address, including :18789.")
-        case .pairingRequired(let requestId):
-            if let requestId, !requestId.isEmpty {
-                String(localized: "Approve this \(DeviceWord.name) on your OpenClaw gateway by running “openclaw devices approve \(requestId)”, then try again.")
-            } else {
-                String(localized: "Approve this \(DeviceWord.name) on your OpenClaw gateway (“openclaw devices approve”), then try again.")
-            }
-        case .bootstrapTokenInvalid:
-            String(localized: "This setup code has expired or was already used. Run /pair qr in your OpenClaw chat or openclaw qr in your terminal for a fresh code.")
         case .hostRejected: String(localized: "Your gateway doesn’t accept connections at this address yet. On \(HostWord.phrase), set HERMES_DASHBOARD_PUBLIC_URL in ~/.hermes/.env to this exact address, restart the Hermes dashboard, then try again.")
         case .gatewayOutdated: String(localized: "\(HostWord.sentence) has a version of Hermes that’s too old for InkBot. Update Hermes there, then try again.")
         case .unreachable, .heldUnreachable: String(localized: "Can’t reach the gateway.")
@@ -222,7 +207,7 @@ nonisolated enum GatewayFailure: Error, Sendable, Hashable, CustomStringConverti
     static func forCode(_ code: String) -> GatewayFailure? { codeTable[code] }
     private static let codeTable: [String: GatewayFailure] = {
         let all: [GatewayFailure] = [.authRejected, .sessionEnded, .noPassword, .signedOut, .invalidURL, .insecureURL,
-            .missingFields, .notHermes, .notOpenClaw, .pairingRequired(nil), .bootstrapTokenInvalid, .hostRejected, .gatewayOutdated, .unreachable, .timeout, .tls, .tailscaleOff,
+            .missingFields, .notHermes, .hostRejected, .gatewayOutdated, .unreachable, .timeout, .tls, .tailscaleOff,
             .offline, .rateLimited, .unavailable, .blocked, .gatewayError(nil), .keychainLocked, .keychainUnreadable, .keychainUnavailable,
             .keychainClearFailed, .nousUnavailable, .nousCancelled, .nousFailed, .notOwner, .paused, .socketDead,
             .responseTooLarge, .connectionChanged, .accountMissing, .accountCurrent]

@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 /// Keep the phone drawer's controls aligned even when an inbox count or a longer
@@ -184,6 +185,8 @@ final class DrawerAgentButton: DrawerMenuButton {
 final class DrawerPhoneAction: DrawerMenuButton {
     private let glyph: UIImageView
     private let caption = UILabel()
+    private var accessory: (any UIView & UIContentView)?
+    private var accessoryWidth: CGFloat = 0
 
     init(_ id: String, symbol: String, title: String, run: @escaping @MainActor () -> Void) {
         glyph = UIImageView(image: InkGlyph.image(symbol, size: 23) ?? UIImage(systemName: symbol,
@@ -208,6 +211,37 @@ final class DrawerPhoneAction: DrawerMenuButton {
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    /// The whole row stays a single target, including the rings and their overflow count.
+    func showSubscriptions(_ accounts: [SubscriptionAccount], stale: Bool) {
+        let title = accounts.isEmpty
+            ? String(localized: "inkbot.drawer.usage", defaultValue: "Usage Statistics")
+            : String(localized: "Usage & Quota")
+        caption.text = title
+        accessibilityLabel = title
+        accessibilityValue = accounts.isEmpty ? nil : SubscriptionPair.accessibilityText(accounts, stale: stale)
+        defer { setNeedsLayout() }
+        guard !accounts.isEmpty else {
+            accessory?.removeFromSuperview()
+            accessory = nil
+            return
+        }
+        // Leave the label as much room as possible at larger Dynamic Type sizes.
+        accessoryWidth = accounts.count == 1 ? 30 : accounts.count == 2 ? 60 : 92
+        let configuration = UIHostingConfiguration {
+            SubscriptionPair(accounts: accounts, stale: stale)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }.margins(.all, 0)
+        if let accessory {
+            accessory.configuration = configuration
+        } else {
+            let pair = configuration.makeContentView()
+            pair.isUserInteractionEnabled = false
+            pair.accessibilityElementsHidden = true
+            addSubview(pair)
+            accessory = pair
+        }
+    }
+
     override var intrinsicContentSize: CGSize {
         CGSize(width: UIView.noIntrinsicMetric, height: DrawerPhoneStyle.rowHeight(traitCollection))
     }
@@ -216,8 +250,14 @@ final class DrawerPhoneAction: DrawerMenuButton {
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         glyph.frame = DrawerPhoneStyle.glyphFrame(in: bounds, rtl: rtl)
         caption.font = DrawerPhoneStyle.rowFont(traitCollection)
-        let start = rtl ? DrawerPhoneStyle.inset : glyph.frame.maxX + DrawerPhoneStyle.gap
-        let end = rtl ? glyph.frame.minX - DrawerPhoneStyle.gap : bounds.width - DrawerPhoneStyle.inset
+        var start = rtl ? DrawerPhoneStyle.inset : glyph.frame.maxX + DrawerPhoneStyle.gap
+        var end = rtl ? glyph.frame.minX - DrawerPhoneStyle.gap : bounds.width - DrawerPhoneStyle.inset
+        if let accessory {
+            let width = min(accessoryWidth, max(0, floor((end - start) * 0.46)))
+            accessory.frame = CGRect(x: rtl ? start : end - width, y: 0, width: width, height: bounds.height)
+            if rtl { start += width + InkBotSpacing.fieldGap }
+            else { end -= width + InkBotSpacing.fieldGap }
+        }
         caption.frame = CGRect(x: start, y: 0, width: max(0, end - start), height: bounds.height)
     }
 }

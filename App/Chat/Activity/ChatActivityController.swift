@@ -70,6 +70,8 @@ import UIKit
     /// [background] Commands whose Stop went out (their row says "Stopping…" until the list drops them).
     private var backgroundStopping: Set<String> = []
     private var backgroundPoll: Task<Void, Never>?
+    private weak var backgroundSheet: BackgroundTasksSheet?
+    private var inlineJobIDs: Set<String> = []
     private lazy var backgroundBody: BackgroundTasksBody = {
         let body = BackgroundTasksBody()
         body.onSelect = { [weak self] id in
@@ -78,7 +80,7 @@ import UIKit
             self.updateShelf(animated: true)
             if id != nil { DispatchQueue.main.async { [weak self] in self?.revealSelectedBackground() } }
         }
-        body.onStop = { [weak self] id in self?.stopBackground(id) }
+        body.onStop = { [weak self] id in self?.confirmStopBackground(id) }
         return body
     }()
     /// [background] How often the list is read while a command runs or the bot works (the desktop's own 5 s).
@@ -201,6 +203,10 @@ import UIKit
             // and the call its only current word, or the only thing that needs you, the tap goes straight there.
             if !self.shelf.expanded, self.openPieces.isEmpty, self.opensCallDirectly {
                 self.onPhoneChip?()
+                return
+            }
+            if self.shelf.showsBackgroundLine {
+                self.openBackgroundTasks()
                 return
             }
             // A detail returns to the overview first. Folding never clears helper selection or drafts.
@@ -476,6 +482,7 @@ import UIKit
                 guard !Task.isCancelled, let live, live.offersRunningCommands else { break }
                 let list = await live.runningCommands()
                 guard !Task.isCancelled, let self else { return }
+                guard self.chat?.session as? LiveChatSession === live else { break }
                 if let list { self.showBackground(list) }
                 guard !self.backgroundTasks.isEmpty || live.isRunning else { break }
             }
@@ -532,23 +539,70 @@ import UIKit
             AppLog.trace("jobs", "background tasks on screen: \(backgroundTasks.count) -> \(list.count)")
         }
         backgroundTasks = list
+        refreshBackgroundSheet()
         updateShelf(animated: true)
+    }
+
+    func backgroundAction() -> UIAction? {
+        guard !backgroundTasks.isEmpty, chat?.traitCollection.userInterfaceIdiom == .phone else { return nil }
+        let item = UIAction(title: String(localized: "Background Tasks"), image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in
+            self?.openBackgroundTasks()
+        }
+        item.accessibilityIdentifier = "chat.more.background"
+        return item
+    }
+
+    private func openBackgroundTasks() {
+        guard let chat, chat.presentedViewController == nil, !backgroundTasks.isEmpty else { return }
+        let panel = BackgroundTasksSheet(style: .insetGrouped)
+        panel.onStop = { [weak self] id in self?.confirmStopBackground(id) }
+        let navigation = ChatSheet.wrap(panel, title: String(localized: "Background Tasks"))
+        navigation.sheetPresentationController?.prefersGrabberVisible = true
+        backgroundSheet = panel
+        refreshBackgroundSheet()
+        chat.present(navigation, animated: true)
+    }
+
+    private func refreshBackgroundSheet() {
+        backgroundSheet?.update(backgroundTasks, stopping: backgroundStopping, timing: backgroundTiming)
+    }
+
+    private func confirmStopBackground(_ id: String) {
+        guard let chat, let live = chat.session as? LiveChatSession,
+              let job = backgroundTasks.first(where: { $0.id == id }), !backgroundStopping.contains(id) else { return }
+        let host = backgroundSheet?.navigationController?.topViewController ?? chat
+        guard host.presentedViewController == nil else { return }
+        let alert = UIAlertController(title: String(localized: "Stop this background task?"),
+                                      message: job.activityPurpose + "\n" + String(localized: "Only this task will stop."),
+                                      preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: String(localized: "Stop Task"), style: .destructive) { [weak self, weak live] _ in
+            guard let self, let live, self.chat?.session as? LiveChatSession === live,
+                  self.backgroundTasks.contains(where: { $0.id == id && $0.startedAt == job.startedAt }) else { return }
+            self.stopBackground(id)
+        })
+        host.present(alert, animated: true)
     }
 
     /// Stop Task: `process.kill` for that one command; the turn and the others keep running.
     private func stopBackground(_ id: String) {
-        guard let live = chat?.session as? LiveChatSession else { return }
+        guard let live = chat?.session as? LiveChatSession, backgroundStopping.insert(id).inserted else { return }
         Haptics.play(.selection)
-        backgroundStopping.insert(id)
+        refreshBackgroundSheet()
         updateShelf(animated: true)
         Task { [weak self] in
             do {
                 try await live.stopCommand(id)
             } catch {
-                self?.backgroundStopping.remove(id)
-                if let chat = self?.chat { FailureAlert.present(title: String(localized: "Couldn’t Stop the Task"), reason: MenusError.text(error), from: chat) }
+                guard let self, let chat = self.chat, chat.session as? LiveChatSession === live else { return }
+                self.backgroundStopping.remove(id)
+                self.refreshBackgroundSheet()
+                let host = self.backgroundSheet?.navigationController?.topViewController ?? chat
+                FailureAlert.present(title: String(localized: "Couldn’t Stop the Task"), reason: MenusError.text(error), from: host)
             }
-            if let list = await live.runningCommands() { self?.showBackground(list) }
+            if let list = await live.runningCommands(), self?.chat?.session as? LiveChatSession === live {
+                self?.showBackground(list)
+            }
             self?.updateShelf(animated: true)
         }
     }
@@ -576,11 +630,24 @@ import UIKit
         } == true
     }
 
+    private func visibleJobIDs(in chat: ChatViewController) -> Set<String> {
+        guard !backgroundTasks.isEmpty, chat.traitCollection.userInterfaceIdiom == .phone, chat.session.isRunning,
+              let paths = chat.tableView.indexPathsForVisibleRows else { return [] }
+        var matches: Set<String> = []
+        for path in paths where chat.rows.indices.contains(path.row) {
+            guard case .toolRun(let run) = chat.rows[path.row].kind, run.live else { continue }
+            for call in run.tools.suffix(4) where call.state == .running {
+                if let id = BackgroundProcess.inlineID(call) { matches.insert(id) }
+            }
+        }
+        return matches
+    }
+
     /// Surface a helper or plan in the Activity pill only while its inline row is out of sight.
     func viewportChanged() {
-        guard installed, !shelfChanging, trackingPlan || !trackedHelperAnchorRowIDs.isEmpty,
+        guard installed, !shelfChanging, trackingPlan || !trackedHelperAnchorRowIDs.isEmpty || !backgroundTasks.isEmpty,
               let chat, chat.view.window != nil else { return }
-        if trackingPlan, planVisible != hasVisiblePlan(in: chat) {
+        if inlineJobIDs != visibleJobIDs(in: chat) || (trackingPlan && planVisible != hasVisiblePlan(in: chat)) {
             updateShelf(animated: true)
             return
         }
@@ -1354,7 +1421,9 @@ import UIKit
         if let todos = a.liveTodos, !todos.isEmpty, !planVisible || shelf.expanded { present.insert(.tasks) }
         if !shown.isEmpty { present.insert(.subagents) }
         if previousShown { present.insert(.previousTasks) }
-        if !backgroundTasks.isEmpty { present.insert(.background) }   // [background]
+        inlineJobIDs = visibleJobIDs(in: chat)
+        let independent = backgroundTasks.filter { !inlineJobIDs.contains($0.id) }
+        if !independent.isEmpty || (shelf.expanded && !backgroundTasks.isEmpty) { present.insert(.background) }
         if !visibleTeammates.isEmpty { present.insert(.teammates) }   // [v0.23.3]
         if browserChip != nil { present.insert(.browser) }      // [browser]
         if phoneChip != nil { present.insert(.phone) }          // [phone-calls]
@@ -1496,8 +1565,14 @@ import UIKit
             var historical = false
             switch kind {
             case .background:
-                words = String(localized: "\(backgroundTasks.count) background")
-                accessibilityWords = words
+                if chat.traitCollection.userInterfaceIdiom == .phone, !shelf.expanded, let first = independent.first {
+                    words = independent.count > 1 ? String(localized: "\(independent.count) active")
+                        : backgroundStopping.contains(first.id) ? String(localized: "Stopping…") : first.activityPurpose
+                    accessibilityWords = String(localized: "Background Tasks") + ", " + words
+                } else {
+                    words = String(localized: "\(backgroundTasks.count) background")
+                    accessibilityWords = words
+                }
             case .teammates:
                 attention = teammateSummary.needsAttention
                 running = teammateSummary.isWorking
@@ -1542,6 +1617,7 @@ import UIKit
             return .init(kind: kind, words: words, isRunning: running, needsAttention: attention,
                          accessibilityWords: accessibilityWords, isHistorical: historical)
         }, parentIsRunning: p.statusIsWorking)
+        shelf.allowsBackgroundLine = chat.traitCollection.userInterfaceIdiom == .phone
         shelf.summaryIcon = opensCallDirectly   // [phone-calls]
             ? (phoneChip?.asking == true ? "exclamationmark" : "phone.fill",
                phoneChip?.asking == true ? PhoneCardColors.attention : ChatPalette.green) : nil

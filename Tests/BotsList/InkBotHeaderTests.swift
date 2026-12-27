@@ -584,6 +584,51 @@ struct InkBotChatHeadingTests {
         #expect(plate.frame.midY == button.bounds.midY)
     }
 
+    @Test func spaceFilesSearchKeepsAllTypesInOrderAndMatchesOriginalNames() {
+        let files = [
+            ("Cover", "cover.png"), ("Summary", "Report.PDF"),
+            ("Data", "report.csv"), ("Demo", "example.zip")
+        ].map { title, name in
+            InkSpaceItem(section: "", title: title, icon: "doc", fileName: name, id: name) {}
+        }
+        let all = InkSpaceItem(section: "", title: "Library", icon: "folder", id: "all") {}
+        let items = files + [all]
+        #expect(InkSpaceFiles.matching(items, query: "  ").map(\.id) == items.map(\.id))
+        #expect(InkSpaceFiles.matching(items, query: " report ").map(\.id) == [files[1].id, files[2].id, all.id])
+        #expect(InkSpaceFiles.matching(items, query: "summ").map(\.id) == [files[1].id, all.id])
+        #expect(InkSpaceFiles.matching(files, query: "absent").isEmpty)
+    }
+
+    @Test func agentSpaceModelScopeFitsSmallPhonesAndKeepsTheFullName() throws {
+        let space = InkAgentSpaceController()
+        space.loadViewIfNeeded()
+        space.view.frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        space.update(name: "Ivy", raw: nil, profile: "ivy", accountId: nil, activity: nil)
+        let name = String(repeating: "Example ", count: 14) + "Pro"
+        let controls = space.view.subviews.flatMap { $0.subviews }
+        let model = try #require(controls.first { $0.accessibilityIdentifier == "inkbot.space.model" } as? UIButton)
+        var taps = 0
+        space.onModel = { taps += 1 }
+        space.setModel(name, inChat: true)
+        space.view.layoutIfNeeded()
+        let chatLabel = model.accessibilityLabel
+        #expect(chatLabel?.contains(name) == true)
+        #expect(model.frame.width <= 320 && model.frame.height >= 44)
+        #expect(!model.isHidden)
+        model.sendActions(for: .primaryActionTriggered)
+        #expect(taps == 1)
+        space.setModel(name, inChat: false)
+        #expect(model.accessibilityLabel != chatLabel)
+        #expect(model.accessibilityLabel?.contains(name) == true)
+        #expect(space.collapsedModelTitle == nil)
+        space.view.frame = CGRect(x: 0, y: 0, width: 640, height: 320)
+        space.view.layoutIfNeeded()
+        #expect(space.collapsedModelTitle == model.accessibilityLabel)
+        space.setModel(nil, inChat: false)
+        #expect(model.isHidden)
+        #expect(space.collapsedModelTitle == nil)
+    }
+
     @Test func topicArtUsesStableColorsAndDistinctShapes() throws {
         let light = UITraitCollection(userInterfaceStyle: .light)
         let dark = UITraitCollection(userInterfaceStyle: .dark)

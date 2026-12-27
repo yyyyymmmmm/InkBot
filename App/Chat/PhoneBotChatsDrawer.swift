@@ -283,9 +283,6 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
     private func refreshMode() {
         let mode = mode
         grabber?.configure(for: mode)
-        if mode == .chats, app?.account?.isOpenClaw == true {
-            grabber?.accessibilityHint = "Shows this bot’s other chats."
-        }
         grabber?.setStepAside(!available(mode), for: .mode)
         edgePan?.isEnabled = available(mode)
         refreshGrabberStatus()
@@ -306,7 +303,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
         var status = BotChatsDrawerRules.grabberStatus(chats: chats, currentSessionId: currentId, bot: bot, onBotChat: onBotChat)
         // Keep the numeric badge local. An approval on another bot also lights the edge,
         // since the drawer has a direct path to everything waiting across bots.
-        if status != .needsInput, app.account?.isOpenClaw == false {
+        if status != .needsInput {
             let waiting = app.bots.contains {
                 !$0.hidden && $0.needsInput != nil && (!onBotChat || !SessionStripRules.sameBot($0.id, profile))
             }
@@ -605,15 +602,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
         guard let screen else { return }
         switch mode {
         case .sideQuestion:
-            guard let live = screen.session as? LiveChatSession else { return }
-            if live.client.account.isOpenClaw {
-                // OpenClaw's own Side Chat sheet, as ⋯ › Side Chat opens it.
-                let key = live.readSessionId ?? live.storedSessionId ?? live.runtimeSessionId ?? ""
-                guard !key.isEmpty else { return }
-                NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client,
-                                                userInfo: ["sessionKey": key, "title": live.title])
-                return
-            }
+            guard screen.session is LiveChatSession else { return }
             // Hermes: `/btw` in the message bar with the keys up, the draft (if any) kept as the question.
             let draft = screen.composer.text
             if !draft.hasPrefix("/btw") {
@@ -734,7 +723,7 @@ nonisolated struct BotChatsDrawerHaptics: Equatable {
         holdSwipeBack(true)
         app.setChatList(self, shown: true)
         startObserving()
-        if mode == .chats, let store = app.sessionStore, !store.account.isOpenClaw,
+        if mode == .chats, let store = app.sessionStore,
            store.account.id == app.account?.id {
             drawerStore = store
             store.loadProjects(also: startingProfile.map { [$0] } ?? app.bots.map(\.id))
@@ -1023,7 +1012,6 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     enum Content { case chats, threads }
     private let content: Content
     private let accountID: String?
-    private let enhanced: Bool
     private var profile: String?
     private let toolbar = DrawerToolbar()
     private let scopeButton = UIButton(type: .custom)
@@ -1076,7 +1064,6 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     init(frame: CGRect, host: UIViewController, profile: String?, app: AppModel, drawer: PhoneBotChatsDrawer, isRTL: Bool, content: Content) {
         self.screen = host as? ChatViewController
         self.profile = profile
-        self.enhanced = content == .chats && app.account?.isOpenClaw == false
         self.accountID = app.account?.id
         self.app = app
         self.drawer = drawer
@@ -1087,7 +1074,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         accessibilityViewIsModal = true
         build()
         applyLook()
-        if enhanced {
+        if content == .chats {
             actions = DrawerActions(app: app, host: host, surface: self) { [weak drawer] model in drawer?.openModel(model) }
             actions?.search = chatList
             chatList.onChange = { [weak self] in self?.invalidateList() }
@@ -1214,7 +1201,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
         header.addSubview(closeButton)
         header.addSubview(titlePill)
         header.addSubview(newChatButton)
-        if enhanced {
+        if content == .chats {
             toolbar.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(toolbar)
             toolbar.onBegin = { [weak self] in
@@ -1290,7 +1277,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             projectIcon.centerYAnchor.constraint(equalTo: headView.centerYAnchor),
 
             textStack.leadingAnchor.constraint(equalTo: headView.trailingAnchor, constant: 8),
-            textStack.trailingAnchor.constraint(equalTo: titlePill.contentView.trailingAnchor, constant: enhanced ? -28 : -16),
+            textStack.trailingAnchor.constraint(equalTo: titlePill.contentView.trailingAnchor, constant: content == .chats ? -28 : -16),
             textStack.centerYAnchor.constraint(equalTo: titlePill.contentView.centerYAnchor),
             textStack.topAnchor.constraint(greaterThanOrEqualTo: titlePill.contentView.topAnchor, constant: 5),
             textStack.bottomAnchor.constraint(lessThanOrEqualTo: titlePill.contentView.bottomAnchor, constant: -5),
@@ -1303,7 +1290,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
             listClip.topAnchor.constraint(equalTo: panelView.topAnchor),
             listClip.leadingAnchor.constraint(equalTo: panelView.leadingAnchor, constant: contentLeading),
             listClip.trailingAnchor.constraint(equalTo: panelView.trailingAnchor, constant: contentTrailing),
-            listClip.bottomAnchor.constraint(equalTo: enhanced ? keyboardLayoutGuide.topAnchor : panelView.bottomAnchor),
+            listClip.bottomAnchor.constraint(equalTo: content == .chats ? keyboardLayoutGuide.topAnchor : panelView.bottomAnchor),
             table.topAnchor.constraint(equalTo: listClip.topAnchor),
             table.leadingAnchor.constraint(equalTo: listClip.leadingAnchor),
             table.trailingAnchor.constraint(equalTo: listClip.trailingAnchor),
@@ -1434,7 +1421,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     override var keyCommands: [UIKeyCommand]? {
         let escape = UIKeyCommand(title: closeButton.glyph.label, action: #selector(backOrClose), input: UIKeyCommand.inputEscape)
         escape.wantsPriorityOverSystemBehavior = true
-        guard enhanced else { return [escape] }
+        guard content == .chats else { return [escape] }
         let find = UIKeyCommand(title: String(localized: "Search Chats"), action: #selector(findChats), input: "f", modifierFlags: .command)
         return [escape, find]
     }
@@ -1500,36 +1487,19 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     }
 
     private func reload(initial: Bool = true) {
-        if enhanced { reloadChats(initial: initial); return }
-        guard let screen, let app else { return }
+        if content == .chats { reloadChats(initial: initial); return }
+        guard let screen, app != nil else { return }
         let profile = screen.session.profile.isEmpty ? "default" : screen.session.profile
         headView.configure(raw: screen.session.head, profile: profile, follows: false)
-        if content == .threads {
-            // Newest first, by their last word.
-            let threads = (screen.threadsHost?.threads() ?? []).sorted {
-                ($0.messages.last?.timestamp ?? $0.startedAt) > ($1.messages.last?.timestamp ?? $1.startedAt)
-            }
-            titleLabel.text = "Threads"
-            subtitleLabel.text = BotChatsDrawerRules.threadsSubtitle(count: threads.count)
-            newChatButton.isHidden = true
-            let message = threads.isEmpty ? "No threads in this chat yet.\nHold a message and choose Reply in Thread." : nil
-            apply([Section(rows: threads.map(Row.thread))], empty: message, initial: initial)
-            return
+        // Newest first, by their last word.
+        let threads = (screen.threadsHost?.threads() ?? []).sorted {
+            ($0.messages.last?.timestamp ?? $0.startedAt) > ($1.messages.last?.timestamp ?? $1.startedAt)
         }
-
-        guard let live = screen.session as? LiveChatSession, live.account.id == app.account?.id else {
-            drawer?.dismissImmediately()
-            return
-        }
-        // OpenClaw has no Hermes projects or history actions.
-        let chats = SessionStrip.phoneChats(app: app, model: screen.session)
-        titleLabel.text = botName
-        subtitleLabel.text = BotChatsDrawerRules.subtitle(otherChatCount: chats.count, projectCount: 0)
-        newChatButton.isEnabled = app.newChatEnabled(for: screen.session) == true
-        var next = [Section(rows: [.bot])]
-        next += SessionStripRules.groups(chats).map { Section(title: $0.title, rows: $0.chats.map(Row.chat)) }
-        let empty = chats.isEmpty ? String(localized: "No other chats with \(botName) yet.\nStart one with the New Chat button.") : nil
-        apply(next, empty: empty, initial: initial)
+        titleLabel.text = "Threads"
+        subtitleLabel.text = BotChatsDrawerRules.threadsSubtitle(count: threads.count)
+        newChatButton.isHidden = true
+        let message = threads.isEmpty ? "No threads in this chat yet.\nHold a message and choose Reply in Thread." : nil
+        apply([Section(rows: threads.map(Row.thread))], empty: message, initial: initial)
     }
 
     private func showProject(_ key: String?) {
@@ -1628,7 +1598,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { flushPendingReload() }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if enhanced, !toolbar.searching, scrollView.contentOffset.y < -scrollView.adjustedContentInset.top - 52 {
+        if content == .chats, !toolbar.searching, scrollView.contentOffset.y < -scrollView.adjustedContentInset.top - 52 {
             toolbar.beginSearch()
         }
         if !decelerate { flushPendingReload() }
@@ -1914,7 +1884,7 @@ private final class DrawerOverlayView: UIView, UITableViewDataSource, UITableVie
 
     func tableView(_ tableView: UITableView, contextMenuConfigurationForRowAt path: IndexPath,
                    point: CGPoint) -> UIContextMenuConfiguration? {
-        guard enhanced, let actions, let cell = tableView.cellForRow(at: path) else { return nil }
+        guard content == .chats, let actions, let cell = tableView.cellForRow(at: path) else { return nil }
         let row = sections[path.section].rows[path.row]
         switch row {
         case .chat, .project: break
@@ -2023,11 +1993,7 @@ private extension DrawerOverlayView {
     }
 
     func compose() {
-        guard let app, app.account?.id == accountID, drawer?.pickCommitted != true else { return }
-        guard enhanced else {
-            drawer?.startNewChat(projectKey: projectKey)
-            return
-        }
+        guard content == .chats, let app, app.account?.id == accountID, drawer?.pickCommitted != true else { return }
         if let screen, let profile, SessionStripRules.sameBot(profile, screen.session.profile) {
             if let projectKey, let store = app.sessionStore,
                BotChatProject.startFolder(projectKey, profile: profile, store: store) == nil {

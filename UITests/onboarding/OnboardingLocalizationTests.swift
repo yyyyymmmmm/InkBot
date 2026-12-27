@@ -106,33 +106,9 @@ final class OnboardingLocalizationTests: XCTestCase {
         XCTAssertEqual(address.value as? String, "localhost")
     }
 
-    @MainActor func testPairingGuide() {
-        let app = launch()
-        app.buttons["onboarding.welcome.guide"].tap()
-        let topic = app.descendants(matching: .any)["guide.openclaw"].firstMatch
-        XCTAssertTrue(topic.waitForExistence(timeout: 6))
-        topic.tap()
-        app.swipeUp()
-        capture("Pairing")
-        let enter = app.buttons["输入设备配对码"]
-        XCTAssertTrue(enter.waitForExistence(timeout: 5))
-        enter.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sign-in-openclaw-setup-code"].firstMatch.waitForExistence(timeout: 6))
-        capture("Code")
-    }
-
-    @MainActor func testBackAndSwitchEngine() {
+    @MainActor func testBackFromHermesSignIn() {
         let app = launch()
         let start = app.buttons["onboarding.welcome.start"]
-        app.buttons["onboarding.partner.openclaw"].firstMatch.tap()
-        XCTAssertEqual(start.label, "连接 OpenClaw")
-        start.tap()
-        XCTAssertTrue(app.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
-        XCTAssertTrue(app.buttons["sign-in-openclaw-paste-toggle"].exists)
-        XCTAssertTrue(app.buttons["sign-in-nearby"].exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 6))
-        app.buttons["onboarding.partner.hermes"].firstMatch.tap()
         XCTAssertEqual(start.label, "连接 Hermes")
         start.tap()
         XCTAssertTrue(app.textFields["sign-in-address"].waitForExistence(timeout: 6))
@@ -149,7 +125,7 @@ final class OnboardingLocalizationTests: XCTestCase {
         field.tap()
         field.typeText("invalid")
         app.buttons["sign-in-continue"].tap()
-        XCTAssertTrue(app.staticTexts["Enter a server address or paste the complete device setup code."].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["Enter the full address, like https://my-mac.tail1234.ts.net."].waitForExistence(timeout: 6))
         capture("Validation")
     }
 }

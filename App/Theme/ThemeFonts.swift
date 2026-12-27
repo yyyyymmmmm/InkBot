@@ -406,21 +406,6 @@ extension Font {
         return Font(font as CTFont).weight(weight)
     }
 
-    /// `UIFont.Weight` for a SwiftUI weight.
-    fileprivate static func uiWeight(_ weight: Font.Weight) -> UIFont.Weight {
-        switch weight {
-        case .ultraLight: .ultraLight
-        case .thin: .thin
-        case .light: .light
-        case .medium: .medium
-        case .semibold: .semibold
-        case .bold: .bold
-        case .heavy: .heavy
-        case .black: .black
-        default: .regular
-        }
-    }
-
     /// `.font(.system(size:weight:design:))` when the look is off; × UI Scale when it is on.
     static func inkBotSystem(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default) -> Font {
         Theme.touch()

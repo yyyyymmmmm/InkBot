@@ -7,6 +7,9 @@ struct InkBotPluginDeployment {
     let client: any GatewayClient
     let profile: String
     var store: CapabilitiesStore? = nil
+    var releaseFeed: @Sendable (Bool) async -> InkBotReleaseFeed.Snapshot? = { force in
+        await InkBotReleaseFeed.current(force: force)
+    }
 
     nonisolated struct Review: Error, Identifiable, Sendable {
         let item: Item
@@ -27,7 +30,7 @@ struct InkBotPluginDeployment {
     }
 
     nonisolated static func source(_ id: String) -> String {
-        "https://github.com/yyyyymmmmm/hermes-plugins.git#InkBot/" + id
+        "https://github.com/" + InkBotReleaseFeed.repository + ".git#InkBot/" + id
     }
 
     // Names and purposes follow the locale (InkBotPluginNames): 手机互联 / 浏览器 / 主动提醒 / 屏幕共享.
@@ -42,6 +45,10 @@ struct InkBotPluginDeployment {
         let action: String?
         fileprivate let previous: PluginInfo?
         fileprivate let target: String?
+        fileprivate let releaseCommit: String?
+        let releaseTag: String?
+        var changeVersion: String? = nil
+        var service: InkBotServiceState = .unknown
         fileprivate var prepared: PluginAction?
         fileprivate var scopedClient: ObjectIdentifier?
         fileprivate var scopedProfile: String?
@@ -53,20 +60,39 @@ struct InkBotPluginDeployment {
             guard let next, id == next.id, next.state == "current",
                   let version = next.installedVersion, !version.isEmpty,
                   id != "inkbot-bridge" || catalogOK else { return false }
-            if state == "update" {
-                guard let target, let order = AddOnChanges.compareVersions(version, target) else { return false }
-                return order >= 0 && !InkBotPluginDeployment.isRetiredLine(installed: version, target: target)
+            if state == "update" || state == "missing" {
+                guard let target else { return false }
+                return AddOnChanges.compareVersions(version, target) == 0
             }
-            return true
+            return version == previous?.version
         }
         var installedVersion: String? { previous?.version }
         var releaseVersion: String? { target }
+        var releaseKnown: Bool {
+            guard target != nil else { return false }
+            return previous.map { InkBotPluginDeployment.validVersion($0.version) } ?? true
+        }
+        var requiresManualUpdate: Bool { state == "update" && action == nil }
+        var hasReleaseChange: Bool {
+            if state == "update" { return true }
+            guard state == "disabled", let installedVersion, let releaseVersion else { return false }
+            return InkBotPluginDeployment.shouldUpdate(id: id, from: installedVersion, to: changeVersion ?? releaseVersion)
+        }
     }
 
     private nonisolated struct Failure: LocalizedError {
         let message: String
         init(_ text: String) { message = text }
         nonisolated var errorDescription: String? { message }
+    }
+
+    /// No response (timeout, cancellation, loss of connection) is not an explicit refusal.
+    /// An acknowledgement always takes precedence over a later failed service probe.
+    nonisolated static func isDefiniteFailure(_ error: Error) -> Bool {
+        if error is Failure { return true }
+        if let rpc = error as? RPCError { return [-32601, -32602, 4000, 4017, 4019, 4021, 5026].contains(rpc.code) }
+        if let http = error as? HTTPError { return [400, 401, 403, 404, 409, 422].contains(http.status) }
+        return false
     }
 
     private func rpc(_ action: PluginAction) async throws -> JSONValue {
@@ -104,25 +130,50 @@ struct InkBotPluginDeployment {
             throw Failure(String(localized: "The gateway does not support plugin management; check the Hermes version and this profile's admin permissions."))
         }
         guard let rows = value["plugins"]?.array else { throw Failure(String(localized: "The gateway did not return a plugin list; check permissions and the connection.")) }
-        let parsed = rows.compactMap(PluginInfo.read)
+        let parsed = rows.compactMap { row -> PluginInfo? in
+            guard var info = PluginInfo.read(row) else { return nil }
+            // Pinned installs cannot be moved by plugins.manage update, even when a
+            // stale daily-check result still reports update_available.
+            if RosterText.trimmed(row["pinned_sha"]) != nil { info.updateAvailable = false }
+            return info
+        }
         guard parsed.count == rows.count else { throw Failure(String(localized: "The plugin list is incomplete; check the gateway version.")) }
         return parsed
     }
 
-    // Each directory releases independently. A change to the shared Git HEAD alone
-    // must never light up all four update buttons.
-    private nonisolated static func release(_ id: String) async -> String? {
-        guard ids.contains(id),
-              let url = URL(string: "https://raw.githubusercontent.com/yyyyymmmmm/hermes-plugins/main/InkBot/\(id)/plugin.yaml"),
-              let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)),
-              (response as? HTTPURLResponse)?.statusCode == 200, data.count < 256_000 else { return nil }
-        let lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
-        func field(_ name: String) -> String? {
-            lines.first { $0.hasPrefix(name + ":") }?.dropFirst(name.count + 1)
-                .trimmingCharacters(in: CharacterSet(charactersIn: " \"'\t"))
+    /// Compare component versions only. Neither the bundle tag, Git SHA nor an
+    /// earlier naming scheme can justify offering a downgrade to a newer install.
+    nonisolated static func validVersion(_ value: String) -> Bool {
+        value.utf8.count <= 96 && value.range(
+            of: #"^[vV]?[0-9]+(?:\.[0-9]+){1,3}(?:-[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?\z"#,
+            options: .regularExpression
+        ) != nil && AddOnChanges.isValidVersion(value)
+    }
+
+    nonisolated static func shouldUpdate(id: String, from: String, to: String) -> Bool {
+        ids.contains(id) && validVersion(from) && validVersion(to)
+            && (AddOnChanges.compareVersions(from, to) ?? 0) < 0
+    }
+
+    /// A copied directory has no trusted upstream. An unpinned Git or catalog
+    /// installation is eligible only if Hermes reports this exact release.
+    nonisolated static func canUpdate(_ plugin: PluginInfo, target: String, commit: String) -> Bool {
+        guard plugin.updateAvailable, commit.count == 40, commit.allSatisfy(\.isHexDigit),
+              shouldUpdate(id: plugin.name, from: plugin.version, to: target) else { return false }
+        if let name = plugin.catalogName {
+            return ["catalog", "user", "git"].contains(plugin.source) && name == plugin.name && plugin.catalogSha?.lowercased() == commit.lowercased()
+                && plugin.catalogVersion == target
         }
-        guard field("name") == id else { return nil }
-        return field("version")
+        return plugin.source == "git" && plugin.updateTarget?.lowercased() == commit.lowercased()
+    }
+
+    private func confirmRelease(_ item: Item) async throws -> String {
+        guard let target = item.releaseVersion, let commit = item.releaseCommit,
+              let fresh = await releaseFeed(true), fresh.versions[item.id] == target,
+              fresh.commit == commit, fresh.tag == item.releaseTag else {
+            throw Failure(String(localized: "The release version changed or could not be reached; please check again."))
+        }
+        return commit
     }
 
     /// Pre-InkBot plugin names that must not run beside their `inkbot-*` replacement (same rule as the main
@@ -143,99 +194,90 @@ struct InkBotPluginDeployment {
         return nil
     }
 
-    /// The 0.1.0 reset: a higher version from a retired line (0.9.x, 3.x, a beta) is not "newer" than the
-    /// 0.1.0 release — it must be redeployed onto the new line. A higher 0.1.x is genuinely newer.
-    nonisolated static func isRetiredLine(installed: String, target: String) -> Bool {
-        guard let comparison = AddOnChanges.compareVersions(installed, target), comparison > 0 else { return false }
-        func line(_ version: String) -> [Int] {
-            version.split(separator: "-").first.map { $0.split(separator: ".").prefix(2).compactMap { Int($0) } } ?? []
-        }
-        return line(installed) != line(target)
-    }
-
-    func check() async throws -> [Item] {
+    func check(force: Bool = false) async throws -> [Item] {
         let list = try await inventory()
-        let installed = Self.ids.intersection(list.map(\.name))
-        // Not `withTaskGroup`: optimized builds abort when a child finishes into a destroyed group (ChildTasks.swift).
-        let versions = await withChildTasks(of: (String, String?).self) { group in
-            for id in installed {
-                group.addTask { (id, await Self.release(id)) }
+        let release = await releaseFeed(force)
+        try Task.checkCancellation()
+        // Four independent service reads. A timeout on one must not add four
+        // sequential network deadlines or change the state of the other three.
+        let items = await withChildTasks(of: Item.self) { group in
+            for id in InkBotPluginNames.ids {
+                group.addTask { await self.checkedItem(id, list: list, release: release) }
             }
-            var result = [String: String]()
-            while let (id, version) = await group.next() { result[id] = version }
-            return result
+            var results = [String: Item]()
+            while let item = await group.next() { results[item.id] = item }
+            return InkBotPluginNames.ids.compactMap { results[$0] }
         }
-        var items = [Item]()
-        for id in InkBotPluginNames.ids {
-            let title = InkBotPluginNames.title(id) ?? id
-            let purpose = InkBotPluginNames.purpose(id) ?? ""
-            try Task.checkCancellation()
-            let plugin = list.first { $0.name == id }
-            func row(_ state: String, _ detail: String, _ action: String? = nil) -> Item {
-                Item(id: id, title: title, purpose: purpose, state: state, detail: detail, action: action,
-                     previous: plugin, target: versions[id])
-            }
-            if let message = conflict(id, list) {
-                items.append(row("blocked", message))
-                continue
-            }
-            guard let plugin else {
-                items.append(row("missing", purpose, String(localized: "Install & enable")))
-                continue
-            }
-            let version = plugin.version
-            var note = "\(version) · "
-            if let target = versions[id], let comparison = AddOnChanges.compareVersions(version, target) {
-                if comparison < 0 {
-                    items.append(row("update", String(localized: "\(version) → \(target) · Update from the source the gateway recorded"), String(localized: "Update")))
-                    continue
-                }
-                if Self.isRetiredLine(installed: version, target: target) {
-                    items.append(row("update", String(localized: "\(version) is a retired version line · Deploy \(target)"), String(localized: "Update")))
-                    continue
-                }
-                if comparison > 0 { note += String(localized: "Local version is newer · ") }
-            } else {
-                note += String(localized: "Could not verify the release version · ")
-            }
-            guard plugin.enabled else {
-                items.append(row("disabled", note + String(localized: "Not enabled yet"), plugin.key == nil ? nil : String(localized: "Enable")))
-                continue
-            }
-            do {
-                let result = try await verify(id, version)
-                items.append(row(result.0, note + result.1))
-            } catch {
-                try Task.checkCancellation()
-                items.append(row("restart", note + String(localized: "Enabled, but the service was not verified. Check permissions or restart the gateway and dashboard, then check again.")))
-            }
-        }
+        try Task.checkCancellation()
         return items
     }
 
-    private func verify(_ id: String, _ version: String) async throws -> (String, String) {
+    private func checkedItem(_ id: String, list: [PluginInfo], release: InkBotReleaseFeed.Snapshot?) async -> Item {
+        let title = InkBotPluginNames.title(id) ?? id
+        let purpose = InkBotPluginNames.purpose(id) ?? ""
+        let plugin = list.first { $0.name == id }
+        let target = release.flatMap { feed -> String? in
+            guard feed.commit.count == 40, feed.commit.allSatisfy(\.isHexDigit),
+                  let version = feed.versions[id], Self.validVersion(version) else { return nil }
+            return version
+        }
+        func row(_ state: String, _ detail: String, _ action: String? = nil, service: InkBotServiceState = .unknown) -> Item {
+            Item(id: id, title: title, purpose: purpose, state: state, detail: detail, action: action,
+                 previous: plugin, target: target, releaseCommit: release?.commit, releaseTag: release?.tag, changeVersion: release?.changedIn[id], service: service)
+        }
+        if let message = conflict(id, list) {
+            return row("blocked", message)
+        }
+        guard let plugin else {
+            return row("missing", purpose, target == nil ? nil : String(localized: "Install & enable"))
+        }
+        let version = plugin.version
+        // Enabling a plugin is distinct from turning on a feature inside it.
+        guard plugin.enabled else {
+            return row("disabled", String(localized: "Not enabled"), plugin.key == nil ? nil : String(localized: "Enable"), service: .off)
+        }
+        let service: InkBotServiceState
+        do { service = try await verify(id, version) }
+        catch { service = .unavailable }
+
+        // Keep service readiness visible during a release outage, and keep the reason a
+        // feature is unavailable even when a newer release can also be offered.
+        if let target, let release, Self.shouldUpdate(id: id, from: version, to: release.changedIn[id] ?? target) {
+            let managed = Self.canUpdate(plugin, target: target, commit: release.commit)
+            return row("update", service.detail, managed ? String(localized: "Update") : nil, service: service)
+        }
+        return row(service.deploymentState, service.detail, service: service)
+    }
+
+    private func verify(_ id: String, _ version: String) async throws -> InkBotServiceState {
         let endpoint = ["inkbot-bridge", "inkbot-proactive"].contains(id) ? "status" : "health"
+        var query = [URLQueryItem(name: "profile", value: profile)]
+        if id == "inkbot-proactive" { query.append(URLQueryItem(name: "health", value: "true")) }
         let value = try await PagesREST.json(client, "GET", AppPagesPath.pluginEndpoint(id, endpoint),
-            query: [URLQueryItem(name: "profile", value: profile)], timeout: 8)
-        guard value["ok"]?.bool != false,
-              id == "inkbot-browser" ? value["ok"]?.bool == true : value["plugin"]?.string == id
-        else { throw Failure(String(localized: "Invalid service response")) }
-        if id == "inkbot-browser" || id == "inkbot-screen" {
-            guard value["installed"]?.bool == true else { return ("blocked", String(localized: "Service components are incomplete; check the server environment.")) }
+                                             query: query, timeout: 8)
+        if id == "inkbot-proactive", let actual = value["profile"], actual.string != profile { return .unavailable }
+        return InkBotServiceState.read(id: id, installed: version, response: value)
+    }
+
+    /// The legacy per-plugin RPC has no deferred activation contract. Check immediately
+    /// before writing, including other profiles. A connected but idle chat is harmless.
+    /// Managed suite installs perform their own authoritative check on the host.
+    nonisolated static func safeToChange(_ snapshot: JSONValue) -> Bool {
+        guard let rows = snapshot["sessions"]?.array, snapshot["busy"]?.bool != true,
+              snapshot["running"]?.bool != true else { return false }
+        return rows.allSatisfy { row in
+            row["status"]?.string == "idle" && row["running"]?.bool != true && row["busy"]?.bool != true
         }
-        if id == "inkbot-screen" {
-            guard value["ok"]?.bool == true else { throw Failure(String(localized: "Invalid service response")) }
-            if value["blocker"]?.string != nil || value["enabled"]?.bool != true {
-                return ("blocked", String(localized: "The plugin responded; check the helper, sharing switch and authorization on the Mac."))
-            }
-            return ("current", String(localized: "The screen service responded; permissions are still verified when connecting"))
+    }
+
+    private func requireIdle() async throws {
+        let snapshot: JSONValue
+        do { snapshot = try await client.chatActiveSessions(.object([:]), timeout: .seconds(8)) }
+        catch is CancellationError { throw CancellationError() }
+        catch { throw Failure(String(localized: "Couldn’t check for running tasks. Try again later.")) }
+        guard Self.safeToChange(snapshot) else {
+            throw Failure(String(localized: "Wait for current tasks to finish."))
         }
-        let key = id == "inkbot-bridge" ? "pluginVersion" : "version"
-        guard !version.isEmpty, value[key]?.string == version else { return ("restart", String(localized: "The running version does not match; restart the gateway and dashboard, then re-check.")) }
-        if id == "inkbot-proactive", value["enabled"]?.bool != true {
-            return ("current", String(localized: "Plugin service verified; proactive reminders are off"))
-        }
-        return ("current", String(localized: "Plugin service verified"))
     }
 
     private func revalidate(_ item: Item) async throws {
@@ -246,6 +288,11 @@ struct InkBotPluginDeployment {
         guard found?.version == item.previous?.version, found?.enabled == item.previous?.enabled,
               found?.key == item.previous?.key, found?.source == item.previous?.source
         else { throw Failure(String(localized: "The plugin state changed; please check again.")) }
+        if item.state == "update" {
+            guard let found, let target = item.releaseVersion, let commit = item.releaseCommit,
+                  Self.canUpdate(found, target: target, commit: commit)
+            else { throw Failure(String(localized: "Update this plugin on the host.")) }
+        }
     }
 
     func prepare(_ item: Item) async throws -> Item {
@@ -257,23 +304,24 @@ struct InkBotPluginDeployment {
         switch item.state {
         case "missing":
             let source = Self.source(item.id)
-            let raw = try await rpc(.inspect(identifier: source))
+            let commit = try await confirmRelease(item)
+            let raw = try await rpc(.inspect(identifier: source, ref: commit))
             let inspection = PluginResult.read(raw)
             try requireOK(inspection)
-            guard let sha = inspection.sha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
+            guard let sha = inspection.sha, sha.lowercased() == commit.lowercased(),
                   Self.inspectedIdentity(raw) == item.id else { throw Failure(String(localized: "Could not verify the plugin identity or Git commit; check the gateway version and source.")) }
             copy.summary += String(localized: "\n\(source)\nCommit \(sha)\nIt will be installed and enabled on the server and run in the target profile.")
             let extra = (inspection.capabilities?.summaryLines() ?? []) + inspection.warnings
             for line in extra { copy.summary += "\n" + PageStates.scrubbed(line) }
-            copy.prepared = .install(identifier: source, force: false, enable: true, ref: nil,
+            copy.prepared = .install(identifier: source, force: false, enable: true, ref: commit,
                                      inspectedSha: sha, capabilityConsent: inspection.capabilityConsent)
         case "disabled":
             guard let key = item.previous?.key else { throw Failure(String(localized: "Could not confirm the plugin identity.")) }
             copy.summary += String(localized: "\nThis plugin's code will run on the server; a restart may be needed.")
             copy.prepared = .toggle(key: key, enable: true)
         case "update":
-            guard let target = item.target, await Self.release(item.id) == target else { throw Failure(String(localized: "The release version changed or could not be reached; please check again.")) }
-            copy.summary += String(localized: "\nBack up first and make sure the install source the gateway recorded is trusted. A manually copied plugin may need a manual update.")
+            _ = try await confirmRelease(item)
+            copy.summary += String(localized: "\nConfirm the gateway's recorded source before updating.")
             copy.prepared = .update(name: item.id, accept: false)
         default: throw Failure(String(localized: "Please check the plugin again."))
         }
@@ -287,12 +335,13 @@ struct InkBotPluginDeployment {
     }
 
     private func requestReview(_ item: Item, _ action: PluginAction, report: String) throws -> Never {
-        guard case let .install(identifier, false, true, nil, inspectedSha, consent) = action,
+        guard case let .install(identifier, false, true, ref, inspectedSha, consent) = action,
+              let ref, ref == item.releaseCommit, ref.lowercased() == inspectedSha?.lowercased(),
               let sha = inspectedSha, sha.count == 40, sha.allSatisfy(\.isHexDigit),
               item.state == "missing", item.previous == nil, identifier == Self.source(item.id),
               !report.isEmpty else { throw Failure(String(localized: "The gateway did not approve this install; check the scan report.")) }
         var reviewed = item
-        reviewed.prepared = .install(identifier: identifier, force: true, enable: true, ref: nil,
+        reviewed.prepared = .install(identifier: identifier, force: true, enable: true, ref: ref,
                                      inspectedSha: sha, capabilityConsent: consent)
         reviewed.summary += String(localized: "\nConfirming uses Hermes's risk-confirmation option. It also allows replacing a same-name plugin; do not install from another device at the same time.")
         throw Review(item: reviewed, report: PageStates.scrubbed(report))
@@ -302,12 +351,11 @@ struct InkBotPluginDeployment {
         guard let action = item.prepared, item.scopedClient == ObjectIdentifier(client), item.scopedProfile == profile
         else { throw Failure(String(localized: "The connection or profile changed; please confirm again.")) }
         progress(String(localized: "Checking the target profile and install state"))
-        try await revalidate(item)
-        if item.state == "update" {
-            guard let target = item.target, await Self.release(item.id) == target else {
-                throw Failure(String(localized: "The release version changed or could not be reached; please check again."))
-            }
+        if item.state == "update" || item.state == "missing" {
+            _ = try await confirmRelease(item)
         }
+        try await revalidate(item)
+        try await requireIdle()
         guard !client.isShutDown, let store, store.client === client, !store.readOnlyGateway else {
             throw Failure(String(localized: "The connection or permissions changed; please check again."))
         }
@@ -322,11 +370,19 @@ struct InkBotPluginDeployment {
             }
             if error.data?["reason"]?.string == "source_moved" { throw Failure(String(localized: "The release version changed; check the source again.")) }
             if error.data?["reason"]?.string == "exists" { throw Failure(String(localized: "A plugin with the same name already exists; refresh, then manage it.")) }
+            if error.code == 4021, item.state == "update" {
+                throw Failure(String(localized: "Update this plugin on the host."))
+            }
+            guard Self.isDefiniteFailure(error) else { throw error }
             throw Failure(String(PageStates.scrubbed(error.message).prefix(800)))
         }
         if !result.ok, result.scanBlocked, result.scanVerdict?.lowercased() == "caution",
            !result.consentRequired, !result.scanFindings.isEmpty {
             try requestReview(item, action, report: result.scanFindings.joined(separator: "\n"))
+        }
+        // An empty or malformed reply is not an explicit gateway refusal.
+        if !result.ok, result.error == nil, !result.consentRequired, !result.scanBlocked {
+            throw URLError(.cannotParseResponse)
         }
         try requireOK(result)
         wrote()
@@ -335,13 +391,12 @@ struct InkBotPluginDeployment {
             throw Failure(String(localized: "The gateway did not list this plugin; check the install state again."))
         }
         if item.state == "disabled", !actual.enabled { throw Failure(String(localized: "The plugin is still not enabled; check permissions on the gateway.")) }
-        if item.state == "update", let target = item.target,
-           (AddOnChanges.compareVersions(actual.version, target) ?? -1) < 0
-            || Self.isRetiredLine(installed: actual.version, target: target) {
+        if item.state == "update" || item.state == "missing", let target = item.target,
+           AddOnChanges.compareVersions(actual.version, target) != 0 {
             throw Failure(String(localized: "The target version was not detected; check the install source and gateway update permissions."))
         }
         if !actual.enabled { return String(localized: "Installed \(actual.version); enable it as needed.") }
-        if result.needsRestart { return String(localized: "Restart the gateway and dashboard, then check the running version.") }
+        if result.needsRestart { return InkBotServiceState.pendingActivation.detail }
         return String(localized: "The gateway recorded the change; trust the service state after re-checking.")
     }
 }

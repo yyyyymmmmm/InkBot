@@ -3,6 +3,7 @@
 // (E20), keep awake (E21), the audio preview (E22), accessibility sizes (E23), relaunch (E24), the hidden engine and
 // wake word (E25), and the entries again in the dark appearance (E26).
 
+import UIKit
 import XCTest
 
 extension TalkEndToEndTests {
@@ -229,14 +230,24 @@ extension TalkEndToEndTests {
         app.tables["chat.table"].tap()                          // the keyboard goes
         let reply = inChat(app, "A long reply to read out loud")
         XCTAssertTrue(reply.waitForExistence(timeout: 15), "the reply arrives")
-        XCTAssertTrue(app.buttons["chat.read-reply"].waitForExistence(timeout: 10), "and finishes")
+        XCTAssertTrue(waitUntil(timeout: 10) { !app.buttons["composer.stop"].exists }, "and finishes")
         let tile = holdMenu(app, reply, "Read Aloud")
         XCTAssertEqual(tile.identifier, "message.readAloud")
-        let copy = menuItem(app, "Copy"), share = menuItem(app, "Share")
-        XCTAssertTrue(copy.exists && share.exists, "Copy, Read Aloud and Share are the tiles")
+        let copy = menuItem(app, "Copy")
+        XCTAssertTrue(copy.exists)
         XCTAssertEqual(copy.frame.midY, tile.frame.midY, accuracy: 2, "in one row")
-        XCTAssertLessThan(copy.frame.midX, tile.frame.midX)
-        XCTAssertLessThan(tile.frame.midX, share.frame.midX)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let quote = app.buttons["message.reply"]
+            XCTAssertTrue(quote.exists)
+            XCTAssertFalse(app.buttons["message.share"].exists)
+            XCTAssertLessThan(copy.frame.midX, quote.frame.midX)
+            XCTAssertLessThan(quote.frame.midX, tile.frame.midX)
+        } else {
+            let share = menuItem(app, "Share")
+            XCTAssertTrue(share.exists)
+            XCTAssertLessThan(copy.frame.midX, tile.frame.midX)
+            XCTAssertLessThan(tile.frame.midX, share.frame.midX)
+        }
         shot(app, "E15b-hold-menu")
         tile.tap()
         let label = app.staticTexts["read.strip.label"]

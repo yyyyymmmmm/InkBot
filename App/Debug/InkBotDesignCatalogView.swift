@@ -8,7 +8,6 @@ import SwiftUI
 import UIKit
 
 struct InkBotDesignCatalogView: View {
-    @State private var originalSide: ThemeSide?
     @State private var scopeActive = true
     @State private var refreshFailed = true
     @State private var showConfirm = false
@@ -32,12 +31,6 @@ struct InkBotDesignCatalogView: View {
         .inkBotGroupedPage()
         .listStyle(.insetGrouped)
         .navigationTitle("Design System")
-        .onAppear { if originalSide == nil { originalSide = theme.state.side } }
-        .onDisappear {
-            if let originalSide, originalSide != theme.state.side {
-                theme.follow(openClaw: originalSide == .openClaw)
-            }
-        }
         .inkBotConfirmDialog(
             isPresented: $showConfirm,
             title: "Reset Demo Workspace?",
@@ -53,15 +46,7 @@ struct InkBotDesignCatalogView: View {
 
     private var themeControlsSection: some View {
         Section {
-            Picker("Gateway family", selection: Binding(
-                get: { theme.state.side },
-                set: { theme.follow(openClaw: $0 == .openClaw) }
-            )) {
-                Text("Hermes").tag(ThemeSide.hermes)
-                Text("OpenClaw").tag(ThemeSide.openClaw)
-            }
-            .inkBotMenuPicker()
-            Toggle(theme.state.side.lookName, isOn: Binding(
+            Toggle(SkinCatalog.lookName, isOn: Binding(
                 get: { theme.state.desktopLook },
                 set: { theme.setDesktopLook($0) }
             ))
@@ -73,7 +58,7 @@ struct InkBotDesignCatalogView: View {
                 get: { theme.state.skinID },
                 set: { theme.pick(skin: $0) }
             )) {
-                ForEach(theme.state.side.skins, id: \.id) { skin in
+                ForEach(SkinCatalog.all, id: \.id) { skin in
                     Text(skin.label).tag(skin.id)
                 }
             }

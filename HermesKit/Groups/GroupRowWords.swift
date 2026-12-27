@@ -37,7 +37,9 @@ nonisolated enum GroupRowWords {
     /// `You: <text>` / `Ivy: <text>`, Markdown stripped, `…` when it has no words.
     static func preview(_ entry: GroupMessage, labels: [String: String]) -> String {
         let who = entry.from.kind == .user ? String(localized: "You") : (labels[entry.from.name] ?? entry.from.name)
-        let said = VoiceMemo.parse(entry.text)?.transcriptLine ?? entry.text   // a voice memo: "Voice Memo: <words>"
+        let said = entry.from.kind == .user
+            ? (ChatTranscript.visibleUserMemo(entry.text)?.transcriptLine ?? ChatTranscript.visibleUserQuote(entry.text))
+            : (VoiceMemo.parse(entry.text)?.transcriptLine ?? entry.text)
         let flat = RosterPreview.stripMarkdown(said).split(whereSeparator: { $0.isNewline || $0.isWhitespace }).joined(separator: " ")
         let text = String(flat.prefix(160))
         return "\(who): \(text.isEmpty ? "…" : text)"

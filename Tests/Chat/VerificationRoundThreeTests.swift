@@ -168,7 +168,7 @@ struct VerificationRoundThreeTests {
         let input = turn(error: "the tool runner went away")
         let e = try #require(errorRow(input))
         #expect(e.retry)
-        #expect(e.reason == "the tool runner went away")
+        #expect(e.reason == "Try again in a moment.")
         #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: input) == "Summarise the log")
         // While a turn runs, or once a newer message follows, no Retry.
         #expect(errorRow(turn(error: "the tool runner went away", running: true))?.retry == false)
@@ -185,16 +185,33 @@ struct VerificationRoundThreeTests {
     }
 
     @Test func retryWordingFollowsTheButton() {
-        #expect(ChatRowBuilder.errorReason("", retry: true) == "Hermes ended this turn without a reply. Tap Try Again to send it again.")
-        #expect(ChatRowBuilder.errorReason("", retry: false) == "Hermes ended this turn without a reply.")
-        #expect(ChatRowBuilder.errorReason("Hermes ended this turn without a reply.", retry: true).hasSuffix("Tap Try Again to send it again."))
-        #expect(ChatRowBuilder.errorReason(String(repeating: "x", count: 200), retry: true)
-                == "Something went wrong while Hermes was replying. Try again, or copy the details if it keeps happening.")
-        // Another bot's card names that bot, even for the gateway's own "Hermes ended…" sentence.
-        #expect(ChatRowBuilder.errorReason("Hermes ended this turn without a reply.", retry: false, bot: "Ivy")
+        #expect(ChatRowBuilder.errorReason("", retry: true) == "Hermes ended this turn without a reply.")
+        for reason in ["rpc.error 500", String(repeating: "x", count: 200)] {
+            #expect(ChatRowBuilder.errorReason(reason, retry: true) == "Try again in a moment.")
+            #expect(ChatRowBuilder.errorReason(reason, retry: false) == "Reply incomplete")
+        }
+        #expect(ChatRowBuilder.errorReason("Hermes ended this turn without a reply.", bot: "Ivy")
                 == "Ivy ended this turn without a reply.")
-        #expect(ChatRowBuilder.errorReason(String(repeating: "x", count: 200), bot: "Ivy")
-                == "Something went wrong while Ivy was replying. Copy the details if it keeps happening.")
+    }
+
+    @Test func recoveryNeverReplaysAReceiptOrAnUncertainDelivery() {
+        let raw = MessageEnvelope.notice + "[IMPORTANT: Background process proc_test exited (exit code 65).]"
+        var input = turn(error: "unknown")
+        input.messages[0].parts = [.text(raw)]
+        #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: input) == nil)
+        input.messages[0].authoredByUser = true
+        #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: input) == raw)
+        input.messages[0].error = "Delivery unconfirmed"
+        #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: input) == nil)
+        input.messages[1].interrupted = true
+        input.messages[1].parts = []
+        #expect(ChatRowBuilder.retryPrompt(forStoppedAt: 1, input: input) == nil)
+        #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: turn(error: "HTTP 429")) == nil)
+        #expect(ChatRowBuilder.retryPrompt(forErrorAt: 1, input: turn(error: "Connection dropped")) == nil)
+        let timeout = ChatNoticeCard.Content(SendFailure.make(reason: "request timed out"))
+        #expect(timeout.primary.isEmpty && timeout.calm && timeout.copyText == nil)
+        let refused = ChatNoticeCard.Content(SendFailure.make(reason: "server error\nDetails: private"))
+        #expect(refused.primary == "Try Again" && !refused.body.contains("private") && refused.copyText == nil)
     }
 
     @Test func theCardLaysOutRetryBesideDetails() throws {

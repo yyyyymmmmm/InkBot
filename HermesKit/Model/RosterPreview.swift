@@ -61,8 +61,8 @@ nonisolated enum RosterPreview {
     /// What a row shows for a preview that is a machine note: "Model changed to <label>" ("Model changed" when the
     /// preview was cut inside the id), a note's own words without its tag, "Kanban task" for a worker's dispatch
     /// prompt, no leading machine tags. Any other preview comes back as it is.
-    static func rowPreview(_ text: String?, model: (String) -> String = { $0 }) -> String {
-        let value = text ?? ""
+    static func rowPreview(_ text: String?, project: Bool = true, model: (String) -> String = { $0 }) -> String {
+        let value = project ? (text.flatMap { MessagePresentation.preview($0) } ?? "") : (text ?? "")
         let ns = value as NSString
         if let m = modelSwitch.exec(value) {
             let rest = ns.substring(from: m.range.location + m.range.length)
@@ -217,7 +217,7 @@ nonisolated enum RosterPreview {
     /// `botPreview` (`S/ui-bots/bot-preview.ts:79-90`). The phone never passes `fromYou`, so rows never say "You:".
     static func botPreview(text: String?, fromBot: String?, draft: Bool = false, role: String?, bot: String = "",
                            model: (String) -> String = { $0 }) -> Parts {
-        let raw = text ?? ""
+        let raw = draft || isSilentOnly(text) ? (text ?? "") : (text.flatMap { MessagePresentation.preview($0) } ?? "")
         // [botslist] A cron run reads as its job and report ("Inbox watch: 1 new inbound email"), never the wrapper;
         // "Inbox watch ran" when the gateway's cut left no report (owner, 2026-10-23).
         if !draft, let run = CronDeliveries.preview(raw) {

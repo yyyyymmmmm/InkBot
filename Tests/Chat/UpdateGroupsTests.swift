@@ -146,7 +146,7 @@ struct UpdateGroupsTests {
         var messages = Array(thread.prefix(5))
         var model = ChatRowModel()
         model.rebuildAll(input(messages), syncMessages: 100, oldestShown: nil)
-        messages.append(note("n3", "Background Process Finished: lint", 100))
+        messages.append(note("n3", "Model changed to a", 100))
         model.rebuildNewest(input(messages), touching: ["n3"])
         #expect(Array(model.allRows.reversed()).map(\.id) == ChatRowBuilder.build(input(messages)).map(\.id))
         let line = lines(Array(model.allRows)).first { $0.0 == "n1|grp" }

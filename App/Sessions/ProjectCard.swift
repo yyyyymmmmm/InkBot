@@ -982,7 +982,7 @@ struct ProjectCardHeader: View {
     /// name, a star, a count, a caret, a time and a ⋯). The Mac's row that opens a page is quieter: the folder without
     /// its box, no caret, and a trailing ⋯ under the pointer. A click on the row opens the page.
     private var quiet: Bool { DeviceWord.isMac && opensPage && !large }
-    private var directoryRow: Bool { (opensPage || summary.onDetails != nil) && !summary.ownGroup }
+    private var directoryRow: Bool { opensPage || summary.onDetails != nil }
     private var standardRow: Bool { directoryRow && (!Density.compact || large) }
     private var showsNestedCard: Bool { directoryRow && summary.hasNested && !ProjectCard.soft && !carded }
     private var hoverMenu: Bool { quiet && menuSpot && !directoryRow }
@@ -1002,15 +1002,6 @@ struct ProjectCardHeader: View {
     /// The header sits on its card: open, or closed with a dragged chat held over it.
     private var carded: Bool { open || dropTarget }
     private var boxSize: CGFloat { standardRow ? ProjectCard.grokTileSize : ProjectCard.face }
-    /// [openclaw-look] One of the gateway's own groups in the OpenClaw Look on an iPhone: chats.html's `.fd`, a plain
-    /// tile of `--bg-hover` (7 pt corners, no ring) at the chat faces' size, standing where Pinned's faces do so its
-    /// name starts under theirs (review 2026-12-09: a ringed, wider tile put the names 14 pt right of the titles).
-    private var ocTile: Bool { summary.ownGroup && Theme.isDesktop && !DeviceWord.isMac && !directoryRow && ProjectCard.fresh }
-    /// The fresh rows' face (`SessionRowView.freshBody`) and where it stands from the list's edge.
-    private var ocFace: CGFloat { InkBotFont.scaled(DesktopRows.roomy ? 24 : 20) }
-    private var ocFaceX: CGFloat { (ProjectCard.soft ? ProjectCard.gutter : dp(4)) + dp(14) }
-    /// The tile's column, so the name starts at the fresh rows' titles (`SessionRowView.freshTitleLead`).
-    private var ocColumn: CGFloat { max(ocFace, SessionRowView.freshTitleLead - ocFaceX - ProjectCard.columnGap) }
     /// An open card's folder stands a little lower than a row's face, clear of the card's rounded top.
     private var topPad: CGFloat {
         if showsNestedCard { return dp(10) }
@@ -1036,9 +1027,8 @@ struct ProjectCardHeader: View {
             folder
                 .animation(motion, value: carded)   // motion-ok: nil unless a fold's unfold runs (reload skips it under Reduce Motion)
                 .geometryGroup()   // [project-unfold] its move down is the list's: only what changes inside it animates
-                .frame(width: ocTile && !carded ? ocColumn : directoryRow ? boxSize : quiet ? Self.quietColumn : ProjectCard.column,
+                .frame(width: directoryRow ? boxSize : quiet ? Self.quietColumn : ProjectCard.column,
                        alignment: .leading)
-                .padding(.leading, ocTile && !carded ? ocFaceX - ProjectCard.lead : 0)
             Group {
                 if directoryRow {
                     directoryBody
@@ -1216,8 +1206,7 @@ struct ProjectCardHeader: View {
                 // number be just a bit softer?": between the time's grey and the caret's (the caret's is too faint for
                 // words), the time's grey under Increase Contrast.
                 if summary.total > 0 && showCount {
-                    // [openclaw-chats] One of the gateway's own groups: the bare number, as the web lists a group.
-                    let bare = directoryRow || summary.ownGroup
+                    let bare = directoryRow
                     Text(bare ? "\(summary.total)" : (summary.total == 1 ? "1 chat" : "\(summary.total) chats"))
                         .font(Font.inkBot(desk || bare ? .footnote : .subheadline))
                         .foregroundStyle(bare ? Color.inkBotLabel3 : Color.inkBotLabel2.opacity(contrast == .increased ? 1 : 0.75))
@@ -1232,9 +1221,7 @@ struct ProjectCardHeader: View {
                 Image(systemName: "chevron.down")
                     .font(Font.inkBot(.caption, weight: .semibold))
                     .foregroundStyle(Color.inkBotLabel3)
-                    // [openclaw-chats] One of the gateway's own groups folds as the web's does (chats.png, both looks'
-                    // mockups): ⌄ while closed, ⌃ while open. A project's row keeps › closed, ⌄ open.
-                    .rotationEffect(.degrees(summary.ownGroup ? (summary.collapsed ? 0 : 180) : (summary.collapsed ? -90 : 0)))
+                    .rotationEffect(.degrees(summary.collapsed ? -90 : 0))
             }
             Spacer(minLength: 4)
             trailing(time: showTime)
@@ -1243,15 +1230,7 @@ struct ProjectCardHeader: View {
 
     /// A folder (Home: a house) in a status-safe muted tinted tile (clean, with no overlaid cutout dots).
     @ViewBuilder private var folder: some View {
-        if ocTile {
-            Image(systemName: "folder")
-                .font(Font.inkBotSystem(size: ocFace * 0.58, weight: .regular))
-                .foregroundStyle(Color.inkBotLabel2)
-                .frame(width: ocFace, height: ocFace)
-                .background(RoundedRectangle(cornerRadius: dp(7), style: .continuous).fill(OCColor.hover))   // scale-ok: the mockup's .fd corner
-                .frame(height: boxSize)
-                .accessibilityHidden(true)
-        } else if directoryRow {
+        if directoryRow {
             ProjectFolderTile(
                 key: summary.key.isEmpty ? title : summary.key,
                 look: summary.look,
@@ -1272,8 +1251,7 @@ struct ProjectCardHeader: View {
                 if backed { return (colour ?? .clear).opacity(look.emoji != nil ? 0.32 : 0.20) }
                 return Color(uiColor: carded && !ProjectCard.soft ? ProjectCard.box : ProjectCard.boxOnPage)
             }()
-            // [openclaw-chats] A gateway group's folder in the Native look: a soft grey tile with no outline.
-            let tileEdge: Color? = summary.ownGroup && !Theme.isDesktop ? nil : ProjectCard.edge.map { Color(uiColor: $0) }
+            let tileEdge: Color? = ProjectCard.edge.map { Color(uiColor: $0) }
             Group {
                 if let emoji = look.emoji {
                     Text(emoji).font(.system(size: boxSize * 0.56))     // a11y-font-ok: sized to the face column, as the faces
@@ -1456,18 +1434,6 @@ struct ProjectCountBadge: View {
     }
 }
 
-/// Three dots in the tint, the middle one breathing: a bot is at work in a closed project.
-private struct WorkingDots: View {
-    var body: some View {
-        HStack(spacing: dp(4)) {
-            ForEach(0..<3, id: \.self) { index in
-                Circle().fill(Color.inkBotTint).frame(width: dp(5), height: dp(5)).opacity([0.4, 0.7, 1][index])
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// The card's foot: New Chat, the next stop on the line. A tap asks which bot: the project's own bots first (the one
 /// with its newest chat, or the picked chip's, ticked), then Other Bots… (every bot, Choose a Bot).
 struct ProjectNewChatRow: View {
@@ -1478,8 +1444,6 @@ struct ProjectNewChatRow: View {
     var otherBots: Bool
     var onPick: (String) -> Void
     var onOther: () -> Void
-    /// [openclaw-chats] One of an OpenClaw gateway's own groups: the row says where the chat goes ("New Chat in Add-on").
-    var named = false
     @Environment(\.dynamicTypeSize) private var typeSize
     private var desk: Bool { Theme.isDesktop && !typeSize.isAccessibilitySize }
     private var picked: ProjectBot? { bots.first { $0.profile == pick } ?? bots.first }
@@ -1499,7 +1463,7 @@ struct ProjectNewChatRow: View {
                     .frame(width: ring, height: ring)
                     .overlay(Circle().strokeBorder(Color.inkBotTint, style: StrokeStyle(lineWidth: dp(1.5), dash: [3, 2.5])))
                     .frame(width: ProjectCard.column)
-                Text(named ? String(localized: "New Chat in \(title)") : String(localized: "New Chat"))
+                Text("New Chat")
                     .font(desk || Density.compact ? Font.inkBot(.callout) : Font.inkBot(.body))   // [ui-sizing] Compact too
                     .foregroundStyle(Color.inkBotTintText)
                     .lineLimit(1)

@@ -118,14 +118,6 @@ $('.theme').onclick = () => {
   try { localStorage.setItem('inkbot-theme', root.dataset.theme); } catch {}
 };
 
-
-const choices = all('.choice button');
-choices.forEach(button => button.onclick = () => {
-  choices.forEach(b => {
-    b.setAttribute('aria-pressed', b === button);
-    document.getElementById(b.getAttribute('aria-controls')).hidden = b !== button;
-  });
-});
 all('[data-open]').forEach(button => button.onclick = () => {
   const destination = document.getElementById(button.dataset.open);
   if (destination.open) return;

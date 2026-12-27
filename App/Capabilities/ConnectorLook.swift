@@ -62,26 +62,6 @@ enum ConnectorTone {
     }
 }
 
-/// "● Connected · 12 tools": the row's second line.
-struct ConnectorStatusLine: View {
-    var words: String
-    var tone: ConnectorTone
-    /// The dot grows with the words, up to 10 pt.
-    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = dp(7)
-
-    var body: some View {
-        let dot = min(side, 10)
-        HStack(alignment: .firstTextBaseline, spacing: dp(6)) {
-            Circle().fill(tone.dot).frame(width: dot, height: dot)
-                // centred on the first line's lowercase letters, not sitting on its baseline
-                .alignmentGuide(.firstTextBaseline) { $0[.bottom] + dot * 0.32 }
-                .accessibilityHidden(true)
-            Text(words).font(Font.inkBot(.subheadline)).foregroundStyle(tone.words)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 /// The state word in a semantic badge, for a page's header (adapts shape across Native & Desktop Looks).
 struct ConnectorStateBadge: View {
     var words: String

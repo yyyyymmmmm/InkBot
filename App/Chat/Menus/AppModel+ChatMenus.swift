@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 // MENUS (parity 240 §8): the app's side of the chat's ⋯ list actions. A bot's own chat pins its bot (the Bots list's pin,
@@ -14,6 +15,14 @@ extension AppModel: ChatMenuHosting {
         guard botEditing != nil, let bot = botStore?.bot(named: chat.profile) else { return nil }
         return (bot.name, { [weak self, weak screen] in
             guard let self, let screen, screen.presentedViewController == nil else { return }
+            #if !targetEnvironment(macCatalyst)
+            if screen is InkAgentSpaceController { return }
+            if let chat = screen as? ChatViewController, chat.inkSpaceSourceView != nil,
+               chat.menus?.isTaskChat != true, let open = chat.onInkAgentSpace {
+                open()
+                return
+            }
+            #endif
             BotInfoSheet.present(bot: self.botStore?.bot(named: bot.id) ?? bot, from: screen, services: self)
         })
     }
@@ -135,25 +144,6 @@ extension AppModel: ChatMenuHosting {
         refreshSessions()
     }
 
-    /// [openclaw-from] An OpenClaw side chat's ⋯ › Open Main chat (or the chat it came from), in place of `screen`:
-    /// Back still returns to the list.
-    func openOpenClawParent(of chat: LiveChatSession, replacing screen: UIViewController) {
-        guard let parentId = chat.openClawParentId else { return }
-        var parent = sessions.first { $0.id == parentId }
-            ?? SessionSummary(id: parentId, profile: chat.profile, title: chat.openClawParentTitle ?? String(localized: "Main chat"),
-                              preview: nil, lastActive: nil, source: nil, unread: false, isRunning: false)
-        if parent.title == "Main chat" || OpenClawWorkspaceParser.isMainSessionKey(parentId) { parent.isMainChat = true }
-        let next = makeChatScreen(self.chat(for: parent))
-        next.hidesBottomBarWhenPushed = true
-        next.navigationItem.largeTitleDisplayMode = .never
-        guard let navigation = screen.navigationController else { return }
-        var stack = navigation.viewControllers
-        if let index = stack.firstIndex(where: { $0 === screen }) { stack.remove(at: index) }
-        stack.append(next)
-        navigation.setViewControllers(stack, animated: true)
-        Self.markPane(navigation)
-    }
-
     /// [macpass-chat r4] A chat put in place of another in the right pane (Branch, /new) is set on the pane's own stack,
     /// which the split never hears: the Sessions list, the sidebar and the inspector kept following the old chat. They
     /// follow the new one once it is in place (the old one stays first on the stack until the change has played).
@@ -227,5 +217,244 @@ extension AppModel: ChatMenuHosting {
         navigation.setViewControllers(stack, animated: animated && !InkBotMotion.reduced)
         Self.markPane(navigation)
         return words.count
+    }
+}
+
+/// A missing chat model must never fall through to editing the profile default.
+@MainActor enum InkSpaceModel {
+    static func name(app: AppModel, bot: Bot, chat: ChatViewController?) -> String? {
+        guard let account = app.account, app.botStore?.bot(named: bot.id) != nil else { return nil }
+        if let chat {
+            guard let live = chat.session as? LiveChatSession, live.account.id == account.id,
+                  (live.profile.isEmpty ? "default" : live.profile) == bot.id,
+                  let menus = chat.menus, menus.session === live,
+                  let current = menus.context?.current() else { return nil }
+            return current.name.isEmpty ? String(localized: "Choose Model") : current.name
+        }
+        guard let editing = app.botEditing, app.settingsAPI != nil else { return nil }
+        return editing.modelInfo(bot).model ?? String(localized: "Choose Model")
+    }
+
+    static func present(app: AppModel, bot: Bot, chat: ChatViewController?, from presenter: UIViewController,
+                        onChange: @escaping () -> Void) {
+        guard presenter.presentedViewController == nil, let account = app.account,
+              name(app: app, bot: bot, chat: chat) != nil else { return }
+        if let chat {
+            chat.menus?.presentModelPanel(from: presenter) { [weak app, weak chat, weak presenter] in
+                guard let app, app.account?.id == account.id, let chat, presenter?.viewIfLoaded?.window != nil,
+                      name(app: app, bot: bot, chat: chat) != nil else { return }
+                onChange()
+            }
+            return
+        }
+        guard let store = SettingsBotScope(base: app, profile: bot.id).configStore else { return }
+        let model = SpaceModelDefaults(app: app, bot: bot, store: store)
+        model.editor.onSaved = { [weak model] in
+            guard let model, model.current else { return }
+            let saved = model.app.botEditing?.defaultModel(bot)
+            model.catalog.mainModel = saved?.model ?? ""
+            model.catalog.mainProvider = saved?.provider ?? ""
+            onChange()
+        }
+        let page = SettingsPageController(title: String(localized: "Default Model"), SpaceModelPanel(model: model))
+        let navigation = UINavigationController(rootViewController: page)
+        model.navigation = navigation
+        page.navigationItem.leftBarButtonItem = .inkBotClose(.close, action: UIAction { [weak navigation] _ in
+            navigation?.dismiss(animated: !InkBotMotion.reduced)
+        })
+        page.navigationItem.backButtonDisplayMode = .minimal
+        SheetStyle.apply(navigation, from: presenter, detents: [.medium(), .large()])
+        if let sheet = navigation.sheetPresentationController {
+            sheet.selectedDetentIdentifier = .medium
+            sheet.inkBotPreferLargeAtAccessibilitySizes()
+            sheet.inkBotGlassPage()
+        }
+        presenter.present(navigation, animated: !InkBotMotion.reduced)
+    }
+}
+
+/// The catalog, capability read and sparse config writes all belong to the agent that opened this sheet.
+@MainActor private final class SpaceModelDefaults {
+    let app: AppModel
+    let bot: Bot
+    let store: GatewayConfigStore
+    let catalog: ModelCatalogModel
+    let editor: BotDefaultModel
+    weak var navigation: UINavigationController?
+
+    init(app: AppModel, bot: Bot, store: GatewayConfigStore) {
+        self.app = app
+        self.bot = bot
+        self.store = store
+        self.catalog = ModelCatalogModel(api: store.api)
+        self.editor = BotDefaultModel(services: app)
+        let selection = app.botEditing?.defaultModel(bot)
+        catalog.mainModel = selection?.model ?? ""
+        catalog.mainProvider = selection?.provider ?? ""
+    }
+
+    var current: Bool { app.client === store.api.client && app.botStore?.bot(named: bot.id) != nil }
+    var writable: Bool { current && !store.readOnly && app.botEditing?.isReadOnly == false && editor.switching == nil }
+
+    func choose() {
+        guard writable, let navigation, navigation.viewControllers.count == 1 else { return }
+        Haptics.play(.selection)
+        store.flush()
+        let title = String(localized: "Default Model")
+        let chooser = ModelChooserView(catalog: catalog, title: title, currentProvider: catalog.mainProvider,
+                                       currentModel: catalog.mainModel,
+                                       note: SettingsWords.botModelScope(bot: bot.name, isDefault: BotModelPages.isDefault(bot.id))) {
+            [weak self] provider, model in
+            guard let self, writable, let navigation = self.navigation else { return }
+            navigation.popViewController(animated: !InkBotMotion.reduced)
+            guard model != catalog.mainModel || provider != catalog.mainProvider else { return }
+            editor.save(bot, provider: provider, model: model, baseURL: catalog.provider(provider)?.apiURL,
+                        confirm: false, from: navigation)
+        }
+        if let sheet = navigation.sheetPresentationController {
+            sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
+        }
+        navigation.pushViewController(SettingsPageController(title: title, chooser), animated: !InkBotMotion.reduced)
+    }
+}
+
+/// Only settings actually persisted on a profile. Approval and one-chat overrides stay on the conversation panel.
+private struct SpaceModelPanel: View {
+    let model: SpaceModelDefaults
+    private var store: GatewayConfigStore { model.store }
+    private var catalog: ModelCatalogModel { model.catalog }
+
+    var body: some View {
+        InkBotSettingsList {
+            if let failure = store.failure {
+                SaveFailureSection(text: failure.text, detail: failure.detail, retry: { store.retry() },
+                                   dismiss: { store.dismissFailure() })
+            }
+            if case .failed(let message) = store.phase {
+                LoadFailureSection(title: String(localized: "Default Model"), text: message) {
+                    Task { await store.load(force: true) }
+                }
+            } else if let message = catalog.loadError {
+                LoadFailureSection(title: String(localized: "Couldn’t Load Models"), text: message) {
+                    Task { await catalog.load() }
+                }
+            } else if store.config == nil || !catalog.loaded {
+                LoadingSection(text: String(localized: "Loading…"))
+            } else if !catalog.mainModel.isEmpty {
+                controls
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Button(action: model.choose) {
+                    VStack(spacing: 1) {
+                        HStack(spacing: 5) {
+                            Text(catalog.mainModel.isEmpty ? String(localized: "Choose Model")
+                                 : catalog.modelName(catalog.mainProvider, catalog.mainModel))
+                                .font(.inkBot(.headline)).truncationMode(.middle)
+                            if model.writable { Image(systemName: "chevron.forward").font(.caption).foregroundStyle(.secondary) }
+                        }
+                        Text(model.editor.switching == nil ? String(localized: "Default Model") : String(localized: "Switching…"))
+                            .font(.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                    }.lineLimit(1).foregroundStyle(Color.inkBotLabel)
+                }
+                .disabled(!model.writable)
+                .accessibilityIdentifier("inkbot.space.default.choose")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                HeadImage(raw: model.bot.head, profile: model.bot.id, accountId: model.app.account?.id, size: 38)
+                    .accessibilityHidden(true)
+            }.sharedBackgroundVisibility(.hidden)
+        }
+        .task {
+            async let config: Void = store.load()
+            if !catalog.loaded { await catalog.load() }
+            await config
+        }
+        .onDisappear { store.flush() }
+    }
+
+    @ViewBuilder private var controls: some View {
+        let caps = catalog.capabilities(provider: catalog.mainProvider, model: catalog.mainModel)
+        let fast = ConfigCopy.isFastTier(store.value("agent.service_tier"))
+        let effort = ConfigCopy.reasoningEffort(store.value("agent.reasoning_effort"))
+        let stops = Self.stops(caps)
+        if !stops.isEmpty {
+            Section {
+                if stops.contains(effort) {
+                    SpaceEffortBar(stops: stops, effort: effort, enabled: model.writable) { value in
+                        guard model.writable else { return }
+                        store.set("agent.reasoning_effort", .string(value))
+                    }
+                } else {
+                    LabeledContent("Reasoning Effort", value: ModelNames.effortLabel(effort))
+                }
+            }
+        }
+        Section {
+            if !catalog.mainProvider.isEmpty {
+                LabeledContent("Provider", value: catalog.providerName(catalog.mainProvider))
+            }
+            if let window = caps?.contextWindow, window > 0 {
+                LabeledContent("Context window", value: ContextWindow.label(window))
+            }
+            if caps?.fast == true || fast {
+                Toggle("Fast Mode", isOn: Binding(get: { fast }, set: { enabled in
+                    guard model.writable else { return }
+                    Haptics.play(.selection)
+                    store.set("agent.service_tier", .string(enabled ? "fast" : "normal"))
+                })).disabled(!model.writable)
+            }
+        } footer: {
+            Text(SettingsWords.botModelScope(bot: model.bot.name, isDefault: BotModelPages.isDefault(model.bot.id)))
+        }
+    }
+
+    static func stops(_ capabilities: ModelCapabilities?) -> [String] {
+        guard capabilities?.reasoning != false else { return [] }
+        let available = capabilities?.supportedReasoningEfforts ?? ModelNames.reasoningEfforts
+        let off = capabilities?.canDisableReasoning != false
+        return ModelNames.reasoningEffortValues.filter { $0 == "none" ? off : available.contains($0) }
+    }
+}
+
+/// Bridge the exact same detents and haptics as the chat panel, committing only when the drag ends.
+private struct SpaceEffortBar: UIViewRepresentable {
+    let stops: [String]
+    let effort: String
+    let enabled: Bool
+    let commit: (String) -> Void
+
+    final class Coordinator: NSObject {
+        var commit: ((String) -> Void)?
+        @MainActor @objc func changed(_ bar: ThinkingBar) {
+            if let level = bar.level { commit?(level) }
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> ThinkingBar {
+        let bar = ThinkingBar()
+        bar.stops = stops
+        bar.setStop(stops.firstIndex(of: effort) ?? 0, animated: false)
+        bar.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .primaryActionTriggered)
+        return bar
+    }
+
+    func updateUIView(_ bar: ThinkingBar, context: Context) {
+        context.coordinator.commit = commit
+        let index = stops.firstIndex(of: effort) ?? 0
+        if bar.stops != stops {
+            bar.stops = stops
+            bar.setStop(index, animated: false)
+        } else {
+            bar.reconcileStop(index)
+        }
+        bar.isEnabled = enabled
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: ThinkingBar, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite else { return nil }
+        return CGSize(width: width, height: uiView.preferredHeight(width: width))
     }
 }

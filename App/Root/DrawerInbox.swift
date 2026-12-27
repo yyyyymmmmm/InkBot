@@ -10,12 +10,14 @@ import UIKit
     private var nextRefresh = Date.distantPast
     private(set) var inbox: AIInbox?
     private var observation = UUID()
+    private var unread = 0
     private var needsAction = false
+    private var hasUpdate = false
     var sourceChanged: (() -> Void)?
 
     func attach(_ dot: DrawerInboxDot) {
         dots.add(dot)
-        dot.display(needsAction: needsAction)
+        dot.display(unread: unread, needsAction: needsAction, hasUpdate: hasUpdate)
     }
 
     func start(_ pages: any PagesServices) {
@@ -26,8 +28,20 @@ import UIKit
             }
             NotificationCenter.default.addObserver(self, selector: #selector(refresh),
                 name: UIApplication.didBecomeActiveNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(refreshUpdates),
+                name: AddOnReminder.didChange, object: nil)
         }
+        refreshUpdates()
         refresh()
+    }
+
+    @objc private func refreshUpdates() {
+        let unread = PluginUpdateReminder.shared.unreadCount(account: pages?.account?.id)
+        let show = unread > 0 && CapabilitiesHubView.canUpdatePlugins(pages as? AppModel)
+        guard show != hasUpdate else { return }
+        hasUpdate = show
+        for dot in dots.allObjects { dot.display(unread: unread, needsAction: needsAction, hasUpdate: hasUpdate) }
+        sourceChanged?()
     }
 
     func stop() {
@@ -35,9 +49,10 @@ import UIKit
         timer = nil
         NotificationCenter.default.removeObserver(self)
         pages = nil
+        refreshUpdates()
         guard inbox != nil else { return }
         inbox = nil
-        display(false)
+        display(0, needsAction: false)
         sourceChanged?()
     }
 
@@ -53,7 +68,7 @@ import UIKit
         profiles = owners
         if source !== inbox {
             inbox = source
-            if let source { observe(source) } else { display(false) }
+            if let source { observe(source) } else { display(0, needsAction: false) }
             sourceChanged?()
         }
         guard let source else { return }
@@ -70,7 +85,7 @@ import UIKit
         let token = UUID()
         observation = token
         let pending = withObservationTracking {
-            source.needsActionCount > 0
+            (unread: source.unreadCount, needsAction: source.needsActionCount > 0)
         } onChange: { [weak self, weak source] in
             Task { @MainActor in
                 guard let self, let source, self.inbox === source else { return }
@@ -78,13 +93,14 @@ import UIKit
                 self.observe(source)
             }
         }
-        display(pending)
+        display(pending.unread, needsAction: pending.needsAction)
     }
 
-    private func display(_ pending: Bool) {
-        guard needsAction != pending else { return }
+    private func display(_ count: Int, needsAction pending: Bool) {
+        guard unread != count || needsAction != pending else { return }
+        unread = count
         needsAction = pending
-        for dot in dots.allObjects { dot.display(needsAction: pending) }
+        for dot in dots.allObjects { dot.display(unread: unread, needsAction: pending, hasUpdate: hasUpdate) }
     }
 }
 
@@ -108,9 +124,14 @@ import UIKit
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func display(needsAction: Bool) {
-        isHidden = !needsAction
-        superview?.accessibilityValue = needsAction ? String(localized: "Needs Action") : nil
+    func display(unread: Int, needsAction: Bool, hasUpdate: Bool) {
+        isHidden = unread <= 0 && !needsAction && !hasUpdate
+        backgroundColor = unread > 0 || needsAction ? InkBotPalette.red : InkBotPalette.tint
+        var values: [String] = []
+        if unread > 0 { values.append(String(localized: "\(unread) unread")) }
+        if needsAction { values.append(String(localized: "Needs Action")) }
+        if hasUpdate { values.append(String(localized: "Plugin update available")) }
+        superview?.accessibilityValue = values.isEmpty ? nil : ListFormatter.localizedString(byJoining: values)
     }
 }
 
@@ -141,9 +162,8 @@ import UIKit
         badge.isAccessibilityElement = false
         badge.isUserInteractionEnabled = false
         badge.textAlignment = .center
-        // Counts are informational. Reserve the red dot for an actionable request.
-        badge.textColor = InkBotPalette.settingsHint
-        badge.backgroundColor = InkBotPalette.searchFill
+        badge.textColor = .white
+        badge.backgroundColor = InkBotPalette.actionRed
         badge.clipsToBounds = true
         addSubview(badge)
         addAction(UIAction { _ in onOpen() }, for: .primaryActionTriggered)

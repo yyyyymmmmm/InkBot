@@ -114,10 +114,7 @@ struct WelcomeView: View {
     }
 }
 
-/// Selection stays in the existing onboarding stack. The flow owns the binding
-/// so a return from the guide or sign-in form keeps the user's choice.
-struct InkBotPartnerPicker: View {
-    @Binding var engine: GatewayEngine
+struct HermesWelcomeView: View {
     let connect: () -> Void
     let guide: () -> Void
     @Environment(\.inkBotIntroActive) private var introActive
@@ -125,15 +122,7 @@ struct InkBotPartnerPicker: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var hint: String {
-        engine == .hermes
-            ? String(localized: "inkbot.partner.hermesHint", defaultValue: "Use a server address or scan a QR code.")
-            : String(localized: "inkbot.partner.openClawHint", defaultValue: "Scan a QR code or enter a device code.")
-    }
-
-    private var actionTitle: String {
-        engine == .hermes
-            ? String(localized: "inkbot.partner.connectHermes", defaultValue: "Connect Hermes")
-            : String(localized: "Connect OpenClaw")
+        String(localized: "inkbot.partner.hermesHint", defaultValue: "Use a server address or scan a QR code.")
     }
 
     private var branding: some View {
@@ -179,7 +168,7 @@ struct InkBotPartnerPicker: View {
     }
 
     private func hero(side: CGFloat) -> some View {
-        InkBotPartnerAnchor(engine: engine)
+        InkBotPartnerAnchor()
             .frame(width: side, height: side)
             .background {
                 if !reduceTransparency {
@@ -192,8 +181,8 @@ struct InkBotPartnerPicker: View {
             .accessibilityHidden(true)
     }
 
-    private var question: some View {
-        let title = String(localized: "inkbot.partner.choose", defaultValue: "Who would you like to connect to?")
+    private var welcomeHeading: some View {
+        let title = OnboardingCopy.Welcome.headingLine1 + "\n" + OnboardingCopy.Welcome.headingLine2
         return VStack(alignment: .leading, spacing: 8) {
             if introActive {
                 Text(title).font(Font.inkBot(.title, weight: .semibold)).hidden()
@@ -221,14 +210,12 @@ struct InkBotPartnerPicker: View {
                     Spacer(minLength: 12)
                     hero(side: side)
                     Spacer(minLength: 12)
-                    question.padding(.horizontal, inset)
-                    Spacer(minLength: 20)
-                    InkBotPartnerRail(engine: $engine)
-                        .padding(.horizontal, InkBotSpacing.inset(width))
+                    welcomeHeading.padding(.horizontal, inset)
                     Spacer(minLength: 24)
                     Button(action: connect) {
                         HStack(spacing: 8) {
-                            Text(actionTitle).fixedSize(horizontal: false, vertical: true)
+                            Text(String(localized: "inkbot.partner.connectHermes", defaultValue: "Connect Hermes"))
+                                .fixedSize(horizontal: false, vertical: true)
                             Image(systemName: "chevron.forward")
                                 .font(Font.inkBot(.subheadline, weight: .medium))
                                 .accessibilityHidden(true)
@@ -251,204 +238,8 @@ struct InkBotPartnerPicker: View {
     }
 }
 
-/// The two marks are real buttons even when the lens is in motion. Only the
-/// lens and its contents move, never their tap targets or accessibility frames.
-struct InkBotPartnerRail: View {
-    @Binding var engine: GatewayEngine
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.layoutDirection) private var direction
-    @ScaledMetric(relativeTo: .subheadline) private var tileWidth: CGFloat = 112
-    @GestureState private var drag: CGFloat? = nil
-    @State private var slide: Slide?
-
-    private var reduced: Bool { reduceMotion || InkBotMotion.reduced }
-    private var target: CGFloat { engine == .hermes ? 0 : 1 }
-    private var sign: CGFloat { direction == .rightToLeft ? -1 : 1 }
-    private var side: CGFloat { max(96, InkBotFont.scaled(tileWidth)) }
-    private var pitch: CGFloat { side + 20 }
-
-    // Same analytical timing as the prototype. Each switch starts at the
-    // current presentation position, including a reversal mid-flight.
-    private struct Slide {
-        let start = ProcessInfo.processInfo.systemUptime
-        let from: CGFloat
-        let to: CGFloat
-
-        func sample() -> Pose {
-            let age = ProcessInfo.processInfo.systemUptime - start - 0.115
-            let pull = IntroMotion.ease((age + 0.21) / 0.135)
-            let spring = IntroMotion.spring(age + 0.075, decay: 12.6, frequency: 15.4)
-            let settle = IntroMotion.ease((age - 0.42) / 0.18)
-            let progress = (1 - settle) * (1.052 * spring.value - 0.052 * pull) + settle
-            let lift = min(1, abs(spring.speed) / 10) * (1 - settle)
-            let speed = min(1, max(0, spring.speed / 10)) * (1 - settle)
-            return Pose(position: from + (to - from) * CGFloat(progress), lift: CGFloat(lift), speed: speed,
-                        age: age, motion: 1 - settle)
-        }
-    }
-
-    private struct Pose {
-        let position: CGFloat
-        var lift: CGFloat = 0
-        var speed: Double = 0
-        var age: Double = 0
-        var motion: Double = 0
-    }
-
-    private func pose() -> Pose {
-        if let drag { return Pose(position: drag, lift: reduced ? 0 : 0.52) }
-        if let slide, !reduced { return slide.sample() }
-        return Pose(position: target)
-    }
-
-    private func choose(_ choice: GatewayEngine, from: CGFloat? = nil) {
-        let source = from ?? pose().position
-        let destination: CGFloat = choice == .hermes ? 0 : 1
-        slide = reduced || source == destination ? nil : Slide(from: source, to: destination)
-        if choice != engine {
-            engine = choice
-            Haptics.play(.selection)
-        }
-    }
-
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($drag) { value, state, _ in
-                let delta = value.translation
-                guard abs(delta.width) > abs(delta.height) else { return }
-                state = min(1, max(0, target + sign * delta.width / pitch))
-            }
-            .onEnded { value in
-                let delta = value.translation
-                guard abs(delta.width) > abs(delta.height) else { return }
-                let position = min(1, max(0, target + sign * delta.width / pitch))
-                choose(position >= 0.5 ? .openclaw : .hermes, from: position)
-            }
-    }
-
-    private func lensLight(_ pose: Pose) -> some View {
-        let displacement: CGFloat = (pose.position - 0.5) * side * sign
-        let glint = LinearGradient(colors: [Color.clear, Color.white.opacity(0.32), Color.clear],
-                                   startPoint: .leading, endPoint: .trailing)
-        return LinearGradient(colors: [Color.inkBotTint.opacity(0.08), Color.inkBotPage, Color.clear],
-                              startPoint: .topLeading, endPoint: .bottomTrailing)
-            .overlay(glint.offset(x: displacement).opacity(Double(pose.lift)))
-    }
-
-    private func lens(_ pose: Pose) -> some View {
-        let shape = RoundedRectangle(cornerRadius: side * 0.26, style: .continuous)
-        let horizontal: CGFloat = (pose.position - 0.5) * pitch * sign
-        let vertical: CGFloat = -side * 0.043 * pose.lift
-        return shape.fill(Color.inkBotBotBubble)
-            .overlay {
-                if !reduceTransparency { lensLight(pose).clipShape(shape) }
-            }
-            .overlay(shape.strokeBorder(Color.inkBotTint, lineWidth: 1))
-            .shadow(color: Color.inkBotTint.opacity(0.08), radius: 10, y: 6)
-            .frame(width: side, height: side)
-            .scaleEffect(x: 1 + pose.lift * 0.43, y: 1 - pose.lift * 0.15)
-            .offset(x: horizontal, y: vertical)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-
-    private func tile(_ choice: GatewayEngine, _ pose: Pose) -> some View {
-        let selected = choice == engine
-        let index: Double = choice == .hermes ? 0 : 1
-        let near = IntroMotion.ease(1 - abs(Double(pose.position) - index))
-        let age = pose.age - (selected ? 0 : 0.029)
-        let wave = IntroMotion.spring(age, decay: 13, frequency: 21).speed / 15 * pose.motion
-        let lag = IntroMotion.spring(age - 0.045, decay: 14, frequency: 20).speed * pose.motion
-        let degrees = (engine == .hermes ? -9.0 : 9.0) * pose.speed * near * Double(sign)
-        return Button { choose(choice) } label: {
-            VStack(spacing: 6) {
-                InkBotPartnerMark(engine: choice)
-                    .frame(width: side * 0.32, height: side * 0.32)
-                    .grayscale(selected ? 0 : 1)
-                    .opacity(selected ? 1 : 0.8)
-                    .scaleEffect(CGFloat(1 + 0.1 * near))
-                    .rotationEffect(.degrees(degrees))
-                    .offset(y: CGFloat(-near * 2 - wave * (2 + 3 * near)))
-                    .accessibilityHidden(true)
-                Text(verbatim: choice.displayName)
-                    .font(Font.inkBotMono(.subheadline, weight: .medium))
-                    .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel2)
-                    .offset(y: CGFloat(-near - lag * 0.13))
-            }
-            .frame(width: side, height: side)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("onboarding.partner." + choice.rawValue)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private var rail: some View {
-        let paused = reduced || slide == nil || drag != nil
-        return TimelineView(.animation(minimumInterval: 1.0 / 60, paused: paused)) { _ in
-            let state = pose()
-            ZStack {
-                lens(state)
-                HStack(spacing: 20) {
-                    tile(.hermes, state)
-                    tile(.openclaw, state)
-                }
-            }
-        }
-        .frame(width: side + pitch, height: side)
-        .contentShape(Rectangle())
-        .simultaneousGesture(swipe)
-        .task(id: slide?.start) {
-            guard let slide else { return }
-            try? await Task.sleep(for: .milliseconds(720))
-            guard !Task.isCancelled, self.slide?.start == slide.start else { return }
-            self.slide = nil
-        }
-        .onChange(of: reduced) { _, still in if still { slide = nil } }
-    }
-
-    private var stacked: some View {
-        VStack(spacing: 8) {
-            ForEach([GatewayEngine.hermes, .openclaw], id: \.self) { choice in
-                let selected = choice == engine
-                Button { choose(choice) } label: {
-                    HStack(spacing: 12) {
-                        InkBotPartnerMark(engine: choice).frame(width: 32, height: 32).accessibilityHidden(true)
-                        Text(verbatim: choice.displayName)
-                            .font(Font.inkBot(.body, weight: .medium))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 0)
-                        if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
-                    }
-                    .padding(12)
-                    .background(selected ? Color.inkBotMeBubble : Color.inkBotBotBubble,
-                                in: RoundedRectangle(cornerRadius: 16))
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("onboarding.partner." + choice.rawValue)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-    }
-
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            stacked
-        } else {
-            ViewThatFits(in: .horizontal) {
-                rail
-                stacked
-            }
-        }
-    }
-}
-
 struct FeatherPage: View {
-    var engine: GatewayEngine?
     var guide: (() -> Void)?
-    var waiting = false
     let action: () -> Void
 
     var body: some View {
@@ -472,38 +263,26 @@ struct FeatherPage: View {
                         .background { FeatherHalo().scaleEffect(space) }
                         .padding(.top, max(12, 114 * space - 44))
                     VStack(spacing: InkBotSpacing.controlGap) {
-                        if let engine {
-                            Text(engine == .hermes ? String(localized: "Hermes is ready") : String(localized: "OpenClaw is ready"))
-                                .font(Font.inkBot(.title, weight: .inkBotBold))
-                                .accessibilityIdentifier("onboarding.ready")
-                        } else {
-                            Text(verbatim: "InkBot").font(Font.inkBot(.largeTitle, weight: .inkBotBold))
-                                .accessibilityIdentifier("onboarding.welcome")
-                            Text(String(localized: "Connect your AI agent"))
-                                .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
-                        }
+                        Text(verbatim: "InkBot").font(Font.inkBot(.largeTitle, weight: .inkBotBold))
+                            .accessibilityIdentifier("onboarding.welcome")
+                        Text(String(localized: "inkbot.partner.connectHermes", defaultValue: "Connect Hermes"))
+                            .font(Font.inkBot(.body)).foregroundStyle(Color.inkBotLabel2)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(waiting ? 0 : 1).accessibilityHidden(waiting)
                     .accessibilityAddTraits(.isHeader)
-                    .padding(.top, (engine == nil ? 80 : 44) * space)
+                    .padding(.top, 80 * space)
                     Spacer(minLength: 40)
                     Button(action: action) {
                         HStack(spacing: 12) {
-                            Text(engine == nil ? String(localized: "Get Started") : String(localized: "Enter InkBot"))
+                            Text(String(localized: "Get Started"))
                             Image(systemName: "arrow.right").accessibilityHidden(true)
                         }
                     }
                     .buttonStyle(FeatherButtonStyle())
-                    .disabled(waiting).opacity(waiting ? 0 : 1).accessibilityHidden(waiting)
-                    .accessibilityIdentifier(engine == nil ? "onboarding.welcome.start" : "onboarding.enter")
-                    if engine == nil {
-                        Text(String(localized: "Supports Hermes and OpenClaw"))
-                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).padding(.top, 16)
-                    }
+                    .accessibilityIdentifier("onboarding.welcome.start")
                 }
                 .padding(.horizontal, DeviceWord.isMac ? 28 : InkBotSpacing.inset(width))
-                .padding(.bottom, engine == nil ? 22 : 54)
+                .padding(.bottom, 22)
                 .frame(maxWidth: 470, minHeight: height)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)

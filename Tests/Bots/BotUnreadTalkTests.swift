@@ -46,6 +46,16 @@ import Testing
         BotSaidRules.newsForYou(rows: rows, since: since, own: herald, seats: seats, whole: whole)
     }
 
+    @Test func receiptsAloneDoNotLightAnUnreadDot() {
+        let receipt: JSONValue = ["id": 3, "role": "user", "display_kind": "process_complete",
+                                  "content": "Worker ended", "timestamp": .number(Self.t0 + 10)]
+        #expect(!Self.news([receipt], since: Self.t0))
+        #expect(!Self.news(Self.seen + [receipt], since: Self.t0))
+        let reply: JSONValue = ["id": 4, "role": "assistant", "content": "Your report is ready.",
+                                "timestamp": .number(Self.t0 + 20)]
+        #expect(Self.news(Self.seen + [receipt, reply], since: Self.t0))
+    }
+
     @Test func aTalkBetweenBotsIsNotNewsForYou() {
         // Another bot's request, the work it took and the answer written back to that bot.
         #expect(!Self.news(Self.seen + Self.talk, since: Self.t0))

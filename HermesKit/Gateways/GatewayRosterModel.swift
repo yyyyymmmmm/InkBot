@@ -9,13 +9,11 @@ import Foundation
 nonisolated enum GatewayKind: Hashable, Sendable {
     case standard
     case cloud
-    case openclaw
 
     var symbolName: String? {
         switch self {
         case .standard: nil
         case .cloud: "cloud"
-        case .openclaw: "bolt.horizontal.circle"
         }
     }
 }
@@ -108,14 +106,6 @@ nonisolated struct UnifiedGatewayRoster: Hashable, Sendable {
     var botsByWireKey: [String: ScopedBotItem] = [:]
     var roomsByWireKey: [String: ScopedRoomItem] = [:]
     var metaByAccountId: [String: GatewaySectionMeta] = [:]
-
-    var totalVisibleBots: Int {
-        pinnedBots.count + gateways.reduce(0) { $0 + $1.bots.count } + hiddenBots.count
-    }
-
-    var totalVisibleRooms: Int {
-        pinnedRooms.count + gateways.reduce(0) { $0 + $1.rooms.count } + hiddenRooms.count
-    }
 
     var orderedAccountIds: [String] {
         gateways.map(\.meta.accountId)

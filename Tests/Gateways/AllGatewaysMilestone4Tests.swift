@@ -1,5 +1,5 @@
 // [all-gateways] Milestone 4 unit tests: cross-gateway workspace tabs, unified persistence & pruning,
-// mixed Hermes/OpenClaw theme stability, cross-gateway Open Quickly search, and scoped notification/badge math.
+// cross-gateway Open Quickly search, and scoped notification/badge math.
 
 import Foundation
 import Testing
@@ -94,20 +94,6 @@ struct AllGatewaysMilestone4Tests {
         #expect(loaded.prune(keepingAccounts: ["gw-a", "gw-b"]) == true)
         #expect(loaded.tabs == [a, b])
         #expect(loaded.prune(keepingAccounts: ["gw-a", "gw-b"]) == false)
-    }
-
-    @Test func allGatewaysThemePolicyKeepsMixedFleetStable() {
-        // Single-gateway mode always follows the focused account's engine.
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: true, allGatewaysActive: false, savedOpenClawFlags: [false, true]) == true)
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: false, allGatewaysActive: false, savedOpenClawFlags: [false, true]) == false)
-
-        // All Gateways mode with homogeneous fleets follows that fleet's engine.
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: false, allGatewaysActive: true, savedOpenClawFlags: [false, false]) == false)
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: true, allGatewaysActive: true, savedOpenClawFlags: [true, true]) == true)
-
-        // All Gateways mode with mixed Hermes + OpenClaw fleet keeps current theme side stable (nil).
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: true, allGatewaysActive: true, savedOpenClawFlags: [false, true]) == nil)
-        #expect(AllGatewaysThemePolicy.targetOpenClawSide(focusedIsOpenClaw: false, allGatewaysActive: true, savedOpenClawFlags: [false, true]) == nil)
     }
 
     @Test func moreSearchRanksCrossGatewayBotsWithoutCollision() {

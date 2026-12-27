@@ -20,9 +20,6 @@ final class JobDetailModel {
     var runsFailed = false
     var errorOpen = false
     var promptOpen = false
-    var cloning = false
-    var cloneError: String?
-    var clonedTitle: String?
     /// The last job seen (kept to draw while the store refreshes).
     var lastJob: CronJob?
 
@@ -85,7 +82,7 @@ final class JobDetailModel {
     }
 
     func showResult(_ run: CronRun) {
-        guard UIDevice.current.userInterfaceIdiom == .phone, !isOpenClaw, run.opens == .chat, !run.isActive,
+        guard UIDevice.current.userInterfaceIdiom == .phone, run.opens == .chat, !run.isActive,
               let job, let navigation = controller?.navigationController else { open(run); return }
         guard navigation.topViewController === controller else { return }
         let page = UIHostingController(rootView: InkBotScaledRoot(JobRunResult(model: self, job: job, run: run)))
@@ -97,10 +94,6 @@ final class JobDetailModel {
     func open(_ run: CronRun) {
         guard let job, let controller, let navigation = controller.navigationController, let services,
               services.account?.id == store.account.id, services.gateway === store.client else { return }
-        if services.account?.isOpenClaw == true, let client = services.gateway {
-            openOpenClawRunTranscript(run, job: job, client: client, from: navigation.topViewController ?? controller)
-            return
-        }
         switch run.opens {
         case .chat:
             let session = SessionSummary(id: run.id, profile: run.profile ?? job.owner, title: store.title(job), preview: nil,
@@ -180,7 +173,6 @@ final class JobDetailViewController: UIHostingController<InkBotScaledRoot<JobDet
     private var changeTask: Task<Void, Never>?
     private var changeAgain = false
     private var watchingList = false
-    private var watchingRun = false
 
     init(jobKey: String, store: JobsStore, actions: JobActions, services: PagesServices,
          makeChat: @escaping (any ChatSessionModel) -> UIViewController) {
@@ -196,84 +188,7 @@ final class JobDetailViewController: UIHostingController<InkBotScaledRoot<JobDet
         })
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.title = UIDevice.current.userInterfaceIdiom == .phone ? String(localized: "Task Details") : ""
-        // [openclaw-look] jobs-2: on an OpenClaw gateway a phone's bar holds Run now (the round play button) and a "…"
-        // menu with Edit, Clone, Pause, the scratchpad, the scheduler and Delete; the Mac's buttons stand in the head.
-        if model.isOpenClaw {
-            OCLookBar.mark(navigationItem)   // [openclaw-look] the page-coloured bar with round buttons
-            navigationItem.rightBarButtonItems = DeviceWord.isMac ? [] : [moreItem, runItem]
-        } else {
-            navigationItem.rightBarButtonItem = model.actions.canEdit ? editItem : nil
-        }
-    }
-
-    private lazy var runItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(image: UIImage(systemName: "play.fill"), primaryAction: UIAction { [weak self] _ in self?.model.run() })
-        item.accessibilityLabel = String(localized: "Run now")
-        item.accessibilityIdentifier = "job.run"
-        return item
-    }()
-
-    private lazy var moreItem: UIBarButtonItem = {
-        let menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
-            done(self?.moreActions() ?? [])
-        }])
-        let item = UIBarButtonItem(image: InkGlyph.barImage("ellipsis"), menu: menu)
-        item.accessibilityLabel = String(localized: "More")
-        item.accessibilityIdentifier = "job.more"
-        return item
-    }()
-
-    /// The "…" menu's actions, built when it opens so Pause or Resume and the enabled states are current.
-    private func moreActions() -> [UIMenuElement] {
-        guard let job = model.job else { return [] }
-        let store = model.store
-        let busy = store.isBusy(job)
-        let paused = JobActions.isPaused(job)
-        let edit = UIAction(title: String(localized: "Edit"), image: UIImage(systemName: "pencil")) { [weak self] _ in self?.model.edit() }
-        if model.isOpenClawReadOnly { edit.attributes = .disabled }
-        var main: [UIMenuElement] = [edit]
-        if !model.isOpenClawReadOnly {
-            main.append(UIAction(title: model.cloning ? String(localized: "Cloning…") : String(localized: "Clone Job"), image: UIImage(systemName: "doc.on.doc"),
-                                 attributes: model.cloning ? .disabled : []) { [weak self] _ in
-                guard let model = self?.model else { return }
-                Task { await model.cloneOpenClawJob() }
-            })
-        }
-        let pause = UIAction(title: paused ? String(localized: "Resume") : String(localized: "Pause"), image: UIImage(systemName: paused ? "play.circle" : "pause")) { [weak self] _ in
-            self?.model.togglePause()
-        }
-        if busy || model.isOpenClawReadOnly { pause.attributes = .disabled }
-        main.append(pause)
-        let sheets: [UIMenuElement] = [
-            UIAction(title: String(localized: "Job Scratchpad…"), image: UIImage(systemName: "note.text")) { [weak self] _ in self?.model.openOpenClawScratchpad() },
-            UIAction(title: String(localized: "Scheduler Status & All Runs…"), image: UIImage(systemName: "clock.arrow.circlepath")) { [weak self] _ in
-                self?.model.openOpenClawAllRuns()
-            },
-        ]
-        let delete = UIAction(title: String(localized: "Delete Job"), image: UIImage(systemName: "trash"), attributes: .destructive) { [weak self] _ in
-            self?.model.delete()
-        }
-        if model.isOpenClawReadOnly { delete.attributes.insert(.disabled) }
-        return [UIMenu(options: .displayInline, children: main), UIMenu(options: .displayInline, children: sheets),
-                UIMenu(options: .displayInline, children: [delete])]
-    }
-
-    /// The bar's Run now follows the job: off while a run is out or the job is busy (as the tiles were).
-    private func observeRunState() {
-        watchingRun = true
-        withObservationTracking {
-            if let job = model.job {
-                runItem.isEnabled = !(model.isOpenClawReadOnly || model.store.isBusy(job) || model.store.showsRunning(job) || JobWords.runIsOut(job))
-            } else {
-                runItem.isEnabled = false
-            }
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                guard let self else { return }
-                guard self.observing else { self.watchingRun = false; return }
-                self.observeRunState()
-            }
-        }
+        navigationItem.rightBarButtonItem = model.actions.canEdit ? editItem : nil
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -287,10 +202,7 @@ final class JobDetailViewController: UIHostingController<InkBotScaledRoot<JobDet
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         if !observing { observing = true; model.store.noteAppear() }
-        if !model.isOpenClaw {
-            navigationItem.rightBarButtonItem = model.actions.canEdit ? editItem : nil
-        }
-        if model.isOpenClaw && !DeviceWord.isMac && !watchingRun { observeRunState() }
+        navigationItem.rightBarButtonItem = model.actions.canEdit ? editItem : nil
         startRefreshing()
         watchChanges()
     }
@@ -440,12 +352,7 @@ struct JobDetailView: View {
     var body: some View {
         Group {
             if let job = model.job {
-                // [openclaw-look] An OpenClaw gateway's job is the web's job page (jobs-2), drawn once for both looks.
-                if model.isOpenClaw {
-                    OpenClawJobPage(model: model, job: job, titleUnderBar: titleUnderBar)
-                } else {
-                    content(job)
-                }
+                content(job)
             } else {
                 InkBotEmptyStateView(symbol: "trash", title: String(localized: "Job Removed"), text: String(localized: "This job is no longer on your gateway."), placement: .page)
             }
@@ -918,7 +825,6 @@ final class JobEditorResults {
             guard detail.actions.canEdit, job.lastRunAt == nil, (job.lastStatus ?? "").pgTrim.isEmpty else { return nil }
             return .run
         }
-        if detail.isOpenClaw { return .result }
         switch latest.opens {
         case .chat: return .chat
         case .document: return (job.hermesHome ?? "").isEmpty ? nil : .result
@@ -992,35 +898,31 @@ private struct JobEditorHistory: View {
     var body: some View {
         Group {
             if let job = detail.job {
-                if detail.isOpenClaw {
-                    OpenClawJobPage(model: detail, job: job, titleUnderBar: { _ in }, historyOnly: true)
-                } else {
-                    List {
-                        if JobWords.isRunning(job) || detail.store.showsRunning(job) || detail.runs.first?.isActive == true {
-                            Label("Running", systemImage: "clock")
-                        }
-                        if JobWords.hasFailedResult(job) {
-                            Section {
-                                Label("Last run failed", systemImage: "exclamationmark.triangle")
-                                    .foregroundStyle(Color.inkBotRed)
-                                if let error = job.lastError, !error.pgTrim.isEmpty {
-                                    Text(error).textSelection(.enabled)
-                                }
-                                let attention = detail.store.attention(job)
-                                if let failure = attention.failure {
-                                    Button(attention.failureActionTitle) {
-                                        detail.actions.setFailuresDismissed(!attention.dismissed, for: [failure])
-                                    }
+                List {
+                    if JobWords.isRunning(job) || detail.store.showsRunning(job) || detail.runs.first?.isActive == true {
+                        Label("Running", systemImage: "clock")
+                    }
+                    if JobWords.hasFailedResult(job) {
+                        Section {
+                            Label("Last run failed", systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(Color.inkBotRed)
+                            if let error = job.lastError, !error.pgTrim.isEmpty {
+                                Text(error).textSelection(.enabled)
+                            }
+                            let attention = detail.store.attention(job)
+                            if let failure = attention.failure {
+                                Button(attention.failureActionTitle) {
+                                    detail.actions.setFailuresDismissed(!attention.dismissed, for: [failure])
                                 }
                             }
                         }
-                        JobRunHistory(model: detail, job: job)
                     }
-                    .inkBotGroupedPage()
-                    .refreshable {
-                        _ = await detail.store.reload(job)
-                        await detail.loadRuns()
-                    }
+                    JobRunHistory(model: detail, job: job)
+                }
+                .inkBotGroupedPage()
+                .refreshable {
+                    _ = await detail.store.reload(job)
+                    await detail.loadRuns()
                 }
             }
         }

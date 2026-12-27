@@ -93,13 +93,33 @@ import Testing
 
     @Test func aFailedTurnNoteBesideItsErrorCardIsNotDrawn() {
         #expect(TimelineNotes.note("Your request was not processed. Try again.", errorNearby: true) == .hidden)
-        #expect(TimelineNotes.note("This turn did not complete.", errorNearby: false) == .raw("This turn did not complete."))
+        #expect(TimelineNotes.note("This turn did not complete.", errorNearby: false) == .words("Reply incomplete"))
         var failed = ChatMessage(id: "a", role: .assistant, parts: [])
         failed.error = "boom"
         let messages = [ChatMessage(id: "u", role: .user, parts: [.text("hi")]), failed,
                         ChatMessage(id: "s", role: .system, parts: [.text("This turn did not complete.")])]
         let out = TimelineNotes.resolve(messages)
         #expect(out.count == 3 && out[2].plainText.isEmpty)
+    }
+
+    @Test func failureNotesNeverEchoDiagnosticsOrPromptAnAutomaticResend() {
+        let raw = "Your request was not processed. Send it again if you still want me to carry it out."
+        #expect(TimelineNotes.note(raw) == .words("Reply interrupted"))
+        #expect(TimelineNotes.note(TimelineNotes.failedTurnLabel(raw), errorNearby: true) == .hidden)
+        let partial = "This turn did not complete. Some actions may already have run. Private output"
+        #expect(TimelineNotes.failedTurnLabel(partial) == "Reply incomplete. Check what ran before trying again.")
+        let user = ChatMessage(id: "u", role: .user, parts: [.text(raw)])
+        #expect(TimelineNotes.resolve([user]) == [user])
+    }
+
+    @Test func literalReceiptsArePreservedWhenAuthoredByAPerson() {
+        let raw = MessageEnvelope.notice + "[IMPORTANT: Background process proc_demo exited (exit code 1).]\n\n" + MessageEnvelope.footer
+        let human = ChatMessage(id: "h", role: .user, parts: [.text(raw)], authoredByUser: true)
+        let receipt = ChatMessage(id: "r", role: .user, parts: [.text(raw)])
+        let shown = TimelineNotes.resolve([human, receipt])
+        #expect(shown[0] == human)
+        #expect(shown[1].role == .system && shown[1].plainText.isEmpty)
+        #expect(receipt.plainText == raw)
     }
 
     @Test func aLiveSilentRunKeepsItsToolRows() {
@@ -145,7 +165,7 @@ import Testing
         ])
         #expect(out[0].role == .system && out[0].plainText.hasPrefix("Model changed to "))
         #expect(out[1].role == .system && out[1].plainText == "Background task finished")
-        #expect(out[1].report == "Background process 7 finished with exit code 0.", "the id and exit code open under it")
+        #expect(out[1].report == "", "the receipt keeps no command, process ID or output")
     }
 }
 
@@ -378,9 +398,9 @@ import Testing
 
     @Test func couldntSendWording() {
         #expect(SendFailure.title == "Couldn’t Send")
-        #expect(SendFailure.make(reason: "The request timed out.").body == "The computer running Hermes didn’t answer in time. Your message is still in the box below.")
-        #expect(SendFailure.make(reason: "You’re offline. Check your connection.").body == "You’re offline. Your message is still in the box below.")
-        #expect(SendFailure.make(reason: "session busy").body == "Your message is still in the box below. Session busy.")
+        #expect(SendFailure.make(reason: "The request timed out.").body == "Check the chat before sending again.")
+        #expect(SendFailure.make(reason: "You’re offline. Check your connection.").body == "You’re offline. Your draft is saved.")
+        #expect(SendFailure.make(reason: "session busy").body == "Your message is still in the box below.")
         #expect(SendFailure.make(reason: nil).body == "Your message is still in the box below.")
         #expect(SendFailure.make(reason: String(repeating: "r", count: 400)).body.count <= 40 + 161)
     }

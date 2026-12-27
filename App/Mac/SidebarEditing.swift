@@ -37,17 +37,16 @@ import UIKit
     /// offered again, after the rest and marked `fromTools` (the menu lists them under "From Tools"). Bots stays out:
     /// Bots in Sidebar decides where it is.
     private static var accountId: String? { MainTabController.current?.services.account?.id }
-    private static var isOpenClaw: Bool { MainTabController.current?.services.account?.isOpenClaw == true }
-    private static var currentTabs: [TabChoice] { TabOrder.displayed(TabOrder.tabs(for: accountId), openClaw: isOpenClaw) }
+    private static var currentTabs: [TabChoice] { TabOrder.tabs(for: accountId) }
 
     private static var currentLayout: [SidebarEntry] {
-        get { SidebarLayout.entries(for: accountId, openClaw: isOpenClaw) }
+        get { SidebarLayout.entries(for: accountId) }
         set { SidebarLayout.setEntries(newValue, for: accountId) }
     }
 
     static func addable() -> [Place] {
         let shown = currentTabs
-        let mains = TabOrder.displayed(TabOrder.defaultTabs, openClaw: isOpenClaw).filter {
+        let mains = TabOrder.defaultTabs.filter {
             !shown.contains($0) && !($0 == .main(.bots) && isTool($0))
         }
         let pages = TabOrderPage.pageChoices().filter { !shown.contains(.page($0.id)) }
@@ -83,7 +82,7 @@ import UIKit
     static func choice(forMoreRow id: String) -> TabChoice? {
         let shown = currentTabs
         if id == "jobs" { return shown.contains(.main(.jobs)) ? nil : .main(.jobs) }
-        if !isOpenClaw, let pages = MainTabController.current?.pages, id == pages.workspaceRowID, !shown.contains(.main(.workspace)) {
+        if let pages = MainTabController.current?.pages, id == pages.workspaceRowID, !shown.contains(.main(.workspace)) {
             return .main(.workspace)
         }
         guard addable().contains(where: { $0.choice == .page(id) }) else { return nil }

@@ -16,15 +16,9 @@ enum MorePageMetrics {
 /// More page uses, applied here so individual pages don't each pick their own (item 9).
 struct MorePageRoot<Content: View>: View {
     var content: InkBotScaledRoot<Content>
-    var openClaw: Bool
 
     var body: some View {
-        let page = content.contentMargins(.top, MorePageMetrics.topGap, for: .scrollContent)
-        if openClaw {
-            page.modifier(OCPaneLayout())
-        } else {
-            page
-        }
+        content.contentMargins(.top, MorePageMetrics.topGap, for: .scrollContent)
     }
 }
 
@@ -38,14 +32,10 @@ final class MorePageController<Content: View>: UIHostingController<MorePageRoot<
     var keyRefresh: (() -> Void)?
 
     init(title: String, identifier: String? = nil, _ content: Content) {
-        let openClaw = identifier?.hasPrefix("openclaw") == true
-        super.init(rootView: MorePageRoot(content: InkBotScaledRoot(content), openClaw: openClaw))
+        super.init(rootView: MorePageRoot(content: InkBotScaledRoot(content)))
         self.title = title
         navigationItem.largeTitleDisplayMode = .never
         if let identifier { view.accessibilityIdentifier = identifier }
-        // [openclaw-look] An OpenClaw page ("openclaw.…", "openclaw-questions.…"): the look's page-coloured bar with round
-        // buttons, from its first frame (an `OCPage` inside marks its page too, whatever the identifier: `OCBarMarker`).
-        if openClaw { OCLookBar.mark(navigationItem) }
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }

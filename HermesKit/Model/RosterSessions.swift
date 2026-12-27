@@ -10,7 +10,6 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
     var id: String
     var title: String?
     var preview: String?
-    var openClawPreviewRole: String?
     var source: String?
     var startedAt: Double?
     var lastActive: Double?
@@ -48,16 +47,6 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
     /// The sign-in Hermes stamped on the chat (`user_id`: "nous:<id>", "basic:<username>" for the old password sign-in),
     /// so a refused edit can say whose it is (SessionActionText.refused(owner:)). Optional: older caches lack it.
     var userId: String?
-    // OpenClaw-native session metadata (nil on Hermes accounts and older cache files).
-    var openClawMain: Bool?
-    var openClawZone: String?
-    var openClawGroupId: String?
-    var openClawSnoozedUntil: Double?
-    var openClawRepo: String?
-    var openClawNodeHost: String?
-    var openClawSubagentsWorking: Bool?
-    /// How many helper (subagent) runs are working for this chat right now; nil when none or unknown.
-    var openClawHelpersWorking: Int?
     /// [v1.0.0] Explicit project id returned on `StoredSessionRow` / `ProjectTreeSession` (`project_id`).
     var projectId: String? = nil
 
@@ -72,7 +61,6 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
         guard let o = json.object, let id = RosterText.trimmed(o["id"]) else { return nil }
         self.id = id
         title = o["title"].flatMap { $0.isNull ? nil : RosterText.text($0) }
-        openClawPreviewRole = o["oc_preview_role"]?.string
         preview = o["preview"].flatMap { $0.isNull ? nil : RosterText.text($0) }
         source = RosterText.trimmed(o["source"])
         startedAt = RosterText.number(o["started_at"])
@@ -105,14 +93,6 @@ nonisolated struct SidebarSessionRow: Codable, Sendable, Hashable, Identifiable 
         handoffState = RosterText.trimmed(o["handoff_state"])
         // [/sessions-m9]
         userId = RosterText.trimmed(o["user_id"])
-        openClawMain = o["oc_main"]?.bool
-        openClawZone = RosterText.trimmed(o["oc_zone"])
-        openClawGroupId = RosterText.trimmed(o["oc_group_id"])
-        openClawSnoozedUntil = RosterText.number(o["oc_snoozed_until"]).flatMap { $0 > 0 ? $0 : nil }
-        openClawRepo = RosterText.trimmed(o["oc_repo"])
-        openClawNodeHost = RosterText.trimmed(o["oc_node_host"])
-        openClawSubagentsWorking = o["oc_subagents_working"]?.bool
-        openClawHelpersWorking = RosterText.count(o["oc_helpers_working"]).flatMap { $0 > 0 ? $0 : nil }
         projectId = o[HermesField.projectId]?.string?.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -163,8 +143,6 @@ nonisolated struct SidebarPayload: Sendable, Hashable {
     var failedProfiles: [String]
     /// What a limit-1 probe can compare (`S/sidebar-probe.ts`); nil for an unhealthy answer.
     var fingerprint: String?
-    /// OpenClaw custom session groups (`sessions.groups.list`); empty on Hermes gateways.
-    var openClawGroups: [OpenClawCustomGroup] = []
 
     nonisolated enum DecodeError: Error, CustomStringConvertible {
         case notASidebar
@@ -178,9 +156,8 @@ nonisolated struct SidebarPayload: Sendable, Hashable {
             return Slice(rows: rows.compactMap(SidebarSessionRow.init(json:)), total: RosterText.count(o["total"]))
         }
         let failed = (json["errors"]?.array ?? []).compactMap { RosterText.trimmed($0["profile"]) }
-        let groups = json["openclaw_groups"].map { OpenClawWorkspaceParser.parseCustomGroups(from: $0) } ?? []
         return SidebarPayload(recents: slice("recents"), cron: slice("cron"), messaging: slice("messaging"),
-                              failedProfiles: failed, fingerprint: SidebarFingerprint.of(json), openClawGroups: groups)
+                              failedProfiles: failed, fingerprint: SidebarFingerprint.of(json))
     }
 
     /// Decode raw bytes off the main thread (the owner's answer is ~570 KB).
@@ -345,7 +322,6 @@ nonisolated enum SessionRules {
     /// whatever it was renamed to. Only when the gateway does not say (`hidden == nil`, an older
     /// gateway) does the minted title stand in, as in `isPlumbing`.
     static func isBotChat(_ row: SidebarSessionRow) -> Bool {
-        if row.openClawMain == true { return false }
         // [tile-chats] A tile's own chat opens from its tile alone (owner 2026-11-21), one an older app
         // made in the open too: known by its first message, not its title, so it stays out either way.
         if TileChats.isTileChat(row) { return true }
@@ -367,15 +343,16 @@ nonisolated enum SessionRules {
     /// `B/stress-c-gates.ts:149-152`, r6-31): title, else preview, else "Untitled Chat"; a model-switch note reworded.
     static func title(_ row: SidebarSessionRow, model: (String) -> String = { $0 }) -> String {
         var base = words(row.title)
+        let explicitTitle = !base.isEmpty
         if base.isEmpty { base = words(row.preview) }
         if base.isEmpty { base = String(localized: "Untitled Chat") }
-        let shown = RosterPreview.rowPreview(base, model: model)
+        let shown = RosterPreview.rowPreview(base, project: !explicitTitle, model: model)
         return shown.isEmpty ? String(localized: "Untitled Chat") : shown
     }
 
     /// The preview after the owner's name (`rowDetail`): rowPreview on one line; nil when empty.
-    static func preview(_ row: SidebarSessionRow, model: (String) -> String = { $0 }) -> String? {
-        let line = whitespaceRun.replaceAll(RosterPreview.rowPreview(row.preview, model: model), " ")
+    static func preview(_ row: SidebarSessionRow, projected: Bool = false, model: (String) -> String = { $0 }) -> String? {
+        let line = whitespaceRun.replaceAll(RosterPreview.rowPreview(row.preview, project: !projected, model: model), " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return line.isEmpty ? nil : line
     }
@@ -416,9 +393,6 @@ nonisolated struct SessionUnreadState: Codable, Sendable, Hashable {
     /// the activity a read covered (server seconds), or -1 for a Mark as Unread. Sent again when the link is back.
     /// Optional so older state files still decode.
     var owed: [String: Double]?
-    /// [openclaw-snooze] Session id → the snooze end (server seconds) whose wake-up already marked the chat unread, so a
-    /// snooze that ended comes back with a dot once and opening it clears that dot for good. Optional for older files.
-    var snoozeWakes: [String: Double]?
 
     static let maxSeenPerProfile = 2000
     static let maxOwed = 200
@@ -458,30 +432,6 @@ nonisolated struct SessionUnreadState: Codable, Sendable, Hashable {
         if selected { return false }
         if let count = row.messageCount, let watermark = seen[row.profile]?[row.id], count > watermark { return true }
         return false
-    }
-
-    /// [openclaw-snooze] A snooze that has ended brings its chat back unread, once per snooze: the same marker Mark as
-    /// Unread sets, so opening the chat clears it. True when anything changed.
-    @discardableResult
-    mutating func wakeSnoozed(_ rows: [SidebarSessionRow], now: Double) -> Bool {
-        var wakes = snoozeWakes ?? [:]
-        var changed = false
-        for row in rows {
-            guard let until = row.openClawSnoozedUntil, until <= now, row.archived != true, wakes[row.id] != until else { continue }
-            wakes[row.id] = until
-            var bucket = markers[row.profile] ?? []
-            if !bucket.contains(row.id) { bucket.append(row.id) }
-            markers[row.profile] = bucket
-            changed = true
-        }
-        // Forget wakes for chats that are gone, unsnoozed or snoozed again, so the map stays small.
-        let live = Dictionary(rows.map { ($0.id, $0.openClawSnoozedUntil) }, uniquingKeysWith: { first, _ in first })
-        for (id, until) in wakes where (live[id] ?? nil) != until {
-            wakes[id] = nil
-            changed = true
-        }
-        if changed { snoozeWakes = wakes.isEmpty ? nil : wakes }
-        return changed
     }
 
     /// Opening a row clears its local state.

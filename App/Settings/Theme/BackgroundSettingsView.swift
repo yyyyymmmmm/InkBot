@@ -12,7 +12,6 @@ enum BackdropWords {
     }
 
     @MainActor static func value(of backdrop: Backdrop) -> String {
-        if backdrop.place == .chats, BackdropLines.offered { return BackdropLines.name(backdrop.lookLines) }
         if backdrop.followsApp { return String(localized: "Same as App") }
         return name(backdrop.chosen)
     }
@@ -30,8 +29,7 @@ enum BackdropWords {
     static var chatNote: String { String(localized: "Behind every chat. Wash blends the page color over it so text and dividers stay readable. Set on this \(DeviceWord.name) only.") }
     static var sameNote: String { String(localized: "Chats show the app’s picture, with their own Wash and Blur.") }
     /// Added under the preview while the Hermes Look is on, which keeps its plain pages.
-    // [openclaw-themes] The look's name follows the side.
-    static var desktopNote: String { String(localized: "The \(ThemeSide.current == .openClaw ? String(localized: "OpenClaw Look") : String(localized: "Hermes Look")) is on, so it shows once you switch back to Native.") }
+    static var desktopNote: String { String(localized: "The \(SkinCatalog.lookName) is on, so it shows once you switch back to Native.") }
 }
 
 // MARK: - The page
@@ -41,35 +39,6 @@ enum BackgroundPageController {
         let page = SettingsPageController(title: BackdropWords.title(place), BackgroundPage(place: place))
         page.view.accessibilityIdentifier = "settings.background.\(place.rawValue)"
         return page
-    }
-}
-
-/// The OpenClaw Look and the Chat Background deep link share this choice. The saved Native
-/// picture remains independent, and an existing Contour lines preference still applies.
-struct OpenClawChatBackgroundRow: View {
-    private let title = BackdropWords.title(.chats)
-
-    private var picker: some View {
-        InkBotSegmentedPicker(title, options: [(BackdropLines.name(false), false), (BackdropLines.name(true), true)],
-                          selection: Binding(get: { Backdrop.chats.lookLines }, set: { Backdrop.chats.setLookLines($0) }),
-                          wholeLabels: true, segmentIdentifier: { $0 ? "theme.backgroundLines" : "theme.backgroundPlain" })
-            .labelsHidden()
-    }
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: dp(12)) {
-                SettingsRowLabel(title: title, systemImage: "map").fixedSize()
-                Spacer(minLength: 0)
-                picker.fixedSize()
-            }
-            VStack(alignment: .leading, spacing: dp(10)) {
-                SettingsRowLabel(title: title, systemImage: "map")
-                picker
-            }
-            .inkBotRowPadding(4)
-        }
-        .accessibilityElement(children: .contain)
     }
 }
 
@@ -85,22 +54,10 @@ struct BackgroundPage: View {
 
     private var backdrop: Backdrop { place == .app ? .app : .chats }
 
-    var body: some View {
-        if place == .chats, BackdropLines.offered {
-            InkBotSettingsList {
-                Section {
-                    OpenClawChatBackgroundRow()
-                }
-            }
-        } else {
-            pictureSettings
-        }
-    }
-
     @State private var columnInset = InkBotSpace.s20
     @Environment(\.verticalSizeClass) private var heightClass
 
-    @ViewBuilder private var pictureSettings: some View {
+    var body: some View {
         let _ = (backdrop.revision, Backdrop.app.revision)
         let dim = Int((draftDim ?? Double(backdrop.dim)).rounded())
         let side = DeviceWord.isMac ? dp(20) : dp(columnInset)
@@ -562,7 +519,7 @@ private struct BackdropPreview: View {
                         .scaledToFill()
                         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                         .clipped()
-                    if !backdrop.drawsLines { Color.inkBotPage.opacity(Double(dim) / 100) }
+                    Color.inkBotPage.opacity(Double(dim) / 100)
                 }
             }
         }

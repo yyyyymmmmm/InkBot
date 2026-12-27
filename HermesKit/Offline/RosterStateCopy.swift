@@ -15,7 +15,6 @@ nonisolated enum RosterStateCopy {
     /// The same words on a More page's skeleton (UX study #206).
     static let slowPage = String(localized: "Still loading… Your gateway is taking longer than usual.")
     static let tryAgain = String(localized: "Try Again")
-    static let loadingBots = String(localized: "Loading bots")
 
     static let cantLoadTitle = String(localized: "Couldn’t Load Bots")
     static let waitingReason = String(localized: "InkBot is waiting for your gateway to reconnect.")

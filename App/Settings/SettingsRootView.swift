@@ -253,9 +253,6 @@ final class SettingsRootModel {
         if let account = services.account { GatewayLaunchPrefs.remember(.object(["display": ["resume_last_session": .bool(on)]]), accountId: account.id) }
     }
 
-    /// Whether the active gateway (connected or disconnected) is an OpenClaw gateway.
-    var isOpenClaw: Bool { services.account?.isOpenClaw == true }
-
     @ObservationIgnored private var indexedEntries: [SettingsSearchEntry] = []
     @ObservationIgnored private var searchIndex = SettingsSearch.Index([])
 
@@ -273,16 +270,13 @@ final class SettingsRootModel {
     /// More, Settings and Open Quickly use the same gateway, schema, labels and availability checks.
     static func searchEntries(services: any AppServices) -> [SettingsSearchEntry] {
         let app = services as? AppModel
-        let openClaw = services.account?.isOpenClaw == true
         let store = (services as? GatewaySettingsServices)?.configStore
         let directory = SettingsDirectory(services: services)
         let canUpdatePlugins = CapabilitiesHubView.canUpdatePlugins(app)
         let hasProjects = DeviceWord.isMac && (NewChatKeyBot.project != nil ||
             app?.sessionStore?.projectEntries().contains { $0.key != SessionProjects.homeKey } == true)
-        let source = openClaw
-            ? SettingsSearch.openClawIndex(connected: app?.gateway != nil, openClawLook: BackdropLines.offered)
-            : SettingsSearch.index(schema: store?.schema ?? [:], side: .current,
-                                   tasks: MorePages.context != nil, calls: app?.client != nil)
+        let source = SettingsSearch.index(schema: store?.schema ?? [:],
+                                          tasks: MorePages.context != nil, calls: app?.client != nil)
         var entries = source.filter { entry in
             guard searchRowShown(entry) else { return false }
             switch entry.target {
@@ -296,8 +290,6 @@ final class SettingsRootModel {
             case .root(ComposioRow.id): return ConnectAppsFeature.isOn && services.account != nil
             case .root("app-icon"): return AppIcons.canChange
             case .root("attachment-limit"): return true
-            // iOS can push any native page. Mac workspace tools open from the sidebar via Open Quickly.
-            case .root(let id) where id.hasPrefix("openclaw:") && !DeviceWord.isMac: return true
             case .root(let id):
                 guard let owner = SettingsDestination.section(forRootID: id) else { return true }
                 return directory.contains(owner)
@@ -306,7 +298,7 @@ final class SettingsRootModel {
             case .action(let action): return action == "clear-models" || store != nil
             }
         }
-        if !openClaw, SettingsHooks.commandCenter?() != nil { entries.append(SettingsSearch.statusEntry) }
+        if SettingsHooks.commandCenter?() != nil { entries.append(SettingsSearch.statusEntry) }
         if !DeviceWord.isMac {
             if let usage = InkBotToolLink.row("usage", account: services.account?.id) {
                 entries.append(.init(id: "more:usage", label: usage.title, context: String(localized: "Gateway"),
@@ -328,7 +320,7 @@ final class SettingsRootModel {
                 case .root(ChatSettingsRows.newChatAsksProject): entries[index].context = String(localized: "Projects")
                 case .root(ChatSettingsRows.shortcutDefaultBot): entries[index].context = String(localized: "Quick Actions")
                 case .root(ChatSettingsRows.dictationShortcut): entries[index].context = String(localized: "Voice & Calls")
-                case .action("clear-models") where !openClaw: entries[index].context = SettingsSearch.modelsTitle
+                case .action("clear-models"): entries[index].context = SettingsSearch.modelsTitle
                 case .root(ChatSettingsRows.sendWhileBusy): entries[index].label = String(localized: "Send During Reply")
                 case .root(ChatSettingsRows.openLinksIn): entries[index].label = String(localized: "Open Links Using")
                 case .root(ChatSettingsRows.resumeLastChat): entries[index].label = String(localized: "Resume Last Chat")
@@ -346,16 +338,12 @@ final class SettingsRootModel {
                 entries[index].context = heading
             } else if let item = SettingsDestination(storageKey: id), directory.contains(item) {
                 entries[index].context = directory.owner(of: item).title(services: services)
-            } else if id.hasPrefix("openclaw:") {
-                entries[index].context = "OpenClaw"
             }
         }
         #if targetEnvironment(macCatalyst)
-        if let account = services.account, MainTabController.current?.pages?.account?.id == account.id,
-           !openClaw || app?.gateway != nil {
+        if let account = services.account, MainTabController.current?.pages?.account?.id == account.id {
             entries += SettingsRootView.movedFromMore().map { row in
-                let native = openClaw ? SettingsSearch.openClawMoreKeywords[row.id] ?? [] : []
-                let keywords = MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? []) + native
+                let keywords = MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? [])
                 return SettingsSearchEntry(id: "more:\(row.id)", label: row.title, context: String(localized: "Bots & Channels"),
                                            keywords: keywords, target: .root("more:\(row.id)"), isPage: true)
             }
@@ -508,18 +496,15 @@ final class SettingsRootModel {
     /// `[state, "9 Bots", "Hermes 0.21.5"]`, each piece kept on one line.
     var statusPieces: [String] { [stateWords] + factPieces }
 
-    /// `["9 Bots", "Hermes 0.21.5"]` or `["2 Bots", "OpenClaw 2026.4"]`: the card's line under the state.
+    /// The agent count and Hermes version shown below the connection state.
     var factPieces: [String] {
         var pieces: [String] = []
         if rosterCount > 0 {
             let bots = rosterCount == 1 ? String(localized: "1 Bot") : String(localized: "\(rosterCount) Bots")
             pieces.append(bots)
         }
-        let engine = services.account?.engine ?? .hermes
         if let version, !version.isEmpty {
-            pieces.append("\(engine.displayName)\u{00A0}\(version)")
-        } else if engine == .openclaw {
-            pieces.append(engine.displayName)
+            pieces.append("Hermes\u{00A0}\(version)")
         }
         return pieces
     }
@@ -585,7 +570,6 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
         self.model = model
         self.actions = actions
         super.init(rootView: InkBotScaledRoot(SettingsRootView(model: model, router: router, actions: actions)))
-        if services.account?.isOpenClaw == true && !DeviceWord.isMac { OCLookBar.mark(navigationItem) }
         actions.onStatus = { [weak model] in model?.fileStatus = $0 }
         actions.onResetting = { [weak model] in model?.resetting = $0 }
         model.openResult = { [weak self] target in self?.openSearchResult(target) }
@@ -1068,12 +1052,8 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
             router.push(ChatSettingsPage.make(model: model, router: router, actions: actions, reveal: id))
             return
         }
-        if model.opensSoundsPage(for: id) || (model.twoColumn && !model.isOpenClaw && SoundsHapticsRows.contains(id)) {
-            if model.isOpenClaw {
-                router.push(SoundsHapticsPage.make(model: model, router: router, reveal: id))
-            } else {
-                router.push(NotificationsSettingsController(app: model.services as? AppModel, reveal: id))
-            }
+        if model.opensSoundsPage(for: id) || (model.twoColumn && SoundsHapticsRows.contains(id)) {
+            router.push(NotificationsSettingsController(app: model.services as? AppModel, reveal: id))
             return
         }
         if id == "row:tasks", let workspace = ConfigCatalog.section("workspace") {
@@ -1132,9 +1112,7 @@ struct SettingsUsageCard: View {
                     SettingsRowLabel(title: row.title, systemImage: "chart.bar")
                         .font(Font.inkBot(.headline))
                     Spacer()
-                    if !context.account.isOpenClaw {
-                        Text("Last 30 Days").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
-                    }
+                    Text("Last 30 Days").font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
                     SettingsChevron()
                 }
                 if let report {
@@ -1150,8 +1128,6 @@ struct SettingsUsageCard: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings.usage")
         .task {
-            // OpenClaw supplies its own quota windows on the detail page.
-            guard !context.account.isOpenClaw else { return }
             let result = try? await CommandCenterAPI(client: context.client).usage(days: 30)
             if !Task.isCancelled { report = result }
         }
@@ -1378,7 +1354,7 @@ struct SettingsRootView: View {
     /// More's setup pages, as this gateway has them (a page its Hermes lacks shows dimmed in More; here it's left out).
     static func movedFromMore() -> [MoreRow] {
         guard let pages = MainTabController.current?.pages else { return [] }
-        let ids = pages.account?.isOpenClaw == true ? ["profiles", "import-sessions"] : ["profiles", "messaging", "webhooks", "import-sessions"]
+        let ids = ["profiles", "messaging", "webhooks", "import-sessions"]
         let rows = pages.moreSections().flatMap { $0.rows() }
         return ids.compactMap { id in rows.first { $0.id == id && !$0.dimmed } }
     }
@@ -1559,12 +1535,8 @@ struct SettingsRootView: View {
             Section {
                 if !DeviceWord.isMac { directoryRow(.deviceLock, more: []) }
                 AppLanguageRow().revealRow("row:language", model.revealed)
-                if model.isOpenClaw {
-                    SoundsHapticsRowsContent(revealed: model.revealed)
-                } else {
-                    directoryRow(.notifications, more: [])
-                    if model.configStore == nil { directoryRow(.deviceAccess, more: []) }
-                }
+                directoryRow(.notifications, more: [])
+                if model.configStore == nil { directoryRow(.deviceAccess, more: []) }
             } header: { InkBotSectionLabel { Text("System & Alerts") } }
             Section {
                 if model.configStore != nil {
@@ -1678,7 +1650,7 @@ struct SettingsRootView: View {
         case .sounds: SoundsHapticsPage.summary(model: model)
         case .deviceLock: DeviceLock.shared.summary
         case .deviceAccess: DeviceAccessCenter.shared.requestsEnabled ? nil : String(localized: "Paused")
-        case .capabilities: CapabilitiesIssues.moreStatus()?.text ?? PluginUpdateReminder.shared.hubValue
+        case .capabilities: CapabilitiesIssues.moreStatus()?.text ?? PluginUpdateReminder.shared.deploymentValue
         case .about where !DeviceWord.isMac: AboutView.appVersion
         default: nil
         }
@@ -1795,7 +1767,6 @@ struct SettingsDocumentLinks: View {
 /// [mac-ui-issues] Settings' categories on the Mac (`SettingsRootModel.twoColumn`).
 enum SettingsCategory: String, CaseIterable, Identifiable {
     case general, appearance, chat, gateway, accounts, tools, about
-    static let openClawCases: [SettingsCategory] = [.general, .appearance, .chat, .gateway, .accounts, .tools, .about]
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -1806,15 +1777,6 @@ enum SettingsCategory: String, CaseIterable, Identifiable {
         case .accounts: String(localized: "Accounts & Keys")
         case .tools: String(localized: "Bots & Tools")
         case .about: String(localized: "About")
-        }
-    }
-    func title(isOpenClaw: Bool) -> String {
-        guard isOpenClaw else { return title }
-        switch self {
-        case .gateway: return "OpenClaw"
-        case .accounts: return String(localized: "Secrets & Env")
-        case .tools: return String(localized: "Skills & Channels")
-        default: return title
         }
     }
     var symbol: String {
@@ -1985,7 +1947,7 @@ struct SettingsCategoryColumn: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings.gateway-card")
         .padding(.bottom, dp(10))
-        ForEach(model.isOpenClaw ? SettingsCategory.openClawCases : SettingsCategory.allCases) { category in
+        ForEach(SettingsCategory.allCases) { category in
             let on = model.category == category && model.query.isEmpty && !model.gatewayMarked
             Button { model.query = ""; model.category = category; model.columnChanged?() } label: {
                 HStack(spacing: dp(10)) {
@@ -1996,7 +1958,7 @@ struct SettingsCategoryColumn: View {
                         .symbolRenderingMode(.monochrome)
                         .foregroundStyle(Color(uiColor: InkBotPalette.settingsIcon))
                         .frame(width: dp(30))
-                    Text(category.title(isOpenClaw: model.isOpenClaw))
+                    Text(category.title)
                         .font(Font.inkBot(.body, weight: on && !DeviceWord.isMac ? .semibold : .regular))
                         .foregroundStyle(Color.inkBotLabel)
                         .lineLimit(1)
@@ -2078,8 +2040,6 @@ struct GatewayCardView: View {
                 .frame(width: dp(43), height: dp(43))
                 .background(Color(uiColor: InkBotPalette.searchFill), in: RoundedRectangle(cornerRadius: dp(14), style: .continuous))
                 .accessibilityHidden(true)
-        } else if model.isOpenClaw {
-            OpenClawMark().frame(width: dp(48), height: dp(48))
         } else {
             InkBotAppMark(side: dp(48))
         }

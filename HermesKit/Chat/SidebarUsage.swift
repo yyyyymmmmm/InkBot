@@ -1,11 +1,11 @@
 // [sidebar-usage] Owner 2026-11-28: "make it so that usage bars can show up on the bottom" of the Mac's sidebar. What
-// is left on each signed-in plan, cut down to what fits at the sidebar's foot: one clean entry per provider (rolling
-// up multi-account pools into a combined average so duplicate accounts never crowd the sidebar or leak account names),
+// is left on each signed-in plan, cut down to what fits at the sidebar's foot: one entry per provider,
+// individual subscription readings in the popover,
 // crisp short provider names, normalized Session/Weekly labels, and zero-polling event-driven refresh intervals.
 
 import Foundation
 
-/// One provider at the sidebar's foot (rolls up multi-account credential pools into one clear summary).
+/// One provider at the sidebar's foot. Multiple accounts get a count instead of a combined allowance.
 nonisolated struct SidebarUsageRow: Hashable, Sendable, Identifiable {
     var id: String
     /// Crisp short provider name that never truncates on the sidebar or folded rail ("Claude", "Codex", "Nous").
@@ -22,11 +22,13 @@ nonisolated struct SidebarUsageRow: Hashable, Sendable, Identifiable {
     /// The allowance with the least left: the folded rail's ring.
     var tightest: UsageGauge? { all.min { $0.left < $1.left } }
 
-    /// What stands inside the folded rail's ring: the tightest percentage left ("100%", "62%", "0%"), or "!" when
-    /// rate-limited with no numeric gauge.
+    /// Reserve the warning glyph for actionable limits. No reading must not look like 0%.
+    var unreported: Bool { gauges.isEmpty && note == String(localized: "Quota unavailable") }
+
     var ringText: String {
         if let tightest { return SidebarUsage.figure(tightest) }
-        return "!"
+        if accountCount > 1 { return "×\(accountCount)" }
+        return unreported ? "—" : "!"
     }
 }
 
@@ -74,81 +76,38 @@ nonisolated enum SidebarUsage {
     }
 
     /// Notes that are no news at a glance: the page says them, the foot leaves the plan out.
-    static let quietNotes: Set<String> = [UsageLimitsModel.notReported, UsageLimitsModel.refilledNote, String(localized: "Signed out")]
+    static let quietNotes: Set<String> = [UsageLimitsModel.notReported, String(localized: "Signed out")]
 
-    /// The providers to draw, and how many more there are than fit.
-    /// Multi-account credential pools for the same provider roll up into ONE clean entry showing combined remaining
-    /// capacity across the pool, so duplicate accounts never crowd out other providers or leak account labels in
-    /// screenshots. Clicking opens the popover with every individual login in full.
+    /// Count the whole pool before filtering unreported windows. One reading among several
+    /// logins is not necessarily the active one. The popover shows each login separately.
     static func rows(_ blocks: [UsageBlock]) -> (rows: [SidebarUsageRow], more: Int) {
-        let kept = blocks.compactMap { block -> (block: UsageBlock, note: String?)? in
-            let note = block.notes.first { !quietNotes.contains($0) }
-            guard !block.gauges.isEmpty || note != nil else { return nil }
-            return (block, note)
-        }
         var order: [String] = []
-        var grouped: [String: [(block: UsageBlock, note: String?)]] = [:]
-        for item in kept {
-            let key = item.block.provider.isEmpty ? item.block.id : item.block.provider
+        var grouped: [String: [UsageBlock]] = [:]
+        for block in blocks {
+            let key = block.provider.isEmpty ? block.id : block.provider
             if grouped[key] == nil { order.append(key) }
-            grouped[key, default: []].append(item)
+            grouped[key, default: []].append(block)
         }
         let all = order.compactMap { key -> SidebarUsageRow? in
             guard let items = grouped[key], let first = items.first else { return nil }
-            let name = providerName(slug: first.block.provider, fallback: first.block.title)
-            if items.count == 1 {
-                let b = first.block
-                return SidebarUsageRow(id: b.provider.isEmpty ? b.id : b.provider, title: name, accountCount: 1,
-                                       gauges: tightest(b.gauges), note: first.note, all: b.gauges)
+            let name = providerName(slug: first.provider, fallback: first.title)
+            if items.count > 1 {
+                return SidebarUsageRow(id: key, title: name, accountCount: items.count,
+                                       gauges: [], note: nil, all: [])
             }
-            return rolledUpPool(id: key, title: name, items: items)
+            let gauges = first.gauges.filter { !$0.modelScoped }
+            var note = first.notes.first { !quietNotes.contains($0) }
+            if key == "xai-oauth", note == nil, gauges.isEmpty, !first.notes.contains(String(localized: "Signed out")) {
+                note = String(localized: "Quota unavailable")
+            }
+            guard !gauges.isEmpty || note != nil else { return nil }
+            return SidebarUsageRow(id: key, title: name, accountCount: 1,
+                                   gauges: tightest(gauges), note: note, all: gauges)
         }
-        let ordered = all.filter { !$0.gauges.isEmpty } + all.filter { $0.gauges.isEmpty }
+        // A pool is actionable even in the absence of a selected login.
+        let ordered = all.filter { $0.accountCount > 1 || !$0.gauges.isEmpty }
+            + all.filter { $0.accountCount == 1 && $0.gauges.isEmpty }
         return (Array(ordered.prefix(maxRows)), max(0, ordered.count - maxRows))
-    }
-
-    /// Combines multiple pooled logins of one provider into a single clear summary:
-    /// averages remaining % per normalized window across all logins (counting exhausted/rate-limited logins with no
-    /// windows as 0% so the combined bar reflects true remaining pool capacity).
-    private static func rolledUpPool(id: String, title: String, items: [(block: UsageBlock, note: String?)]) -> SidebarUsageRow {
-        var windowOrder: [String] = []
-        var sums: [String: Double] = [:]
-        var counts: [String: Int] = [:]
-        var resets: [String: Date] = [:]
-        var resetText: [String: String] = [:]
-        var exhaustedWithoutWindows = 0
-
-        for item in items {
-            if item.block.gauges.isEmpty {
-                exhaustedWithoutWindows += 1
-                continue
-            }
-            var seenInBlock: Set<String> = []
-            for g in item.block.gauges {
-                let label = shortTitle(g)
-                guard seenInBlock.insert(label).inserted else { continue }
-                if sums[label] == nil { windowOrder.append(label) }
-                sums[label, default: 0] += max(0, min(1, g.left))
-                counts[label, default: 0] += 1
-                if let at = g.resetsAt {
-                    if let current = resets[label] {
-                        if at < current { resets[label] = at; resetText[label] = g.reset }
-                    } else {
-                        resets[label] = at; resetText[label] = g.reset
-                    }
-                }
-            }
-        }
-
-        let gauges: [UsageGauge] = windowOrder.enumerated().map { idx, label in
-            let totalAccounts = (counts[label] ?? 0) + exhaustedWithoutWindows
-            let avg = totalAccounts > 0 ? (sums[label] ?? 0) / Double(totalAccounts) : 0
-            return UsageGauge(id: "\(id).pool.\(idx)", title: label, left: avg,
-                              reset: resetText[label], resetsAt: resets[label])
-        }
-        let note = gauges.isEmpty ? items.compactMap(\.note).first : nil
-        return SidebarUsageRow(id: id, title: title, accountCount: items.count,
-                               gauges: tightest(gauges), note: note, all: gauges)
     }
 
     /// The `gaugesPerRow` allowances with the least left, kept in the plan's order (the session before the week).
@@ -245,7 +204,7 @@ nonisolated enum SidebarUsage {
     /// An account-wide live rate limit is never treated as pending (the live cooldown note is more truthful than
     /// carrying forward an older percentage bar).
     static func hasPendingUsage(_ row: ModelProviderRow) -> Bool {
-        guard row.authenticated != false, !row.models.isEmpty else { return false }
+        guard row.slug != "xai-oauth", row.authenticated != false, !row.models.isEmpty else { return false }
         if row.limit?.account == true { return false }
         if row.plan != nil { return false }
         if let accounts = row.usage?.accounts, !accounts.isEmpty {
@@ -263,53 +222,30 @@ nonisolated enum SidebarUsage {
         return incoming.providers.contains { knownSlugs.contains($0.slug) && hasPendingUsage($0) }
     }
 
-    /// Carries forward previously known allowance gauges for providers that are STILL signed in on `incoming` yet
-    /// temporarily lack usage windows while the gateway's background fetch runs:
-    /// - `sameProfile`: this bot's own last settled snapshot — preserved whenever the provider is still signed in and
-    ///   came back without windows (protects against gateway's 15-min cache expiry or transient upstream hiccups).
-    /// - `displayed`: what the sidebar is currently drawing (e.g. the previous bot's snapshot) — ONLY carried forward
-    ///   while `isProvisional` is true (between `first` and the follow-up `again` read), so switching to a cold bot
-    ///   never drops Codex for a few seconds and shifts the layout, while still settling honestly if that bot never
-    ///   reports usage after the follow-up.
-    static func stabilized(
-        incoming: ModelOptions,
-        sameProfile: ModelOptions?,
-        displayed: ModelOptions?,
-        isProvisional: Bool
-    ) -> ModelOptions {
+    /// Reuse one profile's own warm readings while its catalog is warming. A provider name
+    /// cannot identify a pooled login. Only a unique unchanged usage ID can inherit a window.
+    /// Grok readings and their lifetime are owned by the shared subscription cache.
+    static func stabilized(incoming: ModelOptions, sameProfile: ModelOptions?) -> ModelOptions {
+        guard let sameProfile else { return incoming }
         var result = incoming
         for index in result.providers.indices {
             var row = result.providers[index]
-            guard hasPendingUsage(row) else { continue }
-            let own = sameProfile?.providers.first { $0.slug == row.slug && hasReportedUsage($0) }
-            let cross = isProvisional ? displayed?.providers.first { $0.slug == row.slug && hasReportedUsage($0) } : nil
-            guard let fallback = own ?? cross else { continue }
-
-            if var usage = row.usage, var accounts = usage.accounts, !accounts.isEmpty {
-                if let prevAccounts = fallback.usage?.accounts {
-                    let byId = Dictionary(prevAccounts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                    for i in accounts.indices where accounts[i].state == .unknown && accounts[i].windows.isEmpty {
-                        if let prev = byId[accounts[i].id], !prev.windows.isEmpty {
-                            var updated = prev
-                            if !accounts[i].label.isEmpty { updated.label = accounts[i].label }
-                            accounts[i] = updated
-                        }
-                    }
+            guard row.slug != "xai-oauth", hasPendingUsage(row),
+                  let own = sameProfile.providers.first(where: { $0.slug == row.slug && hasReportedUsage($0) }) else { continue }
+            if var usage = row.usage, var accounts = usage.accounts {
+                let prior = Dictionary(grouping: own.usage?.accounts ?? [], by: \.id)
+                let current = Dictionary(grouping: accounts, by: \.id)
+                for i in accounts.indices where accounts[i].state == .unknown && accounts[i].windows.isEmpty {
+                    let id = accounts[i].id
+                    guard !id.isEmpty, current[id]?.count == 1, let previous = prior[id], previous.count == 1,
+                          let known = previous.first, known.state != .unavailable else { continue }
+                    accounts[i].windows = known.windows
                 }
-                if accounts.contains(where: { !$0.windows.isEmpty }) {
-                    usage.accounts = accounts
-                    row.usage = usage
-                } else if isProvisional {
-                    if let plan = fallback.plan, !plan.gauges.isEmpty { row.plan = plan }
-                    if let prevUsage = fallback.usage { row.usage = prevUsage }
-                }
-            } else {
-                if let plan = fallback.plan, !plan.gauges.isEmpty {
-                    row.plan = plan
-                    if let usage = fallback.usage { row.usage = usage }
-                } else if let usage = fallback.usage {
-                    row.usage = usage
-                }
+                usage.accounts = accounts
+                row.usage = usage
+            } else if own.usage?.accounts == nil {
+                row.plan = own.plan
+                row.usage = own.usage
             }
             result.providers[index] = row
         }
@@ -344,13 +280,13 @@ final class SidebarUsageEngine {
     var currentAccount: () -> String? = { nil }
     var cachedCatalog: (_ account: String, _ normalizedProfile: String) -> ModelOptions? = { _, _ in nil }
     /// Dynamic gateway fetcher provider (returns `nil` while signed out). Defaults to `fetchCatalog`.
-    var fetcher: (() -> ((_ profile: String?) async throws -> ModelOptions)?)?
+    var fetcher: ((_ manual: Bool) -> ((_ profile: String?) async throws -> ModelOptions)?)?
     var fetchCatalog: ((_ profile: String?) async throws -> ModelOptions)?
     var onChange: () -> Void = {}
     var onLog: (String) -> Void = { _ in }
 
-    private func activeFetcher() -> ((_ profile: String?) async throws -> ModelOptions)? {
-        if let fetcher { return fetcher() }
+    private func activeFetcher(manual: Bool = false) -> ((_ profile: String?) async throws -> ModelOptions)? {
+        if let fetcher { return fetcher(manual) }
         return fetchCatalog
     }
 
@@ -402,8 +338,9 @@ final class SidebarUsageEngine {
 
     func setProfile(_ profile: String?) {
         let nextKey = SidebarUsage.normalizeProfile(profile)
-        guard nextKey != profileKey else { return }
+        let changedGateway = currentAccount() != account
         _ = syncAccount()
+        guard changedGateway || nextKey != profileKey else { return }
         activeProfile = nextKey.isEmpty ? nil : nextKey
         pendingTurnRefresh?.cancel()
         pendingTurnRefresh = nil
@@ -423,16 +360,25 @@ final class SidebarUsageEngine {
             return
         }
 
+        // Clear the previous bot's figures synchronously, even if this gateway is offline.
+        resetTask?.cancel()
+        resetTask = nil
+        options = nil
+        lastAsked = nil
+        updatedAt = nil
+        if !blocks.isEmpty {
+            blocks = []
+            onChange()
+        }
+
         // 2. Otherwise piggyback on ModelCatalogCache if a chat under this bot already read a complete `model.options`.
         if let acc = account, let cached = cachedCatalog(acc, nextKey) {
             let complete = adoptExternalCatalog(cached, forProfile: nextKey, scheduleFollowUpIfIncomplete: false)
             if complete { return }
-            // Incomplete cached copy (e.g. Nous present, Codex still cold): we kept Codex stabilized on screen;
-            // still refresh immediately because this cache entry may predate any active gateway warm-up.
+            // An incomplete cached copy may predate any active gateway warm-up.
         }
 
-        // 3. First time seeing this profile (or incomplete external cache): load once while keeping current bars stable.
-        lastAsked = nil
+        // 3. No complete local answer yet.
         refresh(reason: .initial)
     }
 
@@ -455,16 +401,10 @@ final class SidebarUsageEngine {
         let ts = now()
         let existingOwn = cacheByProfile[key]?.options
         let isActive = key == profileKey
-        let displayed = isActive ? options : nil
-        let missingKnown = SidebarUsage.hasMissingKnownProvider(in: loaded, comparedTo: existingOwn ?? displayed)
+        let missingKnown = SidebarUsage.hasMissingKnownProvider(in: loaded, comparedTo: existingOwn)
         let needsFollowUp = missingKnown || (existingOwn == nil && UsageLimitsModel.worthAskingAgain(loaded))
 
-        let merged = SidebarUsage.stabilized(
-            incoming: loaded,
-            sameProfile: existingOwn,
-            displayed: displayed,
-            isProvisional: needsFollowUp
-        )
+        let merged = SidebarUsage.stabilized(incoming: loaded, sameProfile: existingOwn)
 
         if !needsFollowUp {
             cacheByProfile[key] = ProfileSnapshot(options: merged, askedAt: ts, updatedAt: ts)
@@ -505,9 +445,9 @@ final class SidebarUsageEngine {
     func refresh(reason: RefreshReason = .foreground) {
         guard isShown() else { return }
         if !visible, reason != .click, reason != .manual { return }
-        guard let fetch = activeFetcher() else { forget(); return }
-        let id = syncAccount()
-        if reason != .manual, reason != .afterTurn, lastAsked == nil, let id,
+        guard let fetch = activeFetcher(manual: reason == .manual) else { forget(); return }
+        guard let id = syncAccount() else { forget(); return }
+        if reason != .manual, reason != .afterTurn, lastAsked == nil,
            let cached = cachedCatalog(id, profileKey) {
             if adoptExternalCatalog(cached, forProfile: profileKey, scheduleFollowUpIfIncomplete: false) {
                 return
@@ -542,7 +482,7 @@ final class SidebarUsageEngine {
             }
             let first: ModelOptions
             do { first = try await fetch(targetProfile) } catch {
-                self?.onLog("sidebar usage: the catalog read failed (\(error))")
+                self?.onLog("sidebar usage: the catalog read failed (\(type(of: error)))")
                 return
             }
             guard !Task.isCancelled, let self, self.generation == mine else { return }
@@ -550,8 +490,11 @@ final class SidebarUsageEngine {
             self.heard(first, forProfile: targetKey, read: mine, settled: !worthRetry)
             guard worthRetry else { return }
             await self.sleep(self.followUpDelay)
-            guard !Task.isCancelled, self.generation == mine else { return }
-            guard let again = try? await fetch(targetProfile) else { return }
+            // A second read is only for providers still warming. It must not force
+            // another Grok refresh or follow a switch to a different gateway.
+            guard !Task.isCancelled, self.generation == mine, self.currentAccount() == id,
+                  let followUp = self.activeFetcher(),
+                  let again = try? await followUp(targetProfile) else { return }
             guard !Task.isCancelled, self.generation == mine else { return }
             self.heard(again, forProfile: targetKey, read: mine, settled: true)
         }
@@ -578,7 +521,7 @@ final class SidebarUsageEngine {
             }
             guard let self else { return }
             await self.sleep(self.followUpDelay)
-            guard !Task.isCancelled, self.generation == mine else { return }
+            guard !Task.isCancelled, self.generation == mine, self.currentAccount() == self.account else { return }
             guard let again = try? await fetch(targetProfile) else { return }
             guard !Task.isCancelled, self.generation == mine else { return }
             self.heard(again, forProfile: targetKey, read: mine, settled: true)
@@ -590,12 +533,13 @@ final class SidebarUsageEngine {
         resetTask = nil
         let ts = now()
         guard isShown(), let next = SidebarUsage.nextReset(in: blocks, now: ts) else { return }
-        let delay = max(2, next.timeIntervalSince(ts) + 2)
-        guard delay <= 86_400 else { return }
+        // Weekly/monthly allowances often reset more than a day away. This wake is
+        // independent of the short catalog warm-up retry and does not retain the store.
+        let delay = next.timeIntervalSince(ts) + 0.1
+        guard delay.isFinite, delay <= 366 * 86_400 else { return }
         resetTask = Task { [weak self] in
-            guard let self else { return }
-            await self.sleep(.seconds(delay))
-            guard !Task.isCancelled else { return }
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
             self.resetTask = nil
             if let options = self.options { self.show(options) }
             self.scheduleNextReset()
@@ -606,15 +550,10 @@ final class SidebarUsageEngine {
     }
 
     private func heard(_ incoming: ModelOptions, forProfile key: String, read: Int, settled: Bool) {
-        guard read == generation else { return }
+        guard read == generation, key == profileKey, currentAccount() == account else { return }
         let ts = now()
         let existingOwn = cacheByProfile[key]?.options
-        let merged = SidebarUsage.stabilized(
-            incoming: incoming,
-            sameProfile: existingOwn,
-            displayed: settled ? nil : options,
-            isProvisional: !settled
-        )
+        let merged = SidebarUsage.stabilized(incoming: incoming, sameProfile: existingOwn)
         if settled {
             cacheByProfile[key] = ProfileSnapshot(options: merged, askedAt: ts, updatedAt: ts)
             lastAsked = ts
@@ -629,7 +568,13 @@ final class SidebarUsageEngine {
     }
 
     private func show(_ options: ModelOptions) {
-        let next = UsageLimitsModel.blocks(options, currentProvider: "", now: now())
+        var next = UsageLimitsModel.blocks(options, currentProvider: "", now: now())
+        // Keep the official usage link reachable while the Grok bridge is warming or unavailable.
+        if !next.contains(where: { $0.provider == "xai-oauth" }),
+           options.providers.contains(where: { $0.slug == "xai-oauth" && $0.authenticated == true }) {
+            next.append(UsageBlock(id: "xai-oauth", provider: "xai-oauth", title: "Grok", account: nil,
+                                   current: false, gauges: [], notes: [UsageLimitsModel.notReported]))
+        }
         let changed = next != blocks
         blocks = next
         if changed || isRefreshing == false { onChange() }

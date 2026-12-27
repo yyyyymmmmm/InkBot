@@ -146,7 +146,7 @@ struct TranscriptSessionFinishTests {
         await h.emit([h.event("error", ["message": "model not configured"])])
         let plain = try #require(s.sessionProblem)
         #expect(plain.title == "Hermes reported a problem")
-        #expect(plain.body == "model not configured")
+        #expect(plain.body == "Try opening the chat again.")
         #expect(plain.primary == .tryAgain)
         #expect(s.messages.count == count, "no card in the transcript")
         #expect(h.notices.isEmpty, "and no toast")
@@ -182,7 +182,7 @@ struct TranscriptSessionFinishTests {
         s.flushChanges()
         let failure = try #require(s.sendFailure)
         #expect(SendFailure.title == "Couldn’t Send")
-        #expect(failure.body == "Your message is still in the box below. This profile has no model provider.")
+        #expect(failure.body == "Your message is still in the box below.")
         #expect(s.messages.map(\.id) == before, "no bubble left behind and no error card: \(s.messages.suffix(2).map(\.id))")
         #expect(!s.messages.contains { $0.id.hasPrefix("local-error-") })
         #expect(h.drafts.last?.0 == "Draft the reply", "the words go back to the field")
@@ -196,9 +196,9 @@ struct TranscriptSessionFinishTests {
 
     @Test func aSendThatGetsNoAnswerInTimeSaysSo() {
         let failure = SendFailure.make(reason: "request timed out after 30s: prompt.submit")
-        #expect(failure.body == "The computer running Hermes didn’t answer in time. Your message is still in the box below.")
+        #expect(failure.body == "Check the chat before sending again.")
         #expect(SendFailure.make(reason: "The Internet connection appears to be offline.").body
-                == "You’re offline. Your message is still in the box below.")
+                == "You’re offline. Your draft is saved.")
         #expect(SendFailure.make(reason: "").body == "Your message is still in the box below.")
         #expect(SendFailure.make(reason: "The Internet connection appears to be offline.").copyText == nil)
     }
@@ -208,8 +208,7 @@ struct TranscriptSessionFinishTests {
         let reason = "This chat is open in another Hermes window/terminal. Use it there, or start a new chat here.\n"
             + "Details: session 20261018_083300_aabbcc02 opened by desktop 42m ago."
         let failure = SendFailure.make(reason: reason)
-        #expect(failure.body == "Your message is still in the box below. Hermes has this chat open somewhere else, like the Hermes "
-                + "desktop app. Close it there and try again, or start a new chat.")
+        #expect(failure.body == "Close this chat on the other device first.")
         #expect(failure.copyText == reason)
         #expect(!OwnerWait.otherWindow.cardBody.contains("your computer"))
         #expect(!OwnerWait.otherWindow.status.contains("your computer"))
@@ -220,7 +219,7 @@ struct TranscriptSessionFinishTests {
         let reason = "The gateway is running a turn in this chat and the gateway refused it. Nothing was sent. "
             + "Send it again when the current turn ends."
         #expect(SendFailure.make(reason: reason).body
-                == "Your message is still in the box below. Hermes is still running a reply in this chat. Send it again when that reply is done.")
+                == "Wait for the current reply to finish.")
         #expect(!OwnerWait.runningReply.cardBody.contains("gateway"))
         #expect(!OwnerWait.runningReply.status.contains("gateway"))
     }

@@ -15,10 +15,9 @@ import UIKit
             #expect(InkBotLanguage.stored(defaults, domain: domain) == choice)
         }
         #expect(defaults.persistentDomain(forName: domain)?["AppleLanguages"] == nil)
-        for index in [SettingsSearch.index(), SettingsSearch.openClawIndex(connected: false)] {
-            for query in ["简体中文", "English", "语言"] {
-                #expect(SettingsSearch.results(query, in: index).contains { $0.target == .root("row:language") })
-            }
+        let index = SettingsSearch.index()
+        for query in ["简体中文", "English", "语言"] {
+            #expect(SettingsSearch.results(query, in: index).contains { $0.target == .root("row:language") })
         }
     }
 
@@ -27,7 +26,6 @@ import UIKit
                                           "apps", "plugins", "insights", "personal", "system"])
         let pages = Dictionary(grouping: MorePages.pages, by: \.section)
         #expect(Set(MorePages.pages.map(\.id)).count == MorePages.pages.count)
-        #expect(MorePages.openClawPageIDs.isSubset(of: MorePages.pages.map(\.id)))
         func ordered(_ group: String) -> [String] {
             (pages[group] ?? []).sorted { $0.order < $1.order }.map(\.id)
         }
@@ -35,7 +33,6 @@ import UIKit
         #expect(ordered("files") == ["files", "review", "terminal"])
         #expect(ordered("channels") == ["profiles", "messaging", "import-sessions"])
         #expect(ordered("apps") == ["webhooks"])
-        #expect(!MorePages.openClawPageIDs.contains(PluginCatalogEntry.gbrainRowID))
         #if targetEnvironment(macCatalyst)
         #expect(!PagesTabs.toolPages.contains(PluginCatalogEntry.gbrainRowID))
         #endif
@@ -47,7 +44,7 @@ import UIKit
     }
 
     @Test func settingsGroupsAreFlatAndEveryPageHasOneHome() {
-        let directory = SettingsDirectory(openClaw: false, connected: true, hasConfig: true)
+        let directory = SettingsDirectory(hasConfig: true)
         #expect(directory.groups.map(\.items) == [
             [.appearance, .chat, .notifications],
             [.config("model"), .config("chat"), .config("voice")],
@@ -72,7 +69,7 @@ import UIKit
             #expect(SettingsDestination.section(forRootID: item.storageKey) == item)
             #expect(UIImage(systemName: item.symbol()) != nil)
         }
-        let offline = SettingsDirectory(openClaw: false, connected: false, hasConfig: false)
+        let offline = SettingsDirectory(hasConfig: false)
         #expect(offline.contains(.config("voice")))
         #expect(offline.contains(.deviceAccess))
         #expect(!offline.contains(.config("model")))
@@ -80,70 +77,20 @@ import UIKit
         #expect(!offline.contains(.backup))
     }
 
-    @Test func everyNativeOpenClawPageHasAnExplicitHome() {
-        // The work pages registered in M2Wiring are also eligible for tabs. The shared
-        // Files, Channels and Status routes use their existing More IDs.
-        let work: Set<String> = [
-            "openclaw-workboard", "openclaw-dashboards", "openclaw-questions", "openclaw-custodian",
-            "openclaw-live", "openclaw-systems",
-            "openclaw-skills", "openclaw-skill-workshop", "openclaw-plugins", "openclaw-mcp",
-            "openclaw-dreaming", "openclaw-activity", "openclaw-memory", "openclaw-meetings",
-        ]
-        let native = Set(SettingsSearch.openClawMoreKeywords.keys)
-        let outsideSettings = native.filter { !SettingsDirectory.isSetupPage($0) }
-        #expect(outsideSettings == work.union(native.intersection(MorePages.openClawPageIDs)))
-        #expect(work.isSubset(of: TabChoice.pageIDs))
-    }
-
-    @Test func openClawSeparatesSetupFromWorkAndRestoresOnlyAvailablePages() {
-        let directory = SettingsDirectory(openClaw: true, connected: true, hasConfig: false)
-        let disconnected = SettingsDirectory(openClaw: true, connected: false, hasConfig: false)
-        let entries = Set(SettingsSearch.openClawPages.map(\.id))
-        let items = directory.groups.flatMap(\.items)
-        #expect(Set(items).count == items.count)
-        #expect(items.count == (DeviceWord.isMac ? 14 : 15))
-        #expect(directory.owner(of: .openClaw("status")) == .gateway)
-        let setup = items + (directory.children[.gateway] ?? [])
-        #expect(Set(setup.compactMap { item -> String? in
-            guard case .openClaw(let id) = item else { return nil }
-            return id
-        }) == Set(SettingsDirectory.openClawSetup))
-        for item in setup {
-            guard case .openClaw(let id) = item else { continue }
-            #expect(entries.contains(item.storageKey))
-            #expect(!disconnected.contains(item))
-            #expect(SettingsDirectory.isSetupPage("openclaw-" + id))
-            #expect(SettingsDestination(storageKey: "more:openclaw-" + id) == item)
-            #expect(UIImage(systemName: item.symbol()) != nil)
-        }
-        for id in ["workboard", "skills", "questions", "live", "memory", "meetings", "activity", "dashboards"] {
-            #expect(!SettingsDirectory.isSetupPage("openclaw-" + id))
-        }
-        for item: SettingsDestination in [.capabilities, .shopping, .providers, .deviceAccess, .config("voice"), .notifications] {
-            #expect(!directory.contains(item))
-            #expect(!disconnected.contains(item))
-        }
-        #expect(disconnected.groups.flatMap(\.items) == [.appearance, .chat, .sounds] + (DeviceWord.isMac ? [] : [.deviceLock]) + [.help, .feedback, .about])
-    }
-
     @Test func supportRemainsAvailableWithoutAGateway() {
-        for openClaw in [false, true] {
-            let directory = SettingsDirectory(openClaw: openClaw, connected: false, hasConfig: false)
-            #expect(directory.groups.last?.items == [.help, .feedback, .about])
-            let index = openClaw ? SettingsSearch.openClawIndex(connected: false) : SettingsSearch.index()
-            for (term, route) in [("故障", "help"), ("客服", "feedback"), ("反馈", "feedback"),
-                                  ("隐私", "about:privacy"), ("协议", "about:terms")] {
-                #expect(SettingsSearch.results(term, in: index).first?.target == .root(route))
-            }
+        let directory = SettingsDirectory(hasConfig: false)
+        #expect(directory.groups.last?.items == [.help, .feedback, .about])
+        let index = SettingsSearch.index()
+        for (term, route) in [("故障", "help"), ("客服", "feedback"), ("反馈", "feedback"),
+                              ("隐私", "about:privacy"), ("协议", "about:terms")] {
+            #expect(SettingsSearch.results(term, in: index).first?.target == .root(route))
         }
     }
 
-    @Test func modelSettingsSearchUsesTheGatewaySpecificRoute() {
+    @Test func modelSettingsSearchUsesTheModelConfigurationRoute() {
         let title = DeviceWord.isMac ? String(localized: "Models") : String(localized: "Models & Providers")
         let hermes = SettingsSearch.index()
-        let openClaw = SettingsSearch.openClawIndex(connected: true)
         #expect(SettingsSearch.results(title, in: hermes).first?.target == .root("config:model"))
-        #expect(SettingsSearch.results(title, in: openClaw).first?.target == .root("openclaw:models"))
         for key in ["model.main", "model.context", "advanced.runtime", "advanced.delegation"] {
             #expect(hermes.first { $0.target == .page(key) }?.context == title)
         }
@@ -156,20 +103,15 @@ import UIKit
         let ids = ["missing", "action:reset", "app:theme", "page:appearance", "section:model"]
         let hermes = SettingsRootModel.recentDestinations(in: SettingsSearch.index(), ids: ids)
         #expect(hermes.map(\.target) == [.root("appearance"), .root("config:model")])
-        let clawIndex = SettingsSearch.openClawIndex(connected: true)
-        let claw = SettingsRootModel.recentDestinations(in: clawIndex, ids: ids)
-        #expect(!claw.contains { $0.target == .root("config:model") })
-        #expect(SettingsRootModel.recentDestinations(in: clawIndex, ids: []).isEmpty)
+        #expect(SettingsRootModel.recentDestinations(in: SettingsSearch.index(), ids: []).isEmpty)
     }
 
     @Test func settingsSearchUsesTheSameSymbolsAsTheDestination() {
-        for openClaw in [false, true] {
-            let directory = SettingsDirectory(openClaw: openClaw, connected: true, hasConfig: true)
-            for destination in directory.groups.flatMap(\.items) {
-                let symbol = SettingsDestination.searchSymbol(for: .root(destination.storageKey))
-                #expect(symbol == destination.symbol())
-                #expect(UIImage(systemName: symbol) != nil)
-            }
+        let directory = SettingsDirectory(hasConfig: true)
+        for destination in directory.groups.flatMap(\.items) {
+            let symbol = SettingsDestination.searchSymbol(for: .root(destination.storageKey))
+            #expect(symbol == destination.symbol())
+            #expect(UIImage(systemName: symbol) != nil)
         }
         for tab in CapabilitiesTab.allCases {
             #expect(SettingsDestination.searchSymbol(for: .root(tab.rawValue)) == tab.symbol)
@@ -192,30 +134,13 @@ import UIKit
     }
 
     #if DEBUG
-    @Test func chatBackgroundSearchOpensAppearance() throws {
+    @Test func backgroundSearchReturnsDirectlyToSettings() throws {
         let services = FakeAppServices()
-        services.account = FakeOpenClawNativeClient().account
-        let root = SettingsRootController(services: services)
-        let navigation = UINavigationController(rootViewController: root)
-        root.router.navigation = navigation
-        let look = SettingsSearch.openClawIndex(connected: false, openClawLook: true)
-        let target = try #require(SettingsSearch.results("Contour Lines", in: look).first?.target)
-        #expect(target == .root(AppearanceRows.chatBackground))
-        root.open(target: target)
-        #expect(navigation.viewControllers.count == 2)
-        #expect(navigation.topViewController?.title == AppearancePage.title)
-        navigation.popViewController(animated: false)
-        #expect(navigation.topViewController === root)
-    }
-
-    @Test func nativeChatBackgroundSearchReturnsDirectlyToSettings() throws {
-        let services = FakeAppServices()
-        services.account = FakeOpenClawNativeClient().account
         let root = SettingsRootController(services: services)
         let navigation = UINavigationController(rootViewController: root)
         root.router.navigation = navigation
         navigation.loadViewIfNeeded()
-        let native = SettingsSearch.openClawIndex(connected: false, openClawLook: false)
+        let native = SettingsSearch.index()
         let target = try #require(SettingsSearch.results("Chat Background", in: native).first?.target)
         #expect(target == .root("background:app"))
         root.open(target: target)
@@ -225,21 +150,18 @@ import UIKit
         #expect(navigation.topViewController === root)
     }
 
-    @Test func workSummaryIsOneChatPreferenceForBothGateways() {
+    @Test func workSummaryIsOneChatPreference() {
         let target = SettingsSearchEntry.Target.root(ChatSettingsRows.workSummary)
-        for entries in [SettingsSearch.index(side: .hermes), SettingsSearch.openClawIndex(connected: false),
-                        SettingsSearch.openClawIndex(connected: true)] {
-            #expect(entries.filter { $0.target == target }.map(\.label) == [SettingsSearch.workSummaryLabel])
-            #expect(!entries.contains { $0.target == .root("tool-calls") })
-            let recent = SettingsRootModel.recentDestinations(in: entries, ids: ["app:tool-calls", "app:tool-call-style", "app:work-summary"])
-            #expect(recent.map(\.target) == [target])
-            for query in ["Tool Call Style", "Tool Calls After Reply", "hide steps", "工作过程", "工具调用", "过程摘要"] {
-                #expect(SettingsSearch.results(query, in: entries).contains { $0.target == target })
-            }
+        let entries = SettingsSearch.index()
+        #expect(entries.filter { $0.target == target }.map(\.label) == [SettingsSearch.workSummaryLabel])
+        #expect(!entries.contains { $0.target == .root("tool-calls") })
+        let recent = SettingsRootModel.recentDestinations(in: entries, ids: ["app:tool-calls", "app:tool-call-style", "app:work-summary"])
+        #expect(recent.map(\.target) == [target])
+        for query in ["Tool Call Style", "Tool Calls After Reply", "hide steps", "工作过程", "工具调用", "过程摘要"] {
+            #expect(SettingsSearch.results(query, in: entries).contains { $0.target == target })
         }
         #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.workSummary) == .chat)
         #expect(!ChatSettingsRows.isDisplayOption(ChatSettingsRows.workSummary))
-        #expect(ChatSettingsRows.isDisplayOption(ChatSettingsRows.showTaskProgress))
         #expect(ChatSettingsRows.isDisplayOption(ChatSettingsRows.showFileChanges))
     }
 
@@ -263,15 +185,14 @@ import UIKit
         #expect(d.string(forKey: key) == "hide")
     }
 
-    @Test func taskProgressSearchOpensChatAndBackReturnsToSettings() throws {
+    @Test func workSummarySearchOpensChatAndBackReturnsToSettings() throws {
         let services = FakeAppServices()
-        services.account = FakeOpenClawNativeClient().account
         let root = SettingsRootController(services: services)
         let navigation = UINavigationController(rootViewController: root)
         root.router.navigation = navigation
         let entries = SettingsRootModel.searchEntries(services: services)
-        let target = try #require(SettingsSearch.results("Show Task Progress", in: entries).first?.target)
-        #expect(target == .root(ChatSettingsRows.showTaskProgress))
+        let target = try #require(SettingsSearch.results(SettingsSearch.workSummaryLabel, in: entries).first?.target)
+        #expect(target == .root(ChatSettingsRows.workSummary))
         root.open(target: target)
         #expect(navigation.viewControllers.count == 2)
         #expect(navigation.topViewController?.title == ChatSettingsPage.title)
@@ -362,26 +283,6 @@ import UIKit
     }
     #endif
 
-    @Test func taskProgressDefaultsOnAndNotifiesOpenChatsOncePerChange() {
-        let key = ChatProgressPreference.key
-        let defaults = UserDefaults.standard
-        let before = defaults.object(forKey: key)
-        defer { defaults.set(before, forKey: key) }
-        defaults.removeObject(forKey: key)
-        #expect(ChatProgressPreference.isEnabled)
-        var changes: [Bool] = []
-        let observer = NotificationCenter.default.addObserver(forName: ChatProgressPreference.didChange,
-                                                               object: nil, queue: nil) { _ in
-            MainActor.assumeIsolated { changes.append(ChatProgressPreference.isEnabled) }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
-        ChatProgressPreference.isEnabled = false
-        ChatProgressPreference.isEnabled = false
-        #expect(defaults.object(forKey: key) as? Bool == false)
-        ChatProgressPreference.isEnabled = true
-        #expect(changes == [false, true])
-    }
-
     @Test func macSettingsCategoriesAreBalanced() {
         #expect(SettingsCategory.allCases == [.general, .appearance, .chat, .gateway, .accounts, .tools, .about])
         #expect(SettingsCategory.accounts.title == "Accounts & Keys")
@@ -457,7 +358,6 @@ import UIKit
         #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.resumeLastChat) == .general)
         #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.tips) == .general)
         #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.showFileChanges) == .chat)
-        #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.showTaskProgress) == .chat)
         #expect(SettingsRootModel.category(ofRow: ChatSettingsRows.sendWhileBusy) == .chat)
         #expect(SettingsRootModel.category(ofRow: "row:tasks") == .gateway)
         #expect(SettingsRootModel.category(ofRow: "row:plugin-update-checks") == .tools)
@@ -528,9 +428,7 @@ import UIKit
         #expect(MacSettingsSection.section(forRootID: "diagnostics") == .help)
         // Row IDs land on their owning section
         #expect(MacSettingsSection.section(forRowID: AppearanceRows.uiScale) == .appearance)
-        #expect(MacSettingsSection.section(forRowID: AppearanceRows.chatBackground) == .appearance)
         #expect(MacSettingsSection.section(forRowID: ChatSettingsRows.showFileChanges) == .chat)
-        #expect(MacSettingsSection.section(forRowID: ChatSettingsRows.showTaskProgress) == .chat)
         #expect(MacSettingsSection.section(forRowID: "row:share-menu") == .chat)
         #expect(MacSettingsSection.section(forRowID: SoundsHapticsRows.completionSound) == .sounds)
         #expect(MacSettingsSection.section(forRowID: "row:plugin-update-checks") == .capabilities)

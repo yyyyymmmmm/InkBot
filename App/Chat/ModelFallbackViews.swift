@@ -112,16 +112,6 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
                 } else {
                     allowedPrefixCount = nil
                 }
-            case "openclaw":
-                switch sub {
-                case "login", "status", "doctor":
-                    allowedPrefixCount = 2
-                case "auth":
-                    let allowedAuth: Set<String> = ["login", "logout", "status"]
-                    allowedPrefixCount = sub2.flatMap { allowedAuth.contains($0) ? 3 : nil }
-                default:
-                    allowedPrefixCount = nil
-                }
             default:
                 allowedPrefixCount = nil
             }

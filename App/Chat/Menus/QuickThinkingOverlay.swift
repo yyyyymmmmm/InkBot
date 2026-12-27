@@ -1,7 +1,5 @@
 // [quick-thinking] Swipe up from the chat message box to adjust the active model's thinking level in one motion.
-// Hold and slide left/right to scrub with the full ThinkingDrive (Lightspeed / Afterburner) visuals and revving
-// haptics, then release to commit and dismiss; or flick up quickly to pin the compact card open above the composer
-// without dismissing the keyboard.
+// Slide horizontally to adjust, or flick up to pin the card above the keyboard.
 
 import UIKit
 
@@ -97,7 +95,6 @@ final class QuickThinkingOverlay: UIView {
     // Separate the opening spring from the motion that follows the finger.
     private let cardMotion = UIView()
     private let card = BackedGlassCard(effect: nil)
-    private let starsView = ThinkingCard()
     private let headerLogo = UIImageView()
     private let headerName = UILabel()
     private let moreButton = UIButton(type: .system)
@@ -176,8 +173,6 @@ final class QuickThinkingOverlay: UIView {
         addSubview(cardMotion)
         cardMotion.addSubview(card)
 
-        starsView.isHidden = Theme.isDesktop || thinking.drive == .calm
-        card.contentView.addSubview(starsView)
 
         headerLogo.contentMode = .scaleAspectFit
         headerLogo.isUserInteractionEnabled = false
@@ -202,7 +197,6 @@ final class QuickThinkingOverlay: UIView {
         card.contentView.addSubview(moreButton)
 
         thinking.accessibilityIdentifier = "quick.thinking.bar"
-        thinking.addTarget(self, action: #selector(levelMoved), for: .valueChanged)
         thinking.addTarget(self, action: #selector(effortChosen), for: .primaryActionTriggered)
         thinking.onDrive = { [weak self] frame, beat in self?.driveMoved(frame, beat) }
         thinking.onTrackOverscroll = { [weak self] overscroll in self?.pinnedOverscroll(overscroll) }
@@ -265,7 +259,6 @@ final class QuickThinkingOverlay: UIView {
         thinking.setStop(stopIndex, animated: false)
         thinking.isEnabled = !next.offline
         initialStop = thinking.stop
-        starsView.show(level: thinking.level ?? "none", fraction: thinking.levelFraction)
         updateHeaderLogo()
     }
 
@@ -283,7 +276,6 @@ final class QuickThinkingOverlay: UIView {
             card.layer.borderColor = ChatPalette.strokeSecondary.resolvedColor(with: traitCollection).cgColor
             card.layer.cornerRadius = InkBotShape.desktopRadius(.card)
             card.layer.cornerCurve = .continuous
-            starsView.isHidden = true
         } else {
             if card.effect == nil {
                 let glass = UIGlassEffect(style: .regular)
@@ -293,7 +285,6 @@ final class QuickThinkingOverlay: UIView {
             card.backgroundColor = nil
             card.layer.borderWidth = 0
             card.cornerConfiguration = .capsule(maximumRadius: Self.radius)
-            starsView.isHidden = thinking.drive == .calm
         }
     }
 
@@ -328,7 +319,6 @@ final class QuickThinkingOverlay: UIView {
 
     private func layoutCardContents() {
         let b = card.contentView.bounds
-        starsView.frame = b
         let innerW = max(0, b.width - 2 * Self.padX)
         let logoSide = dp(14)
         let headerMidY = Self.padTop + Self.headerHeight / 2
@@ -491,7 +481,7 @@ final class QuickThinkingOverlay: UIView {
                 thinking.endExternalScrub(commit: false)
                 pinOpen(upSpeed: upSpeed)
             case .cancelAndClose:
-                if pulledBack && !cancelled { Haptics.play(.light) }
+                if pulledBack && !cancelled && thinking.drive != .snow { Haptics.play(.light) }
                 close()
             }
         default:
@@ -509,7 +499,9 @@ final class QuickThinkingOverlay: UIView {
         }
         if lift >= Self.minimumPull { reachedPullThreshold = true }
         let dx = point.x - scrubOriginX
-        if detachedLift == nil { updateReveal() }
+        let wasAttached = detachedLift == nil
+        let previousStop = thinking.stop
+        if wasAttached { updateReveal() }
         if lift >= Self.detachPull { detach(upSpeed: upSpeed) }
 
         var overscroll: CGFloat = 0
@@ -527,13 +519,16 @@ final class QuickThinkingOverlay: UIView {
             overscroll = thinking.scrubExternal(byDeltaX: offset - lastScrubOffset)
             lastScrubOffset = offset
         }
+        // A diagonal swipe can open the card and cross a detent in one sample.
+        if wasAttached, detachedLift != nil, previousStop == thinking.stop {
+            Haptics.play(.selection)
+        }
         updateHeldMotion(overscroll: overscroll)
     }
 
     private func detach(upSpeed: CGFloat) {
         guard detachedLift == nil else { return }
         detachedLift = min(lift, Self.detachPull)
-        Haptics.play(.selection)
         springOpen(upSpeed: upSpeed)
     }
 
@@ -552,7 +547,10 @@ final class QuickThinkingOverlay: UIView {
                 self?.driveTask = nil
                 return
             }
-            detach(upSpeed: 0)
+            if detachedLift == nil {
+                detach(upSpeed: 0)
+                Haptics.play(.selection)
+            }
             beginScrub()
             updateHeldMotion(overscroll: 0)
         }
@@ -612,10 +610,6 @@ final class QuickThinkingOverlay: UIView {
 
     // MARK: Actions & Gestures
 
-    @objc private func levelMoved() {
-        starsView.show(level: thinking.level ?? "none", fraction: thinking.levelFraction)
-    }
-
     @objc private func effortChosen() {
         guard !closing, thinking.isEnabled, let level = thinking.level else { return }
         actions.saves.choose(level, from: state.effort, save: actions.setEffort)
@@ -626,7 +620,6 @@ final class QuickThinkingOverlay: UIView {
         state.effort = level
         initialStop = index
         thinking.reconcileStop(index)
-        levelMoved()
     }
 
     private func driveMoved(_ frame: ThinkingFrame, _ beat: ThinkingBeat?) {

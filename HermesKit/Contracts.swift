@@ -73,20 +73,7 @@ extension JSONValue: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, Ex
 
 // MARK: - Accounts and connection (owner: Net)
 
-/// Which agent gateway runtime an account speaks to.
-nonisolated enum GatewayEngine: String, Codable, Sendable, Hashable {
-    case hermes
-    case openclaw
-
-    var displayName: String {
-        switch self {
-        case .hermes: "Hermes"
-        case .openclaw: "OpenClaw"
-        }
-    }
-}
-
-/// Feature flags advertised by a `GatewayClient` so the UI and stores cleanly gate engine-specific surfaces
+/// Feature flags advertised by a `GatewayClient` so the UI and stores cleanly gate optional surfaces
 /// instead of failing against unsupported routes or RPC methods.
 nonisolated struct GatewayCapabilities: OptionSet, Sendable, Hashable {
     let rawValue: UInt64
@@ -128,17 +115,11 @@ nonisolated struct GatewayCapabilities: OptionSet, Sendable, Hashable {
         .profileConfigure, .diagnosticsUpload, .parkedProbe, .cronJobs, .skills, .configEdit,
         .channels, .workspaceFiles, .composio, .starMap, .previewTabs,
     ]
-
-    /// Capabilities supported out of the box against a stock OpenClaw gateway (no server plugin required).
-    static let openClawStock: Self = [
-        .profiles, .profileConfigure, .sessions, .chat, .execApprovals, .inlineAttachments,
-        .cronJobs, .skills, .channels, .configEdit, .workspaceFiles, .voiceTalk,
-    ]
 }
 
 /// One saved gateway sign-in (spec 01 §2.1, §2.4.1). Secrets (cookies, bearer pairs) live in the Keychain, never here.
 nonisolated struct GatewayAccount: Codable, Sendable, Hashable, Identifiable {
-    enum Kind: String, Codable, Sendable { case password, nous, openclaw }
+    enum Kind: String, Codable, Sendable { case password, nous }
     var id: String               // stable key, e.g. "<normalized base URL>|<username>" or "nous:<user id>@<base>"
     var baseURL: URL             // normalized, no trailing slash
     var kind: Kind
@@ -147,35 +128,9 @@ nonisolated struct GatewayAccount: Codable, Sendable, Hashable, Identifiable {
     /// [own-login] `.nous` accounts signed in with the gateway's own login provider instead (self-hosted OIDC): its
     /// name on the wire. nil for Nous and for password accounts.
     var provider: String? = nil
-    /// Which gateway runtime this account speaks to. Defaults to `.hermes` for existing saved records.
-    var engine: GatewayEngine = .hermes
-
-    init(id: String, baseURL: URL, kind: Kind, username: String?, label: String, provider: String? = nil,
-         engine: GatewayEngine? = nil) {
-        self.id = id
-        self.baseURL = baseURL
-        self.kind = kind
-        self.username = username
-        self.label = label
-        self.provider = provider
-        self.engine = engine ?? (kind == .openclaw ? .openclaw : .hermes)
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        id = try c.decode(String.self, forKey: .id)
-        baseURL = try c.decode(URL.self, forKey: .baseURL)
-        kind = try c.decode(Kind.self, forKey: .kind)
-        username = try c.decodeIfPresent(String.self, forKey: .username)
-        label = try c.decode(String.self, forKey: .label)
-        provider = try c.decodeIfPresent(String.self, forKey: .provider)
-        engine = try c.decodeIfPresent(GatewayEngine.self, forKey: .engine) ?? (kind == .openclaw ? .openclaw : .hermes)
-    }
 
     /// Signed in in the browser with the gateway's own login provider, not Nous.
     var usesOwnLogin: Bool { kind == .nous && provider != nil && provider != "nous" }
-    /// True when this account targets an OpenClaw gateway.
-    var isOpenClaw: Bool { engine == .openclaw || kind == .openclaw }
 }
 
 nonisolated enum ConnectionState: Sendable, Equatable {
@@ -200,20 +155,10 @@ nonisolated struct GatewayEvent: Sendable {
     var admissionId: String? = nil
 }
 
-/// Structured OpenClaw Protocol v4 error metadata attached to `RPCError` without altering `data` or conforming
-/// `RPCError` to `LocalizedError` (Hermes curated error copy relies on `RPCError` not being a `LocalizedError`).
-nonisolated struct OpenClawErrorMeta: Sendable, Equatable, Hashable {
-    var code: String?
-    var detailCode: String?
-    var retryable: Bool = false
-    var retryAfterMs: Int? = nil
-}
-
 nonisolated struct RPCError: Error, Sendable, CustomStringConvertible {
     var code: Int
     var message: String
     var data: JSONValue?
-    var openClaw: OpenClawErrorMeta? = nil
     var description: String { "RPC \(code): \(message)" }
 }
 
@@ -604,26 +549,7 @@ nonisolated struct SessionSummary: Identifiable, Hashable, Sendable {
     var owner: String? = nil
     /// nil means not coding, not yet known, or unavailable; `.none` is a confirmed absence.
     var pullRequest: SessionPRStatus? = nil
-    // OpenClaw-native session metadata (nil/false on Hermes accounts).
-    var isMainChat: Bool = false
-    var openClawZone: String? = nil
-    var openClawGroupId: String? = nil
-    var openClawSnoozedUntil: Date? = nil
-    var openClawRepo: String? = nil
-    var openClawNodeHost: String? = nil
-    /// The chat this side chat branched from (OpenClaw `parentSessionKey` / `spawnedBy`, or a fork's source).
-    var openClawParentId: String? = nil
-    /// What the parent is called on its row ("Main chat", a side chat's title); nil when it isn't listed.
-    var openClawParentTitle: String? = nil
-    /// Helper (subagent) runs working for this chat right now: its row says "2 helpers working".
-    var openClawHelpers: Int = 0
-    /// A snooze that ended: the row came back to the top with a dot.
-    var openClawWoke: Bool = false
-
-    func isSnoozed(at now: Date = Date()) -> Bool {
-        guard let until = openClawSnoozedUntil else { return false }
-        return until > now && !archived
-    }
+    var parentSessionId: String? = nil
 }
 
 // MARK: - Chat (owner: Data/Chat)
@@ -721,6 +647,8 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Sendable {
     var report: String? = nil
     /// The full phone result when this user row shows its short title.
     var phoneResultText: String? = nil
+    /// Proven human submission. A literal copy of a gateway receipt is valid user text.
+    var authoredByUser = false
     /// The full gateway fallback line when this system row shows a plain notice.
     var fallbackText: String? = nil
     /// Structured async report identity, retained before its envelope is removed for display.
@@ -734,14 +662,6 @@ nonisolated struct ChatMessage: Identifiable, Hashable, Sendable {
     var pluginCard: PluginCard? = nil
     /// [v0.23.x] Non-nil when this row is a safety-refused user turn (`display_kind == "content_refused"`).
     var contentRefusedNotice: String? = nil
-    /// [openclaw-chat] Where the message came from when that is not this app, which message a reply answers, and the
-    /// ids the gateway knows the message by (a reply names one). Set from an OpenClaw gateway's history only
-    /// (`MessageThreading`); a Hermes gateway's messages leave all three empty. Not kept in the transcript cache: a
-    /// chat opened from it gets them with its first fresh page.
-    var source: MessageSource? = nil
-    var replyTo: MessageReplyRef? = nil
-    var externalIds: [String] = []
-
     /// The row `message.react` addresses; nil for a message not stored yet.
     var reactionTarget: Int? { reactionRow ?? rowId }
 }

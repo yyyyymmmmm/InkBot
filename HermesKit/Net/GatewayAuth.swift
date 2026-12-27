@@ -707,8 +707,6 @@ actor GatewayAuth {
                 try await checkMe(retry: true, timeout: try budgetLeft() ?? 15)
             case .password:
                 try await checkMe(retry: false, timeout: try budgetLeft() ?? 15)
-            case .openclaw:
-                break
             }
         } catch let failure as GatewayFailure where failure.isRejection {
             if hasIndependentRoute { throw GatewayFailure.blocked }

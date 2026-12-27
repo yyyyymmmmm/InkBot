@@ -36,7 +36,7 @@ nonisolated enum ChatMediaRows {
     static func userBubble(_ m: ChatMessage, text: String, attachments: [MessageAttachment], input: ChatRowBuilder.Input,
                            partIndex: Int = 0) -> ChatRow {
         let (media, files) = split(attachments, context: input.media.context)
-        var shown = text
+        var shown = ChatTranscript.visibleUserQuote(text)
         if !media.isEmpty && ChatText.trimmed(text) == AttachmentSender.defaultQuestion { shown = "" }
         let speaker: String? = partIndex == 0 ? String(localized: "You") : nil
         var bubble = BubbleRow(mine: true, text: shown, markdown: true, partIndex: partIndex, joinsAbove: false, joinsBelow: false, tail: false,

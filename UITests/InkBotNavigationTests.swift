@@ -1551,6 +1551,24 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["table.sheet.contents"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    /// Exercise the hidden list bar → visible chat bar, with enough history under the title.
+    @MainActor func testSessionsOpenAndReopenLongChat() throws {
+        let app = try listDemo(["-InkBotConversationPreview", "YES",
+                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"])
+        let row = app.cells["session-row-demo-thread-0"].firstMatch
+        let title = app.buttons["inkbot.chat.title"].firstMatch
+        for pass in 1...2 {
+            XCTAssertTrue(row.waitForExistence(timeout: 6))
+            row.tap()
+            XCTAssertTrue(title.waitForExistence(timeout: 6))
+            XCTAssertTrue(app.tables["chat.table"].firstMatch.waitForExistence(timeout: 6))
+            XCTAssertTrue(title.isHittable)
+            taskScreenshot(app, "chat-edge-\(pass)")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["inkbot.navigation"].firstMatch.waitForExistence(timeout: 6))
+        }
+    }
+
     @MainActor func testFeatherConversation() throws {
         let app = try listDemo(["-InkBotConversationPreview", "YES"])
         let row = app.cells["session-row-demo-thread-0"].firstMatch
@@ -2279,6 +2297,11 @@ final class InkBotNavigationTests: XCTestCase {
         let front = app.buttons["inkbot.drawer.front"].firstMatch
         XCTAssertFalse(app.buttons["sessions.inbox"].exists)
         XCTAssertFalse(row.exists)
+        let unreadValue = NSPredicate(format: "value CONTAINS %@", "1")
+        let unreadOnMenu = XCTNSPredicateExpectation(predicate: unreadValue, object: menu)
+        XCTAssertEqual(XCTWaiter.wait(for: [unreadOnMenu], timeout: 5), .completed)
+        XCTAssertEqual(menu.frame.width, 44, accuracy: 1)
+        taskScreenshot(app, "phone-sidebar-unread")
         menu.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertEqual(row.label, "收件箱")
@@ -2317,6 +2340,8 @@ final class InkBotNavigationTests: XCTestCase {
         taskScreenshot(app, "phone-inbox-read")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         checkDrawerReturn(in: app, to: app.cells["session-row-demo-chat-0"].firstMatch)
+        XCTAssertFalse((menu.value as? String ?? "").contains("1"))
+        XCTAssertEqual(menu.frame.width, 44, accuracy: 1)
         menu.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue((row.value as? String ?? "").isEmpty)
@@ -3060,6 +3085,7 @@ final class InkBotNavigationTests: XCTestCase {
         let elements = app.descendants(matching: .any)
         XCTAssertFalse(elements["composer.previews"].exists)
         XCTAssertFalse(elements["bot-chats-drawer.grabber"].exists)
+        XCTAssertFalse(app.navigationBars.buttons["chat.subscription"].exists)
         taskScreenshot(app, "space-chat")
         input.tap()
         input.typeText("Draft")
@@ -3076,24 +3102,27 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertFalse(app.tables["info.list"].exists)
         XCTAssertFalse(elements["chat.title.info"].exists)
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
-        taskScreenshot(app, "space-activity")
+        XCTAssertFalse(tabs.buttons["动态"].exists)
+        XCTAssertFalse(tabs.buttons["资料"].exists)
         XCTAssertTrue(photo.isHittable && name.isHittable)
         XCTAssertGreaterThanOrEqual(name.frame.height, 43)
         XCTAssertEqual(photo.frame.midX, app.frame.midX, accuracy: 2)
         XCTAssertEqual(name.frame.midX, photo.frame.midX, accuracy: 2)
         XCTAssertGreaterThan(name.frame.midY, photo.frame.midY)
         XCTAssertGreaterThan(tabs.frame.midY, name.frame.midY)
-        for (label, key) in [("会话", "chats"), ("文件", "files"), ("资料", "profile")] {
+        for (label, key) in [("会话", "chats"), ("文件", "files"), ("能力", "capabilities")] {
             let choice = tabs.buttons[label].firstMatch
             XCTAssertTrue(choice.waitForExistence(timeout: 3), label)
             choice.tap()
             XCTAssertTrue(choice.wait(for: \.isSelected, toEqual: true, timeout: 3), label)
             if key == "chats" {
-                XCTAssertTrue(elements["inkbot.space.search"].firstMatch.waitForExistence(timeout: 5))
+                XCTAssertTrue(elements["inkbot.space.find"].firstMatch.waitForExistence(timeout: 5))
             } else if key == "files" {
+                XCTAssertTrue(elements["inkbot.space.search"].firstMatch.waitForExistence(timeout: 5))
+                XCTAssertFalse(elements["inkbot.space.filters"].exists)
                 XCTAssertTrue(elements["inkbot.space.file.0"].firstMatch.waitForExistence(timeout: 10))
-            } else if key == "profile" {
-                XCTAssertTrue(elements["inkbot.space.current"].firstMatch.waitForExistence(timeout: 5))
+            } else if key == "capabilities" {
+                XCTAssertTrue(elements["inkbot.space.skills"].firstMatch.waitForExistence(timeout: 5))
             }
             taskScreenshot(app, "space-" + key)
             if key == "files" {
@@ -3109,27 +3138,29 @@ final class InkBotNavigationTests: XCTestCase {
                 XCTAssertTrue(file.wait(for: \.isHittable, toEqual: true, timeout: 6))
                 XCTAssertTrue(choice.isSelected)
             }
-            if key == "profile" {
+            if key == "capabilities" {
                 XCTAssertFalse(elements["inkbot.space.controls"].exists)
-                XCTAssertFalse(elements["inkbot.space.skills"].exists)
+                XCTAssertTrue(elements["inkbot.space.tools"].exists)
+                app.buttons["inkbot.space.more"].firstMatch.tap()
                 let current = elements["inkbot.space.current"].firstMatch
+                XCTAssertTrue(current.waitForExistence(timeout: 3))
                 current.tap()
                 let editor = app.textViews["rename.field"].firstMatch
                 XCTAssertTrue(editor.waitForExistence(timeout: 6))
                 XCTAssertEqual(editor.value as? String, "Anything worth reading?")
                 app.buttons["inkbot.title.close"].firstMatch.tap()
-                XCTAssertTrue(current.wait(for: \.isHittable, toEqual: true, timeout: 6))
+                XCTAssertTrue(choice.wait(for: \.isHittable, toEqual: true, timeout: 6))
                 XCTAssertTrue(choice.isSelected)
                 let model = elements["inkbot.space.model"].firstMatch
                 XCTAssertTrue(model.waitForExistence(timeout: 5))
-                if !model.isHittable { app.tables["inkbot.space.list"].firstMatch.swipeUp() }
+                if !model.isHittable { app.tables["inkbot.space.list"].firstMatch.swipeDown() }
                 model.tap()
                 let dismissModel = app.buttons["model.panel.close"].firstMatch
                 XCTAssertTrue(dismissModel.waitForExistence(timeout: 6))
                 dismissModel.tap()
                 XCTAssertTrue(model.wait(for: \.isHittable, toEqual: true, timeout: 6))
                 XCTAssertTrue(choice.isSelected)
-                let avatar = elements["inkbot.space.edit"].firstMatch
+                let avatar = photo
                 XCTAssertTrue(avatar.waitForExistence(timeout: 5))
                 if !avatar.isHittable { app.tables["inkbot.space.list"].firstMatch.swipeDown() }
                 avatar.tap()
@@ -3154,12 +3185,15 @@ final class InkBotNavigationTests: XCTestCase {
         tabs.buttons["会话"].firstMatch.tap()
         let history = app.tables["inkbot.space.list"].firstMatch
         let search = elements["inkbot.space.search"].firstMatch
-        if !search.isHittable { history.swipeDown() }
+        let find = elements["inkbot.space.find"].firstMatch
+        if !find.isHittable { history.swipeDown() }
+        XCTAssertTrue(find.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        find.tap()
         XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
         search.tap()
         search.typeText("123")
-        tabs.buttons["资料"].firstMatch.tap()
-        XCTAssertTrue(elements["inkbot.space.current"].firstMatch.waitForExistence(timeout: 5))
+        tabs.buttons["能力"].firstMatch.tap()
+        XCTAssertTrue(elements["inkbot.space.skills"].firstMatch.waitForExistence(timeout: 5))
         tabs.buttons["会话"].firstMatch.tap()
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         XCTAssertEqual(search.value as? String, "123")

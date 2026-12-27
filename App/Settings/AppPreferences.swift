@@ -4,21 +4,6 @@
 
 import Foundation
 
-/// A local display choice. Saved progress stays available in the conversation's info.
-enum ChatProgressPreference {
-    static let key = "hqn.showTaskProgress"
-    static let didChange = Notification.Name("hqn.showTaskProgress.changed")
-
-    static var isEnabled: Bool {
-        get { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
-        set {
-            guard newValue != isEnabled else { return }
-            UserDefaults.standard.set(newValue, forKey: key)
-            NotificationCenter.default.post(name: didChange, object: nil)
-        }
-    }
-}
-
 enum InAppTips {
     static let key = "hqn.inAppTips"
 
@@ -278,7 +263,6 @@ enum SendWhileBusy: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Only a Hermes chat can request background work. Leave the saved choice intact on OpenClaw.
     nonisolated func available(allowAuto: Bool) -> Self { self == .auto && !allowAuto ? .steer : self }
 
     nonisolated static func options(running: Bool, allowAuto: Bool) -> [Self] {
@@ -300,7 +284,7 @@ enum SendWhileBusy: String, CaseIterable, Identifiable {
 /// [swipe-left] What a swipe in from the right edge of a bot's chat opens on iPhone and iPad (Settings › Chat ›
 /// Swipe Left in a Bot's Chat; owner 2026-12-09). The tab on that edge opens the same thing with a tap.
 /// - `.chats` (default): the bot's chats slide over the chat (`PhoneBotChatsDrawer`).
-/// - `.sideQuestion`: Hermes's `/btw`, typed into the message bar with the keys up (OpenClaw: its Side Chat sheet).
+/// - `.sideQuestion`: Hermes's `/btw`, typed into the message bar with the keys up.
 /// - `.threads`: this chat's threads slide over it, newest first; a tap opens one.
 /// - `.browser`: Watch Browser for this chat (`AppModel.openBrowser`).
 /// - `.off`: no swipe and no tab.
@@ -382,15 +366,9 @@ enum AllGatewaysMode {
         }
     }
 
-    /// [all-gateways] Gateways eligible to combine in All Gateways Together.
-    /// Scoped to Hermes gateways so OpenClaw keeps its own dedicated Chats-first layout, tools, and theme.
-    nonisolated static func eligibleAccounts(_ accounts: [GatewayAccount]) -> [GatewayAccount] {
-        accounts.filter { !$0.isOpenClaw }
-    }
-
     /// True when at least two eligible (Hermes) gateways are saved on this device.
     nonisolated static func canEnable(accounts: [GatewayAccount]) -> Bool {
-        eligibleAccounts(accounts).count > 1
+        accounts.count > 1
     }
 
     /// Whether the multi-gateway view is actually in effect for a device with `accountCount` eligible saved gateways.
@@ -398,19 +376,8 @@ enum AllGatewaysMode {
         isOn && accountCount > 1
     }
 
-    /// Whether the multi-gateway view is in effect for `accounts` and the currently focused `activeAccount`.
-    /// Focusing an OpenClaw gateway suspends unified Hermes mode so OpenClaw renders its full native experience.
-    nonisolated static func effective(isOn: Bool, accounts: [GatewayAccount], activeAccount: GatewayAccount?) -> Bool {
-        guard isOn, activeAccount?.isOpenClaw != true else { return false }
-        return eligibleAccounts(accounts).count > 1
-    }
-
     static func effective(accountCount: Int) -> Bool {
         effective(isOn: isOn, accountCount: accountCount)
-    }
-
-    static func effective(accounts: [GatewayAccount], activeAccount: GatewayAccount?) -> Bool {
-        effective(isOn: isOn, accounts: accounts, activeAccount: activeAccount)
     }
 }
 

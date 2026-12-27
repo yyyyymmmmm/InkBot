@@ -84,19 +84,10 @@ enum DesktopBars {
     static func flattenButtons(of item: UINavigationItem, desktop: Bool, traits: UITraitCollection? = nil) {
         if let traits { lastPointSize = pointSize(traits) }
         let size = lastPointSize
-        let ink = OCLookBar.glyphInk(for: item)          // [openclaw-look] an OpenClaw page's bar: its bright ink
-        // [openclaw-look] The OpenClaw Chats tab in the look, off the Mac: its buttons at the iOS look's size in the bar's
-        // ink, on the one capsule `OCLookBar` draws behind them (chats.png). Only while that bar is really drawn: the
-        // look off, and the Mac (review 2026-12-09: its Chats bar lost the look's quiet glyphs and the Q22 search
-        // accent), keep exactly what they had, and the tints this set are given back once, when the mockup bar goes.
-        let tabLook = desktop && !DeviceWord.isMac && OCLookBar.tabActive(item)
-        let inked = objc_getAssociatedObject(item, tabInkKey) != nil
         for button in (item.leftBarButtonItems ?? []) + (item.rightBarButtonItems ?? []) {
             flattenBackground(of: button, desktop: desktop)
-            quietGlyph(button, desktop: desktop && !tabLook, size: size, ink: ink)
-            if tabLook || inked { tabInk(button, on: tabLook) }
+            quietGlyph(button, desktop: desktop, size: size, ink: InkBotPalette.label2)
         }
-        if tabLook != inked { objc_setAssociatedObject(item, tabInkKey, tabLook ? true : nil, .OBJC_ASSOCIATION_RETAIN) }
     }
 
     /// A prominent item (Save, Create, Add) keeps its capsule in the look, in the accent (the look's bar tint is grey):
@@ -125,18 +116,6 @@ enum DesktopBars {
     }
 
     private static let accentKey = malloc(1)!
-    private static let tabInkKey = malloc(1)!
-
-    /// [openclaw-look] A Chats tab button's glyph: the bar's ink in the look, its own (none; the Filter's `.label`) after.
-    private static func tabInk(_ button: UIBarButtonItem, on: Bool) {
-        if let custom = button.customView as? UIButton {
-            let want: UIColor = on ? OCLookBar.ink : .label   // system-ink-ok: the Filter's own tint (`PageBarCapsule`)
-            if custom.tintColor != want { custom.tintColor = want }
-        } else if button.style != .prominent {
-            let want: UIColor? = on ? OCLookBar.ink : nil
-            if button.tintColor != want { button.tintColor = want }
-        }
-    }
 
     /// [mac] Mac polish #67: the iOS look's items without their glass as soon as a page sets them (`DesktopBack`'s
     /// hooks), not only when the bar next lays out: after Read Replies Aloud the chat's ⋯ and Inspector sat in a white
@@ -205,7 +184,7 @@ enum DesktopBars {
         if desktop {
             let resize = original != nil && button.image === quieted
             if resize, objc_getAssociatedObject(button, quietSizeKey) as? CGFloat == size {
-                if button.tintColor != ink { button.tintColor = ink }   // [openclaw-look] marked or not since
+                if button.tintColor != ink { button.tintColor = ink }
                 return
             }
             guard let image = resize ? original : button.image, image.isSymbolImage, button.style != .prominent,
@@ -392,9 +371,7 @@ extension UINavigationBar {
             DesktopBack.note(self)                          // 2026-10-30: a count's fitted Back in the iOS look
             DesktopBack.applyBacks(self)
         }
-        OCLookBar.sync(self)                                // [openclaw-look] an OpenClaw page's page-coloured bar
         inkBotDesktopLayoutSubviews()          // the original (the implementations were exchanged)
-        OCLookBar.placeDiscs(in: self)                      // [openclaw-look] …and its round buttons
     }
 }
 

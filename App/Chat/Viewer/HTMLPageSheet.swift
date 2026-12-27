@@ -930,6 +930,7 @@ final class HTMLPageSheet: UIViewController, WKNavigationDelegate, WKScriptMessa
         let lower = String(String.UnicodeScalarView(cleanedScalars)).lowercased()
         let forbiddenPrefixes = [
             "[hermes hq ",
+            "[hermes inkbot ",
             "[system:",
             "[system]",
             "[system note:",

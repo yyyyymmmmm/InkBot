@@ -1,6 +1,6 @@
 // Wave 3 security regressions for Apple networking, push storage, redaction,
 // Keychain hygiene, diagnostic logs, privacy APIs, and Share Extension DoS caps
-// (ANA-05, ANA-10, ANA-11, ANA-12, AEI-08, AEI-09, AEI-10).
+// (ANA-10, ANA-11, ANA-12, AEI-08, AEI-09, AEI-10).
 
 import Foundation
 import Security
@@ -26,96 +26,6 @@ import UniformTypeIdentifiers
         xml = xml.replacingOccurrences(of: "<true/>\n\t\t<false/>", with: "<false/>")
         let plist = try PropertyListSerialization.propertyList(from: Data(xml.utf8), options: [], format: nil)
         return try #require(plist as? [String: Any], "\(relativePath)")
-    }
-
-    // MARK: - ANA-05: OpenClawSetupCode Cleartext & Host/Port Validation
-
-    @Test func openClawSetupCodeDelegatesCleartextHostPolicyToGatewayAddress() {
-        let samples = [
-            "localhost", "127.0.0.1", "::1", "[::1]", "10.0.0.5", "172.16.1.2", "192.168.1.42",
-            "169.254.1.1", "100.64.0.9", "fe80::1", "fd7a:115c:a1e0::1",
-            "mac-mini.local", "box.tail1234.ts.net", "gw.lan", "gw.internal", "gw.home.arpa",
-            "fc.example.com", "fd-gw.example.com", "10.example.com", "127.example.com",
-            "172.16.example.com", "192.168.example.com", "169.254.example.com",
-            "singlelabel", "public.example.com", "8.8.8.8", "172.32.0.1", ""
-        ]
-        for host in samples {
-            #expect(
-                OpenClawSetupCode.allowsCleartextHost(host) == GatewayAddress.cleartextAllowed(host: host),
-                "allowsCleartextHost diverged from GatewayAddress.cleartextAllowed for \(host)"
-            )
-        }
-        for spoofed in ["fc.example.com", "fd-gw.example.com", "10.example.com", "172.16.example.com", "192.168.example.com"] {
-            #expect(!OpenClawSetupCode.allowsCleartextHost(spoofed), "\(spoofed) must not allow cleartext")
-        }
-    }
-
-    @Test func openClawSetupCodeRejectsBadHostsPortsAndSpoofedCleartext() throws {
-        // Spoofed prefix hostnames over cleartext must fail in all entry formats.
-        #expect(OpenClawSetupCode.parse("ws://fc.example.com:18789") == .failure(.insecureWebSocketURL))
-        #expect(OpenClawSetupCode.parse("ws://10.example.com:18789") == .failure(.insecureWebSocketURL))
-        #expect(OpenClawSetupCode.parse("ws://172.16.example.com:18789") == .failure(.insecureWebSocketURL))
-        #expect(OpenClawSetupCode.parse(#"{"host":"fd.example.com","port":18789,"tls":false}"#) == .failure(.insecureWebSocketURL))
-        #expect(OpenClawSetupCode.parse("openclaw://gateway?host=fc.example.com&port=18789&tls=0") == .failure(.insecureWebSocketURL))
-
-        // Invalid hostname characters (@, /, ?, #, whitespace, control chars) rejected in deep links and JSON.
-        let badHosts = [
-            "user@gw.example.com",
-            "gw.example.com/path",
-            "gw.example.com?q=1",
-            "gw.example.com#frag",
-            "gw example.com",
-            "gw\n.example.com",
-            "gw\r.example.com",
-            "gw\\example.com",
-        ]
-        for badHost in badHosts {
-            let json = try String(data: JSONSerialization.data(withJSONObject: [
-                "host": badHost, "port": 18789, "tls": true
-            ]), encoding: .utf8)!
-            if case .success = OpenClawSetupCode.parse(json) {
-                Issue.record("JSON payload accepted invalid host: \(badHost)")
-            }
-            let encodedHost = badHost.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? badHost
-            if case .success = OpenClawSetupCode.parse("openclaw://gateway?host=\(encodedHost)&port=18789&tls=1") {
-                Issue.record("Deep link accepted invalid host: \(badHost)")
-            }
-            let direct = OpenClawSetupLink(host: badHost, port: 18789, tls: true)
-            #expect(direct.websocketURL == nil, "OpenClawSetupLink.websocketURL must reject \(badHost)")
-        }
-
-        // Invalid ports (0, negative, >65535, non-numeric) rejected in deep links, JSON, and URLs.
-        for badPort in [0, -1, 65536, 99999] {
-            let json = #"{"host":"claw.example.com","port":\#(badPort),"tls":true}"#
-            if case .success = OpenClawSetupCode.parse(json) {
-                Issue.record("JSON payload accepted out-of-range port: \(badPort)")
-            }
-            if case .success = OpenClawSetupCode.parse("openclaw://gateway?host=claw.example.com&port=\(badPort)&tls=1") {
-                Issue.record("Deep link accepted out-of-range port: \(badPort)")
-            }
-            let direct = OpenClawSetupLink(host: "claw.example.com", port: badPort, tls: true)
-            #expect(direct.websocketURL == nil)
-        }
-        if case .success = OpenClawSetupCode.parse("openclaw://gateway?host=claw.example.com&port=abc&tls=1") {
-            Issue.record("Deep link accepted non-numeric port")
-        }
-        if case .success = OpenClawSetupCode.parse("wss://user:pass@claw.example.com:18789") {
-            Issue.record("URL parser accepted userinfo")
-        }
-        if case .success = OpenClawSetupCode.parse("wss://claw.example.com:0") {
-            Issue.record("URL parser accepted port 0")
-        }
-
-        // Valid inputs still parse cleanly, including IPv6 loopback and TLS deep links.
-        let ipv6 = try OpenClawSetupCode.parse("ws://[::1]:18789").get()
-        #expect(ipv6.host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")) == "::1" && ipv6.port == 18789 && !ipv6.tls)
-        #expect(ipv6.websocketURL?.absoluteString == "ws://[::1]:18789")
-
-        let jsonIPv6 = try OpenClawSetupCode.parse(#"{"host":"::1","port":18789,"tls":false}"#).get()
-        #expect(jsonIPv6.host == "::1" && jsonIPv6.port == 18789 && !jsonIPv6.tls)
-
-        let deepLink = try OpenClawSetupCode.parse("openclaw://gateway?host=claw.tail1234.ts.net&port=443&tls=1&token=tok-demo").get()
-        #expect(deepLink.host == "claw.tail1234.ts.net" && deepLink.port == 443 && deepLink.tls)
     }
 
     // MARK: - ANA-10: PushAnswers Keychain Persistence, Migration & Command Redaction
@@ -213,38 +123,7 @@ import UniformTypeIdentifiers
         }
     }
 
-    // MARK: - ANA-11: GatewayTransfer Error Scrubbing & OpenClawSafetyPolicy Redaction
-
-    @Test func openClawSafetyPolicyRedactsEmbeddedURLsCaseInsensitiveParamsAndNewSensitiveKeys() {
-        // New sensitive key substrings: passphrase, credential, cookie
-        for sensitive in ["sshPassphrase", "key_passphrase", "vaultCredential", "user_credentials", "sessionCookie", "set_cookie_header"] {
-            #expect(OpenClawSafetyPolicy.isSensitiveKey(sensitive), "\(sensitive) should be sensitive")
-        }
-        // LLM telemetry token counts stay intact
-        for safe in ["inputTokens", "outputTokens", "totalTokens", "maxTokens", "tokenCount"] {
-            #expect(!OpenClawSafetyPolicy.isSensitiveKey(safe), "\(safe) must remain unredacted")
-        }
-
-        let input: JSONValue = .object([
-            "sshPassphrase": .string("my-passphrase"),
-            "vaultCredential": .string("cred-123"),
-            "sessionCookie": .string("sid=secret"),
-            "prose": .string("Open https://gw.example.com/view?Token=TokUpper1&BT=Boot2&Ticket=Tick3&tab=1 (or https://gw.example.com/x?Sig=Sig4&Signature=Sig5&Access_Token=At6&Key=Key7&Secret=Sec8&Auth=Auth9&Code=Code10#token=Frag11)"),
-            "plain": .string("No secrets here, tab=1 & count=2"),
-        ])
-        let out = OpenClawSafetyPolicy.redact(input)
-        #expect(out["sshPassphrase"]?.string == "[REDACTED]")
-        #expect(out["vaultCredential"]?.string == "[REDACTED]")
-        #expect(out["sessionCookie"]?.string == "[REDACTED]")
-        #expect(out["plain"]?.string == "No secrets here, tab=1 & count=2")
-
-        let prose = out["prose"]?.string ?? ""
-        for leaked in ["TokUpper1", "Boot2", "Tick3", "Sig4", "Sig5", "At6", "Key7", "Sec8", "Auth9", "Code10", "Frag11"] {
-            #expect(!prose.contains(leaked), "Leaked \(leaked) in: \(prose)")
-        }
-        #expect(prose.contains("tab=1"), "Non-sensitive query parameters should be preserved")
-    }
-
+    // MARK: - ANA-11: GatewayTransfer Error Scrubbing
     @Test func gatewayTransferScrubsHTTPErrorBodySnippets() throws {
         let sourceURL = Self.repoRoot.appendingPathComponent("HermesKit/Net/GatewayTransfer.swift")
         let source = try String(contentsOf: sourceURL, encoding: .utf8)

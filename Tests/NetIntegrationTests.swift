@@ -12,6 +12,45 @@ nonisolated struct GatewayRouteIntegrationTests {
                       cookies: [SavedCookie(name: "s", value: "fixture", domain: "127.0.0.1")])
     }
 
+    /// Existing authenticated socket only. An empty parameter object cannot contain a draft, session or profile.
+    @Test(arguments: [true, false])
+    func composerPreflightUsesThePublishedAuthorityOnce(authority: Bool) async throws {
+        let hints = Locked<[JSONValue]>([])
+        let server = try LoopbackWebSocketServer(onOpen: { peer in
+            peer.sendText(#"{"jsonrpc":"2.0","method":"event","params":{"type":"gateway.ready","session_id":"","payload":{"replay_epoch":"test","session_authority":\#(authority)}}}"#)
+        }, onRPC: { peer, frame in
+            guard let id = frame["id"]?.int else { return }
+            if frame["method"]?.string == "plugin.inkbot-bridge.composer.preflight" {
+                hints.mutate { $0.append(frame["params"] ?? .null) }
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"accepted":true,"supported":true}}"#)
+            } else {
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{}}"#)
+            }
+        })
+        let port = try await server.start()
+        defer { server.stop() }
+        let vault = Fixtures.testVault("preflight-\(UUID().uuidString)")
+        defer { vault.removeAll() }
+        let client = LiveGatewayClient(stored: account(port), transport: HTTPTransport(), vault: vault,
+                                       verified: false, watchNetwork: false)
+        defer { client.shutdown() }
+        try await waitFor(client, .ready, within: 8)
+        let tickets = server.ticketCount.value
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await client.chatComposerPreflight()
+        }.value
+        #expect(client.canPreflightComposer == authority)
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 { group.addTask { await client.chatComposerPreflight() } }
+        }
+        let expected: [JSONValue] = authority ? [.object([:])] : []
+        #expect(hints.value == expected)
+        #expect(server.ticketCount.value == tickets)
+        #expect(client.state == .ready)
+        #expect(!client.canPreflightComposer)
+    }
+
     /// Exercise the password exchange directly on loopback, keeping the HTTPS-only route gate intact.
     @Test(arguments: ["tester", "different"])
     func independentBasicLoginChecksIdentityAndCookieScope(user: String) async throws {

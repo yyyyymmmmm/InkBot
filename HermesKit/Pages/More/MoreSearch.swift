@@ -92,30 +92,6 @@ nonisolated enum MoreSearch {
         "composio": ["composio", "connect apps", "api key", "gmail", "slack", "apps"],   // [composio-row]
         "webhooks": ["webhooks", "hooks", "triggers"],
         "import-sessions": ["import", "claude", "codex", "conversation", "sessions"],
-        "openclaw-workboard": ["workboard", "kanban", "board", "cards", "tasks", "sessions board"],
-        "openclaw-dashboards": ["dashboards", "widgets", "boards", "progress cards"],
-        "openclaw-live": ["terminal", "browser", "desktop", "shell", "screencast", "live workspace"],
-        "openclaw-systems": ["systems", "cloud workers", "crabbox", "worktrees", "backup", "storage", "portals", "environments"],
-        "openclaw-custodian": ["custodian", "ask openclaw", "system agent", "assistant", "changes"],
-        "openclaw-dreaming": ["dreaming", "dreams", "dream diary", "sleep", "consolidate", "memory health", "embeddings"],
-        "openclaw-activity": ["activity", "audit", "runs", "suggestions", "timeline"],
-        "openclaw-memory": ["memory", "wiki", "search", "embeddings", "active memory"],
-        "openclaw-memory-import": ["memory import", "migration", "claude", "codex", "backfill", "session backfill"],
-        "openclaw-meetings": ["meetings", "transcripts", "logbook", "standup", "timeline"],
-        "openclaw-skills": ["skills", "clawhub", "library", "tools", "catalog"],
-        "openclaw-skill-workshop": ["workshop", "skill workshop", "proposals", "self-learning"],
-        "openclaw-plugins": ["plugins", "extensions", "marketplace", "add-ons"],
-        "openclaw-mcp": ["mcp", "servers", "apps", "connectors", "oauth"],
-        "openclaw-models": ["models", "providers", "api key", "oauth", "openai", "anthropic", "claude", "gemini", "ollama"],
-        "openclaw-search": ["search", "web search", "brave", "perplexity", "tavily", "exa"],
-        "openclaw-config": ["config", "json", "json5", "gateway config", "schema", "security", "automation"],
-        "openclaw-secrets": ["secrets", "env", "environment", "api keys", "credentials", "dotenv", "vault"],
-        "openclaw-approvals": ["approvals", "exec", "allowlist", "grants", "security", "permissions"],
-        "openclaw-questions": ["questions", "ask", "clarify", "inbox", "prompts", "secret store"],
-        "openclaw-voice": ["voice", "speech", "tts", "talk", "voice wake", "audio"],
-        "openclaw-labs": ["labs", "experimental", "code mode", "tool search", "feature flags"],
-        "openclaw-profile": ["profile", "github", "artifacts", "users", "avatar", "display name"],
-        "openclaw-debug": ["debug", "diagnostics", "rpc", "lanes", "events", "presence"],
     ]
 
     static func normalize(_ text: String) -> String { SettingsSearch.normalize(text) }
@@ -249,12 +225,9 @@ nonisolated enum MoreSearch {
     private static func morePageID(for root: String) -> String {
         switch root {
         case "vault": return "passwords"
-        case SettingsSearch.statusTarget, "openclaw:status": return "command-center"
-        case "openclaw:channels": return "messaging"
-        case "openclaw:files": return "files"
+        case SettingsSearch.statusTarget: return "command-center"
         default:
             if root.hasPrefix("more:") { return String(root.dropFirst("more:".count)) }
-            if root.hasPrefix("openclaw:") { return "openclaw-" + root.dropFirst("openclaw:".count) }
             return root
         }
     }
@@ -310,7 +283,6 @@ nonisolated enum MoreSearch {
         var kanban = false           // the Kanban page is on
         var commandCenter = false    // More lists Status & Maintenance (the gateway answers it)
         var version: String? = nil   // the gateway's Hermes version
-        var openClaw = false         // stock OpenClaw gateway (hides Hermes-only actions)
     }
 
     /// "1.2.3" from "v1.2.3+abc" (`shortVersion`, `S/settings-ios-list.tsx:345`).
@@ -326,25 +298,21 @@ nonisolated enum MoreSearch {
         var out: [Item] = []
         if facts.writable {
             out.append(Item(id: "new-chat", title: "New Chat", keywords: ["chat", "message", "start", "compose"], symbol: "square.and.pencil"))
-            out.append(Item(id: "new-bot", title: facts.openClaw ? String(localized: "New Agent") : String(localized: "New Bot"),
+            out.append(Item(id: "new-bot", title: String(localized: "New Bot"),
                             keywords: ["bot", "agent", "profile", "create", "add"], symbol: "plus.circle"))
-            if !facts.openClaw {
-                if facts.kanban {
-                    out.append(Item(id: "new-task", title: "New Kanban Task", keywords: ["kanban", "task", "card", "add"], symbol: "plus.rectangle.on.rectangle"))
-                }
-                if facts.commandCenter {
-                    out.append(Item(id: "restart-gateway", title: "Restart Gateway", keywords: ["restart", "reboot", "gateway"],
-                                    symbol: "arrow.clockwise"))
-                    let version = facts.version.map(shortVersion).flatMap { $0.isEmpty ? nil : "Hermes " + $0 } ?? ""
-                    out.append(Item(id: "update-hermes", title: String(localized: "Update Hermes"), detail: version,
-                                    keywords: ["update", "upgrade", "version"], symbol: "arrow.down.circle"))
-                }
+            if facts.kanban {
+                out.append(Item(id: "new-task", title: "New Kanban Task", keywords: ["kanban", "task", "card", "add"], symbol: "plus.rectangle.on.rectangle"))
+            }
+            if facts.commandCenter {
+                out.append(Item(id: "restart-gateway", title: "Restart Gateway", keywords: ["restart", "reboot", "gateway"],
+                                symbol: "arrow.clockwise"))
+                let version = facts.version.map(shortVersion).flatMap { $0.isEmpty ? nil : "Hermes " + $0 } ?? ""
+                out.append(Item(id: "update-hermes", title: String(localized: "Update Hermes"), detail: version,
+                                keywords: ["update", "upgrade", "version"], symbol: "arrow.down.circle"))
             }
         }
-        if !facts.openClaw {
-            out.append(Item(id: "perf-logs", title: String(localized: "Send Performance Logs"), detail: String(localized: "Settings › About"),
-                            keywords: ["performance", "logs", "diagnostics", "janky"], symbol: "waveform.path.ecg"))
-        }
+        out.append(Item(id: "perf-logs", title: String(localized: "Send Performance Logs"), detail: String(localized: "Settings › About"),
+                        keywords: ["performance", "logs", "diagnostics", "janky"], symbol: "waveform.path.ecg"))
         return out
     }
 }

@@ -12,7 +12,7 @@
 //    SwiftUI. On anything opaque (a card, the page at full height) the capsule is the tint at 12 % instead, so it
 //    still stands out. The one prominent verb (Done, Save, Send, `inkBotSheetProminent`) keeps the accent.
 // 3. A search field on the page is a card like the others (`UISearchBar.inkBotSolidOnGlass`).
-// 4. One empty state for every sheet (`PageStates.sheetState` in UIKit, `SheetEmptyState` in SwiftUI): the same symbol,
+// 4. One empty state for every sheet (`PageStates.sheetState` in UIKit, `InkBotEmptyStateView` in SwiftUI): the same symbol,
 //    title, line and button, measured the same.
 // 5. A card on the glass has a thin edge (`InkBotPalette.glassEdge`: white 12 % in dark, black 6 % in light; owner
 //    2026-11-01): the dark card measured 1.05:1 against the dark glass. A grouped list gets one edge round each section
@@ -72,7 +72,7 @@ extension View {
 
 extension PageStates {
     /// [glass-design] A sheet's empty or failed state: symbol, title, a line, and its actions (`inkBotSheetAction`), in the
-    /// measures `SheetEmptyState` uses. On the glass the line is the primary label (`InkBotPalette.glassInk2`). The Desktop
+    /// measures `InkBotEmptyStateView` uses. On the glass the line is the primary label (`InkBotPalette.glassInk2`). The Desktop
     /// Look and the Mac get the state they had: `PageStates.empty` with the look's push or outlined buttons.
     /// [design-study step 2] The one empty state (`InkBotEmptyState`), on the glass where the sheet is glass.
     @MainActor static func sheetState(symbol: String?, title: String, text: String?, desktopTitleFont: UIFont? = nil,
@@ -93,20 +93,6 @@ extension PageStates {
             }
         }
         return config
-    }
-}
-
-/// [glass-design] `PageStates.sheetState` in SwiftUI (Prompts' "No Prompts Yet"): the same symbol, title, line, gaps and
-/// button. Only for the designed look (`GlassSheetKit.designed`); the Desktop Look and the Mac draw their own.
-struct SheetEmptyState<Actions: View>: View {
-    var symbol: String
-    var title: String
-    var text: String
-    @ViewBuilder var actions: () -> Actions
-
-    var body: some View {
-        InkBotEmptyStateView(symbol: symbol, title: title, text: text, placement: .inline, actions: actions)
-            .padding(.horizontal, InkBotEmptyState.Metrics.side)
     }
 }
 

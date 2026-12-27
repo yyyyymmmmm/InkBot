@@ -285,7 +285,10 @@ enum InkBotHeaderMetrics {
     private var addItem: UIBarButtonItem?
     private var secondaryItem: UIBarButtonItem?
     private let toolsGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
-    private let menuButton = UIButton(configuration: .glass())
+    // The drawer snapshots the page on touch-up. Keep native glass separate
+    // so its interactive magnification cannot be frozen in the moving page.
+    private let menuGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    private let menuButton = UIButton(type: .system)
     private(set) lazy var inboxDot = DrawerInboxDot(button: menuButton)
     private let heading = UILabel()
     private let searchButton: UIButton = UIDevice.current.userInterfaceIdiom == .phone
@@ -339,8 +342,9 @@ enum InkBotHeaderMetrics {
         }
         // UIVisualEffectView has no implicit outline. Supply the actual glass shape to UIKit
         // so it draws curved highlights as well as clipping the material.
-        menuButton.configuration?.cornerStyle = .capsule
-        menuButton.configuration?.contentInsets = .zero
+        menuGlass.cornerConfiguration = .capsule()
+        menuGlass.isUserInteractionEnabled = false
+        addSubview(menuGlass)
         addSubview(menuButton)
         toolsGlass.cornerConfiguration = .capsule()
         addSubview(toolsGlass)
@@ -732,6 +736,7 @@ enum InkBotHeaderMetrics {
         let toolsWidth = addWidth + searchWidth + pageWidth + moreWidth
         let rtl = phone && effectiveUserInterfaceLayoutDirection == .rightToLeft
         menuButton.frame = CGRect(x: rtl ? width - inset - side : inset, y: 0, width: side, height: side)
+        menuGlass.frame = menuButton.frame
         toolsGlass.isHidden = toolsWidth == 0
         toolsGlass.frame = CGRect(x: rtl ? inset : width - inset - toolsWidth, y: 0, width: toolsWidth, height: side)
         func slot(leading: CGFloat, width: CGFloat) -> CGRect {

@@ -347,13 +347,9 @@ nonisolated enum VoiceSettingsCatalog {
     static let addWordFixTitle = String(localized: "Add Word Fix")
     static func wordFixesValue(_ count: Int) -> String? { count == 0 ? nil : "\(count)" }
     static func wordFixHeard(_ heard: String) -> String { String(localized: "Heard as “\(heard)”") }
-    static var wordFixesNote: String {
-        String(localized: "Words you fix in a voice memo before you send it are kept here, and written that way the next time you speak. Your bots’ names, Hermes and Claude Code are always spelled right, and “uh” and “um” are left out. \(DeviceWord.onlyHere)")
-    }
     static var wordFixesEmpty: String {
         String(localized: "No fixes yet. To fix a word, stop a voice memo before sending it, then \(DeviceWord.tap) its words. Your bots’ names, Hermes and Claude Code are always spelled right, and “uh” and “um” are left out.")
     }
-    static let addWordFixNote = String(localized: "Whenever you say the first, the second is written instead.")
     static let diagnosticsHint = String(localized: "Test the microphone, playback and transcription, and copy what \(DeviceWord.system) reports about audio.")
     static var readRepliesHint: String { String(localized: "Speaks each new reply in the chat on screen with the voice below. A voice conversation always speaks its replies. \(DeviceWord.onlyHere)") }
 

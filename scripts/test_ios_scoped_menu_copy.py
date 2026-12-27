@@ -76,7 +76,7 @@ class IPhoneScopedMenuCopyTests(unittest.TestCase):
 
     def test_chat_menu_preserves_call_and_delete_context(self):
         path = "App/Chat/Menus/ChatMenus.swift"
-        call = text(path, "private func compactElements(", "private func openClawRows(")
+        call = text(path, "private func compactElements(", "private func contextualActions(")
         menu = text(path, "func menuAction(", "func perform(")
         self.assertIn("IPhoneChatMenuCopy.call", call)
         self.assertIn("screen?.voice.talk.openCall()", call)

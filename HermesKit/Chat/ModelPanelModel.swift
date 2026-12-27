@@ -53,12 +53,8 @@ nonisolated struct ModelPanelState: Sendable, Equatable {
     var favorites: [Row]
     var recents: [Row]
     var offline: Bool
-    /// Explicit override when known from `ModelPrefs` (true even before the catalog loads); nil falls back to `favorites`.
+    /// Explicit preference when known, even before the catalog loads.
     var isCurrentFavorite: Bool? = nil
-    /// Whether Hermes-specific model settings (Fast, Approvals, YOLO) are shown in the panel. False on OpenClaw.
-    var showsSettings: Bool = true
-
-    var currentIsFavorite: Bool { isCurrentFavorite ?? favorites.contains(where: \.current) }
 }
 
 /// One provider's models in the Switch Model menu.
@@ -97,14 +93,6 @@ nonisolated enum ModelPanelModel {
     /// Models still says it there.
     static func switchMenuTitle(bot: String?, largeText: Bool) -> String {
         largeText ? "" : switchScope(bot: bot)
-    }
-
-    /// [menu-stars] Tester 2026-11-06 (a tester: "have the starred models in that dropdown rather than having to find them
-    /// or going through the providers"): Switch Model's Favorites ends in a row that stars or unstars the chat's model,
-    /// so a model is starred where it is picked. With nothing starred yet it is the section's only row, and says where
-    /// every other model is starred.
-    static func starRow(name: String, favorite: Bool, noFavorites: Bool) -> (title: String, subtitle: String?, image: String) {
-        favorite ? (String(localized: "Remove from Favorites"), nil, "star.slash") : (String(localized: "Add to Favorites"), nil, "star")
     }
 
     /// What a thinking level means, under the ring.

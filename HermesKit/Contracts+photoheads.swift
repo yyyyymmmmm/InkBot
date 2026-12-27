@@ -49,12 +49,6 @@ nonisolated enum BotPictureWords {
             return noAnswer
         }
         if rpc.isTimeout || rpc.isConnectionLost || rpc.isNotConnected { return noAnswer }
-        if let openClaw = rpc.openClaw {
-            if openClaw.detailCode == "UPLOADS_DISABLED" { return String(localized: "Picture uploads are turned off on this OpenClaw gateway.") }
-            if openClaw.detailCode == "MISSING_SCOPE" { return String(localized: "You need OpenClaw admin access to change this bot’s picture.") }
-            if OpenClawErrors.isUnknownMethod(rpc) { return String(localized: "This OpenClaw gateway doesn’t support changing bot pictures.") }
-            return rpc.message.isEmpty ? BotWriteError.notSavedReason : rpc.message
-        }
         switch rpc.code {
         case -32601, 4000: return unsupported       // no such method, or a parameter an older gateway does not know
         case 4069: return tooBig

@@ -97,30 +97,24 @@ struct BackgroundResultRowTests {
 
     private func isDay(_ row: ChatRow) -> Bool { if case .day = row.kind { return true } else { return false } }
 
-    // A background process's "[IMPORTANT: …]" user row (bot_mode_dm delivery): the first line, then its log behind it.
-    @Test func processNoteIsItsFirstLineWithTheLogBehindIt() throws {
+    // A legacy background receipt must never become a message or command log.
+    @Test func processReceiptDoesNotPutCommandsInTheTranscript() throws {
         let raw = "[IMPORTANT: Background process proc_74bb257e55f8 completed normally (exit code 0).\n"
             + "Command: /Users/x/python3 bot_mode_dm.py --run-delivery --author '{\"id\":\"bot:helper\"}'\n"
             + "Output:\n{\"reply\": \"@helper has your approval scope\"}]"
         let user = ChatMessage(id: "u1", role: .user, parts: [.text(raw)], timestamp: Date(timeIntervalSince1970: 1_790_000_000), rowId: 9)
         let resolved = TimelineNotes.resolve([user])
         #expect(resolved[0].role == .system)
-        #expect(resolved[0].parts == [.text("Background task finished: bot_mode_dm.py --run-delivery --author…")])
-        let report = try #require(resolved[0].report)
-        // The gateway's own line (its id and exit code) opens first, then the command and output.
-        #expect(report.hasPrefix("Background process proc_74bb257e55f8 completed normally (exit code 0).\nCommand: "))
-        #expect(report.contains("approval scope"))
+        #expect(resolved[0].parts == [.text("Background task finished")])
+        #expect(resolved[0].report == "")
         let rows = ChatRowBuilder.build(.init(messages: resolved, isRunning: false, botName: "Sidehustle", expanded: []))
-        let row = try #require(rows.first { $0.messageId == "u1" && !isDay($0) })
-        guard case .backgroundResult(let b) = row.kind else { Issue.record("expected a background result row"); return }
-        #expect(b.process)
-        #expect(b.result.contains("--run-delivery"))
+        #expect(!rows.contains { $0.messageId == "u1" && !isDay($0) })
     }
 
     @Test func otherImportantNotesStayWhole() {
         let user = ChatMessage(id: "u2", role: .user, parts: [.text("[IMPORTANT: Remember the deadline.]")], timestamp: nil, rowId: 3)
         let resolved = TimelineNotes.resolve([user])
-        #expect(resolved[0].parts == [.text("Remember the deadline.")])
+        #expect(resolved[0] == user)
         #expect(resolved[0].report == nil)
     }
 

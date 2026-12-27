@@ -38,7 +38,6 @@ final class DesktopTabBar: UIView {
         /// From the column's sides and bottom. [paper-solid] On the iPhone the system bar's own: 21 pt in from the
         /// sides, 21 pt over the screen's foot (8 on a phone with a Home button, no inset under the bar).
         static var margin: CGFloat { margin(phone: DesktopTabBar.paperPhone) }
-        /// The margin for a phone capsule (Paper's or the OpenClaw Look's) or the Mac's.
         static func margin(phone: Bool) -> CGFloat { phone ? 21 : 10 }
         static let barHeight: CGFloat = capsuleHeight + dp(10)
         /// [paper-solid] The bar's height over the window's bottom inset on the iPhone (the capsule starts where the
@@ -82,29 +81,6 @@ final class DesktopTabBar: UIView {
     /// Desktop Look exactly.
     static var wanted: Style? { style(desktopLook: Theme.isDesktop, mac: onMac) ?? (paperPhone ? .glass : nil) }
 
-    /// The bar a host's tabs ask for: `wanted`, or on an OpenClaw gateway in the OpenClaw Look on an iPhone the
-    /// floating capsule (`openClawPhone`). Both are bars of this app's own, so `wanted != nil` still says whether one
-    /// is drawn (the tab motion, the pages' insets and the terminal read that).
-    static func wanted(openClaw: Bool) -> Style? { openClawPhone(openClaw: openClaw) ? .glass : wanted }
-
-    /// [openclaw-look] The OpenClaw Look on an iPhone: the mockups' tab bar (chats.html `.tabs`, _template.png) is a
-    /// floating capsule of the theme's raised surface inside a hairline, the picked tab on a soft pill in the accent and
-    /// the others in the bar's bright ink, never the Desktop Look's docked full-width bar. iOS 26's own floating bar is
-    /// Liquid Glass, which the look never draws, so this bar's capsule stands in for it solid, as it does for Paper.
-    /// The iPad and the Mac keep theirs (no mockup asks otherwise). `openClaw`: the host's tabs are an OpenClaw
-    /// gateway's. Review 2026-12-09: read from each bar's own host (`hostIsOpenClaw`), never a process-wide flag one
-    /// tab controller set for every other (and for every test after it).
-    static func openClawPhone(openClaw: Bool) -> Bool {
-        openClaw && !onMac && UIDevice.current.userInterfaceIdiom == .phone && Theme.isDesktop
-    }
-
-    /// [openclaw-look] The capsule's width: the mockup's 86 pt tabs side by side (2 pt apart, 4 pt inside the edge),
-    /// centred, as iOS 26's own bar sits with few tabs; at most the room between the margins.
-    static func openClawCapsuleWidth(room: CGFloat, count: Int) -> CGFloat {
-        guard count > 0 else { return room }
-        return min(room, CGFloat(count) * 86 + CGFloat(count - 1) * 2 + Glass.inset * 2)
-    }
-
     /// [paper-solid] Paper on the iPhone: this bar's floating capsule (the Mac's, at the iPhone's measures) drawn
     /// solid, standing in for the system's. iOS 26 draws its floating bar's glass on its platter's own layer and keeps
     /// it whatever the bar's appearance says, so the system bar cannot be made solid. The iPad keeps the system bar.
@@ -119,30 +95,19 @@ final class DesktopTabBar: UIView {
     private let topHairline = UIView()
     private var buttons: [TabButton] = []
     private var badgeWatch: [NSKeyValueObservation] = []
-    private var bottomConstraint: NSLayoutConstraint?
     private var heightConstraint: NSLayoutConstraint?
     private var themeToken: NSObjectProtocol?
     private var a11yToken: NSObjectProtocol?
     /// A pushed page that hides the bottom bar (a chat) is on top.
     private(set) var coveredByPage = false
     private(set) var style: Style = .desktop
-    /// [openclaw-look] This bar is the OpenClaw Look's floating capsule (its host's tabs are an OpenClaw gateway's).
-    private(set) var clawPhone = false
-    /// The solid floating capsule at the iPhone's measures: Paper's, or the OpenClaw Look's.
-    var phoneCapsule: Bool { Self.paperPhone || clawPhone }
+    var phoneCapsule: Bool { Self.paperPhone }
     /// The room children keep clear of this bar (over the window's own bottom inset).
     var roomHeight: CGFloat { style == .glass && phoneCapsule ? Glass.phoneBarHeight : style.height }
-    /// [openclaw-look] The host's tabs are an OpenClaw gateway's.
-    private var hostIsOpenClaw: Bool { (host as? MainTabController)?.services.account?.isOpenClaw == true }
     /// [mac] The glass style's capsule, its selection pill and the pointer's hover pill.
     private var platter: UIVisualEffectView?
     private let selectionPill = UIView()
     private let hoverPill = UIView()
-    /// [openclaw-look] The rows' fade into the page behind the floating capsule (chats.html `.phone .list`'s mask:
-    /// whole until 112 pt over the screen's foot, gone 44 pt over it), drawn in the page's colour over the page.
-    private let clawFade = CAGradientLayer()
-    static let clawFadeTop: CGFloat = 112
-    static let clawFadeEnd: CGFloat = 44
     private var hoveredIndex: Int?
     /// The bar is in the view tree standing in for the system bar.
     var isDocked: Bool { superview != nil }
@@ -202,17 +167,12 @@ final class DesktopTabBar: UIView {
             return
         }
         #endif
-        sync(wanted: Self.wanted(openClaw: hostIsOpenClaw))
+        sync(wanted: Self.wanted)
     }
 
     /// `sync()` with the bar to draw given (tests pass one).
     func sync(wanted: Style?) {
         guard let host else { return }
-        let claw = wanted == .glass && Self.openClawPhone(openClaw: hostIsOpenClaw)
-        if claw != clawPhone {
-            clawPhone = claw   // the capsule's colours, size and buttons follow in `rebuild`/`recolor`/layout below
-            setNeedsLayout()
-        }
         if wanted == .sidebar {
             // [mac] Neither bar: the sidebar beside the list takes the tabs, and the list runs to the window's foot.
             style = .sidebar
@@ -313,14 +273,8 @@ final class DesktopTabBar: UIView {
     nonisolated static let paperSelection = UIColor { @Sendable traits in
         traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.1) : UIColor(white: 0, alpha: 0.06)
     }
-    /// [openclaw-look] The capsule: the theme's raised surface (Claw dark's #191C24 under the mockup's #191c24f2).
-    nonisolated static let openClawSurface = ThemedColor.make(\.elevated)
-    /// [openclaw-look] The picked tab's pill: the mockup's `--tab-on` (#ffffff12), black at the same weight on light.
-    nonisolated static let openClawSelection = UIColor { @Sendable traits in
-        traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.07) : UIColor(white: 0, alpha: 0.06)   // scale-ok: the mockup's --tab-on, #ffffff12
-    }
     /// The glass style's identifier: whose capsule this is.
-    var glassIdentifier: String { clawPhone ? "openclaw-tab-bar" : Self.paperPhone ? "paper-tab-bar" : "mac-tab-bar" }   // [paper-solid]
+    var glassIdentifier: String { Self.paperPhone ? "paper-tab-bar" : "mac-tab-bar" }   // [paper-solid]
 
     /// [mac] The pointer over a tab (MacHover's button fill).
     nonisolated static let hoverFill = UIColor { @Sendable traits in
@@ -330,17 +284,9 @@ final class DesktopTabBar: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard style == .glass, let platter else { return }
-        if clawPhone {
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            clawFade.frame = CGRect(x: 0, y: bounds.height - Self.clawFadeTop, width: bounds.width, height: Self.clawFadeTop)
-            CATransaction.commit()
-        }
-        let room = max(0, bounds.width - Glass.margin(phone: phoneCapsule) * 2)
-        let width = clawPhone ? Self.openClawCapsuleWidth(room: room, count: buttons.count) : room
+        let width = max(0, bounds.width - Glass.margin(phone: phoneCapsule) * 2)
         let capsule = CGRect(x: ((bounds.width - width) / 2).rounded(), y: 0, width: width, height: Glass.capsuleHeight)
         if platter.frame != capsule { platter.frame = capsule }
-        layer.shadowPath = layer.shadowOpacity > 0 ? UIBezierPath(roundedRect: capsule, cornerRadius: capsule.height / 2).cgPath : nil
         let (pill, centres) = Glass.layout(width: capsule.width, count: buttons.count)
         let pillRects = centres.map { CGRect(x: $0 - pill / 2, y: Glass.inset, width: pill, height: Glass.buttonHeight) }
         let capsuleBounds = CGRect(origin: .zero, size: capsule.size)
@@ -417,7 +363,7 @@ final class DesktopTabBar: UIView {
         buttons.forEach { $0.removeFromSuperview() }
         buttons = (host.viewControllers ?? []).enumerated().map { index, controller in
             let item = controller.tabBarItem ?? UITabBarItem()
-            let button = TabButton(item: item, style: style, phone: phoneCapsule, claw: clawPhone)
+            let button = TabButton(item: item, style: style, phone: phoneCapsule)
             button.addAction(UIAction { [weak self, weak button] _ in
                 self?.select(index)
                 button?.playMotion()          // [tabmotion] after the select, in the colour it turns
@@ -483,39 +429,19 @@ final class DesktopTabBar: UIView {
             if accessibilityIdentifier != glassIdentifier { accessibilityIdentifier = glassIdentifier }
             if let platter {
                 // [paper-solid] Paper's phone bar: its raised card inside a hairline, no glass.
-                // [openclaw-look] The OpenClaw Look's: the raised surface and faint ring of the look's round bar
-                // buttons (`OCBarDisc`), its picked tab on the mockup's soft white pill (`--tab-on`, #ffffff12).
                 let solid = phoneCapsule
-                let claw = clawPhone
                 if solid, platter.effect != nil { platter.effect = nil }
                 if !solid, platter.effect == nil { platter.effect = UIGlassEffect(style: .regular) }
-                platter.backgroundColor = claw ? Self.openClawSurface : solid ? ChatPalette.promptCard : nil
+                platter.backgroundColor = solid ? ChatPalette.promptCard : nil
                 platter.layer.borderWidth = solid ? InkBotShape.hairline : 0
-                platter.layer.borderColor = (claw ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.border) : ChatPalette.strokeSecondary)
+                platter.layer.borderColor = ChatPalette.strokeSecondary
                     .resolvedColor(with: traitCollection).cgColor
-                selectionPill.backgroundColor = claw ? Self.openClawSelection : solid ? Self.paperSelection : Self.selectionFill
-                if claw {
-                    if clawFade.superlayer == nil {
-                        clawFade.locations = [0, NSNumber(value: Double((Self.clawFadeTop - Self.clawFadeEnd) / Self.clawFadeTop)), 1]
-                        layer.insertSublayer(clawFade, at: 0)
-                    }
-                    let page = InkBotPalette.page.resolvedColor(with: traitCollection)
-                    clawFade.colors = [page.withAlphaComponent(0).cgColor, page.cgColor, page.cgColor]
-                } else if clawFade.superlayer != nil {
-                    clawFade.removeFromSuperlayer()
-                }
-                // The mockup's lift off the page (`box-shadow: 0 8px 24px #0006`): on the bar, which does not clip.
-                layer.shadowColor = UIColor.black.cgColor
-                layer.shadowOpacity = claw ? 0.4 : 0
-                layer.shadowRadius = claw ? 12 : 0
-                layer.shadowOffset = CGSize(width: 0, height: claw ? 8 : 0)
+                selectionPill.backgroundColor = solid ? Self.paperSelection : Self.selectionFill
             }
             setNeedsLayout()
         } else {
             let surface = InkBotPalette.barSurface
             let solid = InkBotAccessibility.reduceTransparency
-            layer.shadowOpacity = 0   // [openclaw-look] the capsule's lift goes with it, and the rows' fade
-            if clawFade.superlayer != nil { clawFade.removeFromSuperlayer() }
             // Crisp Frosted Chrome: plain systemThinMaterial blur + 76 % skin-tinted veil + whisper top hairline.
             backgroundColor = .clear
             desktopFrost.isHidden = false
@@ -621,11 +547,6 @@ private final class TabButton: UIControl {
     /// Desktop Look: the badge's left edge from the icon's centre at 100 %, 3 pt inside a glyph's right edge (the
     /// 17 pt symbols are about 20 pt wide).
     private static let badgeOffset: CGFloat = 7
-    /// [openclaw-look] The line glyphs' size in the OpenClaw Look's capsule (a 23 pt box, as the mockup's).
-    private static let clawPoint: CGFloat = 17
-
-    private static func clawImage(_ image: UIImage?) -> UIImage? { TabIcons.lineSymbol(of: image, pointSize: clawPoint) ?? image }
-
     var badge: String? { didSet { showBadge() } }
     /// [mac] Glass: where the tab's centre sits from the button's own (the ends of the bar are wider than their tab).
     var centreOffset: CGFloat = 0 { didSet { if centreX?.constant != centreOffset { centreX?.constant = centreOffset } } }
@@ -634,16 +555,12 @@ private final class TabButton: UIControl {
         didSet { if style == .glass { setNeedsLayout() } }
     }
 
-    /// The glass style at the iPhone's measures (Paper's or the OpenClaw Look's capsule).
     private let phone: Bool
-    /// [openclaw-look] The OpenClaw Look's capsule: outline glyphs at the mockup's size, its own inks.
-    private let claw: Bool
 
-    init(item: UITabBarItem, style: DesktopTabBar.Style = .desktop, phone: Bool = false, claw: Bool = false) {
+    init(item: UITabBarItem, style: DesktopTabBar.Style = .desktop, phone: Bool = false) {
         self.item = item
         self.style = style
         self.phone = phone && style == .glass
-        self.claw = claw && style == .glass
         super.init(frame: .zero)
         isAccessibilityElement = true
         accessibilityIdentifier = item.accessibilityIdentifier
@@ -682,12 +599,7 @@ private final class TabButton: UIControl {
             ])
             badgeLabel.layer.cornerRadius = TabBadgeLayout.badgeHeight / 2
             badgeLabel.layer.cornerCurve = .continuous
-            if self.claw {
-                // [openclaw-look] The mockup's tabs: line glyphs in a 23 pt box (`.tabs svg.i`), not the system bar's
-                // filled ones at the large scale (review 2026-12-09: half again the mockup's size, and heavy).
-                icon.icon = Self.clawImage(item.image)
-                icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: Self.clawPoint, weight: .regular, scale: .medium)
-            } else if let image = item.image, image.isSymbolImage {
+            if let image = item.image, image.isSymbolImage {
                 icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(phone ? 19 : 18), weight: .medium, scale: .large)
             }
             label.text = item.title
@@ -754,7 +666,7 @@ private final class TabButton: UIControl {
     func imageChanged() {
         showBadge()   // the Jobs tab's "N running" comes with its icon
         drawnScale = nil
-        icon.icon = claw ? Self.clawImage(item.image) : item.image
+        icon.icon = item.image
         largeContentImage = item.image
         apply(selected: accessibilityTraits.contains(.selected))
     }
@@ -762,13 +674,12 @@ private final class TabButton: UIControl {
     func apply(selected: Bool) {
         if style == .glass {
             let standard = Theme.isStandard(Theme.shared.state)
-            // [openclaw-look] The mockup's tabs: the picked one in the accent, the others in the bar's bright ink.
             let colour: UIColor = selected
-                ? (claw ? InkBotPalette.tint : standard ? (tintColor ?? .tintColor) : InkBotPalette.tabSelected)
-                : (claw ? OCLookBar.ink : standard ? .label : InkBotPalette.tabIdle)
+                ? (standard ? (tintColor ?? .tintColor) : InkBotPalette.tabSelected)
+                : (standard ? .label : InkBotPalette.tabIdle)
             icon.tintColor = colour
             label.font = phone
-                ? UIFont.systemFont(ofSize: dp(10), weight: selected || claw ? .semibold : .medium)   // a11y-font-ok: the iPhone system tab bar's label (Paper's stand-in)
+                ? UIFont.systemFont(ofSize: dp(10), weight: selected ? .semibold : .medium)   // a11y-font-ok: the iPhone system tab bar's label (Paper's stand-in)
                 : InkBotFont.macTabLabel
             label.textColor = colour
             accessibilityTraits = selected ? [.button, .selected] : .button

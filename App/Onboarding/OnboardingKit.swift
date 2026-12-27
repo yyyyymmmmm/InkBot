@@ -7,10 +7,8 @@ import UIKit
 
 // MARK: - First connection
 
-/// The same 200 × 160 drawing is used for the large illustration, picker and sign-in heading.
+/// The Hermes mark is shared by the welcome screen and the sign-in heading.
 struct InkBotPartnerMark: View {
-    let engine: GatewayEngine
-
     var body: some View {
         let blue = Color.inkBotTint
         let ink = Color.inkBotTintText
@@ -22,20 +20,11 @@ struct InkBotPartnerMark: View {
             let fill = GraphicsContext.Shading.linearGradient(
                 Gradient(stops: [.init(color: blue, location: 0), .init(color: ink, location: 0.94)]),
                 startPoint: CGPoint(x: 20, y: 12), endPoint: CGPoint(x: 87, y: 143))
-            switch engine {
-            case .hermes:
-                context.fill(Self.wing, with: fill)
-                context.fill(Self.bird, with: fill)
-                context.fill(Self.quill, with: .color(paper.opacity(0.85))) // scale-ok: prototype vector highlight
-                context.fill(Self.tail, with: .color(blue.opacity(0.53))) // scale-ok: prototype vector shadow
-                context.fill(Path(ellipseIn: CGRect(x: 142, y: 37, width: 8, height: 8)), with: .color(paper))
-            case .openclaw:
-                context.fill(Self.shell, with: fill)
-                context.fill(Self.pincer, with: fill)
-                context.fill(Self.otherPincer, with: fill)
-                context.stroke(Self.feelers, with: .color(blue), style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                context.fill(Self.eyes, with: .color(paper))
-            }
+            context.fill(Self.wing, with: fill)
+            context.fill(Self.bird, with: fill)
+            context.fill(Self.quill, with: .color(paper.opacity(0.85))) // scale-ok: prototype vector highlight
+            context.fill(Self.tail, with: .color(blue.opacity(0.53))) // scale-ok: prototype vector shadow
+            context.fill(Path(ellipseIn: CGRect(x: 142, y: 37, width: 8, height: 8)), with: .color(paper))
         }
         .accessibilityHidden(true)
     }
@@ -77,46 +66,6 @@ struct InkBotPartnerMark: View {
         p.addQuadCurve(to: CGPoint(x: 125, y: 106), control: CGPoint(x: 97, y: 127))
         p.addQuadCurve(to: CGPoint(x: 38, y: 135), control: CGPoint(x: 91, y: 148))
         p.closeSubpath()
-    }
-
-    private static let shell = Path { p in
-        p.move(to: CGPoint(x: 64, y: 55))
-        p.addQuadCurve(to: CGPoint(x: 135, y: 55), control: CGPoint(x: 97, y: 18))
-        p.addQuadCurve(to: CGPoint(x: 148, y: 106), control: CGPoint(x: 153, y: 80))
-        p.addQuadCurve(to: CGPoint(x: 102, y: 138), control: CGPoint(x: 142, y: 136))
-        p.addQuadCurve(to: CGPoint(x: 51, y: 108), control: CGPoint(x: 55, y: 137))
-        p.addQuadCurve(to: CGPoint(x: 64, y: 55), control: CGPoint(x: 46, y: 82))
-        p.closeSubpath()
-    }
-
-    private static let pincer = Path { p in
-        p.move(to: CGPoint(x: 41, y: 117))
-        p.addQuadCurve(to: CGPoint(x: 14, y: 67), control: CGPoint(x: 8, y: 103))
-        p.addQuadCurve(to: CGPoint(x: 34, y: 36), control: CGPoint(x: 16, y: 50))
-        p.addLine(to: CGPoint(x: 35, y: 63))
-        p.addLine(to: CGPoint(x: 54, y: 50))
-        p.addQuadCurve(to: CGPoint(x: 43, y: 83), control: CGPoint(x: 60, y: 72))
-        p.addQuadCurve(to: CGPoint(x: 57, y: 102), control: CGPoint(x: 39, y: 98))
-        p.closeSubpath()
-    }
-
-    private static let otherPincer = pincer.applying(CGAffineTransform(translationX: 200, y: 0).scaledBy(x: -1, y: 1))
-
-    private static let feelers = Path { p in
-        p.move(to: CGPoint(x: 81, y: 47))
-        p.addQuadCurve(to: CGPoint(x: 61, y: 23), control: CGPoint(x: 77, y: 30))
-        p.move(to: CGPoint(x: 119, y: 47))
-        p.addQuadCurve(to: CGPoint(x: 139, y: 23), control: CGPoint(x: 123, y: 30))
-        p.move(to: CGPoint(x: 74, y: 127))
-        p.addLine(to: CGPoint(x: 64, y: 143))
-        p.move(to: CGPoint(x: 126, y: 127))
-        p.addLine(to: CGPoint(x: 136, y: 143))
-    }
-
-    private static let eyes = Path { p in
-        for x: CGFloat in [78, 113] {
-            p.addRoundedRect(in: CGRect(x: x, y: 75, width: 9, height: 18), cornerSize: CGSize(width: 4.5, height: 4.5))
-        }
     }
 }
 

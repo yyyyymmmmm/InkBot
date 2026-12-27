@@ -61,9 +61,17 @@ import UIKit
         scope.set("default")
         #expect(jobs.inboxUnreadCount == 1)
         #expect(button.badge.text == "1")
-        #expect(header.inboxDot.isHidden)
-        #expect(menu.accessibilityValue == nil)
+        #expect(button.badge.backgroundColor == InkBotPalette.actionRed)
+        for _ in 0..<50 where header.inboxDot.isHidden { await Task.yield() }
+        #expect(!header.inboxDot.isHidden)
+        #expect(header.inboxDot.backgroundColor == InkBotPalette.red)
+        #expect(menu.accessibilityValue == String(localized: "\(1) unread"))
         let item = try #require(inbox.items.first)
+        await inbox.setRead(item, read: true)
+        for _ in 0..<50 where !header.inboxDot.isHidden || !button.badge.isHidden { await Task.yield() }
+        #expect(header.inboxDot.isHidden)
+        #expect(button.badge.isHidden)
+        #expect(menu.accessibilityValue == nil)
         inbox.toggleAction(item)
         for _ in 0..<50 where header.inboxDot.isHidden { await Task.yield() }
         #expect(!header.inboxDot.isHidden)
@@ -218,6 +226,18 @@ import UIKit
         drawer.refresh()
         #expect(inbox.isHidden)
         #expect(list.tableHeaderView?.bounds.height == search.frame.maxY + InkBotSpacing.itemGap)
+    }
+
+    @Test func unreadTakesPriorityWithoutClearingUpdateReminder() {
+        let menu = UIButton()
+        let dot = DrawerInboxDot(button: menu)
+        dot.display(unread: 125, needsAction: false, hasUpdate: true)
+        #expect(dot.backgroundColor == InkBotPalette.red)
+        #expect(menu.accessibilityValue?.contains("125") == true)
+        dot.display(unread: 0, needsAction: false, hasUpdate: true)
+        #expect(!dot.isHidden && dot.backgroundColor == InkBotPalette.tint)
+        dot.display(unread: 0, needsAction: false, hasUpdate: false)
+        #expect(dot.isHidden && menu.accessibilityValue == nil)
     }
 
     @Test func clearingUnreadKeepsInboxAvailable() {

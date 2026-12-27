@@ -113,7 +113,6 @@ final class ProfilesModel {
 
     // MARK: Rows
 
-    var isOpenClaw: Bool { context.account.isOpenClaw }
     var readOnly: Bool { ProfilesAccess.readOnly(context) }
     var canWrite: Bool { !readOnly && online }
 
@@ -207,99 +206,12 @@ final class ProfilesModel {
         navigation.pushViewController(editor, animated: !InkBotMotion.reduced)
     }
 
-    func openOpenClawAgentFiles(_ row: ProfileRow, from page: UIViewController?) {
-        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
-        PagesHaptics.selection()
-        let vc = OpenClawAgentFilesScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
-    }
-
-    func openOpenClawDreaming(_ row: ProfileRow, from page: UIViewController?) {
-        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
-        PagesHaptics.selection()
-        let vc = OpenClawDreamingScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
-    }
-
-    func openOpenClawMemory(_ row: ProfileRow, from page: UIViewController?) {
-        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
-        PagesHaptics.selection()
-        let vc = OpenClawMemoryWikiScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
-    }
-
-    func openOpenClawSkills(_ row: ProfileRow, from page: UIViewController?) {
-        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
-        PagesHaptics.selection()
-        let vc = OpenClawSkillsScreen.make(client: context.client, account: context.account, agentId: row.name)
-        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
-    }
-
-    func openOpenClawMemoryImport(_ row: ProfileRow, from page: UIViewController?) {
-        guard let navigation = MorePages.activeStack(from: page ?? host) else { return }
-        PagesHaptics.selection()
-        let vc = OpenClawMemoryImportScreen.make(client: context.client, account: context.account, bots: bots, initialAgentId: row.name)
-        navigation.pushViewController(vc, animated: !InkBotMotion.reduced)
-    }
-
     // MARK: Rename
 
     func rename(_ row: ProfileRow, state: ProfileDetailState? = nil, from presenter: UIViewController?) {
         guard canChange(row) else { return }
-        if isOpenClaw {
-            // OpenClaw `agents.update` changes display name (free-form, <= 64 chars), NEVER `agentId`.
-            TextPrompt.present(
-                title: String(localized: "Rename Agent"),
-                text: title(row),
-                placeholder: title(row),
-                action: String(localized: "Save"),
-                maxLength: 64,
-                requireChange: true,
-                selectText: true,
-                problem: { raw in
-                    raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? String(localized: "Enter a name.") : nil
-                },
-                from: presenter ?? host
-            ) { [weak self] name in
-                self?.sendOpenClawDisplayRename(row, to: name, state: state, from: presenter)
-            }
-            return
-        }
         ProfileRenamePrompt.present(current: row.name, existing: rows.map(\.name), from: presenter ?? host) { [weak self] name in
             self?.sendRename(row, to: name, state: state, from: presenter)
-        }
-    }
-
-    private func sendOpenClawDisplayRename(_ row: ProfileRow, to rawName: String, state: ProfileDetailState?, from presenter: UIViewController?) {
-        guard renaming == nil else { return }
-        let trimmed = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != title(row) else { return }
-        renaming = row.name
-        Task { [weak self] in
-            guard let self else { return }
-            do {
-                _ = try await self.api.rename(row.name, to: trimmed)
-                self.renaming = nil
-                PagesHaptics.success()
-                // Preserve immutable `row.name` (`agentId`) and keep any SoulDraftStore intact!
-                if let index = self.rows.firstIndex(where: { $0.name == row.name }) {
-                    self.rows[index].displayName = trimmed
-                    state?.row = self.rows[index]
-                }
-                state?.host?.title = trimmed
-                self.context.services.refreshBots()
-                await self.refresh()
-                if let fresh = self.row(named: row.name) { state?.row = fresh }
-            } catch {
-                self.renaming = nil
-                FailureAlert.present(
-                    title: String(localized: "Couldn’t Rename"),
-                    reason: OpenClawErrors.message(for: error),
-                    detail: "\(error)",
-                    from: presenter ?? self.host,
-                    whole: true
-                )
-            }
         }
     }
 

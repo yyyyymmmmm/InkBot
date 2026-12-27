@@ -65,8 +65,8 @@
 - 已迁移（第 4 批，收尾）：Chat/Activity/Store/Attachments（`ChatCoreAPI.swift`）、App 页面与 Pages/Plugins/Proactivity
   （`AppPagesAPI.swift`）、Voice/Screen/Net/Cloud/Composio（`VoiceScreenNetAPI.swift`）。
 - 迁移完成：`scripts/gateway-lint-baseline.json` 现为 **0 个文件、0 处**；`HermesKit/Gateway/` 之外不再有任何
-  `.call("domain.method")` 或 `"/api/…"` 字面量（OpenClaw 自有协议除外，ShareKit 的模块内同值常量是唯一例外）。
-- 未迁移的例外：`App/OpenClaw`、`HermesKit/OpenClaw` 属于另一套网关协议，不在本层范围。
+  `.call("domain.method")` 或 `"/api/…"` 字面量（ShareKit 的模块内同值常量是唯一例外）。
+
 ## 新增或修改一个接口
 
 1. 在 `HermesMethods.swift` 加方法名/路径常量（字段名放 `HermesField`）。
@@ -94,3 +94,16 @@
   `explicitProjectMembershipWinsOverFolderAndDetachGoesHome`、`authorityMovesByProjectMembershipAndDetachesToHome`、
   `authorityMovesAutoProjectByWorkspaceMutation`。
   同时把 3 条依赖英文系统语言的既有断言改为与代码一致的 `String(localized:)` 比较，未放宽语义。
+
+### Composer connection hint (optional)
+
+On a published Hermes session-authority WebSocket, the active default-profile chat may send
+`plugin.inkbot-bridge.composer.preflight` with the empty object `{}`. No draft, session ID, profile,
+or model input is sent. This optional hint goes directly to the owner process. There is no REST
+fallback, authentication refresh, replay, configuration invalidation, or periodic ping.
+
+Appearance, focus, and user edits coalesce for 180 ms. Send and disappearance cancel the work.
+Only dispatch consumes the per-connection 30 s cooldown shared by all chats. A `supported: true`
+reply can report `accepted: false` when warm or busy. Neither value promises a ready connection.
+Unknown methods or unsupported replies suppress further attempts for an hour, transient errors
+for two minutes. A new input event is required after cooldown. Prompt submission never waits.

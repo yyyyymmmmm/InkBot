@@ -9,7 +9,7 @@ struct GatewayPaneTests {
         let host = "\(UUID().uuidString.lowercased()).example.com"
         let saved = StoredAccount(url: "https://\(host)", username: "demo",
                                   cookies: [SavedCookie(name: "session", value: "fixture", domain: host, secure: true)],
-                                  label: name, engine: .hermes)
+                                  label: name)
         try store.save(saved)
         let account = try #require(saved.gatewayAccount)
         let client = FakeGatewayClient(account: account)

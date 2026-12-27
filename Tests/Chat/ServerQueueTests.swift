@@ -93,6 +93,72 @@ struct ServerQueueTests {
 
     private let completion = "[IMPORTANT: Background process proc_demo completed normally (exit code 0).\nCommand: echo done\nOutput:\ndone]"
 
+    @Test func reconnectShowsOnlyTheHumanPartOfAStartedBatchOnce() throws {
+        let h = try ChatHarness()
+        let s = h.make()
+        let raw = "[Internal notification, not user input]\n" + completion + "\n\n[User message]\nShow the results"
+        let snapshot: JSONValue = [
+            "running": true, "execution_generation": 12, "pending": [
+                ["admission_id": "job", "automation": true, "status": "started", "execution_generation": 12],
+                ["admission_id": "person", "text": "Show the results", "status": "started", "execution_generation": 12]
+            ],
+            "inflight": ["user": .string(raw), "assistant": "Working"],
+            "queued": ["user": "Background data", "automation": true]
+        ]
+        s.graftInflight(snapshot)
+        s.graftInflight(snapshot)
+        s.applyForeignSteers(snapshot)
+        #expect(s.messages.map(\.plainText) == ["Show the results", "Working"])
+        #expect(s.turn.userAnchorId == h.lastUser?.id)
+        #expect(h.lastUser?.authoredByUser == true)
+        #expect(snapshot["inflight"]?["user"]?.string == raw)
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func noticeWithoutABubbleDoesNotOverwriteThePreviousAnswer() throws {
+        let h = try ChatHarness()
+        let s = h.make()
+        s.graftInflight(["running": false, "inflight": ["user": "First", "assistant": "Result"]])
+        let snapshot: JSONValue = [
+            "running": true, "inflight": ["display_kind": "hidden", "user": "Internal", "assistant": "Result 2"],
+            "queued": ["user": "Private", "display_kind": "hidden"]
+        ]
+        s.graftInflight(snapshot)
+        s.applyForeignSteers(snapshot)
+        #expect(s.messages.map(\.plainText) == ["First", "Result", "Result 2"])
+        #expect(s.messages.first(where: { $0.plainText == "Result" })?.isStreaming == false)
+        #expect(s.turn.userAnchorId == nil)
+    }
+
+    @Test func hiddenLiveFramesSettleWithoutShowingCommandsOrWarnings() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        s.turnEndReadDelay = .seconds(10)
+        try #require(await h.open())
+        let count = s.messages.count
+        await h.emit([
+            h.event("message.start", ["user_row_id": 900000, "display_kind": "hidden", "inflight": ["user": "Private input"]]),
+            h.event("message.delta", ["display_kind": "internal_notification", "text": "Private delta"]),
+            h.event("message.complete", ["display_kind": "hidden", "status": "complete",
+                                        "text": "Private final", "warning": "Private warning"])
+        ])
+        #expect(!s.isRunning)
+        #expect(s.messages.count == count)
+        #expect(!h.notices.contains("Private warning"))
+    }
+
+    @Test func automationCannotAcknowledgeAPersonsPendingMessage() async throws {
+        let (_, s) = try await busy(holdSupport: false)
+        s.queuedMessages = [QueuedMessage(id: "queued-demo", text: completion)]
+        s.applyServerQueue(from: ["pending": [
+            ["admission_id": "machine", "input_id": "hq-local-user-queued-demo", "automation": true, "text": .string(completion)]
+        ]])
+        #expect(s.queuedMessages.map(\.text) == [completion])
+        #expect(s.serverQueuedMessages.isEmpty)
+        #expect(PendingAdmission.snapshotUser(["input_id": "hq-local-user-queued-demo", "user": .string(completion)]) == completion)
+    }
+
     @Test func legacyNoticesAreRecognizedWithoutHidingPastedLogsOrOrdinaryMessages() {
         for text in [completion, "[IMPORTANT: Background process proc_demo matched watch pattern \"ready\".]",
                      "[Background process proc_demo heartbeat #2 — still running after 60s]",

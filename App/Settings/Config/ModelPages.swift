@@ -192,6 +192,115 @@ struct ModelChoiceLabel: View {
     }
 }
 
+/// Local presentation data only. A provider slug and model id always travel together,
+/// even when a global search returns the same id from several accounts.
+struct ModelSourceGroup: Identifiable {
+    let id: String
+    let name: String
+    var models: [String]
+}
+
+/// The ordinary selection survives a global search. Narrowing a search never
+/// changes the provider for a typed model, or the destination of the write.
+struct ModelSourceGroups<Row: View>: View {
+    let groups: [ModelSourceGroup]
+    let query: String
+    @Binding var provider: String
+    let displayName: (String, String) -> String
+    let row: (String, String) -> Row
+    @State private var searchProvider = ""
+
+    var body: some View {
+        let words = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matches = filtered(words)
+        let requested = words.isEmpty ? provider : searchProvider
+        let fallback = words.isEmpty ? (matches.first?.id ?? "") : ""
+        let selected = DeviceWord.isMac ? "" : (matches.contains { $0.id == requested } ? requested : fallback)
+        let shown = selected.isEmpty ? matches : matches.filter { $0.id == selected }
+        if !DeviceWord.isMac, !groups.isEmpty {
+            Section {
+                rail(matches, selected: selected, searching: !words.isEmpty)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+        if !words.isEmpty, matches.isEmpty {
+            Section { Text("No model matches “\(words)”.").foregroundStyle(Color.inkBotLabel2) }
+        }
+        ForEach(shown) { group in
+            if !group.models.isEmpty {
+                Section {
+                    ForEach(group.models, id: \.self) { item in
+                        row(group.id, item)
+                    }
+                } header: {
+                    if selected.isEmpty { InkBotSectionLabel { Text(verbatim: group.name) } }
+                }
+            }
+        }
+    }
+
+    private func filtered(_ words: String) -> [ModelSourceGroup] {
+        guard !words.isEmpty else { return groups }
+        return groups.compactMap { group in
+            var result = group
+            if !group.name.localizedCaseInsensitiveContains(words) && !group.id.localizedCaseInsensitiveContains(words) {
+                result.models = group.models.filter {
+                    $0.localizedCaseInsensitiveContains(words) || displayName(group.id, $0).localizedCaseInsensitiveContains(words)
+                }
+            }
+            return result.models.isEmpty ? nil : result
+        }
+    }
+
+    private func rail(_ matches: [ModelSourceGroup], selected: String, searching: Bool) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: dp(6)) {
+                    if searching {
+                        chip("", title: String(localized: "All"), count: matches.reduce(0) { $0 + $1.models.count },
+                             selected: selected, searching: searching)
+                    }
+                    ForEach(matches) { group in
+                        chip(group.id, title: group.name, count: group.models.count, selected: selected, searching: searching)
+                    }
+                }
+                .padding(.horizontal, dp(2))
+            }
+            .onChange(of: selected, initial: true) { _, next in proxy.scrollTo(next, anchor: .center) }
+            .onChange(of: query) { _, _ in searchProvider = "" }
+            .accessibilityIdentifier("model-chooser.provider")
+        }
+    }
+
+    private func chip(_ id: String, title: String, count: Int, selected: String, searching: Bool) -> some View {
+        let active = id == selected
+        return Button {
+            guard !active else { return }
+            Haptics.play(.selection)
+            if searching { searchProvider = id } else { provider = id }
+        } label: {
+            HStack(spacing: dp(6)) {
+                Text(verbatim: title).font(Font.inkBot(.subheadline, weight: active ? .semibold : .medium))
+                Text(verbatim: String(count)).font(Font.inkBot(.caption)).monospacedDigit()
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(active ? Color.inkBotTintText : Color.inkBotLabel2)
+            .padding(.horizontal, dp(13))
+            .padding(.vertical, dp(4))
+            .frame(minHeight: dp(34))
+            .background(active ? Color.inkBotTintFill.opacity(0.12) : Color.inkBotGroupedCard, in: Capsule())
+            .overlay { if active { Capsule().strokeBorder(Color.inkBotTint, lineWidth: dp(1.5)) } }
+            .frame(minHeight: max(44, dp(44)))
+            .contentShape(Rectangle())
+        }
+        .id(id)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+        .accessibilityIdentifier("model-chooser.source." + id)
+    }
+}
+
 /// Picks a provider, then one of its models (`ModelSelect`): a provider without models offers a typed model name.
 struct ModelChooserView: View {
     let catalog: ModelCatalogModel
@@ -290,7 +399,7 @@ struct ModelChooserView: View {
     }
 
     /// A missing capability is unknown. Use only attributes the provider explicitly reports.
-    private func modelFacts(for model: String) -> String? {
+    private func modelFacts(for model: String, provider: String) -> String? {
         guard let facts = catalog.capabilities(provider: provider, model: model) else { return nil }
         var parts: [String] = []
         if let window = facts.contextWindow, window > 0 {
@@ -301,10 +410,74 @@ struct ModelChooserView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    @ViewBuilder private var scopeNote: some View {
+        if let note, !note.isEmpty {
+            InkBotSectionFooter { Text(note).accessibilityIdentifier("model-chooser.note") }
+        }
+    }
+
+    private var searchField: some View {
+        HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+            if !DeviceWord.isMac { ModelSettingsIcon(symbol: "magnifyingglass") }
+            TextField("Search Models", text: $query)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .accessibilityIdentifier("model-chooser.search")
+            if !query.isEmpty, !DeviceWord.isMac {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .frame(minWidth: dp(44), minHeight: dp(44))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear Search")
+                .accessibilityIdentifier("model-chooser.clear-search")
+            }
+        }
+    }
+
+    private func modelRow(_ slug: String, _ model: String) -> some View {
+        let selected = isSelected(provider: slug, model: model)
+        return Button {
+            Haptics.play(.selection)
+            pick(slug, model)
+        } label: {
+            let name = catalog.modelName(slug, model)
+            let facts = DeviceWord.isMac ? nil : modelFacts(for: model, provider: slug)
+            HStack(spacing: dp(SettingsListMetrics.iconGap)) {
+                if !DeviceWord.isMac { ModelSettingsIcon(provider: slug).accessibilityHidden(true) }
+                ModelChoiceLabel(name: name, model: model, selected: selected, facts: facts)
+            }
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("model-option.\(model)")
+        .inkBotRadioRow()
+    }
+
+    private func sourceGroups(_ rows: [ModelProviderOption]) -> [ModelSourceGroup] {
+        var sources = rows.map { row in
+            var ids = row.models
+            if row.slug.caseInsensitiveCompare(currentProvider) == .orderedSame,
+               !currentModel.isEmpty, !ids.contains(currentModel) {
+                ids.insert(currentModel, at: 0)
+            }
+            let name = row.isReady ? row.name : String(localized: "\(row.name) (Not Set Up)")
+            return ModelSourceGroup(id: row.slug, name: name, models: ids)
+        }
+        // Preserve a manually configured endpoint without exposing an excluded MoA route.
+        if !currentProvider.isEmpty, !(excludeMoa && currentProvider.lowercased() == "moa"),
+           !rows.contains(where: { $0.slug.caseInsensitiveCompare(currentProvider) == .orderedSame }) {
+            sources.insert(ModelSourceGroup(id: currentProvider, name: catalog.providerName(currentProvider), models: []), at: 0)
+        }
+        return sources
+    }
+
     @ViewBuilder private var choices: some View {
-        Section {
-            let rows = availableRows
-            if DeviceWord.isMac {
+        let rows = availableRows
+        let groups = sourceGroups(rows)
+        let models = groups.first { $0.id == provider }?.models ?? []
+        if DeviceWord.isMac {
+            Section {
                 // [macpass-settings r3] The form's bordered pop-up, as on the page under this sheet (a menu picker drew
                 // plain text with chevrons here, the one pop-up of the Model pages that looked like that).
                 let slugs = (provider.isEmpty || catalog.provider(provider) == nil ? [provider] : []) + rows.map(\.slug)
@@ -315,71 +488,26 @@ struct ModelChooserView: View {
                     }
                 }
                 .accessibilityIdentifier("model-chooser.provider")
-            } else {
-                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
-                    ModelSettingsIcon(provider: provider)
-                    Picker("Provider", selection: $provider) {
-                        if provider.isEmpty || catalog.provider(provider) == nil {
-                            Text(provider.isEmpty ? String(localized: "Choose") : catalog.providerName(provider)).tag(provider)
-                        }
-                        ForEach(rows) { row in
-                            Text(row.isReady ? row.name : String(localized: "\(row.name) (Not Set Up)")).tag(row.slug)
-                        }
-                    }
-                    .inkBotMenuPicker()
-                    .accessibilityIdentifier("model-chooser.provider")
-                }
+            } header: { InkBotSectionLabel { Text("Provider") } }
+            if !models.isEmpty {
+                let shown = models.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || catalog.modelName(provider, $0).localizedCaseInsensitiveContains(query) }
+                Section { searchField }
+                Section {
+                    ForEach(shown, id: \.self) { model in modelRow(provider, model) }
+                } header: { InkBotSectionLabel { Text("Model") } } footer: { InkBotSectionFooter {
+                    if shown.isEmpty { Text("No model matches “\(query)”.") }
+                } }
             }
-        } header: {
-            if DeviceWord.isMac { InkBotSectionLabel { Text("Provider") } }
-        }
-        // [provider-manager] Hidden models are left out, but the one in use stays, so the current value is never lost.
-        let listed = catalog.provider(provider)?.models ?? []
-        let sameProvider = provider.caseInsensitiveCompare(currentProvider) == .orderedSame
-        let models = sameProvider && !currentModel.isEmpty && !listed.contains(currentModel) && catalog.provider(provider) != nil
-            ? [currentModel] + listed : listed
-        let shown = models.filter { query.isEmpty || $0.localizedCaseInsensitiveContains(query) || catalog.modelName(provider, $0).localizedCaseInsensitiveContains(query) }
-        if !models.isEmpty {
-            Section {
-                HStack(spacing: dp(SettingsListMetrics.iconGap)) {
-                    if !DeviceWord.isMac { ModelSettingsIcon(symbol: "magnifyingglass") }
-                    TextField("Search Models", text: $query)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("model-chooser.search")
-                    if !query.isEmpty, !DeviceWord.isMac {
-                        Button { query = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Color.inkBotLabel2)
-                                .frame(minWidth: dp(44), minHeight: dp(44))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Clear Search")
-                        .accessibilityIdentifier("model-chooser.clear-search")
-                    }
-                }
+        } else {
+            if groups.contains(where: { !$0.models.isEmpty }) {
+                Section { searchField } footer: { scopeNote }
+            } else if let note, !note.isEmpty {
+                Section { scopeNote }
             }
-            Section {
-                ForEach(shown, id: \.self) { model in
-                    let selected = isSelected(provider: provider, model: model)
-                    Button {
-                        Haptics.play(.selection)
-                        pick(provider, model)
-                    } label: {
-                        let name = catalog.modelName(provider, model)
-                        let facts = DeviceWord.isMac ? nil : modelFacts(for: model)
-                        ModelChoiceLabel(name: name, model: model, selected: selected, facts: facts)
-                    }
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("model-option.\(model)")
-                    .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
-                }
-            } header: { InkBotSectionLabel { Text("Model") } } footer: { InkBotSectionFooter {
-                // [macpass-settings r3] A search that matched nothing left the Model heading over nothing at all.
-                if shown.isEmpty { Text("No model matches “\(query)”.") }
-            } }
+            ModelSourceGroups(groups: groups, query: query, provider: $provider,
+                              displayName: { catalog.modelName($0, $1) }, row: { modelRow($0, $1) })
         }
-        if !provider.isEmpty {
+        if !provider.isEmpty, DeviceWord.isMac || query.isEmpty, groups.contains(where: { $0.id == provider }) {
             Section {
                 TextField("Model name", text: $custom)
                     .textInputAutocapitalization(.never)

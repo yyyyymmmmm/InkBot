@@ -161,7 +161,19 @@ import UIKit
         else { rebuild() }
     }
 
-    func rows() -> [InkSpaceItem] { current ? items : [] }
+    func rows(filter: String = "") -> [InkSpaceItem] {
+        guard current else { return [] }
+        return Self.matching(items, query: filter)
+    }
+
+    static func matching(_ items: [InkSpaceItem], query: String) -> [InkSpaceItem] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return items }
+        return items.filter { row in
+            guard let name = row.fileName else { return true } // Keep the full library reachable.
+            return row.title.localizedCaseInsensitiveContains(text) || name.localizedCaseInsensitiveContains(text)
+        }
+    }
 
     // Read the attachment cards that the conversation already rendered. This includes
     // replies delivered after the last library pass, with no new history request.
@@ -203,14 +215,12 @@ import UIKit
             let savedTitle = pinnedTitles[pin.id]
             let isPinned = savedTitle != nil
             guard isPinned || common.count < limit else { continue }
-            let section = isPinned ? String(localized: "Pinned") :
-                record.timestamp > 0 ? ArtifactListWords.day(record.timestamp) : String(localized: "Earlier")
             let name = MediaStore.fileName(record.label, path: path)
             let title = savedTitle.flatMap { $0.isEmpty ? nil : $0 } ?? name
             let source = store?.displayTitle(record) ?? record.sessionTitle
             let detail = title == name ? source : name
             let index = common.count + favorites.count
-            let item = InkSpaceItem(section: section, title: title, detail: detail.isEmpty || detail == title ? nil : detail,
+            let item = InkSpaceItem(section: "", title: title, detail: detail.isEmpty || detail == title ? nil : detail,
                                     icon: "doc.text", fileName: name, artKey: pin.id, id: "inkbot.space.file.\(index)") { [weak host, weak app, weak space, profile] in
                 guard let host, let space, let app, app.account?.id == accountID, !hidden.isHidden(record) else { return }
                 if let chat = host as? ChatViewController, Self.owner(chat.session.profile) != profile { return }

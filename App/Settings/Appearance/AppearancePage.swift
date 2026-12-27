@@ -11,11 +11,10 @@ enum AppearanceRows {
     static let desktopRadius = "row:desktop-radius"
     static let windowTransparency = "row:window-transparency"
     static let uiScale = "row:ui-scale"
-    static let chatBackground = "row:chat-background"
 
     static func contains(_ row: String) -> Bool {
         switch row {
-        case lightOrDark, uiScale, chatBackground: true
+        case lightOrDark, uiScale: true
         case desktopLook, highContrast, desktopRadius, windowTransparency: DeviceWord.isMac
         default: false
         }
@@ -63,13 +62,12 @@ struct AppearancePageView: View {
 /// Appearance's groups, as list sections.
 struct AppearanceSections: View {
     enum Part: String {
-        case look, display, chats
+        case look, display
 
         var title: String {
             switch self {
             case .look: String(localized: "Interface Style")
             case .display: String(localized: "Display")
-            case .chats: String(localized: "Chats")
             }
         }
     }
@@ -89,7 +87,7 @@ struct AppearanceSections: View {
 
     var body: some View {
         let _ = Theme.touch()
-        let _ = (Backdrop.app.revision, Backdrop.chats.revision)
+        let _ = Backdrop.app.revision
         let state = Theme.shared.state
         AppearanceModeSection(revealed: revealed)
         Section {
@@ -110,11 +108,6 @@ struct AppearanceSections: View {
         } header: { header(.display) }
         #if targetEnvironment(macCatalyst)
         look(state)
-        if state.desktopLook && BackdropLines.offered {
-            Section {
-                OpenClawChatBackgroundRow().revealRow(AppearanceRows.chatBackground, revealed)
-            } header: { header(.chats) }
-        }
         #endif
     }
 
@@ -215,8 +208,7 @@ struct AppearanceSections: View {
     }
 }
 
-/// Visual two-card Look switcher (`Native` | `Hermes`) in Settings › Appearance. [openclaw-themes]
-/// `Native` | `OpenClaw` on OpenClaw's side.
+/// Visual two-card Look switcher (`Native` | `Hermes`) in Settings › Appearance.
 private struct LookModePicker: View {
     var state: ThemeState
     var pick: (Bool) -> Void
@@ -236,11 +228,11 @@ private struct LookModePicker: View {
 
     var body: some View {
         let font = Font.inkBot(.subheadline, weight: .semibold).resolve(in: context).ctFont as UIFont
-        let width = (state.side.lookShortName as NSString).size(withAttributes: [.font: font]).width
+        let width = (SkinCatalog.lookShortName as NSString).size(withAttributes: [.font: font]).width
         let minimum = max(dp(112), ceil(width + font.pointSize * 1.2) + dp(20))
         ThemeCardLayout(minimumWidth: minimum, maxColumns: typeSize.isAccessibilitySize ? 1 : 2, spacing: dp(10)) {
             card(title: String(localized: "Native"), isDesktop: false)
-            card(title: state.side.lookShortName, isDesktop: true)
+            card(title: SkinCatalog.lookShortName, isDesktop: true)
         }
         .fixedSize(horizontal: false, vertical: true)
         .inkBotRowPadding(4)
@@ -460,7 +452,7 @@ struct HermesCornersRow: View {
                     draft = value
                     if !dragging { finish() }
                 }), in: Double(Self.range.lowerBound)...Double(Self.range.upperBound)) {
-                    Text("\(Theme.shared.state.side.lookShortName) Corners")   // [openclaw-themes]
+                    Text("\(SkinCatalog.lookShortName) Corners")
                 } minimumValueLabel: {
                     Image(systemName: "square").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
                 } maximumValueLabel: {

@@ -12,17 +12,14 @@ private func look(_ scale: Int = 100, skin: String = "github") -> ThemeSet {
 }
 
 @Suite struct ThemeReviewTests {
-    @Test func nativeChatCachesPreserveLayoutWithLegacySkinsOnBothSides() {
+    @Test func nativeChatCachesPreserveLayoutWithLegacySkins() {
         let cache = ChatStyleCache()
-        for side in ThemeSide.allCases {
-            for id in ["featherBlue", "vscode", "claude", "deepseek", "github", "paper", "featherBlue"] {
-                let state = ThemeState(skinID: id, side: side)
-                ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
-                    #expect(ThemeTable.current.state.skinID == SkinCatalog.defaultID)
-                    #expect(ThemeTable.current.state.side == side)
-                    let body = cache.style(for: .large).body
-                    #expect(body.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == state.skin.usesMonospacedUI, "\(id)")
-                }
+        for id in ["featherBlue", "vscode", "claude", "deepseek", "github", "paper", "featherBlue"] {
+            let state = ThemeState(skinID: id)
+            ThemeTable.$testSet.withValue(ThemeResolver.resolve(state)) {
+                #expect(ThemeTable.current.state.skinID == SkinCatalog.defaultID)
+                let body = cache.style(for: .large).body
+                #expect(body.fontDescriptor.symbolicTraits.contains(.traitMonoSpace) == state.skin.usesMonospacedUI, "\(id)")
             }
         }
 

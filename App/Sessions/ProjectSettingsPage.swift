@@ -34,6 +34,8 @@ struct ProjectSettingsPage: View {
     var onRepository: (() -> Void)? = nil
     /// [coding-pr-review] Icon Guide: the sheet pushes the project's icon guide (nil: no row).
     var onIconGuide: (() -> Void)? = nil
+    /// Push the model directory inside the current project sheet.
+    var onModel: (([JobModelProvider]) -> Void)? = nil
     var refresh = ProjectSettingsRefresh()
 
     /// Bumped by every change: the page reads the store again.
@@ -186,32 +188,54 @@ struct ProjectSettingsPage: View {
 
     private var newChats: some View {
         Section {
-            Picker("Model", selection: bound({ chosenModel }) { tag in
-                var choice = store.projectNewChat(project)
-                let parts = tag.components(separatedBy: Self.join)
-                if tag == Self.botsDefault || parts.count != 2 {
-                    choice.provider = nil
-                    choice.model = nil
-                } else {
-                    choice.provider = parts[0].isEmpty ? nil : parts[0]
-                    choice.model = parts[1]
+            if !DeviceWord.isMac, let onModel {
+                let current = store.projectNewChat(project)
+                let name = current.model.map { ModelNames.displayModelName($0, provider: current.provider ?? "") }
+                    ?? String(localized: "Bot’s Default")
+                Button {
+                    Haptics.play(.selection)
+                    onModel(providers)
+                } label: {
+                    HStack(spacing: dp(8)) {
+                        Text("Model").foregroundStyle(Color.inkBotLabel)
+                        Spacer(minLength: dp(12))
+                        Text(verbatim: name).foregroundStyle(Color.inkBotTintText).lineLimit(1).truncationMode(.middle)
+                        SettingsChevron()
+                    }
+                    .contentShape(Rectangle())
                 }
-                store.setProjectNewChat(project, choice)
-            }) {
-                Text("Bot’s Default").tag(Self.botsDefault)
-                if let stray = strayModel, let model = stray.model {
-                    Text(ModelNames.displayModelName(model, provider: stray.provider ?? "")).tag(Self.tag(stray.provider, model))
-                }
-                ForEach(providers) { provider in
-                    Section(provider.name) {
-                        ForEach(provider.models, id: \.self) { model in
-                            Text(ModelNames.displayModelName(model, provider: provider.slug)).tag(Self.tag(provider.slug, model))
+                .buttonStyle(.plain)
+                .disabled(!modelsLoaded)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("sessions.projectSettings.model")
+            } else {
+                Picker("Model", selection: bound({ chosenModel }) { tag in
+                    var choice = store.projectNewChat(project)
+                    let parts = tag.components(separatedBy: Self.join)
+                    if tag == Self.botsDefault || parts.count != 2 {
+                        choice.provider = nil
+                        choice.model = nil
+                    } else {
+                        choice.provider = parts[0].isEmpty ? nil : parts[0]
+                        choice.model = parts[1]
+                    }
+                    store.setProjectNewChat(project, choice)
+                }) {
+                    Text("Bot’s Default").tag(Self.botsDefault)
+                    if let stray = strayModel, let model = stray.model {
+                        Text(ModelNames.displayModelName(model, provider: stray.provider ?? "")).tag(Self.tag(stray.provider, model))
+                    }
+                    ForEach(providers) { provider in
+                        Section(provider.name) {
+                            ForEach(provider.models, id: \.self) { model in
+                                Text(ModelNames.displayModelName(model, provider: provider.slug)).tag(Self.tag(provider.slug, model))
+                            }
                         }
                     }
                 }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("sessions.projectSettings.model")
             }
-            .pickerStyle(.menu)
-            .accessibilityIdentifier("sessions.projectSettings.model")
             Picker("Reasoning", selection: bound({ store.projectNewChat(project).reasoning ?? Self.botsDefault }) { level in
                 var choice = store.projectNewChat(project)
                 choice.reasoning = level == Self.botsDefault ? nil : level
@@ -274,5 +298,34 @@ struct ProjectSettingsPage: View {
                     .accessibilityIdentifier("sessions.projectSettings.branchRows")
             }
         } header: { InkBotSectionLabel { Text("Look") } }
+    }
+}
+
+/// Selecting a model never writes the other New Chats preferences.
+struct ProjectModelPicker: View {
+    let providers: [JobModelProvider]
+    let current: ProjectNewChat
+    let query: JobPickerQuery
+    let pick: (JobModelChoice?) -> Void
+
+    var body: some View {
+        let active = current.model.map { JobModelChoice(provider: current.provider ?? "", model: $0) }
+        InkBotSettingsList {
+            if query.text.pgTrim.isEmpty {
+                Section {
+                    JobCheckRow(title: String(localized: "Bot’s Default"), checked: active == nil,
+                                identifier: "sessions.projectSettings.model.default") { pick(nil) }
+                }
+                if let active, !providers.contains(where: { $0.slug == active.provider && $0.models.contains(active.model) }) {
+                    Section {
+                        JobCheckRow(title: ModelNames.displayModelName(active.model, provider: active.provider),
+                                    note: active.model, checked: true,
+                                    identifier: "sessions.projectSettings.model.current") { pick(active) }
+                    } header: { InkBotSectionLabel { Text("Current") } }
+                }
+            }
+            ScopedModelRows(providers: providers, query: query.text, current: active,
+                            prefix: "sessions.projectSettings.model") { pick($0) }
+        }
     }
 }

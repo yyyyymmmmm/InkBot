@@ -76,7 +76,6 @@ enum SettingsNavigator {
             return
         }
         #endif
-        if id.hasPrefix("openclaw:"), openOpenClawRoot(id, router: router) { return }
         if id.hasPrefix("config:"), let section = ConfigCatalog.section(String(id.dropFirst("config:".count))) {
             ConfigScreens.open(section: section, router: router)
             return
@@ -180,11 +179,7 @@ enum SettingsNavigator {
                                               actions: SettingsFileActions(router: router), reveal: ChatSettingsRows.workSummary))
         case "sounds", "sound-picker":
             let row = id == "sounds" ? SoundsHapticsRows.completionSound : SoundsHapticsRows.sound
-            if services.account?.isOpenClaw == true {
-                router.push(SoundsHapticsPage.make(model: SettingsRootModel(services: services), router: router, reveal: row))
-            } else {
-                router.push(NotificationsSettingsController(app: services as? AppModel, reveal: row))
-            }
+            router.push(NotificationsSettingsController(app: services as? AppModel, reveal: row))
         case "attachment-limit":   // [settings]
             // [mac] Stress test 2026-10-28 #81, round 2: on the Mac it is a row of Chat Behavior › Attachments.
             if DeviceWord.isMac, router.gatewaySettings?.configStore != nil, let chat = ConfigCatalog.section("chat") {
@@ -440,53 +435,6 @@ private final class DesktopFolderPickerDelegate: NSObject, UIDocumentPickerDeleg
     }
 }
 #endif
-
-// MARK: - Sounds › Sound
-
-struct CompletionSoundPicker: View {
-    @State private var selected = CompletionCue.variant
-
-    var body: some View {
-        InkBotSettingsList {
-            Section {
-                ForEach(CompletionSoundVariant.presets) { preset in
-                    Button {
-                        Haptics.play(.selection)
-                        selected = preset.id
-                        CompletionCue.variant = preset.id
-                        CompletionCue.preview(preset.id)
-                    } label: {
-                        // [mac] Stress test 2026-10-28 #51: a radio group on the Mac.
-                        InkBotOptionRowLabel(title: preset.name, selected: selected == preset.id)
-                            .padding(.trailing, DeviceWord.isMac ? MacIcon.rowColumn + dp(InkBotSpacing.controlGap) : 0)
-                    }
-                    .accessibilityAddTraits(selected == preset.id ? .isSelected : [])
-                    .accessibilityIdentifier("sound.\(preset.id)")
-                    .inkBotRadioRow()   // [mac] Stress test 2026-10-28 #51 (round 6)
-                    .overlay(alignment: .trailing) {
-                        if DeviceWord.isMac {
-                            // [mac] #51: the footer says "Click one to hear it"; a play button hears one without
-                            // choosing it.
-                            Button {
-                                CompletionCue.preview(preset.id)
-                            } label: {
-                                Image(systemName: "play.circle")
-                                    .font(MacIcon.rowFont)
-                                    .foregroundStyle(Color.inkBotLabel2)
-                                    .frame(width: MacIcon.rowColumn, height: MacIcon.rowColumn)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.borderless)
-                            .help("Play \(preset.name)")
-                            .accessibilityLabel("Play \(preset.name)")
-                            .accessibilityIdentifier("sound.\(preset.id).play")
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 /// [settings] Settings › Largest Attachment (docs/spec/3x-settings.md §4): 1…100 MB with a stepper (it cannot hold a
 /// value out of range and needs no keyboard), and Use Default once it is not 100.

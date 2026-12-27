@@ -54,13 +54,14 @@ struct BackgroundChatterFoldTests {
         #expect(lines.count == 1, "\(lines.map(\.id))")
         let line = try #require(lines.first)
         guard case .backgroundResult(let b) = line.kind else { return }
-        // Three tasks and the two replies between them.
-        #expect(b.group?.count == 5)
+        // Only the two assistant updates are readable. Process receipts still delimit them.
+        #expect(b.group?.count == 2)
+        #expect(!rows.contains { $0.messageId.hasPrefix("q-p") })
         let at = try #require(rows.firstIndex { $0.id == line.id })
         #expect(rows[at - 1].id == "q-a1|b0" && rows[at + 1].id == "q-a4|b0")
         // The sheet holds the folded replies' words, in order.
         let members = UpdateGroups.opened(line: line.id, messageId: line.messageId, input: input(ship))?.members ?? []
-        #expect(members.contains { $0.messageId == "q-a2" } && members.contains { $0.messageId == "q-a3" })
+        #expect(members.map(\.messageId) == ["q-a2", "q-a3"])
     }
 
     /// A task with nothing said after it, or a single reply after a single task: nothing folds that a person would miss.
@@ -69,6 +70,41 @@ struct BackgroundChatterFoldTests {
                    finished("s-p1", "xcodebuild test", 10), bot("s-a2", "All 214 tests passed.", 9.9)]
         let rows = ChatRowBuilder.build(input(one))
         #expect(bubbles(rows) == ["s-u1|b0", "s-a1|b0", "s-a2|b0"], "\(rows.map(\.id))")
+        #expect(!rows.contains { $0.messageId == "s-p1" })
+    }
+
+    @Test func cachedReceiptsDontDrawOrDisplaceWaiting() {
+        let payload = "Background process proc_demo exited (exit code 1).\nCommand: demo\nOutput: details"
+        let old = ChatMessage(id: "receipt", role: .system, parts: [.text("Background task failed: demo")],
+                              timestamp: now, rowId: 2)
+        let trigger = ChatMessage(id: "trigger", role: .system, parts: [.text("Background update")],
+                                  timestamp: now, rowId: 3)
+        let blank = ChatMessage(id: "internal", role: .system, parts: [.text("")], timestamp: now, rowId: 4)
+        var state = input([you("request", "Please check", 3000)])
+        state.isRunning = true
+        let before = ChatRowBuilder.build(state).map(\.id)
+        #expect(before.contains("waiting"))
+        var model = ChatRowModel()
+        model.rebuildAll(state, syncMessages: 100, oldestShown: nil)
+        state.messages += [old, trigger, blank]
+        #expect(ChatRowBuilder.build(state).map(\.id) == before, "A cached title alone must not leak a command")
+        state.backgroundResults = ["receipt": payload, "trigger": "Internal trigger"]
+        state.expanded = ["receipt|bg", "receipt|grp"]
+        #expect(ChatRowBuilder.build(state).map(\.id) == before)
+        model.rebuildNewest(state, touching: ["receipt", "trigger", "internal"])
+        #expect(model.allRows.reversed().map(\.id) == before)
+        #expect(state.backgroundResults["receipt"] == payload)
+        #expect(UpdateGroups.opened(line: "receipt|grp", messageId: "receipt", input: state) == nil)
+    }
+
+    @Test func anAuthoredLogAndAnExplicitBackgroundAnswerStayVisible() {
+        let text = "[IMPORTANT: Background process proc_demo exited (exit code 1).\nCommand: demo\nOutput: details]"
+        var user = you("mine", text, 5)
+        user.authoredByUser = true
+        let side = SideTaskRow.message(kind: .background, taskId: "answer", asked: "Check", text: text, at: now)
+        let rows = ChatRowBuilder.build(input([user, side]))
+        #expect(rows.contains { if case .bubble(let b) = $0.kind { return b.mine && b.text == text }; return false })
+        #expect(rows.contains { if case .backgroundResult(let b) = $0.kind { return b.result == text }; return false })
     }
 
     /// Your message ends the stretch: the reply after it is an answer, whatever finished before it.

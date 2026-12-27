@@ -18,11 +18,18 @@ import UIKit
 // VoiceOver share the localized phrase, with duration units expanded for speech.
 private nonisolated func phoneResultPhrase(_ outcome: String, spoken: Bool = false) -> String {
     let duration = outcome.range(of: ", ").map { String(outcome[$0.upperBound...]) }
-    let words = spoken ? duration.flatMap { PhoneResultCard.spokenDuration($0) } : duration
+    let expanded = duration.flatMap { PhoneResultCard.spokenDuration($0) }
+    let words = spoken ? expanded : duration
     return if outcome.hasPrefix("finished") {
         words.map { String(localized: "finished, \($0)") } ?? String(localized: "finished")
     } else if outcome.hasPrefix("went to voicemail") {
-        String(localized: "went to voicemail")
+        // The queue and restored history match the same short line as the live bubble.
+        // Keep the call's duration, but never echo arbitrary text after the outcome.
+        if let words, expanded != nil {
+            String(localized: "went to voicemail, \(words)")
+        } else {
+            String(localized: "went to voicemail")
+        }
     } else if outcome.hasPrefix("couldn't connect") {
         String(localized: "couldn't connect")
     } else {
@@ -494,7 +501,7 @@ nonisolated struct PhoneProposal: Equatable, Sendable {
     /// owner confirms there. Answers whether the link was a proposal (valid or not).
     static func open(_ url: URL, from chat: ChatViewController) -> Bool {
         guard PhoneProposal.isLink(url) else { return false }
-        guard let live = chat.session as? LiveChatSession, !live.client.account.isOpenClaw, let key = key(live) else {
+        guard let live = chat.session as? LiveChatSession, let key = key(live) else {
             LinkOpener.notice(String(localized: "Open a Hermes chat to review a call suggestion."), from: chat)
             return true
         }
@@ -580,7 +587,6 @@ nonisolated struct PhoneProposal: Equatable, Sendable {
 
     /// A chat's open settled (AppModel.chatOpened): it can take results now, and any waiting for it go in.
     static func chatReady(_ live: LiveChatSession) {
-        guard !live.client.account.isOpenClaw else { return }
         chats.removeAll { $0.chat == nil || $0.chat === live }
         chats.append(Box(live))
         let controller = PhoneCallController.shared(for: live.client.account.id)
@@ -602,7 +608,7 @@ nonisolated struct PhoneProposal: Equatable, Sendable {
     }
 
     static func deliverWaiting(in live: LiveChatSession, controller: PhoneCallController) {
-        guard live.observing, !live.client.account.isOpenClaw, live.client.account.id == controller.accountID else { return }
+        guard live.observing, live.client.account.id == controller.accountID else { return }
         controller.deliverPending(matching: {
             $0.belongs(to: live.profile) && PhoneCallChat.matches(live, $0.sessionID) && readyOrDefer(live)
         }) { message in send(message, into: live) }

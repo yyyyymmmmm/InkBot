@@ -14,18 +14,7 @@ final class ComposerGlassButton: UIVisualEffectView {
     }
 
     private let glyph = UIImageView()
-    private var symbol: String
-    /// [openclaw-look] The Approvals shield follows the gateway's policy: another symbol, and a colour of its own
-    /// (nil: the bar's glyph colour, as ☰).
-    private var tintOverride: UIColor?
-
-    func setSymbol(_ name: String, tint: UIColor?) {
-        guard name != symbol || tint != tintOverride else { return }
-        symbol = name
-        tintOverride = tint
-        largeContentImage = InkGlyph.image(name, size: 44) ?? UIImage(systemName: name)
-        recolor()
-    }
+    private let symbol: String
     /// [composer-expand] On a 36 pt glass disc like the +'s (the two-row bar's buttons), the glyph in label.
     var showsDisc = false { didSet { if showsDisc != oldValue { disc.isHidden = !showsDisc; recolor(); PointerEffects.outlineDidLayout(self) } } }
     private let disc: ComposerGlassDisc = {
@@ -159,7 +148,7 @@ final class ComposerGlassButton: UIVisualEffectView {
 
     private func recolor() {
         pressedCircle.backgroundColor = ChatPalette.fill3
-        glyph.tintColor = tintOverride ?? (showsDisc ? ChatPalette.label : ChatPalette.composerGlyph)
+        glyph.tintColor = showsDisc ? ChatPalette.label : ChatPalette.composerGlyph
         glyph.image = Self.image(symbol, onDisc: showsDisc)
     }
 

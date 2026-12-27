@@ -11,7 +11,7 @@ import UIKit
     }
     private weak var host: UIViewController?
     private var store: SessionStore? {
-        guard let store = organizer.store, !store.account.isOpenClaw else { return nil }
+        guard let store = organizer.store else { return nil }
         return store
     }
 
@@ -21,7 +21,7 @@ import UIKit
     }
 
     func menu(for chat: SessionSummary, anchor: UIView, projectKey: String? = nil) -> UIMenu {
-        guard let store, !chat.isMainChat else { return UIMenu(children: []) }
+        guard let store else { return UIMenu(children: []) }
         organizer.drawerProjectKey = projectKey
         var row = chat
         if let projectKey {

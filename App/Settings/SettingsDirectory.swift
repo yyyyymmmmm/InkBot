@@ -23,7 +23,6 @@ struct SettingsDirectory {
         "row:appearance": ["外观模式", "明暗模式", "深色模式", "暗色模式", "浅色模式", "dark mode", "light mode"],
         "row:send-while-busy": ["插话", "打断", "排队发送"],
         "config:model": ["换模型", "切换模型", "添加模型", "添加服务商", "全部服务商", "自定义服务商", "默认模型"],
-        "openclaw:models": ["换模型", "切换模型", "添加模型", "添加服务商", "全部服务商", "默认模型"],
         "skills": ["技能市场", "安装技能", "添加技能"],
         "plugins": ["插件中心", "安装插件", "添加插件"],
         "connectors": ["连接应用", "添加连接器", "接入应用"],
@@ -41,24 +40,16 @@ struct SettingsDirectory {
     // Nested routes stay searchable and restorable, without repeating their rows on the first screen.
     let children: [SettingsDestination: [SettingsDestination]]
 
-    static let openClawConnection = ["config", "devices", "status", "labs", "debug", "about"]
-    static let openClawSetup = ["models", "profile", "voice", "search", "portals", "secrets", "approvals", "memory-import"] + openClawConnection
-
-    static func isSetupPage(_ id: String) -> Bool {
-        id.hasPrefix("openclaw-") && openClawSetup.contains(String(id.dropFirst("openclaw-".count)))
-    }
-
     func owner(of destination: SettingsDestination) -> SettingsDestination {
         children.first { $0.value.contains(destination) }?.key ?? destination
     }
 
     init(services: any AppServices, moreRows: [MoreRow] = []) {
-        self.init(openClaw: services.account?.isOpenClaw == true, connected: (services as? AppModel)?.gateway != nil,
-                  hasConfig: (services as? GatewaySettingsServices)?.configStore != nil, moreIDs: moreRows.map(\.id))
+        self.init(hasConfig: (services as? GatewaySettingsServices)?.configStore != nil, moreIDs: moreRows.map(\.id))
     }
 
-    init(openClaw: Bool, connected: Bool, hasConfig: Bool, moreIDs: [String] = []) {
-        let preferences: [SettingsDestination] = [.appearance, .chat, openClaw ? .sounds : .notifications]
+    init(hasConfig: Bool, moreIDs: [String] = []) {
+        let preferences: [SettingsDestination] = [.appearance, .chat, .notifications]
         var groups = [Group(String(localized: "Preferences"), preferences)]
         var children: [SettingsDestination: [SettingsDestination]] = [:]
         let agent = String(localized: "Agent")
@@ -66,41 +57,26 @@ struct SettingsDirectory {
         let privacy = String(localized: "Privacy & Data")
         let localPrivacy: [SettingsDestination] = DeviceWord.isMac ? [] : [.deviceLock]
 
-        if openClaw {
-            if connected {
-                groups += [
-                    Group(agent, [.openClaw("models"), .openClaw("profile"), .openClaw("voice")]),
-                    Group(tools, [.openClaw("search"), .openClaw("portals"), .openClaw("secrets")]),
-                    Group(privacy, localPrivacy + [.openClaw("approvals"), .openClaw("memory-import")]),
-                ]
-                children[.gateway] = Self.openClawConnection.map(SettingsDestination.openClaw)
-            } else if !localPrivacy.isEmpty {
-                groups.append(Group(privacy, localPrivacy))
-            }
+        children[.notifications] = [.sounds]
+        if hasConfig {
+            groups += [
+                Group(agent, [.config("model"), .config("chat"), .config("voice")]),
+                Group(tools, [.capabilities, .config("workspace"), .services]),
+                Group(privacy, localPrivacy + [.config("safety"), .backup]),
+            ]
+            children[.gateway] = [.billing]
+            children[.services] = [.providers, .keys, .shopping]
+            children[.config("chat")] = [.config("memory")]
+            children[.config("safety")] = [.deviceAccess, .passwords]
+            children[.capabilities] = [.config("browser")]
+            children[.config("workspace")] = [.config("advanced")]
         } else {
-            children[.notifications] = [.sounds]
-            if hasConfig {
-                groups += [
-                    Group(agent, [.config("model"), .config("chat"), .config("voice")]),
-                    Group(tools, [.capabilities, .config("workspace"), .services]),
-                    Group(privacy, localPrivacy + [.config("safety"), .backup]),
-                ]
-                children[.gateway] = [.billing]
-                children[.services] = [.providers, .keys, .shopping]
-                children[.config("chat")] = [.config("memory")]
-                children[.config("safety")] = [.deviceAccess, .passwords]
-                children[.capabilities] = [.config("browser")]
-                children[.config("workspace")] = [.config("advanced")]
-            } else {
-                groups.append(Group(agent, [.config("voice")]))
-                if DeviceWord.isMac { groups.append(Group(tools, [.capabilities])) }
-                groups.append(Group(privacy, localPrivacy + [.deviceAccess]))
-            }
+            groups.append(Group(agent, [.config("voice")]))
+            if DeviceWord.isMac { groups.append(Group(tools, [.capabilities])) }
+            groups.append(Group(privacy, localPrivacy + [.deviceAccess]))
         }
         // Mac-only bot/channel management belongs to the active connection.
-        if !openClaw || connected {
-            children[.gateway, default: []] += moreIDs.filter { !Self.retiredTool($0) }.map(SettingsDestination.more)
-        }
+        children[.gateway, default: []] += moreIDs.filter { !Self.retiredTool($0) }.map(SettingsDestination.more)
         groups.append(Group(String(localized: "Help & Support"), [.help, .feedback, .about]))
         self.groups = groups
         self.children = children
@@ -124,7 +100,6 @@ enum SettingsDestination: Hashable, Identifiable {
     case deviceAccess
     // Gateway settings
     case config(String)
-    case openClaw(String)
     case capabilities
     // Accounts & Keys
     case services
@@ -158,7 +133,6 @@ enum SettingsDestination: Hashable, Identifiable {
         case .sounds: "sounds"
         case .deviceLock: "device-lock"
         case .deviceAccess: "device-access"
-        case .openClaw(let id): "openclaw:\(id)"
         case .config(let id): "config:\(id)"
         case .capabilities: "capabilities"
         case .services: "services"
@@ -181,14 +155,6 @@ enum SettingsDestination: Hashable, Identifiable {
             let id = String(storageKey.dropFirst("config:".count))
             guard ConfigCatalog.section(id) != nil else { return nil }
             self = .config(id)
-            return
-        }
-        if storageKey.hasPrefix("openclaw:") {
-            self = .openClaw(String(storageKey.dropFirst("openclaw:".count)))
-            return
-        }
-        if storageKey.hasPrefix("more:"), SettingsDirectory.isSetupPage(String(storageKey.dropFirst("more:".count))) {
-            self = .openClaw(String(storageKey.dropFirst("more:openclaw-".count)))
             return
         }
         if storageKey.hasPrefix("more:") {
@@ -227,7 +193,6 @@ enum SettingsDestination: Hashable, Identifiable {
         case .sounds: SoundsHapticsPage.title
         case .deviceLock: String(localized: "Device Lock")
         case .deviceAccess: String(localized: "Device Access")
-        case .openClaw(let id): SettingsSearch.openClawPages.first { $0.id == storageKey }?.label ?? id.capitalized
         case .config(let id):
             ConfigCatalog.section(id).map { ConfigScreens.displayTitle(for: $0, services: services) } ?? id.capitalized
         case .capabilities: String(localized: "Tools & Extensions")
@@ -254,24 +219,6 @@ enum SettingsDestination: Hashable, Identifiable {
         case .sounds: "speaker.wave.2"
         case .deviceLock: "lock.shield"
         case .deviceAccess: "hand.raised"
-        case .openClaw(let id):
-            switch id {
-            case "models": "cpu"
-            case "search": "globe"
-            case "voice": "waveform"
-            case "config": "slider.horizontal.3"
-            case "approvals": "checkmark.shield"
-            case "devices": "desktopcomputer"
-            case "status": "gauge.with.dots.needle.67percent"
-            case "labs": "flask"
-            case "debug": "ant"
-            case "about": "info.circle"
-            case "secrets": "key"
-            case "profile": "person.crop.square"
-            case "memory-import": "square.and.arrow.down"
-            case "portals": "globe"
-            default: "gearshape"
-            }
         case .config("chat") where !DeviceWord.isMac: "brain.head.profile"
         case .config(let id): ConfigCatalog.section(id)?.symbol ?? "gearshape"
         case .capabilities: "square.grid.2x2"
@@ -307,16 +254,12 @@ enum SettingsDestination: Hashable, Identifiable {
             case AppearanceRows.lightOrDark: return "circle.lefthalf.filled"
             case AppearanceRows.uiScale: return "textformat.size"
             case "app-icon": return "app"
-            case AppearanceRows.chatBackground, "background:app": return "photo"
+            case "background:app": return "photo"
             case ChatSettingsRows.sendWhileBusy: return "paperplane"
             case ChatSettingsRows.dictationShortcut: return "mic"
             case ChatSettingsRows.openLinksIn: return "safari"
             case "tool-calls", ChatSettingsRows.workSummary: return "square.3.layers.3d"
             case "phone-calls": return "phone"
-            case "openclaw:skills", "openclaw:skill-workshop": return CapabilitiesTab.skills.symbol
-            case "openclaw:plugins": return CapabilitiesTab.plugins.symbol
-            case "openclaw:mcp": return CapabilitiesTab.connectors.symbol
-            case "openclaw:channels": return "message"
             default: break
             }
             if let tab = CapabilitiesTab(rawValue: id) { return tab.symbol }
@@ -349,7 +292,6 @@ enum SettingsDestination: Hashable, Identifiable {
         case .appearance: .appearance
         case .chat: .chat
         case .gateway, .config, .backup: .gateway
-        case .openClaw: SettingsNavigator.openClawCategory(of: storageKey) ?? .gateway
         case .services, .passwords, .shopping, .providers, .keys, .billing: .accounts
         case .capabilities, .more: .tools
         case .help, .feedback, .about: .about
@@ -359,7 +301,6 @@ enum SettingsDestination: Hashable, Identifiable {
     /// Maps a `SettingsNavigator.openRoot` id to its owning sidebar section.
     static func section(forRootID id: String) -> SettingsDestination? {
         guard !SettingsDirectory.retiredTool(id) else { return nil }
-        if id.hasPrefix("openclaw:") { return SettingsDestination(storageKey: id) }
         if id.hasPrefix("config:") {
             return .config(String(id.dropFirst("config:".count)))
         }

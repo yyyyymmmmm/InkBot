@@ -347,14 +347,14 @@ extension LiveChatSession {
                 if at == 0 {
                     // Nothing older in this page: either the start, or our offset is stale. (A too-large page is re-read
                     // with a smaller limit, so compare with what was actually asked.)
-                    if !page.possiblyTruncated || (!account.isOpenClaw && page.rows.count < (page.requestedLimit ?? rows + 1)) {
+                    if !page.possiblyTruncated || page.rows.count < (page.requestedLimit ?? rows + 1) {
                         AppLog.trace("history", "older page \(lids): join row \(join) is the oldest, start reached")
                         hasOlder = false
                         dropCachedOlder()
                         return
                     }
                     AppLog.trace("history", "older page \(lids): join row \(join) first in a full page, offset stale; reading further back")
-                    offset = account.isOpenClaw ? page.nextOffset : offset + page.rows.count
+                    offset += page.rows.count
                     continue
                 }
                 AppLog.trace("history", "older page \(lids): joined on row \(join) at \(at), \(at) older rows to add")
@@ -364,7 +364,7 @@ extension LiveChatSession {
             if ids.compactMap({ $0 }).allSatisfy({ $0 > join }) {
                 // Rows were saved since we paged: the window moved newer; read further back.
                 AppLog.trace("history", "older page \(lids): all rows newer than join \(join) (rows saved since), reading further back")
-                offset = account.isOpenClaw ? page.nextOffset : offset + page.rows.count
+                offset += page.rows.count
                 continue
             }
             // No join (rows rewritten): keep only what is strictly older than what is shown.
@@ -389,12 +389,11 @@ extension LiveChatSession {
         // Same turn rule as the first page: don't split a turn when the cut keeps ≥ half (03 §4.4).
         var dropped = 0
         let pageOffset = page.pagination?.offset ?? page.requestedOffset
-        let projected = account.isOpenClaw && page.nextOffset != pageOffset + page.rows.count
-        if !projected, kept.count >= 4, let first = kept.firstIndex(where: { ["user", "system"].contains($0["role"]?.string ?? "") }),
+        if kept.count >= 4, let first = kept.firstIndex(where: { ["user", "system"].contains($0["role"]?.string ?? "") }),
            first > 0, (kept.count - first) * 2 >= kept.count, page.possiblyTruncated {
             kept.removeFirst(first)
             dropped = first
-        } else if !projected, page.possiblyTruncated, let cut = savedTurnCut(kept) {
+        } else if page.possiblyTruncated, let cut = savedTurnCut(kept) {
             // [right-open] These rows begin inside a turn that a saved message on top already shows whole: that message
             // stays (a fold of the rows read here would put a piece of the turn in its place).
             if cut == kept.count {
@@ -438,7 +437,7 @@ extension LiveChatSession {
         }
         // Offsets: the page covers [offset, offset+count) from the newest end; its oldest kept row sits at
         // offset + count - 1 - dropped.
-        nextOffset = projected ? page.nextOffset : pageOffset + page.rows.count - dropped
+        nextOffset = pageOffset + page.rows.count - dropped
         oldestRowId = kept.lazy.compactMap(HistoryPage.rowId).first ?? oldestRowId
         kept.compactMap(HistoryPage.rowId).forEach { loadedRowIds.insert($0) }
         hasOlder = more
@@ -521,7 +520,7 @@ extension LiveChatSession {
                 added = Array(older.rows[..<at])
             } else if !older.rows.isEmpty, ids.compactMap({ $0 }).allSatisfy({ $0 > join }) {
                 // Rows were saved since the first read: the window moved newer; read further back.
-                p.nextOffset = client.account.isOpenClaw ? older.nextOffset : (older.pagination?.offset ?? older.requestedOffset) + older.rows.count
+                p.nextOffset = (older.pagination?.offset ?? older.requestedOffset) + older.rows.count
                 page.pagination = p
                 continue
             } else {
@@ -989,14 +988,15 @@ extension LiveChatSession {
             }
             if !turn.busy { turn.idleConfirmed = true }
         }
-        if let inflight = snap["inflight"]?.object { graftInflightTurn(inflight, running: running) }
-        if let queued = snap["queued"]?["user"]?.nonEmptyString,
+        if let inflight = PendingAdmissions.inflight(snapshot) { graftInflightTurn(inflight, running: running) }
+        if let queued = PendingAdmission.snapshotUser(snap["queued"]?.object),
            !hasQueuedPreview(queued),
            !messages.suffix(3).contains(where: { $0.role == .user && Hydration.userDisplayKey($0.plainText) == Hydration.userDisplayKey(queued) }) {
             localCounter += 1
             AppLog.trace("turn", "snapshot \(logIds): gateway's queued prompt not shown, bubble added")
             appendMessage(ChatMessage(id: "local-user-queued-\(localCounter)", role: .user, parts: [.text(PhoneChatText.shown(queued))], timestamp: Date(), rowId: nil,
-                                          phoneResultText: PhoneChatText.resultText(queued)))
+                                          phoneResultText: PhoneChatText.resultText(queued),
+                                          authoredByUser: PendingAdmission.authoredByUser(snap["queued"]?.object, prompt: queued)))
         }
         scheduleFlush()
     }
@@ -1007,10 +1007,12 @@ extension LiveChatSession {
             turn.reportingHelper = kind == "async_delegation_complete"
         }
         let corrections = InflightCorrections(inflight)
+        let prompt = PendingAdmission.snapshotUser(inflight)
+        var unanchoredNotice = false
         if let user = inflight["user"]?.nonEmptyString, let note = Self.inflightNote(user, inflight) {
             if running { turn.inflightUserKey = Hydration.userDisplayKey(user) }
             graftInflightNote(note, prompt: user, running: running)
-        } else if let user = inflight["user"]?.nonEmptyString {
+        } else if let user = prompt {
             if running { turn.inflightUserKey = Hydration.userDisplayKey(user) }
             // A steer is stored as a prompt of its own mid-turn: the turn's prompt is the newest one that isn't a steer.
             let lastUser = corrections.map { c in messages.last { $0.role == .user && !c.isCorrection($0.plainText) } }
@@ -1024,7 +1026,8 @@ extension LiveChatSession {
                 let lifted = AttachmentHydration.liftText(Hydration.strippingTurnContext(user))
                 AppLog.trace("turn", "inflight \(logIds): its prompt isn't the newest shown, prompt bubble \(AppLog.tag(id)) added (running=\(running))")
                 appendMessage(ChatMessage(id: id, role: .user, parts: [.text(PhoneChatText.shown(lifted.text))], timestamp: turn.turnStartedAt ?? Date(), rowId: nil,
-                                          phoneResultText: PhoneChatText.resultText(lifted.text)))
+                                          phoneResultText: PhoneChatText.resultText(lifted.text),
+                                          authoredByUser: PendingAdmission.authoredByUser(inflight, prompt: user)))
                 if !lifted.attachments.isEmpty {
                     var meta = metaById[id] ?? MessageMeta()
                     meta.attachments = lifted.attachments
@@ -1042,6 +1045,11 @@ extension LiveChatSession {
                     clearLostSend(lastUser.id)          // [sessions-m9]
                 }
             }
+        } else if inflight["user"]?.nonEmptyString != nil {
+            // A hidden wake has no bubble to anchor its reply. Never turn the previous
+            // person's finished answer back into a live row, or attach a failure to it.
+            unanchoredNotice = true
+            if running { turn.inflightUserKey = nil }
         }
         var assistantText = inflight["assistant"]?.string ?? ""
         var lastUser = turnAnchorIndex()
@@ -1054,7 +1062,7 @@ extension LiveChatSession {
         var targetId: String?
         if let sid = turn.streamId, let index = indexById[sid], index > lastUser {
             targetId = sid
-        } else if let partial = turnAssistants.last {
+        } else if let partial = turnAssistants.last, !unanchoredNotice || partial.isStreaming {
             // Stored history already holds this turn's partial rows: fold into that message (04 §7.4).
             targetId = partial.id
         }
@@ -1090,7 +1098,7 @@ extension LiveChatSession {
             if !assistantText.isEmpty { turn.sawAssistantPayload = true; turn.awaitingResponse = false }
         }
         if let error = inflight["error"]?.nonEmptyString, inflight["status"]?.string == "error" {
-            let id = turn.streamId ?? messages[(lastUser + 1)...].last(where: { $0.role == .assistant })?.id
+            let id = turn.streamId ?? (unanchoredNotice ? nil : messages[(lastUser + 1)...].last(where: { $0.role == .assistant })?.id)
             if let id { updateMessage(id) { m in m.error = error; m.isStreaming = false } }
         }
     }
@@ -1104,7 +1112,7 @@ extension LiveChatSession {
         if let kind = inflight["display_kind"]?.nonEmptyString {
             row["display_kind"] = .string(kind)
             if let meta = inflight["display_metadata"] { row["display_metadata"] = meta }
-        } else if user.hasPrefix("[ASYNC DELEGATION") {
+        } else if user.hasPrefix("[ASYNC DELEGATION"), !PendingAdmission.authoredByUser(inflight, prompt: user) {
             row["display_kind"] = "internal_notification"
         } else {
             return nil
@@ -1180,7 +1188,7 @@ extension LiveChatSession {
             localCounter += 1
             let id = "local-user-correction-\(localCounter)"
             appendMessage(ChatMessage(id: id, role: .user, parts: [.text(PhoneChatText.shown(text))], timestamp: Date(), rowId: nil,
-                                          phoneResultText: PhoneChatText.resultText(text)))
+                                          phoneResultText: PhoneChatText.resultText(text), authoredByUser: true))
             turn.correctionIds.insert(id)
             after = messages.count - 1
             added += 1
@@ -1406,8 +1414,9 @@ extension LiveChatSession {
             // [catch-up] The turn running now is the snapshot's: the read below cuts after its prompt. When the turn we
             // left running was another (ours ended and a queued or delivered one started while away), its prompt no
             // longer anchors the cut, or the finished turn's stored reply would be cut away with the new turn's rows.
-            if snapshot?["running"]?.bool == true, let user = snapshot?["inflight"]?["user"]?.nonEmptyString {
-                let key = Hydration.userDisplayKey(user)
+            if snapshot?["running"]?.bool == true, let inflight = PendingAdmissions.inflight(snapshot),
+               let user = inflight["user"]?.nonEmptyString {
+                let key = Hydration.userDisplayKey(PendingAdmission.snapshotUser(inflight) ?? user)
                 turn.inflightUserKey = key
                 // Our own turn still running matches by the prompt it sent too: a skill, titled request or attachment
                 // send shows other text in its bubble than `inflight.user` names.

@@ -256,15 +256,29 @@ import Testing
         #expect(!InkBotPluginDeployment.caution("download failed: " + report, id: id))
         #expect(!InkBotPluginDeployment.caution("Requires confirmation", id: id))
     }
-    @Test func retiredVersionLinesRedeployOntoZeroOne() {
-        // Old higher lines are not "newer" than the 0.1.0 reset.
-        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.9.94", target: "0.1.0"))
-        #expect(InkBotPluginDeployment.isRetiredLine(installed: "3.13.1", target: "0.1.0"))
-        #expect(InkBotPluginDeployment.isRetiredLine(installed: "0.8.0-beta.1", target: "0.1.0"))
-        // Same line: genuinely newer or older, not retired.
-        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.1", target: "0.1.0"))
-        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.1.0", target: "0.1.0"))
-        #expect(!InkBotPluginDeployment.isRetiredLine(installed: "0.0.9", target: "0.1.0"))
+    @Test func higherVersionsNeverAutoDowngradeAndUnknownVersionsHaveNoOffer() {
+        for installed in ["0.1.0", "0.1.1", "0.2.0", "0.9.94", "3.13.1", "0.8.0-beta.1", "", "unknown", "12345678", "0.0.1+"] {
+            #expect(!InkBotPluginDeployment.shouldUpdate(id: "inkbot-bridge", from: installed, to: "0.1.0"))
+        }
+        #expect(InkBotPluginDeployment.shouldUpdate(id: "inkbot-bridge", from: "0.1.0-beta.2", to: "0.1.0"))
+        #expect(InkBotPluginDeployment.shouldUpdate(id: "inkbot-bridge", from: "0.1.9", to: "0.1.10"))
+        #expect(!InkBotPluginDeployment.shouldUpdate(id: "other", from: "0.1.1", to: "0.1.2"))
+    }
+
+    @Test func requiresMatchingUnpinnedGatewayTarget() throws {
+        let sha = String(repeating: "a", count: 40)
+        var info = try #require(PluginInfo.read(["name": "inkbot-bridge", "source": "git", "version": "0.1.0",
+                                                  "update_available": true, "update_target": .string(sha)]))
+        #expect(InkBotPluginDeployment.canUpdate(info, target: "0.1.1", commit: sha))
+        #expect(!InkBotPluginDeployment.canUpdate(info, target: "0.1.1", commit: String(repeating: "b", count: 40)))
+        info.source = "user"
+        #expect(!InkBotPluginDeployment.canUpdate(info, target: "0.1.1", commit: sha))
+        info.catalogName = "inkbot-bridge"
+        info.catalogVersion = "0.1.1"
+        info.catalogSha = sha
+        #expect(InkBotPluginDeployment.canUpdate(info, target: "0.1.1", commit: sha))
+        info.updateAvailable = false
+        #expect(!InkBotPluginDeployment.canUpdate(info, target: "0.1.1", commit: sha))
     }
 }
 
@@ -294,7 +308,9 @@ import Testing
             }
             return ["plugins": []]
         }
-        let deployment = InkBotPluginDeployment(client: client, profile: "otto")
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto", releaseFeed: { _ in
+            .init(versions: ["inkbot-bridge": "0.1.1"], commit: String(repeating: "a", count: 40), tag: "v1")
+        })
         let items = try await deployment.check()
         let bridge = try #require(items.first { $0.id == "inkbot-bridge" })
         do {
@@ -320,11 +336,92 @@ import Testing
                 throw RPCError(code: 4000, message: "invalid action", data: nil)
             }
         }
-        let deployment = InkBotPluginDeployment(client: client, profile: "otto")
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto", releaseFeed: { _ in
+            .init(versions: ["inkbot-bridge": "0.1.1"], commit: String(repeating: "a", count: 40), tag: "v1")
+        })
         let items = try await deployment.check()
         let bridge = try #require(items.first { $0.id == "inkbot-bridge" })
         let ready = try await deployment.prepare(bridge)
+        #expect(client.calls("plugins.manage").last?.params["ref"]?.string == sha)
         #expect(ready.summary.contains(sha))
         #expect(ready.summary.contains(InkBotPluginDeployment.source("inkbot-bridge")))
+    }
+
+    @Test @MainActor func checkSeparatesCopiedPinnedAndHealthyPlugins() async throws {
+        let client = BotsFakeGatewayClient()
+        let sha = String(repeating: "a", count: 40)
+        client.on("plugins.manage") { _ in
+            ["plugins": [
+                ["name": "inkbot-bridge", "source": "user", "status": "enabled", "version": "0.1.0"],
+                ["name": "inkbot-browser", "source": "git", "status": "enabled", "version": "0.1.0",
+                 "update_available": true, "pinned_sha": .string(sha), "update_target": .string(sha)],
+                ["name": "inkbot-proactive", "source": "user", "status": "enabled", "version": "0.1.1"],
+                ["name": "inkbot-screen", "source": "user", "status": "enabled", "version": "0.1.1"]
+            ]]
+        }
+        client.onREST { _, path, _, _ in
+            guard path == "/api/plugins/inkbot-proactive/status" else { throw URLError(.timedOut) }
+            return Data(#"{"plugin":"inkbot-proactive","version":"0.1.1","enabled":false}"#.utf8)
+        }
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto", releaseFeed: { _ in
+            .init(versions: Dictionary(uniqueKeysWithValues: InkBotPluginNames.ids.map { ($0, "0.1.1") }), commit: sha, tag: "v1")
+        })
+        let items = try await deployment.check()
+        #expect(items.map(\.state) == ["update", "update", "current", "unavailable"])
+        #expect(items.filter(\.requiresManualUpdate).map(\.id) == ["inkbot-bridge", "inkbot-browser"])
+        for item in items where item.requiresManualUpdate {
+            do {
+                _ = try await deployment.prepare(item)
+                Issue.record("A manual update must not initiate a mutation")
+            } catch { #expect(InkBotPluginDeployment.isDefiniteFailure(error)) }
+        }
+        #expect(client.calls("plugins.manage").count == 1)
+    }
+
+    @Test @MainActor func releaseLookupFailureDoesNotHideHealthyServicesOrSuggestRestart() async throws {
+        let client = BotsFakeGatewayClient()
+        client.on("plugins.manage") { _ in
+            ["plugins": [
+                ["name": "inkbot-bridge", "source": "user", "status": "enabled", "version": "0.1.1"],
+                ["name": "inkbot-browser", "source": "user", "status": "enabled", "version": "0.1.1"],
+                ["name": "inkbot-screen", "source": "user", "status": "enabled", "version": "0.1.1"]
+            ]]
+        }
+        client.onREST { _, path, _, _ in
+            switch path {
+            case "/api/plugins/inkbot-bridge/status":
+                return Data(#"{"plugin":"inkbot-bridge","pluginVersion":"0.1.0","version":6}"#.utf8)
+            case "/api/plugins/inkbot-browser/health":
+                return Data(#"{"ok":true,"installed":true,"version":"0.1.1"}"#.utf8)
+            case "/api/plugins/inkbot-screen/health":
+                return Data(#"{"plugin":"inkbot-screen","ok":true,"installed":true,"enabled":false}"#.utf8)
+            default: throw URLError(.badURL)
+            }
+        }
+        let deployment = InkBotPluginDeployment(client: client, profile: "otto", releaseFeed: { _ in nil })
+        let items = try await deployment.check()
+        #expect(items.map(\.state) == ["restart", "current", "missing", "current"])
+        #expect(items.allSatisfy { !$0.releaseKnown && $0.action == nil })
+    }
+
+    @Test @MainActor func noReleaseOrMismatchedInspectionCannotInstall() async throws {
+        let client = BotsFakeGatewayClient()
+        client.on("plugins.manage") { params in
+            if params["action"]?.string == "list" { return ["plugins": []] }
+            return ["ok": true, "name": "inkbot-bridge", "sha": .string(String(repeating: "b", count: 40))]
+        }
+        var deployment = InkBotPluginDeployment(client: client, profile: "otto", releaseFeed: { _ in nil })
+        let unavailable = try await deployment.check()
+        #expect(unavailable.allSatisfy { !$0.releaseKnown && $0.action == nil })
+        deployment.releaseFeed = { _ in
+            .init(versions: ["inkbot-bridge": "0.1.1"], commit: String(repeating: "a", count: 40), tag: "v1")
+        }
+        let items = try await deployment.check()
+        let bridge = try #require(items.first { $0.id == "inkbot-bridge" })
+        do {
+            _ = try await deployment.prepare(bridge)
+            Issue.record("A mismatched commit must not be installed")
+        } catch { #expect(InkBotPluginDeployment.isDefiniteFailure(error)) }
+        #expect(!client.calls("plugins.manage").contains { $0.params["action"]?.string == "install" })
     }
 }

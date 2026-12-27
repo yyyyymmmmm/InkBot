@@ -4,7 +4,7 @@
 "NSCameraUsageDescription" = "用于拍摄聊天照片和扫描网关设置二维码。";
 "NSPhotoLibraryUsageDescription" = "按要求查找指定日期的照片。分享时由你另行选择图片。";
 "NSMicrophoneUsageDescription" = "用于录制语音备忘录、听写和你发起的语音通话。";
-"NSLocalNetworkUsageDescription" = "通过局域网或 Tailscale 查找并连接 Hermes 和 OpenClaw 网关。";
+"NSLocalNetworkUsageDescription" = "通过局域网或 Tailscale 连接你的 Hermes 网关。";
 "NSPhotoLibraryAddUsageDescription" = "按你的要求将聊天图片保存到「照片」。";
 "NSSpeechRecognitionUsageDescription" = "在 iPhone 上实时转写语音备忘录和通话内容。";
 "NSContactsUsageDescription" = "选择本次要分享的联系人信息。";

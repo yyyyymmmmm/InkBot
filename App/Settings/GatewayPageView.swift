@@ -53,13 +53,12 @@ final class GatewayPageModel {
             }
         }
         // [update-flow] Each gateway's Hermes version and whether an update is out (one read per gateway per app run;
-        // a gateway that isn't in use through its own saved session). OpenClaw gateways don't run Hermes updates.
-        for row in rows where row.hasSession && !row.account.isOpenClaw { HermesUpdateCenter.shared.refresh(row.account) }
+        // a gateway that isn't in use through its own saved session).
+        for row in rows where row.hasSession { HermesUpdateCenter.shared.refresh(row.account) }
     }
 
     /// [update-flow] A row's Hermes: its version, an update that's out (and its Update button), or the update running.
     func update(_ row: GatewayAccountRow) -> GatewayRowUpdate? {
-        if row.account.isOpenClaw { return nil }
         let center = HermesUpdateCenter.shared
         if let run = center.run(row.account.id) {
             return GatewayRowUpdate(version: nil, available: nil, run: run, update: nil, from: router.presenter)
@@ -176,9 +175,6 @@ final class GatewayPageModel {
     /// is often the same computer, so the sentence read as two).
     var connectionFooter: String {
         // [gateway-rows] Two short sentences (design pick 25 as approved).
-        if services.account?.isOpenClaw == true {
-            return String(localized: "The address is where InkBot finds your OpenClaw gateway. You stay signed in through the \(DeviceWord.system) Keychain.")
-        }
         return String(localized: "The address is where InkBot finds \(HostWord.localizedPhrase). You stay signed in through the \(DeviceWord.system) Keychain.")
     }
 
@@ -197,9 +193,6 @@ final class GatewayPageModel {
 
     /// [all-gateways] Footer under the "Show All Gateways Together" switch.
     var allGatewaysFooter: String {
-        if rows.contains(where: { $0.account.isOpenClaw }) {
-            return String(localized: "Show bots from every signed-in Hermes gateway grouped together in one list. OpenClaw gateways stay separate in the gateway switcher.")
-        }
         return String(localized: "Show bots from every signed-in gateway grouped together in one list. Gateway tools, settings and alerts follow the active gateway.")
     }
 
@@ -264,7 +257,7 @@ final class GatewayPageModel {
     func editAccess() {
         guard let app = services as? AppModel, let presenter = FailureAlert.topmost(router.presenter) else { return }
         let saved = app.cloudflareAccess
-        let target = services.account?.isOpenClaw == true ? String(localized: "an OpenClaw gateway") : String(localized: "a Hermes")
+        let target = String(localized: "a Hermes")
         let alert = UIAlertController(title: String(localized: "Cloudflare Access"),
                                       message: String(localized: "A service token from Cloudflare Zero Trust, for \(target) behind Cloudflare Access. It stays in this \(DeviceWord.name)’s Keychain and goes only to \(host)."),
                                       preferredStyle: .alert)
@@ -967,7 +960,7 @@ struct GatewayPageView: View {
             if model.canShowAllGateways {
                 Section {
                     Toggle(isOn: Binding(get: { model.allGateways }, set: { model.setAllGateways($0) })) {
-                        Text(model.rows.contains(where: { $0.account.isOpenClaw }) ? String(localized: "Show All Hermes Gateways Together") : String(localized: "Show All Gateways Together"))
+                        Text("Show All Gateways Together")
                             .foregroundStyle(Color.inkBotLabel)
                     }
                     .tint(Color.inkBotTint)
@@ -1156,15 +1149,6 @@ struct GatewayRowView: View {
                         .foregroundStyle(Color.inkBotLabel)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityLabel(row.title)
-                    if row.account.isOpenClaw {
-                        Text(GatewayEngine.openclaw.displayName)
-                            .font(Font.inkBot(.caption, weight: .semibold))
-                            .foregroundStyle(Color.inkBotTintText)
-                            .padding(.horizontal, dp(6))
-                            .padding(.vertical, dp(2))
-                            .background(Capsule().fill(Color.inkBotTint.opacity(InkBotAlpha.border)))
-                            .accessibilityIdentifier("gateway-row-engine-openclaw")
-                    }
                 }
                 let subtitle = switching ? String(localized: "Switching…") : removing ? String(localized: "Removing…") : cloudLine ?? row.subtitle
                 if !subtitle.isEmpty {

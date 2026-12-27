@@ -63,15 +63,13 @@ import Testing
     @Test func archiveShortcutShowsOnlyArchivedChatsAndLeavesPreferencesIntact() {
         var archived = Self.chat("archived")
         archived.archived = true
-        for openClaw in [false, true] {
-            var input = SessionListInput(live: [Self.chat("active")], archived: [archived],
-                                         openClaw: openClaw, now: Self.now, calendar: Self.calendar)
-            input.statusChip = .done
-            #expect(Self.ids(SessionListPipeline.groups(input)) == ["archived"])
-            input.statusChip = nil
-            #expect(!input.prefs.showArchived)
-            #expect(Self.ids(SessionListPipeline.groups(input)) == ["active"])
-        }
+        var input = SessionListInput(live: [Self.chat("active")], archived: [archived],
+                                     now: Self.now, calendar: Self.calendar)
+        input.statusChip = .done
+        #expect(Self.ids(SessionListPipeline.groups(input)) == ["archived"])
+        input.statusChip = nil
+        #expect(!input.prefs.showArchived)
+        #expect(Self.ids(SessionListPipeline.groups(input)) == ["active"])
     }
 
     private static func ids(_ groups: [SessionGroup]) -> [String] { groups.flatMap(\.sessions).map(\.id) }

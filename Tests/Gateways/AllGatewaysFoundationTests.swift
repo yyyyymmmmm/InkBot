@@ -223,21 +223,34 @@ struct AllGatewaysFoundationTests {
 
     // MARK: - Hermes-only AllGatewaysMode scoping
 
-    @Test func allGatewaysModeExcludesOpenClawAndSuspendsWhenOpenClawIsFocused() {
-        let hermesA = GatewayAccount(id: "https://a.example.com|me", baseURL: URL(string: "https://a.example.com")!, kind: .password, username: "me", label: "Studio", engine: .hermes)
-        let hermesB = GatewayAccount(id: "https://b.example.com|me", baseURL: URL(string: "https://b.example.com")!, kind: .password, username: "me", label: "Cloud", engine: .hermes)
-        let openClaw = GatewayAccount(id: "https://oc.example.com|me", baseURL: URL(string: "https://oc.example.com")!, kind: .openclaw, username: nil, label: "OpenClaw Lab", engine: .openclaw)
+    @Test func allGatewaysModeRequiresMultipleAccounts() {
+        let hermesA = GatewayAccount(id: "https://a.example.com|me", baseURL: URL(string: "https://a.example.com")!, kind: .password, username: "me", label: "Studio")
+        let hermesB = GatewayAccount(id: "https://b.example.com|me", baseURL: URL(string: "https://b.example.com")!, kind: .password, username: "me", label: "Cloud")
 
-        // 1 Hermes + 1 OpenClaw -> cannot enable (only 1 Hermes gateway).
-        #expect(!AllGatewaysMode.canEnable(accounts: [hermesA, openClaw]))
-        #expect(!AllGatewaysMode.effective(isOn: true, accounts: [hermesA, openClaw], activeAccount: hermesA))
+        #expect(!AllGatewaysMode.canEnable(accounts: [hermesA]))
+        #expect(!AllGatewaysMode.effective(isOn: true, accountCount: 1))
 
-        // 2 Hermes + 1 OpenClaw -> eligible accounts exclude OpenClaw; active only while focused on Hermes.
-        let fleet = [hermesA, hermesB, openClaw]
-        #expect(AllGatewaysMode.eligibleAccounts(fleet).map(\.id) == [hermesA.id, hermesB.id])
+        let fleet = [hermesA, hermesB]
         #expect(AllGatewaysMode.canEnable(accounts: fleet))
-        #expect(AllGatewaysMode.effective(isOn: true, accounts: fleet, activeAccount: hermesA))
-        #expect(!AllGatewaysMode.effective(isOn: true, accounts: fleet, activeAccount: openClaw))
-        #expect(!AllGatewaysMode.effective(isOn: false, accounts: fleet, activeAccount: hermesA))
+        #expect(AllGatewaysMode.effective(isOn: true, accountCount: fleet.count))
+        #expect(!AllGatewaysMode.effective(isOn: false, accountCount: fleet.count))
+    }
+}
+
+@MainActor @Suite struct GatewayInputCompatibilityTests {
+    @Test func addressNormalization() throws {
+        let ws = GatewayAddress.normalizeGatewayInput("ws://127.0.0.1:9120/")
+        let wss = GatewayAddress.normalizeGatewayInput("wss://studio.example.com:9120")
+        let local = try GatewayAddress.validated(ws)
+        let secure = try GatewayAddress.validated(wss)
+        #expect(local.absoluteString == "http://127.0.0.1:9120")
+        #expect(secure.absoluteString == "https://studio.example.com:9120")
+    }
+
+    @Test func passwordAccountDecodesWithoutEngine() throws {
+        let legacyJSON = #"{"url":"https://example.com","username":"demo","cookies":[{"name":"sid","value":"v","domain":"example.com","path":"/","secure":true}]}"#
+        let account = try JSONDecoder().decode(StoredAccount.self, from: Data(legacyJSON.utf8))
+        #expect(account.hasSession)
+        #expect(account.gatewayAccount?.kind == .password)
     }
 }

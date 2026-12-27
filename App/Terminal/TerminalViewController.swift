@@ -982,7 +982,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         if DesktopTabBar.wanted == nil {
             if hide, host.isTabBarHidden { return }   // already away (a page under this one asked for that): not ours to bring back
             host.setTabBarHidden(hide, animated: true)
-        } else if DesktopTabBar.wanted == .desktop || DesktopTabBar.paperPhone {   // [paper-solid] Paper's phone bar too (the OpenClaw Look's capsule is in the look: `.desktop`)
+        } else if DesktopTabBar.wanted == .desktop || DesktopTabBar.paperPhone {   // [paper-solid] Paper's phone bar too
             host.desktopTabBar.isHidden = hide
         } else {
             return
@@ -1773,7 +1773,7 @@ enum TerminalConsentWords {
     }
 }
 
-/// Security boundaries shared by Hermes Terminal and OpenClaw Terminal for OSC 0/2/8/52 and multi-line paste.
+/// Terminal security boundaries for OSC 0/2/8/52 and multi-line paste.
 nonisolated enum TerminalOSCPolicy {
     static let maximumOscBytes = 128 * 1024
     static let maximumClipboardBytes = 64 * 1024

@@ -8,7 +8,6 @@ import Testing
         var holdFirst = false
         var held: CheckedContinuation<SignInOptions, Never>?
         var started: CheckedContinuation<Void, Never>?
-        var attempts = 0
 
         func probe(_ address: String) async -> SignInOptions {
             probes += 1
@@ -23,10 +22,6 @@ import Testing
         }
         func signInWithPassword(address: String, username: String, password: String) async throws {}
         func signInWithNous(address: String) async throws {}
-        func signInWithOpenClaw(address: String, token: String?, password: String?, label: String?, existingKey: Data?) async throws {
-            attempts += 1
-            throw SignInError("pairing-required", pairingRequestId: "pending", retryAfter: 30)
-        }
     }
 
     @Test func typingWaitsButPasteAndReturnShareOneProbe() async {
@@ -63,20 +58,5 @@ import Testing
         await old?.value
         #expect(model.ways == .password)
         #expect(model.waysAreCurrent)
-    }
-
-    @Test func foregroundDoesNotBypassPairingBackoff() async {
-        #expect((0...4).map { SignInModel.pairingInterval(checks: $0) } == [1, 3, 6, 8, 8])
-        let driver = Driver()
-        let model = SignInModel(driver: driver, onSignedIn: {})
-        model.address = "ws://127.0.0.1:18789"
-        model.signInWithOpenClaw()
-        await model.attemptTask?.value
-        model.retryPendingOpenClawPairingIfNeeded(now: Date().addingTimeInterval(10))
-        #expect(driver.attempts == 1)
-        #expect(model.nextPairingDelay > 10)
-        model.dismissPairingPrompt()
-        model.retryPendingOpenClawPairingIfNeeded(now: Date().addingTimeInterval(60))
-        #expect(model.busy == nil)
     }
 }

@@ -303,7 +303,7 @@ extension AppModel {
     /// A single background config reader updates the next launch's preference for both the app and Settings.
     func readLaunchMetadata() {
         guard let client, let account, !client.isShutDown else { return }
-        if !account.isOpenClaw, client.capabilities.contains(.hermesUpdate) {
+        if client.capabilities.contains(.hermesUpdate) {
             settingsHub.refreshVersion(force: false)
         }
         guard client.capabilities.contains(.configEdit) else { return }

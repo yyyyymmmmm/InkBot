@@ -62,19 +62,15 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
 
     /// [customtabs] Every tab built, shown or not: the bar shows the ones Settings › Tabs keeps, in its order.
     private(set) var builtTabs: [UIViewController] = []
-    /// Cached OpenClaw Side Chat (/btw) models per session key, opened as a sheet from chat.
-    private var openClawSideChatModels: [String: OpenClawSideChatModel] = [:]
-    private var sideChatOrder: [String] = []
-    private var sideChatAccount: String?
 
     override func setViewControllers(_ viewControllers: [UIViewController]?, animated: Bool) {
         // [taborder] Every set goes in the owner's order for this gateway (Settings › Tabs), whoever builds the list.
         builtTabs = viewControllers ?? []
         #if targetEnvironment(macCatalyst)
         SidebarLayout.migrateIfNeeded(for: services.account?.id, in: .standard,
-                                      botsHaveRow: services.account?.isOpenClaw == true || !MacSidebar.botsInSidebar)
+                                      botsHaveRow: !MacSidebar.botsInSidebar)
         #endif
-        let order = TabOrder.displayed(TabOrder.tabs(for: services.account?.id), openClaw: services.account?.isOpenClaw == true)
+        let order = TabOrder.tabs(for: services.account?.id)
         let shown = TabOrder.arranged(builtTabs, tabs: order) { $0.tabBarItem.tag }
         lendHiddenLists(shown: shown)
         #if targetEnvironment(macCatalyst)
@@ -207,11 +203,6 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         if fresh {
             inkBotDrawer.close(animated: false)
             drawerInbox.update(force: true)
-        }
-        if fresh || sideChatAccount != services.account?.id {
-            openClawSideChatModels.removeAll()
-            sideChatOrder.removeAll()
-            sideChatAccount = services.account?.id
         }
         let selectedTag = fresh ? selectedViewController?.tabBarItem.tag : nil
         #if targetEnvironment(macCatalyst)
@@ -638,7 +629,6 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
         view.backgroundColor = InkBotPalette.panePage
         applyTabBarAppearance()
         NotificationCenter.default.addObserver(self, selector: #selector(themeDidChange), name: Theme.didChange, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(handleOpenClawSideChat(_:)), name: .inkBotOpenClawOpenSideChat, object: nil)
         // The controller sees an appearance change before the bar inherits it. Resolve the tints when the bar updates.
         tabBar.registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self]) { [weak self] (_: UITabBar, _) in
             self?.applyTabBarAppearance()
@@ -654,48 +644,6 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate {
 
     @objc private func themeDidChange() {
         applyTabBarAppearance()
-    }
-
-    @objc private func handleOpenClawSideChat(_ note: Notification) {
-        guard let account = services.account, account.isOpenClaw,
-              let client = (services as? PagesServices)?.gateway,
-              client.account.id == account.id,
-              let source = note.object as? any GatewayClient, source === client,
-              let info = note.userInfo,
-              let key = info["sessionKey"] as? String else { return }
-        var presenter: UIViewController = split ?? self
-        while let next = presenter.presentedViewController { presenter = next }
-        guard presenter.viewIfLoaded?.window?.isKeyWindow == true else { return }
-        let title = (info["title"] as? String) ?? String(localized: "Chat")
-        let model: OpenClawSideChatModel
-        if let existing = openClawSideChatModels[key], existing.client === client {
-            model = existing
-            model.sessionTitle = title
-        } else {
-            model = OpenClawSideChatModel(client: client, sessionKey: key, sessionTitle: title)
-            openClawSideChatModels[key] = model
-        }
-        sideChatOrder.removeAll { $0 == key }
-        sideChatOrder.append(key)
-        // Keep the active sheet, in-flight operations and unsent edits even under pressure.
-        while sideChatOrder.count > 8, let victim = sideChatOrder.first(where: { id in
-            guard id != key, let old = openClawSideChatModels[id] else { return false }
-            return old.draft.isEmpty && old.stagedQuote == nil && !old.sending && !old.loadingHistory
-        }) {
-            openClawSideChatModels[victim] = nil
-            sideChatOrder.removeAll { $0 == victim }
-        }
-        if let quote = info["quote"] as? String, !quote.isEmpty { model.stageSelection(quote) }
-        let question = info["question"] as? String
-        Task { await model.open(question: question) }
-        if let visible = presenter as? OpenClawSideChatViewController, visible.model === model { return }
-        let vc = OpenClawSideChatViewController(model: model) { [weak presenter] in
-            presenter?.dismiss(animated: true)
-        }
-        vc.modalPresentationStyle = .pageSheet
-        vc.sheetPresentationController?.detents = [.large()]
-        vc.sheetPresentationController?.prefersGrabberVisible = true
-        presenter.present(vc, animated: true)
     }
 
     override func viewIsAppearing(_ animated: Bool) {
@@ -1292,9 +1240,7 @@ enum TabIcons {
         return image
     }
 
-    /// [openclaw-look] A tab's line glyph for the OpenClaw Look's capsule (chats.html `.tabs svg.i`: outline icons at
-    /// 23 pt): the outline of the system bar's filled symbol (Chats' two bubbles, More's ringed dots), or the app's own
-    /// bars' redrawn glyph (Jobs' calendar, its running ring, Bots, Kanban). Named for the tab motion as the others are.
+    /// The drawer uses an outline when the system tab bar supplies a filled image.
     static func lineSymbol(of image: UIImage?, pointSize: CGFloat) -> UIImage? {
         if let image, image === jobs || spinner(of: image) != nil || glyph(of: image) != nil {
             return redrawn(image, pointSize: pointSize)

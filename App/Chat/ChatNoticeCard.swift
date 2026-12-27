@@ -354,7 +354,12 @@ final class ChatNoticeCard: UIView {
         glass.contentView.addSubview(closeButton)
         let bottom = column.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -dp(6))
         bottom.priority = .init(999)
-        NSLayoutConstraint.activate([
+        let actionHeights = [primaryButton, copyButton].map { button in
+            let height = button.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+            height.priority = .init(999) // UIStackView collapses unavailable actions to zero.
+            return height
+        }
+        NSLayoutConstraint.activate(actionHeights + [
             surface.topAnchor.constraint(equalTo: topAnchor),
             surface.leadingAnchor.constraint(equalTo: leadingAnchor),
             surface.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -373,8 +378,6 @@ final class ChatNoticeCard: UIView {
             closeButton.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor),
             closeButton.widthAnchor.constraint(equalToConstant: dp(44)),
             closeButton.heightAnchor.constraint(equalToConstant: dp(44)),
-            primaryButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
-            copyButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)),
         ])
         clipsToBounds = false
         applyFonts()
@@ -432,6 +435,8 @@ final class ChatNoticeCard: UIView {
         bodyLabel.isHidden = content.body.isEmpty
         primaryButton.setTitle(content.primary, for: .normal)
         copyButton.isHidden = content.copyText == nil
+        buttons.isHidden = content.primary.isEmpty && content.copyText == nil
+        primaryButton.isEnabled = !content.primary.isEmpty
         applyGlyph()
     }
 
@@ -451,7 +456,7 @@ final class ChatNoticeCard: UIView {
 extension ChatNoticeCard.Content {
     init(_ problem: SessionProblem) {
         self.init(title: problem.title, body: problem.body,
-                  primary: Self.title(problem.primary), copyText: problem.copyText)
+                  primary: Self.title(problem.primary), copyText: nil)
     }
 
     static func title(_ primary: SessionProblem.Primary) -> String {
@@ -463,7 +468,9 @@ extension ChatNoticeCard.Content {
     }
 
     init(_ failure: SendFailure) {
-        self.init(title: SendFailure.title, body: failure.body, primary: String(localized: "Try Again"), copyText: failure.copyText)
+        self.init(title: failure.timedOut ? String(localized: "Delivery unconfirmed") : SendFailure.title,
+                  body: failure.body, primary: failure.canRetry ? String(localized: "Try Again") : "",
+                  copyText: nil, calm: failure.timedOut || failure.offline)
     }
 
     init(_ wait: OwnerWait) {

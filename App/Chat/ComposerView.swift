@@ -77,6 +77,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     var macAvailableHeight: (() -> CGFloat)?
     /// [attachments] The field's text changed (typed or set): the chat's draft keeps it (docs/spec/1x-attachments.md §6.6).
     var onTextChange: ((String) -> Void)?
+    /// A focus-local edit signal only. Programmatic draft restoration never sends one.
+    var onEditingActivity: (() -> Void)?
     /// Unlike Send, a starter needs a completely untouched draft, including whitespace and attachments.
     var canInsertStarter: Bool {
         isEnabled && !isRunning && viewOnlyReason == nil && textView.textStorage.length == 0
@@ -169,41 +171,6 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     var showsCommands = false { didSet { setNeedsLayout() } }
     var commandsEnabled = true { didSet { commandsButton.isEnabled = commandsEnabled } }
     let commandsButton = ComposerGlassButton(symbol: "line.3.horizontal", label: String(localized: "Commands"), identifier: "composer.commands")
-    // [openclaw-look] The Approvals shield (owner 2026-12-08): in the Mac's message box on an OpenClaw gateway, after ☰
-    // and +. Its symbol and colour say what the gateway's exec-approval policy is (orange while nothing asks first or
-    // the policy could not be read) and it takes the look's accent while an approval waits. A click opens the model
-    // selector at its Approvals row. nil (every Hermes chat, the iPhone): no shield.
-    struct ApprovalsShield: Equatable {
-        var symbol: String
-        var warning: Bool
-        /// A live approval waits for an answer.
-        var waiting: Bool
-        /// What VoiceOver and the tool tip say: "Ask: On miss", "An approval is waiting", or why the policy is not known.
-        var words: String
-    }
-    var approvalsShield: ApprovalsShield? {
-        didSet {
-            guard approvalsShield != oldValue else { return }
-            if let shield = approvalsShield {
-                let tint: UIColor? = shield.waiting ? ChatPalette.tint : (shield.warning ? ChatPalette.orange : nil)
-                shieldButton.setSymbol(shield.waiting ? shield.symbol + ".fill" : shield.symbol, tint: tint)
-                shieldButton.accessibilityValue = shield.words
-                #if targetEnvironment(macCatalyst)
-                // The glass button is a UIVisualEffectView, which has no `toolTip`; one interaction carries the words.
-                let tip = String(localized: "Approvals · \(shield.words)")
-                if let held = shieldButton.interactions.compactMap({ $0 as? UIToolTipInteraction }).first {
-                    held.defaultToolTip = tip
-                } else {
-                    shieldButton.addInteraction(UIToolTipInteraction(defaultToolTip: tip))
-                }
-                #endif
-            }
-            setNeedsLayout()
-        }
-    }
-    var onApprovals: (() -> Void)? { didSet { shieldButton.onTap = onApprovals } }
-    let shieldButton = ComposerGlassButton(symbol: "checkmark.shield", label: String(localized: "Approvals"), identifier: "composer.approvals")
-    private var shieldInRow: Bool { DeviceWord.isMac && Self.oneBox && approvalsShield != nil }
     /// [compact-composer] The + button when installed, used as popover anchor in Compact mode.
     var plusAnchor: UIView? { leadingAccessories.first { $0 is ComposerPlusButton } ?? leadingAccessories.first }
 
@@ -338,13 +305,6 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     var accessoryLiftBox: (() -> CGRect?)?
 
     let textView: UITextView = ComposerTextView()
-    /// What sits left of the field, in order: ☰ (when shown), then the accessories.
-    /// [composer-expand] The bar puts + first, on its disc at the round end, and ☰ after it: the mirror of the mic and
-    /// the circle at the other end.
-    private var leadingViews: [UIView] {
-        let shield: [UIView] = shieldInRow ? [shieldButton] : []   // [openclaw-look] last of the leading buttons
-        return leadingAccessories + shield
-    }
     private let glassContainer: UIVisualEffectView = {
         if ComposerView.oneBox { return UIVisualEffectView(effect: nil) }
         let container = UIGlassContainerEffect()
@@ -470,7 +430,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             let wide = recorderContent != nil
             guard window != nil, !InkBotMotion.reduced else { leadingHeld = false; return }
             if wide {
-                for view in leadingViews where !(recorderKeepsPlus && view !== commandsButton && view !== shieldButton) {
+                for view in leadingAccessories where !(recorderKeepsPlus && view !== commandsButton) {
                     view.isHidden = true
                 }
             }
@@ -504,7 +464,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self, token == self.leadingRevealToken, self.leadingHeld, !self.recorderTakesRow else { return }
             self.leadingHeld = false
-            for view in self.leadingViews {
+            for view in self.leadingAccessories {
                 let target = view.alpha          // ☰ dims itself while disabled
                 view.alpha = 0
                 view.isHidden = false
@@ -864,8 +824,6 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         glassContainer.contentView.addSubview(field)
         commandsButton.isHidden = true                 // MENUS
         glassContainer.contentView.addSubview(commandsButton)
-        shieldButton.isHidden = true                   // [openclaw-look]
-        glassContainer.contentView.addSubview(shieldButton)
 
         let style = ChatStyleCache.shared.style(for: traitCollection.preferredContentSizeCategory)
         textView.backgroundColor = .clear
@@ -1176,13 +1134,12 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // recorder, they keep their own places (verify round 2: both sat at the leading edge, on top of each other, and
         // + slid out from under ☰ when they came back).
         if !commandsButton.isHidden { commandsButton.isHidden = true }   // in the row the loop below shows it
-        if !shieldInRow, !shieldButton.isHidden { shieldButton.isHidden = true }           // [openclaw-look]
         var slot = side + pad
         let keepsPlusInRecorder = recorderTakesRow && recorderKeepsPlus && !leadingHeld
         let hideLeading = (recorderTakesRow && !keepsPlusInRecorder) || leadingHeld
-        for accessory in leadingViews {
+        for accessory in leadingAccessories {
             if keepsPlusInRecorder {
-                let hide = accessory === commandsButton || accessory === shieldButton
+                let hide = accessory === commandsButton
                 accessory.frame = CGRect(x: slot, y: chip + fieldHeight - c - pad, width: c, height: c)
                 if accessory.isHidden != hide { accessory.isHidden = hide }
                 if !hide { slot += leadingStep }
@@ -1381,7 +1338,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         desktopBoxShadow.isHidden = !desktop || DeviceWord.isMac
         // ☰ and + never draw glass of their own: they sit on the bar or in the box. [desktoplook3] A leading button that
         // holds its glass inside (the + circle) is flattened too.
-        let leadingGlass = leadingViews.flatMap { view -> [UIVisualEffectView] in
+        let leadingGlass = leadingAccessories.flatMap { view -> [UIVisualEffectView] in
             if let glass = view as? UIVisualEffectView { return [glass] }
             return view.subviews.compactMap { $0 as? UIVisualEffectView }
         }
@@ -1544,7 +1501,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         if recorderTakesRow {
             leadCount = recorderKeepsPlus ? CGFloat(leadingAccessories.count) : 0
         } else {
-            leadCount = CGFloat(leadingViews.count)
+            leadCount = CGFloat(leadingAccessories.count)
         }
         let pad = controlPad
         let lead = side + pad + leadCount * leadingStep
@@ -1576,7 +1533,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         if expanded && !singleLine { return (barScaled(16), max(0, fieldW - 2 * barScaled(16))) }
         let c = ChatMetrics.control
         let pad = compactPad
-        let count = CGFloat(leadingViews.count)
+        let count = CGFloat(leadingAccessories.count)
         // [composer-plus] The text keeps 10 pt clear of the last disc's edge (+ or ☰), and of the mic / dictate disc.
         let lead = count > 0 ? pad + (count - 1) * leadingStep + c + 6 : padH + 2
         let trail = pad + c + (pairedVoiceControls ? voiceControlStep : 0) + barScaled(4)
@@ -2129,7 +2086,10 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     // MARK: Text
 
-    func textViewDidChange(_ textView: UITextView) { textChanged() }
+    func textViewDidChange(_ textView: UITextView) {
+        textChanged()
+        if textView.isFirstResponder, textView.hasText { onEditingActivity?() }
+    }
     func textViewDidChangeSelection(_ textView: UITextView) {
         #if targetEnvironment(macCatalyst)
         // [Mac UI check 2026-11-13] V21: a click that moves the caret in a focused box puts a bubble's selection away too.
@@ -2932,9 +2892,10 @@ final class ComposerInlineReplyView: UIView {
     private let excerptLabel = UILabel()
     private let cancelButton = UIButton(type: .custom).inkBotPad()
 
-    static func replying(to sender: String, excerpt: String) -> ComposerInlineReplyView {
-        ComposerInlineReplyView(title: String(localized: "Replying to \(sender)"), excerpt: excerpt,
-                                cancelLabel: "Cancel Reply", identifier: "composer.replying")
+    static func replying(to sender: String?, excerpt: String) -> ComposerInlineReplyView {
+        let title = sender.map { String(localized: "Replying to \($0)") } ?? String(localized: "Replying to You")
+        return ComposerInlineReplyView(title: title, excerpt: excerpt,
+                                       cancelLabel: String(localized: "Cancel Reply"), identifier: "composer.replying")
     }
 
     init(title: String, excerpt: String, cancelLabel: String, identifier: String) {

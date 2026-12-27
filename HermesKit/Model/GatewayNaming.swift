@@ -65,12 +65,8 @@ nonisolated enum GatewayNaming {
         return first.uppercased() + name.dropFirst()
     }
 
-    static let openClawAccountName = "OpenClaw"
-
-    /// The account's name in a row: "OpenClaw" for OpenClaw gateways, "Nous account" for Sign in with Nous, else the username.
     static func accountName(_ account: GatewayAccount) -> String {
         switch account.kind {
-        case .openclaw: return openClawAccountName
         case .nous:
             if account.provider == LoopbackSession.provider { return sshAccountName }   // [ssh] no account: the tunnel is the way in
             return account.usesOwnLogin ? ownLoginAccountName : nousAccountName

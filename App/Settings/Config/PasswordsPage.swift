@@ -165,10 +165,6 @@ struct PasswordsPageView: View {
 
     // MARK: 1. What the bots fill
 
-    private var savedFooter: String {
-        String(localized: "Your bots fill these in Hermes’s browser without ever seeing them. They’re kept encrypted on \(HostWord.localizedPhrase).")
-    }
-
     @ViewBuilder private var saved: some View {
         if let error = model.loadError, !model.loaded {
             LoadFailureSection(title: String(localized: "Couldn’t Load Passwords"), text: error) { Task { await model.load() } }

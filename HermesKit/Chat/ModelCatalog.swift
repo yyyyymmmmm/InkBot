@@ -312,6 +312,61 @@ nonisolated enum ModelSheetModel {
         var profile: String
     }
 
+    // Share a read across windows of this profile. Replacing the gateway invalidates both
+    // the result and any older request that may still be in flight for the same account id.
+    private var grokReaders: [ProfileKey: GrokQuotaReader] = [:]
+
+    private func quotaKey(_ key: Key) -> ProfileKey {
+        ProfileKey(account: key.account, profile: SidebarUsage.normalizeProfile(key.profile))
+    }
+
+    private func quotaReader(client: any GatewayClient, key: Key) -> GrokQuotaReader {
+        let id = quotaKey(key)
+        if let existing = grokReaders[id], existing.client === client { return existing }
+        grokReaders[id]?.invalidate()
+        let reader = GrokQuotaReader(client: client, profile: id.profile)
+        grokReaders[id] = reader
+        return reader
+    }
+
+    @concurrent nonisolated private static func settingsCatalog(client: any GatewayClient, query: [URLQueryItem]) async throws -> ModelOptions {
+        ModelOptions(json: try await client.settingsModelOptions(profileQuery: query))
+    }
+
+    func fetchSettingsCatalog(client: any GatewayClient, profile: String?, refreshQuota: Bool,
+                              query: [URLQueryItem]) async throws -> ModelOptions {
+        let key = Key(account: client.account.id, profile: profile ?? "", scope: "global")
+        let reader = quotaReader(client: client, key: key)
+        let raw = try await Self.settingsCatalog(client: client, query: query)
+        guard !Task.isCancelled, grokReaders[quotaKey(key)] === reader else { throw CancellationError() }
+        store(raw, for: key)
+        refreshGrok(reader, for: key, refresh: refreshQuota)
+        return reader.applying(to: raw)
+    }
+
+    func requestGrokQuota(client: any GatewayClient, profile: String?, refresh: Bool = false) {
+        let id = ProfileKey(account: client.account.id, profile: SidebarUsage.normalizeProfile(profile))
+        guard let latest = entries.filter({ quotaKey($0.key) == id }).max(by: { $0.value.at < $1.value.at }) else { return }
+        let reader = quotaReader(client: client, key: latest.key)
+        reader.reconcile(latest.value.options)
+        refreshGrok(reader, for: latest.key, refresh: refresh)
+    }
+
+    private func refreshGrok(_ reader: GrokQuotaReader, for key: Key, refresh: Bool) {
+        let id = quotaKey(key)
+        reader.request(refresh: refresh) { [weak self, weak reader] in
+            guard let self, let reader, self.grokReaders[id] === reader,
+                  let latest = self.entries.filter({ self.quotaKey($0.key) == id }).max(by: { $0.value.at < $1.value.at }) else { return }
+            self.announce(latest.key)
+        }
+    }
+
+    private func forgetGrok(account: String) {
+        for key in grokReaders.keys where key.account == account {
+            grokReaders.removeValue(forKey: key)?.invalidate()
+        }
+    }
+
     private var profileEfforts: [ProfileKey: (value: String, at: ContinuousClock.Instant)] = [:]
     /// Read again after this long (the owner may edit config.yaml); the old value still answers meanwhile.
     static let profileEffortFreshFor: Duration = .seconds(300)
@@ -386,6 +441,16 @@ nonisolated enum ModelSheetModel {
     /// The gateway's own answer, without the owner's names or hidden models (Settings › Providers lists every model).
     func raw(_ key: Key) -> ModelOptions? { entries[key]?.options }
 
+    /// Reuse the catalogue's age, including after returning to a cached conversation.
+    func quotaSnapshot(account: String, profile: String) -> (options: ModelOptions, at: Date)? {
+        guard let match = entries.filter({
+            $0.key.account == account && SidebarUsage.normalizeProfile($0.key.profile) == SidebarUsage.normalizeProfile(profile)
+        }).max(by: { $0.value.at < $1.value.at }) else { return nil }
+        let elapsed = match.value.at.duration(to: .now).components
+        let age = Double(elapsed.seconds) + Double(elapsed.attoseconds) / 1e18
+        return (shown(match.value, match.key), Date().addingTimeInterval(-age))
+    }
+
     func fresh(_ key: Key, now: ContinuousClock.Instant = .now) -> ModelOptions? {
         guard let e = entries[key], !e.stale, now - e.at < Self.freshFor else { return nil }
         return shown(e, key)
@@ -398,6 +463,11 @@ nonisolated enum ModelSheetModel {
         if let warm = resolved.warm { warmNous[key] = warm }
         entries[key] = Entry(options: resolved.options, at: .now)
         applied[key] = nil
+        grokReaders[quotaKey(key)]?.reconcile(resolved.options)
+        announce(key)
+    }
+
+    private func announce(_ key: Key) {
         NotificationCenter.default.post(name: Self.didStore, object: self,
                                         userInfo: ["account": key.account, "profile": key.profile, "scope": key.scope])
     }
@@ -405,6 +475,11 @@ nonisolated enum ModelSheetModel {
     private var applied: [Key: (version: Int, model: String, provider: String, options: ModelOptions)] = [:]
 
     private func shown(_ entry: Entry, _ key: Key) -> ModelOptions {
+        let options = displayOptions(entry, key)
+        return grokReaders[quotaKey(key)]?.applying(to: options) ?? options
+    }
+
+    private func displayOptions(_ entry: Entry, _ key: Key) -> ModelOptions {
         let version = ProviderPrefs.version
         if let hit = applied[key], hit.version == version, hit.model == entry.options.model, hit.provider == entry.options.provider {
             return hit.options
@@ -420,6 +495,7 @@ nonisolated enum ModelSheetModel {
     /// [custom-providers] A provider added, renamed or removed in Settings: every menu of the account asks again on its
     /// next open (and shows the copy it has until then).
     func markStale(account: String) {
+        forgetGrok(account: account)
         for key in entries.keys where key.account == account { entries[key]?.stale = true }
     }
 
@@ -455,6 +531,7 @@ nonisolated enum ModelSheetModel {
     }
 
     func forget(account: String) {
+        forgetGrok(account: account)
         entries = entries.filter { $0.key.account != account }
         warmNous = warmNous.filter { $0.key.account != account }
         applied = applied.filter { $0.key.account != account }
@@ -465,6 +542,14 @@ nonisolated enum ModelSheetModel {
     }
 
     #if DEBUG
-    func reset() { entries = [:]; warmNous = [:]; applied = [:]; failedKeys = []; warmed = []; profileEfforts = [:]; profileEffortReads = [:] }
+    func waitForGrokRead(_ key: Key) async {
+        await grokReaders[quotaKey(key)]?.work?.value
+    }
+
+    func reset() {
+        grokReaders.values.forEach { $0.invalidate() }
+        grokReaders.removeAll()
+        entries = [:]; warmNous = [:]; applied = [:]; failedKeys = []; warmed = []; profileEfforts = [:]; profileEffortReads = [:]
+    }
     #endif
 }

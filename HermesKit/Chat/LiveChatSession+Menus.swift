@@ -171,28 +171,24 @@ extension LiveChatSession: ChatModelControlling {
 
 extension LiveChatSession {
     var commandsCatalogKey: CommandsCatalogCache.Key {
-        let session = account.isOpenClaw ? readSessionId ?? storedSessionId ?? runtimeSessionId : runtimeSessionId
-        return CommandsCatalogCache.Key(account: account.id, scope: session.map { "session:\($0)" } ?? "profile:\(profile)")
+        CommandsCatalogCache.Key(account: account.id, scope: runtimeSessionId.map { "session:\($0)" } ?? "profile:\(profile)")
     }
 
     /// The newest catalog this account and profile has seen (typed commands resolve against it).
     var latestCommandsCatalog: CommandsCatalog? {
         let cached = CommandsCatalogCache.shared.cached(commandsCatalogKey)
-        // OpenClaw may expose different skills in two sessions with the same agent.
-        if account.isOpenClaw { return cached }
         return scopedCatalog(cached ?? CommandsCatalogCache.shared.latest(account: account.id, profile: profile))
     }
 
     private func scopedCatalog(_ catalog: CommandsCatalog?) -> CommandsCatalog? {
         guard var catalog else { return nil }
-        catalog.sessionAuthority = !account.isOpenClaw && ModelMutation.isAuthority(client)
+        catalog.sessionAuthority = ModelMutation.isAuthority(client)
         return catalog
     }
 
     /// Read from the active gateway without cache fallbacks. The drawer verifies access
     /// again before publishing the result, including after a session switch.
     func requestCommandsCatalog() async throws -> CommandsCatalog {
-        if account.isOpenClaw { return try await openClawCommands() }
         let result = try await sessionCall("commands.catalog", timeout: .seconds(30), runtime: .optional) { _ in [:] }
         guard result.object != nil else { throw MenusError(String(localized: "Hermes sent its list of commands in a shape this app doesn't read.")) }
         var catalog = CommandsCatalog(json: result)
@@ -210,16 +206,11 @@ extension LiveChatSession {
         if connection != .ready, let fallback { return fallback }
         do {
             let catalog = try await requestCommandsCatalog()
-            CommandsCatalogCache.shared.store(catalog, for: account.isOpenClaw ? key : commandsCatalogKey, profile: profile)
+            CommandsCatalogCache.shared.store(catalog, for: commandsCatalogKey, profile: profile)
             return catalog
         } catch {
             if error is CancellationError { throw error }
             if let fallback { return fallback }
-            if account.isOpenClaw {
-                var local = CommandsCatalog()
-                local.openClaw = OpenClawCommands([])
-                return local
-            }
             throw error
         }
     }

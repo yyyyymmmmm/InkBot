@@ -1,6 +1,5 @@
 // Security regressions for Wave 3 Apple WebView, Viewer, Diagnostics, Clipboard, and Debug-Flag Low findings:
 // - AWP-08: Single-file loadPageFile access, PageLinkGuard symlink canonicalization, TodoSheet empty-id fallback
-// - AWP-09: OpenClawWebSurface sanitized external link policy
 // - AWP-10: MediaLoader.purgeBigPreview canonical containment & AttachmentStaging internal safeName
 // - AAD-07: Bare gateway host[:port] redaction in DiagnosticsReport.text
 // - AAD-09: EnvKeysModel.save failure does not capture secret values in lastAction
@@ -72,20 +71,6 @@ struct SecurityWave3AppleAppUiTests {
         }
         #expect(fileA.deletingLastPathComponent().lastPathComponent != fileB.deletingLastPathComponent().lastPathComponent)
         #expect(fileNormal.deletingLastPathComponent().lastPathComponent == "task42")
-    }
-
-    // MARK: - AWP-09: OpenClawWebSurface sanitized external display URLs
-
-    @Test func openClawSanitizedDisplayURLStripsSensitiveTokens() throws {
-        let raw = try #require(URL(string: "https://portal.example.com/view?openclaw_portal=abc&bt=def&token=ghi&access_token=jkl&ticket=mno&tab=home"))
-        let sanitized = OpenClawWebSurfacePolicy.sanitizedDisplayURL(raw)
-        let str = sanitized.absoluteString
-        #expect(!str.contains("openclaw_portal"))
-        #expect(!str.contains("bt="))
-        #expect(!str.contains("token="))
-        #expect(!str.contains("access_token"))
-        #expect(!str.contains("ticket="))
-        #expect(str.contains("tab=home"))
     }
 
     // MARK: - AWP-10: MediaLoader.purgeBigPreview canonical containment & AttachmentStaging internal safeName

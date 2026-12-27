@@ -50,7 +50,6 @@ nonisolated enum ModelLoad {
 
     static var failureTitle: String { String(localized: "Couldn’t Load Models") }
     static var loadingWords: String { String(localized: "Loading models…") }
-    static var menuFailure: String { String(localized: "Couldn’t load models") }
 }
 
 /// The line under "Couldn’t Load Commands" (the ☰ sheet with no saved list): offline says so, as the Models sheet does,

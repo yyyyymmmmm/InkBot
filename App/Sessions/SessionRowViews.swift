@@ -105,14 +105,8 @@ struct SessionRowView: View {
         SessionListPipeline.displayTitle(session)
     }
 
-    /// On OpenClaw, pair the agent's name with "Main chat" (e.g. "Otto · Main chat") so main chats
-    /// identify their agent at a glance.
     private var displayTitle: String {
-        let base = Self.title(session)
-        if (session.isMainChat || base == "Main chat"), !ownerName.isEmpty {
-            return String(localized: "\(ownerName) · Main chat")
-        }
-        return base
+        Self.title(session)
     }
 
     /// Let the row reserve the timestamp, work indicators and platform mark
@@ -143,38 +137,7 @@ struct SessionRowView: View {
                 .pagesWeight(rowNews ? .semibold : .medium)
         }
         return InkBotFont.preferred(Density.compact ? .callout : .body)
-            .pagesWeight(session.isMainChat || rowNews ? .medium : .regular)
-    }
-
-    /// Monospaced `repo ⎇ branch` subtitle for OpenClaw coding-zone side sessions.
-    private var openClawCodingLine: String? {
-        guard session.openClawZone == "coding" else { return nil }
-        var parts: [String] = []
-        if let repo = session.openClawRepo, !repo.isEmpty {
-            if let branch = session.branch, !branch.isEmpty {
-                parts.append(String(localized: "\(repo) ⎇ \(Self.branchShown(branch))"))
-            } else {
-                parts.append(repo)
-            }
-        } else if let branch = session.branch, !branch.isEmpty {
-            parts.append(String(localized: "⎇ \(Self.branchShown(branch))"))
-        }
-        if let host = session.openClawNodeHost, !host.isEmpty { parts.append(host) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    /// Snooze wake subtitle when an OpenClaw session is snoozed and idle.
-    private var openClawSnoozedLine: String? {
-        guard session.isSnoozed(), let wake = session.openClawSnoozedUntil else { return nil }
-        return String(localized: "Snoozed until \(ListTime.string(wake))")
-    }
-
-    /// [openclaw-from] A side chat names the chat it branched from before its preview: "↳ Main chat · …".
-    private func openClawFromText(_ preview: String?) -> Text? {
-        guard !session.isMainChat, let parent = session.openClawParentTitle, !parent.isEmpty else { return nil }
-        let from = Text("\(Image(systemName: "arrow.turn.down.right")) \(parent)").fontWeight(.medium).foregroundStyle(Color.inkBotLabel2)
-        guard let preview, !preview.isEmpty else { return from }
-        return Text("\(from)\(Text(" · ").foregroundStyle(Color.inkBotLabel3))\(Text(preview).foregroundStyle(Color.inkBotLabel2))")
+            .pagesWeight(rowNews ? .medium : .regular)
     }
 
     @ViewBuilder var body: some View {
@@ -233,8 +196,8 @@ struct SessionRowView: View {
         DeviceWord.isMac && !Density.compact ? InkBotFont.scaled(mac) : Density.ios(standard, compact)
     }
 
-    /// [openclaw-chats] Where a Recent row's title starts from the list's edge: `freshBody`'s lead, its 12 pt rail and
-    /// 2 pt after it, then the face and 10 pt (Bot Faces on). The job runs' line under the list lines its words up here.
+    /// Where a Recent row's title starts from the list's edge: `freshBody`'s lead, its 12 pt rail and
+    /// 2 pt after it, then the face and 10 pt (Bot Faces on).
     static var freshTitleLead: CGFloat {
         let face: CGFloat = Theme.isDesktop ? InkBotFont.scaled(DesktopRows.roomy ? 24 : 20) : Density.ios(26, 20)
         let lead = ProjectCard.soft ? ProjectCard.gutter : dp(4)
@@ -620,33 +583,6 @@ struct SessionRowView: View {
                     .lineLimit(large ? 3 : 1)
                     .truncationMode(.tail)
                     .padding(.bottom, dp(1))
-                } else if fresh == .recent, let codingMeta = openClawCodingLine {
-                    Text(codingMeta)
-                        .font(Font.inkBotMono(.caption))
-                        .foregroundStyle(Color.inkBotLabel3)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .padding(.bottom, dp(1))
-                } else if fresh == .recent, let snoozedLine = openClawSnoozedLine {
-                    Text(snoozedLine)
-                        .font(Font.inkBot(desk ? DesktopRows.previewStyle : .footnote))
-                        .foregroundStyle(Color.inkBotLabel3)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .padding(.bottom, dp(1))
-                } else if fresh == .recent, session.openClawZone == "messages", let origin, ChatSource.isMessaging(origin) {
-                    // [openclaw-from] A channel chat says where it lives, as the mockup's Messages rows do.
-                    Text("via \(ChatSource.label(origin))")
-                        .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
-                        .foregroundStyle(Color.inkBotLabel2)
-                        .lineLimit(1)
-                        .padding(.bottom, dp(2))
-                } else if fresh == .recent, let fromLine = openClawFromText(resultOrPreview) {
-                    fromLine
-                        .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
-                        .lineLimit(large ? 3 : 1)
-                        .truncationMode(.tail)
-                        .padding(.bottom, dp(2))
                 } else if fresh == .recent, let resultOrPreview {
                     if metaOnLine2, let contextMeta {
                         Text("\(Text(resultOrPreview).foregroundStyle(Color.inkBotLabel2))\(Text(" · \(contextMeta)").foregroundStyle(Color.inkBotLabel3))")
@@ -662,22 +598,6 @@ struct SessionRowView: View {
                         .font(Font.inkBot(.footnote))
                         .foregroundStyle(Color.inkBotLabel3)
                         .lineLimit(1)
-                }
-                if DeviceWord.isMac, session.openClawHelpers > 0 {
-                    HStack(spacing: dp(4)) {
-                        Image(systemName: "arrow.turn.down.right")
-                            .font(Font.inkBotSystem(size: InkBotFont.scaled(10), weight: .semibold))
-                            .foregroundStyle(Color.inkBotLabel3)
-                        ProgressView()
-                            .controlSize(.mini)
-                            .scaleEffect(0.75)
-                            .frame(width: dp(10), height: dp(10))
-                        Text(session.openClawHelpers == 1 ? String(localized: "1 helper working") : String(localized: "\(session.openClawHelpers) helpers working"))
-                            .font(Font.inkBot(.caption, weight: .medium))
-                            .foregroundStyle(Color.inkBotTintText)
-                            .lineLimit(1)
-                    }
-                    .padding(.top, dp(2))
                 }
             }
         }
@@ -1071,15 +991,8 @@ struct SessionRowView: View {
                     workMark.alignmentGuide(.firstTextBaseline) { $0[.bottom] }
                 }
                 // [sessions-layout] Pinned's own rows need no pin; [page-pinned-no-pin] nor a project page's Pinned pile.
-                if !session.isMainChat,
-                   Self.drawsPin(pinned: session.pinned || session.projectPinned, compact: compact, fresh: fresh, pinnedPile: pinnedPile) {
+                if Self.drawsPin(pinned: session.pinned || session.projectPinned, compact: compact, fresh: fresh, pinnedPile: pinnedPile) {
                     Image(systemName: "pin.fill")
-                        .font(Self.markFont)
-                        .foregroundStyle(Color.inkBotLabel3)
-                        .accessibilityHidden(true)
-                }
-                if session.isSnoozed() {
-                    Image(systemName: "moon.zzz.fill")
                         .font(Self.markFont)
                         .foregroundStyle(Color.inkBotLabel3)
                         .accessibilityHidden(true)
@@ -1143,7 +1056,7 @@ struct SessionRowView: View {
             let bucket = CodingPipeline.bucket(for: session)
             return (session.unread || session.status == .needsInput || bucket == .ready || bucket == .needsYou) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
         }
-        return (session.isMainChat || session.unread || session.status == .needsInput) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
+        return (session.unread || session.status == .needsInput) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
     }
 
     /// The title in the iOS look. [mac] Stress test 2026-10-28 #68: the scaled body, as the Bots row's name (the plain
@@ -1156,7 +1069,7 @@ struct SessionRowView: View {
             let bucket = CodingPipeline.bucket(for: session)
             return (session.unread || session.status == .needsInput || bucket == .ready || bucket == .needsYou) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
         }
-        return (session.isMainChat || session.unread || session.status == .needsInput) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
+        return (session.unread || session.status == .needsInput) ? Font.inkBot(style, weight: .medium) : Font.inkBot(style)
     }
 
     private func trailingWords(_ words: String) -> some View {
@@ -1190,11 +1103,6 @@ struct SessionRowView: View {
             rest = detail.contains(.preview) ? Text("\(prefix) \(Text(pending.text).foregroundStyle(detailColor))") : prefix
         } else if let words = SessionRowWords.detailText(session, detail: detail) {
             rest = Text(words).foregroundStyle(detailColor)
-        } else if session.isMainChat, detail.contains(.preview) {
-            return Text("No messages yet").foregroundStyle(Color.inkBotLabel3)
-                .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             return Text("\(owner)").font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle)).lineLimit(desk || ((DeviceWord.isMac || shortPreview) && !large) ? 1 : large ? 4 : 2).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -1202,12 +1110,6 @@ struct SessionRowView: View {
         // [toolnow] A step's line stays one line too, so the row keeps its height as the steps change.
         let stepLine = session.step != nil && (session.isRunning || session.status == .working) && session.searchSnippet == nil
             && session.status != .needsInput
-        if session.isMainChat {
-            return rest
-                .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
-                .lineLimit(desk || ((DeviceWord.isMac || stepLine || shortPreview) && !large) ? 1 : large ? 4 : 2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
         return Text("\(owner)\(Text(" · ").foregroundStyle(detailColor))\(rest)")
             .font(Font.inkBot(desk ? DesktopRows.previewStyle : SessionRowView.secondStyle))
             .lineLimit(desk || ((DeviceWord.isMac || stepLine || shortPreview) && !large) ? 1 : large ? 4 : 2)
@@ -1362,9 +1264,6 @@ struct SessionProjectSummary {
     var look = ProjectLook()
     /// Project key used for deterministic subtle default folder tints shared with `ProjectPageHeader`.
     var key: String = ""
-    /// [openclaw-chats] One of an OpenClaw gateway's own groups ("Your groups"), not a project: the bare count beside
-    /// its name ("Add-on 6"), and in the Native look a folder tile with no outline.
-    var ownGroup = false
     /// Strict triage counts for Option 2A compact project rows.
     var needs = 0
     var busy = 0
@@ -1455,13 +1354,6 @@ struct SessionDateHeaderView: View {
     var onFoldCaption: (() -> Void)? = nil
     /// The "See All N" action on the projects caption.
     var seeAll: SessionSeeAll? = nil
-    /// [openclaw-chats] What the caption stands over: the projects, or an OpenClaw gateway's own groups ("Your groups":
-    /// its count and fold arrow beside the name in both looks, and Edit opens the Session Groups sheet).
-    var captionKind: CaptionKind = .projects
-    enum CaptionKind { case projects, groups }
-    /// [openclaw-chats] A quiet one-line fold (the job runs: a clock, "3 automation sessions", the newest run's time)
-    /// in place of a caption.
-    var quiet: SessionQuietLine? = nil
     /// [project-unfold] Which of the header this view draws. Under "Projects" the list draws the caption apart
     /// (SessionHeaderCell) and this view only keeps its place, so the row can move down the header while it stays.
     var part: Part = .whole
@@ -1562,7 +1454,7 @@ struct SessionDateHeaderView: View {
     }
 
     private var phoneHeading: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone && summary == nil && quiet == nil
+        UIDevice.current.userInterfaceIdiom == .phone && summary == nil
             && source == nil && mark == nil && !large && caption == nil && badge == nil
     }
 
@@ -1572,8 +1464,6 @@ struct SessionDateHeaderView: View {
                 ProjectCardHeader(title: title, summary: summary, favorite: order?.favorite == true, folds: fold != nil,
                                   opensPage: fold?.opensPage == true, dropTarget: dropTarget, motion: motion, menuSpot: hasMenu,
                                   over: overRow)
-            } else if let quiet {
-                quietRow(quiet)
             } else if phoneHeading {
                 HStack(spacing: 6) {
                     Text(title).font(Font.inkBot(.subheadline, weight: .semibold)).lineLimit(1)
@@ -1713,52 +1603,8 @@ struct SessionDateHeaderView: View {
             // closed projects, rows on the page, stand as close as Pinned's.
             // [soft-cards] On a card a group's name starts where the rows' column does, as "Projects" does.
             .padding(.leading, phoneHeading ? 0 : summary == nil ? Self.captionLead : 0)
-            .padding(.trailing, !phoneHeading && summary == nil ? (quiet == nil ? ProjectCard.gutter - 4 : ProjectCard.pageTrailing) : 0)
-            .padding(.top, phoneHeading ? 0 : quiet == nil ? topGap : Self.quietBreak)
-    }
-
-    /// [openclaw-chats] The room over the job runs' line: less than a caption's break, it is the list's foot.
-    static var quietBreak: CGFloat { Density.compact ? 8 : 12 }
-
-    /// [openclaw-chats] The job runs' one line: a clock on a small tile (outlined in the OpenClaw Look, a soft grey tile
-    /// in Native), its words in the second ink, the fold arrow, and the newest run's time on the far right.
-    private func quietRow(_ quiet: SessionQuietLine) -> some View {
-        let side = ProjectCard.face
-        let radius: CGFloat = desk ? dp(6) : dp(8)
-        // [openclaw-chats] Its words start where the Recent rows' titles above it do (the tile keeps the face column).
-        let gap = ProjectCard.fresh ? max(dp(4), SessionRowView.freshTitleLead - Self.captionLead - ProjectCard.column) : ProjectCard.columnGap
-        return HStack(spacing: gap) {
-            Image(systemName: quiet.symbol)
-                .font(Font.inkBotSystem(size: side * 0.5, weight: .medium))
-                .foregroundStyle(Color.inkBotLabel2)
-                .frame(width: side, height: side)
-                .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Color(uiColor: ProjectCard.boxOnPage)))
-                .overlay {
-                    if Theme.isDesktop {
-                        RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline)
-                    }
-                }
-                .frame(width: ProjectCard.column, alignment: .leading)
-                .accessibilityHidden(true)
-            Text(title)
-                .font(Font.inkBot(desk || DeviceWord.isMac ? .footnote : .subheadline))
-                .foregroundStyle(ink(over && fold != nil))
-                .lineLimit(1)
-                .layoutPriority(1)
-            caret(fold?.collapsed ?? true)
-            Spacer(minLength: dp(8))
-            if !quiet.time.isEmpty {
-                Text(quiet.time)
-                    .font(Font.inkBot(desk ? .caption2 : DeviceWord.isMac ? .caption : .footnote))
-                    .foregroundStyle(Color.inkBotLabel3)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-        }
-        .padding(.vertical, ProjectCard.rowPad)
-        .animation(motion, value: fold?.collapsed)   // motion-ok: nil unless a fold's unfold runs (reload skips it under Reduce Motion)
-        .geometryGroup()
+            .padding(.trailing, !phoneHeading && summary == nil ? ProjectCard.gutter - 4 : 0)
+            .padding(.top, phoneHeading ? 0 : topGap)
     }
 
     /// [header-menus] Room kept at a caption's end for its + and ⋯ (each 44 pt; the first reaches 8 pt over the caption).
@@ -1837,8 +1683,7 @@ struct SessionDateHeaderView: View {
             if let badge, badge > 0 { countBadge(badge) }   // [sessions-layout] New for You's count
             if let tally {
                 Text("\(tally)")
-                    // [openclaw-chats] Beside the OpenClaw Look's small capitals (a Hermes gateway's look keeps its size).
-                    .font(Font.inkBot(desk && Theme.shared.state.side == .openClaw ? .caption : DeviceWord.isMac ? .footnote : .subheadline))
+                    .font(Font.inkBot(DeviceWord.isMac ? .footnote : .subheadline))
                     .foregroundStyle(Color.inkBotHeadCount(contrast, phone: .inkBotLabel3))   // [Mac AAA 2026-11-16] one count ink (L17)
                     .monospacedDigit()
                     .accessibilityIdentifier("sessions.header.tally")
@@ -1881,9 +1726,7 @@ struct SessionDateHeaderView: View {
     /// "Projects", as the other groups' captions are drawn, and Edit on the right (Reorder Projects…).
     private func sectionCaption(_ caption: String) -> some View {
         let grokCaption = !Theme.isDesktop && captionCount != nil
-        // [openclaw-chats] "Your groups 3 ⌄": the count and the fold arrow beside the name, in both looks.
-        let ownGroups = captionKind == .groups
-        let things = ownGroups ? "groups" : "projects"
+        let things = "projects"
         return HStack(spacing: dp(8)) {
             // [sessions-collapse] The name, its caret and the room after it close every project (as a group's caption
             // closes its group); See All and Edit keep their own taps.
@@ -1894,14 +1737,14 @@ struct SessionDateHeaderView: View {
                 }
                 .foregroundStyle(ink(overCaption && onFoldCaption != nil))
                 .inkBotDesktopLabel(color: ink(overCaption && onFoldCaption != nil))
-                if grokCaption || ownGroups, let captionCount, captionCount > 0 {
+                if grokCaption, let captionCount, captionCount > 0 {
                     Text("\(captionCount)")
                         .font(Font.inkBot(desk ? .caption : .footnote))
                         .foregroundStyle(Color.inkBotLabel3)
                         .monospacedDigit()
                         .accessibilityHidden(true)
                 }
-                if onFoldCaption != nil, ownGroups || !(grokCaption && (captionCount ?? 0) > 0) {
+                if onFoldCaption != nil, !(grokCaption && (captionCount ?? 0) > 0) {
                     Image(systemName: "chevron.down")
                         .font(Font.inkBot(.caption, weight: .semibold))
                         .foregroundStyle(Color.inkBotLabel3)
@@ -1942,7 +1785,7 @@ struct SessionDateHeaderView: View {
                     .buttonStyle(.plain)
                     .frame(minWidth: dp(44), minHeight: Self.captionHeight, alignment: .trailing)
                     .contentShape(.interaction, RaisedHitShape(above: Self.hitAbove))
-                    .accessibilityLabel(ownGroups ? String(localized: "Edit Groups") : String(localized: "Reorder Projects"))
+                    .accessibilityLabel(String(localized: "Reorder Projects"))
                     .accessibilityIdentifier("sessions.\(things).edit")
             }
         }
@@ -2027,54 +1870,6 @@ struct SessionDateHeaderView: View {
             parts.append(SessionHeaderFold.countWords(total: badge, unread: 0))
         }
         return parts.joined(separator: ", ")
-    }
-}
-
-/// [openclaw-chats] A quiet fold's line (the job runs): its glyph and the newest one's time.
-struct SessionQuietLine {
-    var symbol: String
-    var time: String
-}
-
-/// [openclaw-chats] "Manage sessions": the Mac list's last row on an OpenClaw gateway, the way into the sessions table
-/// (keys, kinds, status and tokens). A rule over it, the table's glyph, its name and an arrow.
-struct SessionsManageRow: View {
-    var column = ProjectCard.column
-    @Environment(\.dynamicTypeSize) private var typeSize
-    private var desk: Bool { Theme.isDesktop && !typeSize.isAccessibilitySize }
-
-    var body: some View {
-        HStack(spacing: ProjectCard.columnGap) {
-            Image(systemName: "tablecells")
-                .font(Font.inkBot(desk ? .caption : .footnote, weight: .medium))
-                .foregroundStyle(Color.inkBotLabel2)
-                .frame(width: ProjectCard.column, alignment: .leading)
-                .accessibilityHidden(true)
-            Text(SessionFilterMenuModel.manageSessionsRowTitle)
-                .font(Font.inkBot(.footnote))
-                .foregroundStyle(Color.inkBotLabel2)
-                .lineLimit(1)
-            Spacer(minLength: dp(8))
-            Image(systemName: "chevron.right")
-                .font(Font.inkBot(.caption2, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel3)
-                .accessibilityHidden(true)
-        }
-        .padding(.vertical, dp(10))
-        .padding(.leading, ProjectCard.lead)
-        .padding(.trailing, ProjectCard.pageTrailing)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) {
-            Rectangle().fill(Color(uiColor: InkBotPalette.separator)).frame(height: InkBotShape.hairline)
-                .padding(.horizontal, ProjectCard.gutter)
-                .accessibilityHidden(true)
-        }
-        .padding(.top, dp(8))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(SessionFilterMenuModel.manageSessionsRowTitle)
-        .accessibilityHint(SessionFilterMenuModel.manageSessionsSubtitle)
-        .accessibilityAddTraits(.isButton)
     }
 }
 

@@ -98,7 +98,6 @@ final class AIInbox {
     }
 
     func hasSnapshot(profile: String?) -> Bool {
-        if client.account.isOpenClaw { return true }
         let sources = selected(profile)
         return !sources.isEmpty && sources.allSatisfy { $0.supported || $0.loadError != nil }
     }
@@ -113,7 +112,6 @@ final class AIInbox {
     func refresh(profile: String? = nil, passive: Bool = false) async {
         guard isCurrent else { return }
         syncApprovals()
-        guard !client.account.isOpenClaw else { return }
         let owners = profile.map { Set([Self.owner($0)]) } ?? profiles
         await withChildTasks(of: Void.self) { group in
             // Keep RPC slots available for the current conversation, even with
@@ -262,20 +260,27 @@ final class AIInbox {
                   page.profile == nil || page.profile == run.profile,
                   page.pagination?.order != "latest" else { return nil }
             for row in page.rows {
-                if row["role"]?.string == "user" {
-                    if sawUser || answer != nil { return answer }
-                    sawUser = true
-                }
-                guard row["role"]?.string == "assistant", row["hidden"]?.bool != true,
-                      row["display_kind"]?.string != "hidden", row["tool_calls"]?.array?.isEmpty != false,
-                      row["finish_reason"]?.string != "tool_calls" else { continue }
+                let role = row["role"]?.string
+                let kind = row["display_kind"]?.string ?? row["kind"]?.string
+                guard role == "assistant" || role == "user", row["hidden"]?.bool != true,
+                      !MessagePresentation.isInternal(kind) else { continue }
                 let content = row["content"]
-                if content?.array?.contains(where: { $0["type"]?.string == "tool_use" }) == true { continue }
                 let text = content?.string ?? content?.array?.compactMap { block in
                     block["type"]?.string == "text" ? block["text"]?.string : nil
                 }.joined(separator: "\n") ?? ""
+                if role == "user" {
+                    // Synthetic wakeups are stored as user turns by older gateways. They do not start a follow-up.
+                    guard text.isEmpty || MessagePresentation.preview(text, role: role, kind: kind, metadata: row) != nil else { continue }
+                    if sawUser || answer != nil { return answer }
+                    sawUser = true
+                    continue
+                }
+                guard row["tool_calls"]?.array?.isEmpty != false, row["finish_reason"]?.string != "tool_calls",
+                      content?.array?.contains(where: { $0["type"]?.string == "tool_use" }) != true else { continue }
                 let clean = ReasoningTags.strip(text).trimmingCharacters(in: .whitespacesAndNewlines)
-                if !clean.isEmpty { answer = clean }
+                if !clean.isEmpty, let visible = MessagePresentation.preview(clean, role: role, kind: kind, metadata: row) {
+                    answer = visible
+                }
             }
             guard page.possiblyTruncated, !page.rows.isEmpty else { return answer }
             let next = page.nextOffset

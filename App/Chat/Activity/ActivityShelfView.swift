@@ -15,6 +15,12 @@ final class ActivityShelfView: UIView {
     }
     private let callNotice = UIView()
     var showsCallNotice: Bool { !expanded && summaryIcon != nil }
+    /// Only the phone's single background category has a dedicated sheet. Keep a mixed shelf navigable.
+    var allowsBackgroundLine = false
+    var showsBackgroundLine: Bool {
+        allowsBackgroundLine && !expanded && summaryIcon == nil && summary.current.map(\.kind) == [.background]
+    }
+    private var backgroundOrb: WorkProgressOrb?
     private let overview = UIScrollView()
     private(set) var pieces: [ShelfPieceKind: ShelfPieceView] = [:]
     var onToggle: (() -> Void)?
@@ -144,6 +150,7 @@ final class ActivityShelfView: UIView {
     /// The shape drawn under the summary header, in its space (`PointerEffects.outline`).
     private var summaryOutline: PointerEffects.Outline? {
         guard !summaryHeader.isHidden, !summaryHeader.bounds.isEmpty else { return nil }
+        if showsBackgroundLine { return PointerEffects.Outline(rect: summaryHeader.bounds, radius: dp(12)) }
         if showsCallNotice {
             return PointerEffects.Outline(rect: summaryHeader.bounds, radius: callNotice.layer.cornerRadius)
         }
@@ -211,25 +218,36 @@ final class ActivityShelfView: UIView {
     /// "‹ Activity", back to the overview. Accessibility text can wrap; VoiceOver keeps every category.
     private func prepareHeader(width: CGFloat) {
         let inDetail = detail != nil
+        let job = showsBackgroundLine
         // Expanded, the words' own ⌃ moves to the trailing collapse-all button; a detail keeps its ‹ back.
-        summaryHeader.chevronStyle = inDetail ? .back : expanded ? .hidden : .expand
-        summaryHeader.reservesTrailingControl = expanded
         let direct = showsCallNotice ? summaryIcon : nil
+        let row = direct != nil || job
+        summaryHeader.chevronStyle = row ? .disclosure : inDetail ? .back : expanded ? .hidden : .expand
+        summaryHeader.reservesTrailingControl = expanded
         let icon = summaryHeader.leadingIcon
         let config = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .semibold)
         icon.image = direct.flatMap { UIImage(systemName: $0.name, withConfiguration: config) }
         icon.tintColor = direct.map { PhoneCardColors.ink(on: $0.tint, minimum: 3) }
         icon.backgroundColor = direct?.tint
         icon.layer.cornerRadius = dp(14)
-        icon.isHidden = direct == nil
+        if job && backgroundOrb == nil {
+            let orb = WorkProgressOrb()
+            orb.showsCenter = false
+            orb.lineWidth = 1.5
+            orb.frame = CGRect(x: 3, y: 3, width: 16, height: 16)
+            icon.addSubview(orb)
+            backgroundOrb = orb
+        }
+        backgroundOrb?.isHidden = !job
+        icon.isHidden = direct == nil && !job
         summaryHeader.callBadge = direct != nil
-        if summaryHeader.isRow != (direct != nil) { summaryHeader.isRow = direct != nil }
-        if direct != nil { summaryHeader.chevronStyle = .disclosure }
+        summaryHeader.label.textColor = job ? ChatPalette.label2 : ChatPalette.label
+        if summaryHeader.isRow != row { summaryHeader.isRow = row }
         summaryHeader.requiresFullText = direct != nil || (expanded && summary.needsAttention)
-        let color: UIColor? = direct == nil && summary.isRunning && !inDetail ? ChatPalette.label2 : nil
+        let color: UIColor? = !row && summary.isRunning && !inDetail ? ChatPalette.label2 : nil
         let showsSummary = !inDetail || summary.needsAttention
         let words = !expanded || summary.needsAttention ? summary.words() : String(localized: "Activity")
-        summaryHeader.set(words: words, spinner: color)
+        summaryHeader.set(words: words, value: job ? String(localized: "See") : nil, spinner: color)
         if !expanded {
             var segments = summary.current.count
             while segments > 1, summaryHeader.fittingWidth > width {
@@ -242,7 +260,8 @@ final class ActivityShelfView: UIView {
         turnedExpanded = expanded
         summaryHeader.accessibilityLabel = showsSummary ? summary.accessibilityLabel : String(localized: "All activity")
         summaryHeader.accessibilityValue = detail != nil ? String(localized: "detail") : expanded ? String(localized: "expanded") : String(localized: "collapsed")
-        summaryHeader.accessibilityHint = direct != nil ? String(localized: "Opens the call")
+        summaryHeader.accessibilityHint = job ? String(localized: "Opens task details")
+            : direct != nil ? String(localized: "Opens the call")
             : detail != nil ? String(localized: "Returns to activity categories") : expanded ? String(localized: "Collapses activity") : String(localized: "Shows activity categories")
     }
 
@@ -291,9 +310,11 @@ final class ActivityShelfView: UIView {
         let present = hasActivity
         accessibilityElementsHidden = !present
         let direct = showsCallNotice
-        glass.isHidden = !present || direct
-        surface.isHidden = !present || direct
-        backing.isHidden = !present || direct
+        let plain = direct || showsBackgroundLine
+        backgroundOrb?.isHidden = !present || !showsBackgroundLine
+        glass.isHidden = !present || plain
+        surface.isHidden = !present || plain
+        backing.isHidden = !present || plain
         callNotice.isHidden = !present || !direct
         glass.accessibilityElementsHidden = !present || !expanded
         summaryHeader.isHidden = !present
@@ -302,8 +323,8 @@ final class ActivityShelfView: UIView {
         let w = expanded ? cardWidth(bounds.width) : bounds.width
         prepareHeader(width: w)
         let headerH = headerHeight(width: w)
-        let actualW = expanded || direct ? w : min(w, summaryHeader.fittingWidth)
-        let shift = (expanded || direct) ? 0 : pillCenterOffset
+        let actualW = expanded || plain ? w : min(w, summaryHeader.fittingWidth)
+        let shift = (expanded || plain) ? 0 : pillCenterOffset
         let x = ((bounds.width - actualW) / 2 + shift).rounded()
         let margin: CGFloat = expanded ? 0 : Self.pillMargin
         glass.frame = CGRect(x: x, y: margin, width: actualW, height: max(0, bounds.height - 2 * margin))
@@ -387,7 +408,7 @@ final class ActivityShelfView: UIView {
 
     func collapsedWidth(for width: CGFloat) -> CGFloat {
         prepareHeader(width: width)
-        return showsCallNotice ? width : min(width, summaryHeader.fittingWidth)
+        return showsCallNotice || showsBackgroundLine ? width : min(width, summaryHeader.fittingWidth)
     }
 }
 

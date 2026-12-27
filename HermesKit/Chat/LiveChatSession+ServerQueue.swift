@@ -44,7 +44,7 @@ extension LiveChatSession {
     func hasQueuedPreview(_ text: String) -> Bool {
         let key = Hydration.userDisplayKey(text)
         return queuedMessages.contains { Hydration.userDisplayKey($0.text) == key }
-            || serverAdmissions.contains { Hydration.userDisplayKey($0.text) == key }
+            || serverAdmissions.contains { Hydration.userDisplayKey($0.composerText) == key }
     }
 
     func isServerQueueItem(_ id: String) -> Bool {
@@ -75,7 +75,7 @@ extension LiveChatSession {
         }
         // The notification can precede (or replace) the RPC response. The same words typed twice
         // are two different inputs: match only by submission ID, never text.
-        let inputs = Set(rows.map(\.inputId).filter { !$0.isEmpty })
+        let inputs = Set(rows.filter(\.isComposerMessage).map(\.inputId).filter { !$0.isEmpty })
         if !inputs.isEmpty {
             queuedMessages.removeAll { inputs.contains(Self.queuedInputId($0.id)) }
             for input in inputs where input.hasPrefix("hq-local-user-queued-") {
@@ -173,7 +173,7 @@ extension LiveChatSession {
     private func unconfirmedQueueSubmission(_ item: QueuedMessage) {
         queuedMessages.removeAll { $0.id == item.id }
         let id = "local-user-" + item.id
-        var bubble = ChatMessage(id: id, role: .user, parts: [.text(item.text)], timestamp: Date(), rowId: nil)
+        var bubble = ChatMessage(id: id, role: .user, parts: [.text(item.text)], timestamp: Date(), rowId: nil, authoredByUser: true)
         bubble.error = Self.unconfirmedMark
         appendMessage(bubble)
         noteLostSend(id, memo: false)
@@ -183,7 +183,7 @@ extension LiveChatSession {
     /// assistant delta, even when message.start arrived ahead of the submission receipt.
     private func startInlineFollowUp(_ item: QueuedMessage) {
         guard !turn.interrupted, indexById[item.bubbleID] == nil else { return }
-        let bubble = ChatMessage(id: item.bubbleID, role: .user, parts: [.text(item.text)], timestamp: Date(), rowId: nil)
+        let bubble = ChatMessage(id: item.bubbleID, role: .user, parts: [.text(item.text)], timestamp: Date(), rowId: nil, authoredByUser: true)
         if let stream = turn.streamId.flatMap({ indexById[$0] }) {
             insertMessage(bubble, at: stream)
         } else {

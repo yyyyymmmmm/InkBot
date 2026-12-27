@@ -322,8 +322,7 @@ private func swiftSources(_ folders: [String]) -> [(file: String, lines: [String
 
     @Test func retiredChatSwitchesAreAbsentFromRoutingSearchAndSync() {
         let removed = ["quick-thinking-swipe", "intro-splash", "file-browser", "wait-for-models"]
-        let indexes = [SettingsSearch.appRows, SettingsSearch.index(side: .hermes),
-                       SettingsSearch.openClawIndex(connected: true), SettingsSearch.openClawIndex(connected: false)]
+        let indexes = [SettingsSearch.appRows, SettingsSearch.index()]
         for id in removed {
             let row = "row:\(id)"
             #expect(!ChatSettingsRows.contains(row))

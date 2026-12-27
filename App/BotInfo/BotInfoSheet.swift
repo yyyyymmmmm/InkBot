@@ -46,6 +46,21 @@ enum BotInfoStart { case info, editBot, face }
                         tab: BotInfoTab = .about) {
         guard let settings = services as? SettingsServices, settings.botEditing != nil else { return }
         BotFaces.shared.refresh(bot.id)       // [photoheads] another device may have changed this bot's picture
+        if case .info = start, UIDevice.current.userInterfaceIdiom == .phone, let app = services as? AppModel {
+            if tab == .settings {
+                InkAgentSpace.presentSettings(app: app, bot: bot, from: presenter)
+                return
+            }
+            if tab == .about {
+                if let chat = presenter as? ChatViewController, chat.session is LiveChatSession,
+                   SessionStripRules.sameBot(chat.session.profile, bot.id) {
+                    InkAgentSpace.present(app: app, screen: chat)
+                } else {
+                    InkAgentSpace.present(app: app, bot: bot, from: presenter)
+                }
+                return
+            }
+        }
         let info = BotInfoController(botId: bot.id, fallback: bot, services: services)
         info.model.tab = tab
         info.model.source = presenter
@@ -251,15 +266,8 @@ final class BotInfoModel {
         return made
     }
 
-    /// Whether the active gateway is a stock OpenClaw gateway (read-only agent info; hides Hermes-only config/editing).
-    var isOpenClaw: Bool { services.account?.isOpenClaw == true }
-
-    /// [tabs] The tabs this sheet has (no Artifacts without a gateway's pages to read; Brain works on both Hermes & OpenClaw).
     var tabs: [BotInfoTab] {
-        BotInfoTab.allCases.filter {
-            if isOpenClaw, $0 == .artifacts { return false }
-            return $0 != .artifacts || artifactsView() != nil
-        }
+        BotInfoTab.allCases.filter { $0 != .artifacts || artifactsView() != nil }
     }
 
     func select(_ next: BotInfoTab) {
@@ -408,7 +416,7 @@ final class BotInfoModel {
         }
     }
 
-    var memoAvailable: Bool { !isOpenClaw && BotMenuHooks.providers[.memo] != nil }
+    var memoAvailable: Bool { BotMenuHooks.providers[.memo] != nil }
 
     /// [talk] Talk: the sheet closes, the bot's chat opens, then a voice conversation starts (docs/spec/3x-talk.md §5.5).
     func talk() {
@@ -419,10 +427,10 @@ final class BotInfoModel {
         }
     }
 
-    var talkAvailable: Bool { !isOpenClaw && BotMenuHooks.providers[.talk] != nil }
+    var talkAvailable: Bool { BotMenuHooks.providers[.talk] != nil }
 
     // [screen] The Screen tile (docs/spec/3x-screen.md §6.1): never disabled offline, the Screen explains itself.
-    var screenAvailable: Bool { !isOpenClaw && BotMenuHooks.providers[.screen] != nil }
+    var screenAvailable: Bool { BotMenuHooks.providers[.screen] != nil }
     var screenSymbol: String { ScreenHooks.kind(bot) == .screenshots ? "photo.on.rectangle" : "display" }
     /// Opens over the sheet, as Watch Browser does: closing the Screen comes back here (UX study #94).
     func screen() {
@@ -484,7 +492,7 @@ final class BotInfoModel {
     }
 
     /// Tester 2026-10-30: this bot's own Fallback Models and Auxiliary Models (Settings' are the default bot's).
-    var modelPagesAvailable: Bool { !isOpenClaw && BotModelPages.available(services) }
+    var modelPagesAvailable: Bool { BotModelPages.available(services) }
 
     func openFallbacks() { BotModelPages.openFallbacks(bot, services: services, on: host?.navigationController) }
 
@@ -538,42 +546,10 @@ final class BotInfoModel {
     func choosePhoto(_ source: BotPhotoPicker.Source) { (host as? BotInfoController)?.openPhoto(source) }
 
     /// Keep the agent selected on the info sheet when opening its capabilities.
-    private static func capabilityPage(_ tab: CapabilitiesTab, services: any AppServices, profile: String) -> UIViewController? {
-        if let account = services.account, account.isOpenClaw {
-            guard tab == .skills, let client = (services as? AppModel)?.gateway else { return nil }
-            return OpenClawSkillsScreen.make(client: client, account: account, agentId: profile)
-        }
-        guard (services as? SettingsServices)?.capabilities != nil else { return nil }
-        return CapabilitiesViewController(services: services, profile: profile, tab: tab, botLocked: true)
-    }
-
     func openCapability(_ tab: CapabilitiesTab) {
         guard let navigation = host?.navigationController, accountID == services.account?.id,
-              let page = Self.capabilityPage(tab, services: services, profile: botId) else { return }
-        page.navigationItem.largeTitleDisplayMode = .never
-        navigation.pushViewController(page, animated: true)
-    }
-
-    func openAgentFiles() {
-        guard let navigation = host?.navigationController,
-              let app = services as? AppModel, let client = app.gateway, let account = app.account else { return }
-        let page = OpenClawAgentFilesScreen.make(client: client, account: account, bots: services.bots, initialAgentId: botId)
-        page.navigationItem.largeTitleDisplayMode = .never
-        navigation.pushViewController(page, animated: true)
-    }
-
-    func openDreaming() {
-        guard let navigation = host?.navigationController,
-              let app = services as? AppModel, let client = app.gateway, let account = app.account else { return }
-        let page = OpenClawDreamingScreen.make(client: client, account: account, bots: services.bots, initialAgentId: botId)
-        page.navigationItem.largeTitleDisplayMode = .never
-        navigation.pushViewController(page, animated: true)
-    }
-
-    func openMemoryWiki() {
-        guard let navigation = host?.navigationController,
-              let app = services as? AppModel, let client = app.gateway, let account = app.account else { return }
-        let page = OpenClawMemoryWikiScreen.make(client: client, account: account, bots: services.bots, initialAgentId: botId)
+              settings?.capabilities != nil else { return }
+        let page = CapabilitiesViewController(services: services, profile: botId, tab: tab, botLocked: true)
         page.navigationItem.largeTitleDisplayMode = .never
         navigation.pushViewController(page, animated: true)
     }
@@ -805,18 +781,11 @@ struct BotInfoFace: View {
         let face = BotAvatar(bot: bot, size: size, tile: true, presence: false)
             .overlay(alignment: .bottomTrailing) {
                 // Not over the face's own badge (attention, waking, working, computer): that corner is the status's.
-                if !model.isOpenClaw, model.online, !Self.hasBadge(bot) {
+                if model.online, !Self.hasBadge(bot) {
                     EditFaceBadge(height: BotAvatar.badgeSize(size) + 4).offset(x: dp(4), y: 4)
                 }
             }
             .contentShape(Rectangle())
-        if model.isOpenClaw {
-            face
-                .fixedSize()
-                .accessibilityLabel("\(bot.name)’s avatar")
-                .accessibilityAddTraits(.isImage)
-                .accessibilityIdentifier("bot-info.face")
-        } else {
         Group {
             if BotFaces.shared.supportsPictures {
                 Menu {
@@ -843,7 +812,6 @@ struct BotInfoFace: View {
         .accessibilityHint(model.online ? "Changes the face" : "")
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("bot-info.face")
-        }
     }
 
     static func hasBadge(_ bot: Bot) -> Bool {
@@ -877,20 +845,10 @@ struct BotInfoAboutTab: View {
                 BotInfoAbout(text: description, expanded: $model.aboutExpanded)
             }
             LabeledContent("Agent ID", value: "@\(model.handle)")
-            if model.isOpenClaw {
-                if let modelName = model.modelInfo.model, !modelName.isEmpty {
-                    LabeledContent("Model", value: modelName)
-                }
-                if let provider = model.modelInfo.provider, !provider.isEmpty {
-                    LabeledContent("Provider", value: EnvKeys.providerDisplayName(forSlug: provider))
-                }
-            }
         }
 
-        if !model.isOpenClaw {
-            ForEach(Array(BotInfoHooks.sections.enumerated()), id: \.offset) { _, make in
-                if let host = model.host, let view = make(bot, host) { view }
-            }
+        ForEach(Array(BotInfoHooks.sections.enumerated()), id: \.offset) { _, make in
+            if let host = model.host, let view = make(bot, host) { view }
         }
     }
 }
@@ -956,48 +914,46 @@ struct BotInfoSettingsTab: View {
             } }
         }
 
-        if !model.isOpenClaw {
-            Section {
-                Toggle("Pinned", isOn: Binding(get: { model.bot.pinned }, set: { model.setPinned($0) }))
-                    .accessibilityIdentifier("bot-info.pinned")
-                Toggle("Show in Bots", isOn: Binding(get: { !model.bot.hidden }, set: { model.setShown($0) }))
-                    .accessibilityIdentifier("bot-info.shown")
-                Menu {
-                    Button { model.move(to: nil) } label: {
-                        if model.isUnassigned { Label("Unassigned", systemImage: "checkmark") } else { Text("Unassigned") }
-                    }
-                    ForEach(model.editing?.sectionRecords ?? [], id: \.id) { record in
-                        Button { model.move(to: record.id) } label: {
-                            if model.editing?.shownSectionId(of: model.bot) == record.id {
-                                Label(record.name, systemImage: "checkmark")
-                            } else {
-                                Text(record.name)
-                            }
+        Section {
+            Toggle("Pinned", isOn: Binding(get: { model.bot.pinned }, set: { model.setPinned($0) }))
+                .accessibilityIdentifier("bot-info.pinned")
+            Toggle("Show in Bots", isOn: Binding(get: { !model.bot.hidden }, set: { model.setShown($0) }))
+                .accessibilityIdentifier("bot-info.shown")
+            Menu {
+                Button { model.move(to: nil) } label: {
+                    if model.isUnassigned { Label("Unassigned", systemImage: "checkmark") } else { Text("Unassigned") }
+                }
+                ForEach(model.editing?.sectionRecords ?? [], id: \.id) { record in
+                    Button { model.move(to: record.id) } label: {
+                        if model.editing?.shownSectionId(of: model.bot) == record.id {
+                            Label(record.name, systemImage: "checkmark")
+                        } else {
+                            Text(record.name)
                         }
                     }
-                    Section {
-                        Button("New Section…", systemImage: "folder.badge.plus") { model.newSection() }
-                    }
-                } label: {
-                    HStack {
-                        Text("Section").foregroundStyle(Color.inkBotLabel)
-                        Spacer()
-                        Text(model.sectionName).foregroundStyle(Color.inkBotLabel2)
-                        Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
-                    }
                 }
-                .accessibilityIdentifier("bot-info.section")
-                Button("Duplicate Bot") { model.duplicate() }
-                    .accessibilityIdentifier("bot-info.duplicate")
-                    .inkBotMacPushButton(leading: true)   // [macpass-settings r2] the Mac's push button, not a blue link row
-            } header: { InkBotSectionLabel {
-                Text("Organize")
-            } } footer: { InkBotSectionFooter {
-                if !model.online { Text("You can change this bot again once its gateway is back.") }
-            } }
-            .disabled(!model.online)
-            .opacity(model.online ? 1 : 0.5)
-        }
+                Section {
+                    Button("New Section…", systemImage: "folder.badge.plus") { model.newSection() }
+                }
+            } label: {
+                HStack {
+                    Text("Section").foregroundStyle(Color.inkBotLabel)
+                    Spacer()
+                    Text(model.sectionName).foregroundStyle(Color.inkBotLabel2)
+                    Image(systemName: "chevron.up.chevron.down").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel3)
+                }
+            }
+            .accessibilityIdentifier("bot-info.section")
+            Button("Duplicate Bot") { model.duplicate() }
+                .accessibilityIdentifier("bot-info.duplicate")
+                .inkBotMacPushButton(leading: true)   // [macpass-settings r2] the Mac's push button, not a blue link row
+        } header: { InkBotSectionLabel {
+            Text("Organize")
+        } } footer: { InkBotSectionFooter {
+            if !model.online { Text("You can change this bot again once its gateway is back.") }
+        } }
+        .disabled(!model.online)
+        .opacity(model.online ? 1 : 0.5)
 
         if BotExtrasRules.canDelete(isDefault: model.isDefault) {
             Section {
@@ -1185,19 +1141,14 @@ struct BotInfoModelSection: View {
         // [page-tabs] On its own tab, titled Brain: no "Brain" header over it (UX #118's rule, as Theme's grid), and the
         // models apart from what it knows and is told.
         Section {
-            if model.isOpenClaw || model.settings?.capabilities != nil {
+            if model.settings?.capabilities != nil {
                 link(CapabilitiesTab.skills.title, id: "bot-info.skills", symbol: CapabilitiesTab.skills.symbol) { model.openCapability(.skills) }
-            }
-            if !model.isOpenClaw, model.settings?.capabilities != nil, !DeviceWord.isMac {
-                link(CapabilitiesTab.connectors.title, id: "bot-info.connectors", symbol: CapabilitiesTab.connectors.symbol) { model.openCapability(.connectors) }
+                if !DeviceWord.isMac {
+                    link(CapabilitiesTab.connectors.title, id: "bot-info.connectors", symbol: CapabilitiesTab.connectors.symbol) { model.openCapability(.connectors) }
+                }
             }
             // UX study #190: the instructions editor, also here and not only under More › Bot Profiles.
             if model.soulAvailable { link(String(localized: "Instructions"), id: "bot-info.soul", symbol: "text.alignleft") { model.openSoul() } }
-            if model.isOpenClaw {
-                link(String(localized: "Agent Files & Workspace"), id: "bot-info.agent-files", symbol: "folder") { model.openAgentFiles() }
-                link(String(localized: "Dreaming"), id: "bot-info.dreaming", symbol: "moon.stars") { model.openDreaming() }
-                link(String(localized: "Memory & Wiki"), id: "bot-info.memory-wiki", symbol: "book") { model.openMemoryWiki() }
-            }
         } footer: { InkBotSectionFooter {
             if model.soulAvailable { Text(BotInfoWords.instructionsFooter(botName: model.bot.name)) }
         } }

@@ -54,7 +54,6 @@ extension ChatMenus {
         state.taskChat = isTaskChat
         state.empty = !session.messages.contains { ($0.role == .user || $0.role == .assistant) && !ChatTranscript.blocks($0).isEmpty }
         state.offline = offline
-        state.openClaw = live?.client.account.isOpenClaw == true
         return state
     }
 
@@ -427,7 +426,10 @@ extension ChatMenus {
                 guard let self else { return }
                 switch row.id {
                 case .share: self.shareMessage(markdown, from: source)
-                case .selectText: self.selectText(markdown)
+                case .selectText:
+                    if self.screen?.selectMessageText(messageId: messageId, source: source) != true {
+                        self.selectText(markdown)
+                    }
                 case .branch: self.branch(fromMessage: messageId)
                 default: break
                 }
@@ -478,7 +480,7 @@ extension ChatMenus {
         screen.replyQuote = nil   // Edit takes precedence over an active reply
         screen.composer.replyBanner = nil
         let rawOriginal = ChatTranscript.messageText(message)
-        let original = RosterPreview.cardBubbleWords(rawOriginal) ?? rawOriginal
+        let original = RosterPreview.cardBubbleWords(rawOriginal) ?? ChatTranscript.visibleUserQuote(rawOriginal)
         let draft = screen.composer.text
         let banner = ComposerEditBanner(removesLater: hasLaterMessages(after: messageId))
         banner.onCancel = { [weak self, weak screen] in
@@ -492,7 +494,7 @@ extension ChatMenus {
         screen.sendOverride = { [weak self, weak screen] text in
             guard let self, let screen, self.session is ChatSessionMoreActions else { return false }
             guard self.hasLaterMessages(after: messageId) else {
-                self.sendEdit(messageId, text: text, draft: draft, on: screen)
+                self.sendEdit(messageId, text: text, original: rawOriginal, draft: draft, on: screen)
                 return true
             }
             let alert = UIAlertController(title: "Send Edit?",
@@ -504,7 +506,7 @@ extension ChatMenus {
             })
             alert.addAction(UIAlertAction(title: "Send and Rerun", style: .destructive) { [weak self, weak screen] _ in
                 guard let self, let screen else { return }
-                self.sendEdit(messageId, text: text, draft: draft, on: screen)
+                self.sendEdit(messageId, text: text, original: rawOriginal, draft: draft, on: screen)
             })
             alert.view.accessibilityIdentifier = "chat.edit.confirm"
             MenusSheet.top(screen)?.present(alert, animated: true)
@@ -520,12 +522,13 @@ extension ChatMenus {
         return session.messages[(index + 1)...].contains { $0.role == .user }
     }
 
-    private func sendEdit(_ messageId: String, text: String, draft: String, on screen: ChatViewController) {
+    private func sendEdit(_ messageId: String, text: String, original: String, draft: String, on screen: ChatViewController) {
         guard let actions = session as? ChatSessionMoreActions else { return }
         endEdit(on: screen)
         if !draft.isEmpty && screen.composer.text.isEmpty { screen.composer.text = draft }
         screen.scrollToBottom(animated: true)
-        let done = actions.edit(messageId, to: text) { [weak self, weak screen] reason in
+        let payload = ChatTranscript.editedUserQuote(text, original: original)
+        let done = actions.edit(messageId, to: payload) { [weak self, weak screen] reason in
             Haptics.play(.error)
             // An edit that didn't go out comes back into the field as typed (S:touch-user-bubble.tsx B-08).
             if let screen, screen.composer.text.isEmpty { screen.composer.text = text }
@@ -542,12 +545,12 @@ extension ChatMenus {
     /// Swipe to Reply (or Reply in either author's hold menu): "Replying to <author>" inside the top of the composer
     /// bubble; the send goes out under a quote of the message's opening lines. Hermes has no reply-to, so the quote is
     /// what tells the bot which message you mean. Your draft stays; ✕ drops the quote. An edit in progress is cancelled first.
-    func beginReply(_ messageId: String) {
+    func beginReply(_ messageId: String, selection: String? = nil) {
         guard let screen, let message = session.messages.last(where: { $0.id == messageId }),
-              let quote = Self.replyQuote(message: message) else { return }
+              let quote = Self.replyQuote(message: message, selection: selection) else { return }
         if screen.sendOverride != nil { (screen.composer.editBanner as? ComposerEditBanner)?.onCancel?() }
         let bot = ((session as? ChatSessionDetails)?.botName ?? session.title).trimmingCharacters(in: .whitespaces)
-        let sender = message.role == .user ? "You" : (bot.isEmpty ? "Hermes" : bot)
+        let sender = message.role == .user ? nil : (bot.isEmpty ? "Hermes" : bot)
         let banner = ComposerInlineReplyView.replying(to: sender, excerpt: quote.excerpt)
         banner.onCancel = { [weak screen] in
             screen?.replyQuote = nil
@@ -561,14 +564,21 @@ extension ChatMenus {
 
     /// Share eligibility between the gesture, context menu and composer. Delivery/system rows aren't authored
     /// prompts; unconfirmed sends and unfinished replies keep their existing retry/stop actions instead.
-    static func replyQuote(message: ChatMessage) -> (markdown: String, excerpt: String)? {
+    static func replyQuote(message: ChatMessage, selection: String? = nil) -> (markdown: String, excerpt: String)? {
         guard message.role == .user || message.role == .assistant,
               !message.isPending, !message.isStreaming, message.error == nil else { return nil }
         if message.role == .user, case .text(let text)? = message.parts.first,
            DeliveryMessages.mayBeDelivery(text), DeliverySender.parse(text) != nil { return nil }
+        if let selection {
+            // A deliberate selection is already visible text. Only the composer preview is abbreviated.
+            let fragment = SelectionQuotes.trim(selection)
+            guard let preview = replyQuote(String(fragment.prefix(ChatTranscript.replyExcerptLimit + 1))) else { return nil }
+            let body = SelectionQuotes.markdown(fragment)
+            return (message.role == .user ? ChatTranscript.ownSelectionHeader + body : body, preview.excerpt)
+        }
         guard let quote = replyQuote(ChatTranscript.readableText(copyText(message))) else { return nil }
         // Hermes has no reply-to field: identify a quoted prompt as the person's own words in the payload too.
-        return (message.role == .user ? "> My earlier message:\n" + quote.markdown : quote.markdown, quote.excerpt)
+        return (message.role == .user ? ChatTranscript.ownReplyHeader + quote.markdown : quote.markdown, quote.excerpt)
     }
 
     /// The quote a reply goes out under: the message's first two lines, at most 160 characters, each as a `> ` line;
@@ -579,7 +589,7 @@ extension ChatMenus {
             .filter { !$0.isEmpty }
         guard !lines.isEmpty else { return nil }
         var kept: [String] = []
-        var room = 160
+        var room = ChatTranscript.replyExcerptLimit
         for line in lines.prefix(2) where room > 0 {
             let cut = line.count > room ? String(line.prefix(room)).trimmingCharacters(in: .whitespaces) + "…" : line
             kept.append(cut)
@@ -853,3 +863,31 @@ private final class ExportSaver: NSObject, UIDocumentPickerDelegate {
     }
 }
 #endif
+
+extension ChatViewController {
+    /// Prefer the pressed segment when tools split a single answer into several bubbles.
+    func selectMessageText(messageId: String, source: UIView?) -> Bool {
+        #if !targetEnvironment(macCatalyst)
+        guard traitCollection.userInterfaceIdiom == .phone, isViewLoaded else { return false }
+        let visible = tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }.filter {
+            $0.rowId.prefix(while: { $0 != "|" }) == messageId
+        }
+        if let source, let cell = visible.first(where: { source.isDescendant(of: $0) }) {
+            return cell.selectBubbleText()
+        }
+        // An action bar has no original bubble. Avoid selecting an arbitrary fragment.
+        if visible.count == 1, let cell = visible.first { return cell.selectBubbleText() }
+        #endif
+        return false
+    }
+
+    func chatCellQuote(rowId: String, text: String) {
+        guard !SelectionQuotes.trim(text).isEmpty, chatCellCanReply(rowId: rowId),
+              let row = roomRow(id: rowId), case .bubble = row.kind else { return }
+        if let roomChrome {
+            if roomChrome.reply(rowId: rowId, selection: text) { Haptics.play(.selection) }
+        } else {
+            menus?.beginReply(row.messageId, selection: text)
+        }
+    }
+}

@@ -1,38 +1,19 @@
-// [thinking-drive] The thinking bar's drive. Owner 2026-11-01: "I want for the model selector to have a haptic feedback
-// that accelerates. It gets more aggressive as you slide it towards the highest effort. And then I want there to be
-// like an animation in the slider, like as it fills … like you're going into hyperspace. So like visually as you're
-// sliding it, you feel it getting more aggressive. And then you also, the visual matches it. Feel free to have a lot of
-// fun with this".
-//
-// The live slider uses Calm. Other profiles are kept for rendering tests.
-// - Lightspeed: stars stream through the lit bar into the knob: dots near Off, streaks higher, lines at the top, and each
-//   beat runs back down the bar. Behind the card the page goes to black and a sky of stars (LightspeedSky) pours out of
-//   the knob, then out from behind the card's top edge. LightspeedScript runs the moments: the breath before the top
-//   level, the hit, the cruise while it's held and the drop when it's let go. Felt as a hum rising in strength and pitch
-//   under ticks that come faster, quiet in the breath, then the jump's double hit, a swelling hum, and a thud at the end.
-// - Afterburner: the knob is an engine and the bar its exhaust. The plume heats from the theme's colour through
-//   magenta and orange to white at the nozzle, heat streams back through it, shock diamonds stand behind the nozzle,
-//   sparks streak off the knob, and every beat flares the knob and sends a tongue of flame back down the plume. Behind
-//   the card the page darkens to a furnace glow that breathes with the beat, and embers rise past the card. Felt as a
-//   heartbeat that becomes a drumroll over a low rumble; the top level is overdrive.
-// - Calm: the lights as they were, a tick at each level.
-// The beat is the bar's: each one is a knock and a light at the same moment. Under Reduce Motion, in Low Power Mode
-// and in the Desktop Look the bar draws calmly; the haptics still rev.
-
+// First Snow follows the active gesture. Other profiles remain available to rendering tests.
 import UIKit
 
 enum ThinkingDrive: String, CaseIterable, Identifiable {
-    case lightspeed, afterburner, calm
+    case snow, lightspeed, afterburner, calm
 
     var id: String { rawValue }
 
     /// `UserDefaults` key; on this device.
     nonisolated static let key = "hqn.thinkingDrive"
 
-    static let chosen: ThinkingDrive = .calm
+    static let chosen: ThinkingDrive = .snow
 
     var title: String {
         switch self {
+        case .snow: String(localized: "First Snow")
         case .lightspeed: String(localized: "Lightspeed")
         case .afterburner: String(localized: "Afterburner")
         case .calm: String(localized: "Calm")
@@ -50,12 +31,13 @@ enum ThinkingDrive: String, CaseIterable, Identifiable {
             // A low rumble under a heartbeat that becomes a drumroll: heavier knocks, duller, 1.6 to 22 a second.
             Haptics.Rev.Profile(hum: 0.15...0.55, humSharpness: 0...0.3, rate: 1.6...22,
                                 pulse: 0.45...1, pulseSharpness: 0.15...0.6)
-        case .calm: nil
+        case .snow, .calm: nil
         }
     }
 
     @MainActor func makeFill() -> ThinkingFill? {
         switch self {
+        case .snow: FirstSnowFill()
         case .lightspeed: LightspeedFill()
         case .afterburner: AfterburnerFill()
         case .calm: nil
@@ -91,6 +73,89 @@ enum ThinkingBeat { case beat, top }
     func beat(_ kind: ThinkingBeat, _ f: ThinkingFrame)
     func litColor(_ f: ThinkingFrame) -> UIColor
     func knobColor(_ f: ThinkingFrame) -> UIColor
+}
+
+/// A single clock drives the snow on the track and above the sheet. No emitter
+/// runs between gestures. Only the existing display link advances the phase.
+@MainActor
+final class FirstSnowFill: ThinkingFill {
+    let layer = CALayer()
+    private let fields = (0..<3).map { _ in CAShapeLayer() }
+    private var phase: CGFloat = 0
+    private var gust: CGFloat = 0
+    private var lastGust: CGFloat = -2
+    private var atTop = false
+
+    init() {
+        layer.masksToBounds = true
+        layer.opacity = 0
+        for field in fields {
+            field.actions = ["path": NSNull(), "fillColor": NSNull(), "opacity": NSNull()]
+            layer.addSublayer(field)
+        }
+    }
+
+    func litColor(_ f: ThinkingFrame) -> UIColor { f.tint }
+    func knobColor(_ f: ThinkingFrame) -> UIColor { f.tint }
+    func beat(_ kind: ThinkingBeat, _ f: ThinkingFrame) {}
+
+    func render(_ f: ThinkingFrame) {
+        // Keep the title and the live value clear, even with accessibility text.
+        let top = max(0, f.start.y - 29)
+        let zone = CGRect(x: 0, y: top, width: layer.bounds.width, height: max(0, layer.bounds.height - top))
+        draw(f, zone: zone, aboveCard: false)
+    }
+
+    func draw(_ f: ThinkingFrame, zone: CGRect, aboveCard: Bool) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        layer.opacity = Float(f.engaged)
+        guard f.engaged > 0.005 else {
+            layer.opacity = 0
+            gust = 0
+            atTop = false
+            return
+        }
+        guard !zone.isEmpty else { return }
+        if f.drive >= 0.99, !atTop, f.time - lastGust >= 1.5 {
+            gust = 1
+            lastGust = f.time
+        }
+        atTop = f.drive >= 0.99
+        gust = max(0, gust - f.dt / 0.6)
+        phase += f.dt * (0.15 + 1.08 * f.heat * f.heat) * (1 + 0.8 * gust)
+        for (index, field) in fields.enumerated() {
+            let depth = CGFloat(index + 1) / 3
+            let radius = 0.62 + depth * depth * depth * 1.1
+            let travel = phase * (0.22 + depth * 0.26)
+            let path = CGMutablePath()
+            for seed in stride(from: index, to: aboveCard ? 58 : 34, by: 3) {
+                let x0 = CGFloat((seed * 37 + 17) % 101) / 101
+                let y0 = CGFloat((seed * 71 + 23) % 103) / 103
+                let dx = 0.045 * sin(travel * 3 + CGFloat(seed))
+                let u = (1 + x0 + travel * 0.12 + dx).truncatingRemainder(dividingBy: 1)
+                let v = (y0 + travel).truncatingRemainder(dividingBy: 1)
+                var x = zone.minX + zone.width * u
+                var y = zone.minY + zone.height * v
+                if !aboveCard {
+                    let distance = (x - f.knob.x) / 73
+                    let wind = f.engaged * exp(-distance * distance)
+                    x += wind * 11
+                    y -= wind * (6 + 16 * depth)
+                }
+                x += sin(CGFloat(seed)) * gust * 14
+                y -= gust * depth * 15
+                guard zone.contains(CGPoint(x: x, y: y)) else { continue }
+                let r = radius * min(1, 5 * v, 5 * (1 - v))
+                path.addEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+            }
+            field.frame = layer.bounds
+            field.path = path
+            field.fillColor = (aboveCard || index == 1 ? UIColor.white : f.tint).cgColor
+            field.opacity = Float(0.19 + 0.28 * depth)
+        }
+    }
 }
 
 enum DriveInk {
@@ -499,6 +564,7 @@ final class AfterburnerFill: ThinkingFill {
 /// the panel).
 final class ThinkingBackdrop: UIView {
     private let drive: ThinkingDrive
+    private var snow: FirstSnowFill?
     /// Lightspeed's sky, made when it first draws. Without Metal the older lines draw instead.
     private var sky: LightspeedSky?
     private let veil = CALayer()
@@ -522,6 +588,10 @@ final class ThinkingBackdrop: UIView {
         veil.opacity = 0
         layer.addSublayer(veil)
         switch drive {
+        case .snow:
+            let flakes = FirstSnowFill()
+            layer.addSublayer(flakes.layer)
+            snow = flakes
         case .lightspeed:
             if !InkBotMotion.decorativeStill { LightspeedSky.prepare() }
             stars = (0..<170).map { _ in Self.newStar(z: .random(in: 0.05...1)) }
@@ -589,6 +659,7 @@ final class ThinkingBackdrop: UIView {
         flash.frame = bounds
         for depth in depths { depth.frame = bounds }
         sky?.layout(bounds: bounds)
+        snow?.layer.frame = bounds
         CATransaction.commit()
     }
 
@@ -618,6 +689,9 @@ final class ThinkingBackdrop: UIView {
         // A light page needs more veil to reach the same night.
         let deepen: CGFloat = traitCollection.userInterfaceStyle == .dark ? 1 : 1.22
         switch drive {
+        case .snow:
+            let zone = CGRect(x: 0, y: 0, width: bounds.width, height: max(0, min(card.minY, bounds.height)))
+            snow?.draw(f, zone: zone, aboveCard: true)
         case .lightspeed:
             // Space: the page darkens as you climb, then the stars.
             veil.opacity = Float(f.engaged * (0.1 + 0.62 * pow(h, 1.3)) * deepen)

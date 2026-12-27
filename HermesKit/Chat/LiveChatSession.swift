@@ -324,6 +324,8 @@ final class LiveChatSession: ChatSessionModel {
         let terminal = event.type == "message.complete"
         guard let id = terminal ? anchor : turn.userAnchorId, var evidence = receiptTurns[id] else { return }
         let p = event.payload
+        let kind = p["display_kind"]?.string ?? p["inflight"]?["display_kind"]?.string
+        guard !MessagePresentation.isInternal(kind), kind != "failed_turn", p["automation"]?.bool != true else { return }
         if terminal {
             guard !blocked, revision != terminalRevision, p["status"]?.string != "error",
                   p["status"]?.string != "interrupted" else { return }
@@ -343,8 +345,7 @@ final class LiveChatSession: ChatSessionModel {
                 evidence.firstText = nil
             }
         case "message.delta", "message.complete":
-            guard p["display_kind"]?.string != "hidden",
-                  !ChatText.trimmed(Self.coerceText(p["text"])).isEmpty else { return }
+            guard !ChatText.trimmed(Self.coerceText(p["text"])).isEmpty else { return }
             if let admission, let started = evidence.startedAdmission, admission != started { return }
             if let row, let expected = indexById[id].flatMap({ messages[$0].rowId }), row != expected { return }
             if evidence.firstText == nil { evidence.firstText = Date() }
@@ -367,7 +368,7 @@ final class LiveChatSession: ChatSessionModel {
         // A concurrent pending snapshot can itself remove the local item, even on an
         // RPC timeout. In that race we can't prove an ACK from the outbox transition.
         guard submittingRevision == serverQueueRevision else { setReceipt(id, nil); return }
-        if let item = serverAdmissions.first(where: { $0.inputId == "hq-" + id }) {
+        if let item = serverAdmissions.first(where: { $0.inputId == "hq-" + id && $0.isComposerMessage }) {
             acceptReceipt(id, admission: item.id, queued: true)
         } else if turn.userAnchorId == id, let admission = activeAdmissionId {
             receiptTurns[id]?.startedAdmission = admission
@@ -397,13 +398,6 @@ final class LiveChatSession: ChatSessionModel {
     var openedAsRunningInbox: Bool = false
     /// The model answering ("Waiting for <model>"), from the roster; nil when unknown.
     var modelName: String?
-    /// [openclaw-from] An OpenClaw side chat: the header's line under its title ("↳ Main chat · Otto", "Side chat · Otto")
-    /// in place of the bot's name; nil everywhere else.
-    var headerSubtitle: String?
-    /// [openclaw-from] The chat this side chat came from (its key), for the ⋯'s "Open Main chat"; nil for none.
-    var openClawParentId: String?
-    /// [openclaw-from] What that chat is called ("Main chat", a side chat's title).
-    var openClawParentTitle: String?
     /// The screen began (true) or stopped (false) observing this chat.
     var onObservingChange: ((Bool) -> Void)?
     /// The open finished: `true` when fresh history from the gateway was applied (a cached paint alone is `false`).
@@ -1258,15 +1252,6 @@ final class LiveChatSession: ChatSessionModel {
                 AppLog.swallowed("history", "open: re-read of the resolved stored id's first page", error)
             }
         }
-        // OpenClaw carries the partial answer on chat.history. Frames received during
-        // the read will replay below, so never graft a second copy of their text.
-        if let gateway = client as? OpenClawGatewayClient, let page = firstPage,
-           !parked.contains(where: { $0.sessionId == runtimeSessionId && Self.isTurnFrame($0.type) }) {
-            snapshot = gateway.restoreChat(page.openClawRun, session: stored)
-            if let snapshot, snapshot["todo_state"] != nil, let rid = activityRuntimeId {
-                activityStore?.applyResume(snapshot, runtimeId: rid)
-            }
-        }
         if snapshot?["running"]?.bool == true, let page = firstPage, page.possiblyTruncated,
            !page.rows.contains(where: LiveChatSession.isTurnStart), let stored = readSessionId {
             // Opened in the middle of a turn longer than the first page: read back to its prompt first, so the running
@@ -1380,7 +1365,7 @@ final class LiveChatSession: ChatSessionModel {
 
     private func canBindCreation(_ result: JSONValue, stored: String) -> Bool {
         guard startsNew, isLive, parking, !openFinished, runtimeSessionId == nil,
-              !account.isOpenClaw, client.account.id == account.id, connection == .ready,
+              client.account.id == account.id, connection == .ready,
               ModelMutation.isAuthority(client), !stored.isEmpty,
               result["session_id"]?.nonEmptyString == stored, result["stored_session_id"]?.nonEmptyString == stored,
               result["subscription_id"]?.nonEmptyString != nil, result["execution_generation"]?.int != nil,
@@ -1486,7 +1471,7 @@ final class LiveChatSession: ChatSessionModel {
         }
         if sessionProblem?.reopen == true || sessionProblem?.primary == .newChat { sessionProblem = nil }   // [transcript] the chat came back
         bindRuntime(result)
-        if parking, !openSettled, !openFinished, !account.isOpenClaw,
+        if parking, !openSettled, !openFinished,
            result["running"]?.bool == false, result["inflight"]?.object == nil,
            result["pending"]?.array?.isEmpty != false,
            result["queued"]?["user"]?.nonEmptyString == nil {
@@ -1815,6 +1800,7 @@ final class LiveChatSession: ChatSessionModel {
         let shown = (attachments.isEmpty || memo != nil) ? typed : AttachmentSender.bubbleText(typed: typed, attachments: attachments)  // [attachments] #521
         let draftScopeBefore = draftScope
         var bubble = ChatMessage(id: localId, role: .user, parts: [.text(shown)], timestamp: Date(), rowId: nil)
+        bubble.authoredByUser = true
         bubble.isPending = true
         if PhoneResultMessage.bubble(forStored: text) != nil { bubble.phoneResultText = text }
         setReceipt(localId, .pending)

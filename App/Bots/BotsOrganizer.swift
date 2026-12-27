@@ -52,16 +52,10 @@ import UIKit
 
     // MARK: - Bar
 
-    /// Stock OpenClaw gateways expose read-only agent rosters (no Hermes profile creation/editing/layout sync).
-    private var isOpenClaw: Bool { services.account?.isOpenClaw == true }
-
     /// The bar capsule's Compose menu (`S/ui-bots/roster-filters.ts` composeMenu), behind the bar's + and the Mac rail's +
     /// ([bots-plus]): New Bot, New Group Chat (once the groups stream registers it), New Section…. Settings lives in More,
     /// as on the web.
     func composeMenu() -> [UIMenuElement] {
-        if isOpenClaw {
-            return [UIAction(title: "New Agent", image: UIImage(systemName: "plus")) { [weak self] _ in self?.newBot() }]
-        }
         var first: [UIMenuElement] = [UIAction(title: "New Bot", image: UIImage(systemName: "plus")) { [weak self] _ in self?.newBot() }]
         if let group = BotMenuHooks.newGroupChat, let host {
             // [groups] `person.2`, and disabled with its reason (fewer than 2 bots, or offline).
@@ -90,20 +84,20 @@ import UIKit
 
     enum PhoneAction { case newChat, voice, pin, show, mute, space }
 
-    static func phoneActions(writable: Bool, openClaw: Bool, hidden: Bool,
+    static func phoneActions(writable: Bool, hidden: Bool,
                              canCreate: Bool, canTalk: Bool) -> [PhoneAction] {
         var actions: [PhoneAction] = []
         if writable && !hidden {
             if canCreate { actions.append(.newChat) }
-            if canTalk && !openClaw { actions.append(.voice) }
+            if canTalk { actions.append(.voice) }
         }
-        if writable && !openClaw { actions.append(hidden ? .show : .pin) }
+        if writable { actions.append(hidden ? .show : .pin) }
         return actions + [.mute, .space]
     }
 
     private func phoneMenu(for bot: Bot, host: BotsViewController) -> [BotMenuNode] {
         let account = services.account?.id
-        let actions = Self.phoneActions(writable: editing?.isReadOnly == false, openClaw: isOpenClaw,
+        let actions = Self.phoneActions(writable: editing?.isReadOnly == false,
                                         hidden: bot.hidden, canCreate: services is BotChatStarting,
                                         canTalk: BotMenuHooks.providers[.talk] != nil)
         var rows: [BotMenuNode] = []
@@ -147,32 +141,6 @@ import UIKit
         guard let host else { return [] }
         if host.traitCollection.userInterfaceIdiom == .phone { return phoneMenu(for: bot, host: host) }
         guard let editing else { return [] }
-        if isOpenClaw {
-            var info: [BotMenuNode] = [.action(String(localized: "Bot Info"), "info.circle") { [weak self] in self?.openInfo(bot) }]
-            if let item = BotMenuHooks.item(.newChat, bot, host) { info.append(item) }
-            if !bot.hidden, BotsViewController.sessionsListed {
-                var view = BotMenuNode.action(String(localized: "View Sessions"), "bubble.left.and.bubble.right") { [weak self] in self?.host?.openAllChats(of: bot.id) }
-                view.identifier = "bot-menu.view-sessions"
-                info.append(view)
-            }
-            var status: [BotMenuNode] = []
-            if let mute = BotMenuHooks.item(.mute, bot, host) { status.append(mute) }
-            let readToggle: BotMenuNode = bot.unread
-                ? .action(String(localized: "Mark as Read"), BotExtrasRules.readSymbol(unread: true)) { [weak self] in
-                    Haptics.play(.selection)
-                    self?.services.markRead(bot)
-                }
-                : .action(String(localized: "Mark as Unread"), BotExtrasRules.readSymbol(unread: false)) { [weak self] in
-                    Haptics.play(.selection)
-                    self?.settings.markUnread(bot)
-                }
-            status.append(readToggle)
-            var groups: [BotMenuNode] = [info, status].filter { !$0.isEmpty }.map { BotMenuNode(title: "", kind: .inline($0)) }
-            if let del = BotMenuHooks.item(.delete, bot, host) {
-                groups.append(BotMenuNode(title: "", destructive: true, kind: .inline([del])))
-            }
-            return groups
-        }
         var tiles: [BotMenuNode] = []
         if let talk = BotMenuHooks.item(.talk, bot, host) { tiles.append(talk) }
         if let memo = BotMenuHooks.item(.memo, bot, host) { tiles.append(memo) }
@@ -309,7 +277,7 @@ import UIKit
                 action.accessibilityLabel = read ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
                 return action
             case .pin, .unpin:
-                guard !isOpenClaw, !bot.hidden || bot.pinned else { return nil }
+                guard !bot.hidden || bot.pinned else { return nil }
                 let pin = UIContextualAction(style: .normal, title: swipe == .pin ? String(localized: "Pin") : String(localized: "Unpin")) { [weak self] _, _, done in
                     self?.pin(bot, swipe == .pin)
                     done(true)

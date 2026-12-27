@@ -63,11 +63,9 @@ nonisolated enum SessionTree {
             sessions.append(session)
         }
 
-        // Despite its name, SessionStore.summary copies SidebarSessionRow.parentSessionId here
-        // on Hermes too. OpenClaw also records explicit local forks. Never infer from lineage,
-        // titles, projects or folders, and never look up a bare session ID across profiles.
+        // Use the explicit gateway parent only. Never cross profiles or infer ancestry from titles or folders.
         var parents = sessions.map { session -> Int? in
-            guard let parent = session.openClawParentId, !parent.isEmpty else { return nil }
+            guard let parent = session.parentSessionId, !parent.isEmpty else { return nil }
             return index[ID(accountID: accountID, profile: session.profile, sessionID: parent)]
         }
         breakCycles(&parents)

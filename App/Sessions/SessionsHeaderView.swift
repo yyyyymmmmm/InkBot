@@ -96,15 +96,6 @@ final class SessionsHeaderModel {
     @ObservationIgnored var face: (String, CGFloat, Bool, CGFloat) -> UIImage? = { _, _, _, _ in nil }
     @ObservationIgnored var onPick: (String?) -> Void = { _ in }
     @ObservationIgnored var onPickProject: (String?) -> Void = { _ in }
-    /// [project-pills] A project pill's hold: Archive Project / Unarchive Project.
-    @ObservationIgnored var onArchiveProject: (String, Bool) -> Void = { _, _ in }
-    /// [project-look] A project pill's hold/right-click: Icon & Color… and Project Settings….
-    @ObservationIgnored var onLookProject: (String, String) -> Void = { _, _ in }
-    @ObservationIgnored var onSettingsProject: (String, String) -> Void = { _, _ in }
-    /// [pill-reorder] VoiceOver's Move Before / Move After: this project onto that one, among the pills shown.
-    @ObservationIgnored var onMoveProject: (String, String, [String]) -> Void = { _, _, _ in }
-    /// [pill-reorder] A dragged pill let go: the pills shown, in their new order.
-    @ObservationIgnored var onOrderProjects: ([String]) -> Void = { _ in }
 
     /// [project-pills] The project pills drawn: a status pill (New, Working) keeps the projects it stands for (and the
     /// picked one, so it can be tapped off).
@@ -119,8 +110,6 @@ final class SessionsHeaderModel {
 
     /// The live status chips drawn, in strict triage order (Needs You, Working, New).
     var shownStatus: [SessionStatusChip] {
-        // [openclaw-chats] The iPhone's Archived side lists the archived chats alone: no live pills over it.
-        if archiveSwitch, status == .done { return [] }
         return SessionStatusChip.liveChips.filter { (statusChips[$0] ?? 0) > 0 || status == $0 }
     }
 
@@ -165,33 +154,20 @@ final class SessionsHeaderModel {
     /// starts with a Bots | Projects switch (one tap; Group By follows it).
     var showsSwitch = false
     @ObservationIgnored var onSwitch: (SessionPills) -> Void = { _ in }
-    /// [openclaw-chats] On an OpenClaw gateway the iPhone's switch is Active | Archived: its first side (`.bots`) is
-    /// the active chats, its second (`.projects`) the archived ones alone (the Done chip's list).
-    var archiveSwitch = false
-    /// [openclaw-look] The OpenClaw Look's iPhone rail (an OpenClaw gateway's switch, in the look): the switch, All Bots
-    /// and the status pills are chats.html's capsules (`.sw`, `.pill`, `.tp`), not the Desktop Look's boxes.
-    var ocPills: Bool { Theme.touch(); return Theme.isDesktop && archiveSwitch }
     /// The side of the switch that is shown.
     func switchShows(_ view: SessionPills) -> Bool {
-        archiveSwitch ? (view == .projects) == (status == .done) : pills == view
+        pills == view
     }
     /// A side's word, glyph and identifier.
     func switchWord(_ view: SessionPills) -> String {
-        archiveSwitch ? (view == .bots ? String(localized: "Active") : String(localized: "Archived")) : SessionsPillsSwitch.word(view)
+        SessionsPillsSwitch.word(view)
     }
     func switchSymbol(_ view: SessionPills) -> String {
-        archiveSwitch ? (view == .bots ? "bubble.left.and.bubble.right" : "archivebox") : SessionsPillsSwitch.symbol(view)
+        SessionsPillsSwitch.symbol(view)
     }
     func switchIdentifier(_ view: SessionPills) -> String {
-        archiveSwitch ? (view == .bots ? "sessions.side.active" : "sessions.side.archived") : "sessions.pills.\(view.rawValue)"
+        "sessions.pills.\(view.rawValue)"
     }
-    /// [project-pills] A bot pill or a project pill to draw.
-    var hasPills: Bool { pills == .projects ? !projects.isEmpty : !bots.isEmpty }
-    /// The lit project pill's scroll id (the first picked, in the pills' order).
-    var pickedProjectId: String? {
-        projects.first { pickedProjects.contains($0.key) }.map { SessionsHeaderModel.projectPillId($0.key) }
-    }
-    static func projectPillId(_ key: String) -> String { "project:" + key }
 }
 
 struct SessionsHeaderView: View {
@@ -208,75 +184,6 @@ struct SessionsHeaderView: View {
         false
         #endif
     }
-    /// [mac] Stress test 2026-10-28 #11: chips cut off at either end of the rail; that end fades as a hint to scroll.
-    /// Round 2: the ends were read only from `onScrollGeometryChange`, which runs when
-    /// the rail scrolls, not when it first lays out, so a rail cut at the pane's edge showed no fade until it was
-    /// scrolled. The widths are now measured as laid out (`onGeometryChange` runs with the first value too).
-    @State private var railOffset: CGFloat = 0
-    @State private var railWidth: CGFloat = 0
-    @State private var contentWidth: CGFloat = 0
-    @State private var position = ScrollPosition()
-    /// [mac] Stress test 2026-10-28 round 7: the width the rail has in the pane.
-    @State private var available: CGFloat = 0
-    /// [pill-reorder] The project rail's scroll, for a dragged pill that reaches an end of it.
-    @State private var pillScroll = PillRailScroll()
-    private var moreBefore: Bool { DeviceWord.isMac && railOffset > 1 }
-    private var moreAfter: Bool { DeviceWord.isMac && railWidth > 0 && railOffset + railWidth < contentWidth - 1 }
-    /// [mac] The rail scrolls (its scroller can show): owner 2026-10-29, the scroller sat on the names under the faces.
-    /// Then the names keep the scroller's lane under them, and the arrows rise with the faces.
-    private var barLane: CGFloat {
-        guard DeviceWord.isMac, railWidth > 0, contentWidth > railWidth + 0.5 else { return 0 }
-        return max(0, ScrollBarLane.height - dp(8))
-    }
-
-    // [mac] Stress test 2026-10-28 round 7: the last chip was cut under the fade and the "›" button ("Res", "Researc",
-    // the arrow over its face). On the Mac a rail that doesn't fit is now as wide as the whole chips that fit, it
-    // stops on a chip (`ChipPaging`), and its two arrows stand in the room after it, so nothing is half shown or covered.
-    /// The rail's side room inside its scroll view.
-    private var side: CGFloat { Theme.isDesktop ? DesktopRows.gutter - 4 : 16 }
-    private static let chipGap: CGFloat = MacIdiom.pt(14)
-    /// [mac] Stress test 2026-10-28 round 8: the least gap a clamped rail closes to so one more whole chip fits. The
-    /// Desktop Look's chips are 83 pt (UI Scale x 1.3), so at 14 pt gaps a 440 pt pane held three with 84 pt empty
-    /// after the arrows, where the iOS look's 74 pt chips held four.
-    private static let leastGap: CGFloat = MacIdiom.half(4)
-    /// The gap between chips: 14, or on a clamped rail what fills the pane (never under `leastGap`).
-    /// [mac] Stress test 2026-10-28 round 10: a clamped rail's gaps were capped at 14, so the room the whole chips left
-    /// all stood between the last chip and the arrows (about 67 pt at laptop width). Now that room is shared out: the
-    /// gaps between the chips and the one before the arrows are equal, and the arrows still end on the rows' edge.
-    private var gap: CGFloat {
-        guard clamped, shown > 1 else { return Self.chipGap }
-        let room = available - side - CGFloat(shown) * macPitch - Self.pagersWidth - DesktopRows.gutter
-        return max(Self.leastGap, (room / CGFloat(shown)).rounded(.down))
-    }
-    /// [mac] Stress test 2026-10-28 round 10: the two arrows' width on a clamped rail (two 26 pt frames 2 pt apart).
-    private static var pagersWidth: CGFloat { 2 * (24 + 2 * pagerSlack) + 2 }
-    private var macPitch: CGFloat { SessionChip<EmptyView>.macPitch }
-    /// One chip and the gap after it.
-    private var chipStep: CGFloat { macPitch + gap }
-    /// The room the two arrows take after a clamped rail.
-    private static let arrowRoom: CGFloat = MacIdiom.pt(64)
-    /// [mac] Stress test 2026-10-28 round 9: a clamped rail's arrow frame is 26 pt round its 24 pt circle, so the circle
-    /// stands 1 pt inside the frame's trailing edge. The frame ends `DesktopRows.gutter` in from the pane's edge, where
-    /// the rows' text ends (both looks), so the circle's ink ends where the time's does (its glyphs keep 1 pt of side
-    /// bearing): measured 646 and 646 in a 440 pt pane, 526 and 526 at laptop width.
-    private static let pagerSlack: CGFloat = 1
-    /// [mac] Stress test 2026-10-28 round 8: every chip (All and each bot) at the full gap, counted rather than measured, so closing the gaps
-    /// can't unclamp the rail.
-    private var fullWidth: CGFloat {
-        let count = CGFloat(model.bots.count + 1)
-        return 2 * side + count * macPitch + (count - 1) * Self.chipGap
-    }
-    /// The rail doesn't fit its pane (the Mac only).
-    private var clamped: Bool { DeviceWord.isMac && available > 0 && fullWidth > available + 0.5 }
-    /// How many whole chips a clamped rail shows, at the least gap.
-    private var shown: Int {
-        max(1, Int(((available - Self.arrowRoom - 2 * side + Self.leastGap) / (macPitch + Self.leastGap)).rounded(.down)))
-    }
-    /// A clamped rail's width: its leading side room and `shown` whole chips. [mac] Stress test 2026-10-28 round 8: it ends at the last whole
-    /// chip (the side room after it goes before the arrows instead); with the gaps closed to 4 pt the next chip began
-    /// inside a trailing 16 pt and its name's first letter showed.
-    private var clampedWidth: CGFloat { side + CGFloat(shown) * chipStep - gap }
-
     static let allId = "sessions.chip.all"
 
     var body: some View {
@@ -569,20 +476,6 @@ struct SessionsHeaderView: View {
         }
     }
 
-    /// [popup-room] The menu's box ends the row (no New / Working counts after it).
-    private var menuEndsRow: Bool { model.hasPills && (model.onPage || model.shownStatus.isEmpty) }
-
-    private func macRowContent(switchIcons: Bool, countWords: Bool, menuPicture: Bool = true, keepName: Bool = true) -> some View {
-        HStack(spacing: countWords ? dp(8) : dp(6)) {
-            if model.showsSwitch { SessionsPillsSwitch(model: model, macIcons: switchIcons).fixedSize() }
-            Spacer(minLength: 0)
-            if model.hasPills { scopeMenu(picture: menuPicture, keepName: keepName).layoutPriority(1) }
-            if !model.onPage {
-                ForEach(model.shownStatus, id: \.self) { chip in macStatus(chip, words: countWords) }
-            }
-        }
-    }
-
     /// Triage chip in the Mac Queue bar (`◆ N Needs`, `◌ N Work`, `● N New`, `Done`).
     private func macStatus(_ chip: SessionStatusChip, words: Bool = true) -> some View {
         let count = model.statusChips[chip] ?? 0
@@ -646,117 +539,6 @@ struct SessionsHeaderView: View {
         .accessibilityIdentifier("sessions.chip.status.\(chip.rawValue)")
     }
 
-    /// The view's choices: every bot or one, every project or one (a project opens its page).
-    /// [mac-scope-menu] Owner 2026-11-19: "The all bots drop down needs to be better." The button shows the picked bot's
-    /// face (a project's folder) before its name, and the menu is a UIKit menu (`SessionsHeaderModel.scopeMenuElements`)
-    /// so each row can carry the bot's face and what is going on there ("2 working · 1 new"), archived projects
-    /// folded into a submenu. It had been names alone in a SwiftUI picker.
-    private func scopeMenu(picture: Bool, keepName: Bool = true) -> some View {
-        let projects = model.pills == .projects
-        let title = SessionsHeaderModel.scopeTitle(projects: projects, pickedProjects: model.pickedProjects,
-                                                   labels: model.projects.map { ($0.key, $0.label) },
-                                                   bot: model.picked.flatMap { id in model.bots.first { $0.id == id }?.name })
-        let side = InkBotFont.scaled(15)
-        // [mac-scope-button] Owner 2026-11-19 ("And the button to open that drop down?"): it was a grey box like the
-        // switch beside it, so it read as the switch's third side. It is a Mac pop-up button now: an outline on the page
-        // (the switch is the filled control), a picture before the words (the first bots' faces overlapping for All
-        // Bots, the picked bot's face, a folder for projects), a downward chevron, and a fill under the pointer.
-        return HStack(spacing: dp(6)) {
-            if picture { scopePicture(projects: projects, side: side) }
-            if keepName {
-                ScopeNameKeep(least: InkBotFont.scaled(84)) { Text(title).lineLimit(1).truncationMode(.tail) }
-            } else {
-                // [projects-tidy] The pane at its narrowest, where the name has room for a few letters at most: whole
-                // if it fits; else cut, while five letters of it still show; else what still says where you are in
-                // that room, never a bare "…": "All" (the lit side of the switch says of what), or the picked bot's
-                // face or project's folder.
-                let picked = projects ? !model.pickedProjects.isEmpty : model.picked != nil
-                ViewThatFits(in: .horizontal) {
-                    Text(title).lineLimit(1).fixedSize()
-                    Text(title).lineLimit(1).truncationMode(.tail).frame(minWidth: InkBotFont.scaled(46), idealWidth: InkBotFont.scaled(46), alignment: .leading)
-                    if picked { scopePicture(projects: projects, side: side) } else { Text("All").lineLimit(1).fixedSize() }
-                }
-            }
-            Image(systemName: "chevron.down").font(DeviceWord.isMac ? MacGlyph.accessoryFont(weight: .semibold) : Font.inkBotSystem(size: InkBotFont.scaled(9), weight: .bold))
-                .foregroundStyle(Color.inkBotLabel2)
-                .fixedSize()
-                .padding(.leading, MacPopUpInsets.chevronGap - dp(6))
-        }
-        .font(SessionsMacControl.font)
-        .foregroundStyle(Color.inkBotLabel)
-        // [popup-room] Owner 2026-11-21 ("the box needs to be properly sized. It has not room to breathe"): the shared
-        // pop-up inset (a picture needs a little less: its own box has air in it), and the switch's full height. It had
-        // been `maxHeight` under a vertical `fixedSize`, which sized the box to the words, shorter than the switch.
-        .padding(.leading, picture ? MacPopUpInsets.leading - dp(4) : MacPopUpInsets.leading).padding(.trailing, MacPopUpInsets.trailing)
-        .frame(minWidth: dp(64))   // [mac-top] never just its arrows
-        .frame(height: SessionsMacControl.height)
-        .background {
-            let shape = RoundedRectangle(cornerRadius: SessionsMacControl.radius, style: .continuous)
-            shape.fill(scopeHover ? Color.inkBotLabel.opacity(0.18) : Color.clear)
-                .overlay { shape.strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline) }
-        }
-        .fixedSize(horizontal: false, vertical: true)   // a long project's name is cut, not the counts after it
-        .accessibilityHidden(true)
-        .overlay {
-            SessionsScopeMenuButton(model: model, title: title) { scopeHover = $0 }
-        }
-    }
-
-    /// [mac-scope-button] The picture before the menu's words.
-    @ViewBuilder private func scopePicture(projects: Bool, side: CGFloat) -> some View {
-        let dark = colorScheme == .dark
-        if projects {
-            // [bot-home] Home's page: the house its row has.
-            Image(systemName: model.pickedProjects == [SessionProjects.homeKey] ? "house" : model.pickedProjects.count == 1 ? "folder" : "square.stack")
-                .font(Font.inkBotSystem(size: InkBotFont.scaled(11), weight: .medium))
-                .foregroundStyle(Color.inkBotLabel2)
-                .frame(width: side, height: side)
-        } else if let id = model.picked, let face = model.face(id, side, dark, displayScale) {
-            Image(uiImage: face).resizable().frame(width: side, height: side)
-        } else {
-            // All Bots: the first three faces, each overlapping the one before it by half, ringed in the page colour.
-            let faces = model.bots.prefix(3).compactMap { model.face($0.id, side, dark, displayScale) }
-            HStack(spacing: -side * 0.45) {
-                ForEach(Array(faces.enumerated()), id: \.offset) { index, face in
-                    Image(uiImage: face).resizable().frame(width: side, height: side)
-                        .padding(1)
-                        .background(Circle().fill(Color.inkBotPage))
-                        .zIndex(Double(faces.count - index))
-                }
-            }
-        }
-    }
-
-    /// The Mac's faces rail with ‹ › arrows, unused since the pop-up took its place (#20); kept until the owner has seen it.
-    @ViewBuilder private var macRail: some View {
-        if DeviceWord.isMac {
-            HStack(spacing: 0) {
-                railScroll
-                    .frame(width: clamped ? clampedWidth : nil)
-                    .scrollTargetBehavior(ChipPaging(step: clamped ? chipStep : 0))
-                if clamped {
-                    // [mac] Stress test 2026-10-28 round 9: the arrows end on the rows' trailing edge (the time's), at
-                    // every pane width; the room the whole chips leave goes between the last chip and the arrows. They
-                    // stood a side room after the rail, so they ran 17 pt past the rows in a wide pane and stopped 27 pt
-                    // short of them at laptop width.
-                    Spacer(minLength: 0)
-                    HStack(spacing: dp(2)) {
-                        pager(forward: false).disabled(!moreBefore)
-                        pager(forward: true).disabled(!moreAfter)
-                    }
-                    .padding(.trailing, DesktopRows.gutter)
-                }
-            }
-            // [mac] Stress test 2026-10-28 round 8: the pane's width whatever the rail inside asks. Without a least width
-            // the frame grew to a wider rail, so a rail sized in a wider pane (the window at its narrowest, 512) kept
-            // reading that width back at 440 and stood 28 pt wider than the pane, its ends cut.
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available = $0 }
-        } else {
-            pillRail
-        }
-    }
-
     /// The phone keeps New beside the bot filter; only the filter label yields width (tail ellipsis).
     /// Working and Needs You are surfaced directly in the list (triage sections / urgency-sorted projects) and
     /// in Filter › Status, so the phone never opens a second triage pill row. iPad and Mac retain their layouts.
@@ -794,24 +576,6 @@ struct SessionsHeaderView: View {
                     VStack(alignment: .leading, spacing: dp(4)) {
                         projectSwitch
                         projectFilters
-                    }
-                }
-            } else if inlineNew && model.archiveSwitch {
-                // An unread count and large text can leave only the chevron of the bot
-                // picker visible. Keep the two sides together and wrap the filters as a unit.
-                ViewThatFits(in: .horizontal) {
-                    iosPrimaryBarContent(phoneIcons: false)
-                    if model.picked == nil { iosPrimaryBarContent(phoneIcons: false, shortScope: true) }
-                    VStack(alignment: .leading, spacing: dp(4)) {
-                        SessionsPillsSwitch(model: model, phoneIcons: false)
-                            .fixedSize()
-                            .id("sessions.chip.switch")
-                        HStack(spacing: dp(8)) {
-                            if !model.bots.isEmpty { iosBotScopeDropdown(leading: true).id("sessions.scope") }
-                            Spacer(minLength: 0)
-                            if model.showsInlineNew { iosStatusPill(.new, words: true).fixedSize() }
-                        }
-                        .inkBotPickGlassRow()
                     }
                 }
             } else if inlineNew && !model.showsSwitch {
@@ -852,17 +616,17 @@ struct SessionsHeaderView: View {
         }
     }
 
-    private func iosPrimaryBarContent(phoneIcons: Bool, shortScope: Bool = false) -> some View {
+    private func iosPrimaryBarContent(phoneIcons: Bool) -> some View {
         HStack(spacing: dp(8)) {
             if model.showsSwitch {
-                SessionsPillsSwitch(model: model, phoneIcons: phoneIcons && !model.archiveSwitch)   // Active | Archived: words alone
+                SessionsPillsSwitch(model: model, phoneIcons: phoneIcons)
                     .fixedSize()
                     .layoutPriority(1)
                     .id("sessions.chip.switch")
-                Spacer(minLength: model.archiveSwitch ? 0 : dp(6))
+                Spacer(minLength: dp(6))
             }
             if !model.bots.isEmpty {
-                iosBotScopeDropdown(short: shortScope)
+                iosBotScopeDropdown()
                     .id("sessions.scope")
             }
             if inlineNew && model.showsInlineNew {
@@ -875,12 +639,11 @@ struct SessionsHeaderView: View {
     }
 
     /// Composable `[All Bots ⌄]` scope dropdown shared by iPhone Chats and Projects, styled identically to `SessionPill` / `MorePill`.
-    private func iosBotScopeDropdown(short: Bool = false, leading: Bool = false) -> some View {
+    private func iosBotScopeDropdown(leading: Bool = false) -> some View {
         let _ = BotFaces.shared.version
         let pickedBot = model.picked.flatMap { id in model.bots.first { $0.id == id } }
         let title = pickedBot?.name ?? String(localized: "All Bots")
-        let oc = model.ocPills
-        let height = oc ? InkBotFont.scaled(34) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.pill`: 34 pt
+        let height = SessionPill<EmptyView>.height
         let side = SessionPill<EmptyView>.faceSize
         let active = pickedBot != nil
         return HStack(spacing: dp(6)) {
@@ -888,24 +651,22 @@ struct SessionsHeaderView: View {
                 HeadImage(head: pickedBot.head, profile: pickedBot.id, size: side,
                           working: pickedBot.isWorking, phase: HeadView.phase(for: pickedBot.id))
             }
-            Text(short && !active ? String(localized: "All") : title)
-                .font(Font.inkBot(Theme.isDesktop || model.archiveSwitch ? .footnote : .subheadline, weight: .medium))
-                .foregroundStyle(active && !oc ? Theme.pickedPillInk : Color.inkBotLabel)
+            Text(title)
+                .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+                .foregroundStyle(active ? Theme.pickedPillInk : Color.inkBotLabel)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             Image(systemName: "chevron.down")
                 .font(Font.inkBot(.caption2, weight: .semibold))
-                .foregroundStyle(active && !oc ? Theme.pickedPillInk.opacity(0.68) : Color.inkBotLabel2)
+                .foregroundStyle(active ? Theme.pickedPillInk.opacity(0.68) : Color.inkBotLabel2)
         }
-        .padding(.leading, pickedBot != nil ? (height - side) / 2 : dp(oc ? 13 : 12))
+        .padding(.leading, pickedBot != nil ? (height - side) / 2 : dp(12))
         .padding(.trailing, dp(10))
         .padding(.vertical, dp(4))
         .frame(minHeight: height)
         .background {
-            if oc {
-                OCPillCapsule(picked: active)
-            } else if Theme.isDesktop {
+            if Theme.isDesktop {
                 RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(active ? Color.inkBotTint : Color.inkBotFill3)
             }
         }
@@ -966,28 +727,25 @@ struct SessionsHeaderView: View {
         }
         let spokenWord = Self.statusName(chip)
         let picked = model.status == chip
-        let oc = model.ocPills
-        let pillHeight = oc ? InkBotFont.scaled(28) : SessionPill<EmptyView>.height   // [openclaw-look] chats.html `.tp`: 28 pt
+        let pillHeight = SessionPill<EmptyView>.height
         return Button {
             model.onPickStatus(picked ? nil : chip)
         } label: {
             HStack(spacing: words ? dp(6) : dp(4)) {
-                StatusChipMark(chip: chip, picked: picked && !oc)   // [openclaw-look] on the wash, its own colour
+                StatusChipMark(chip: chip, picked: picked)
                 Text(caption ?? (inlineNew && chip == .new ? (SessionsNewChip.caption(count) ?? shortWord) : (words ? "\(count) \(shortWord)" : "\(count)")))
                     .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(picked && !oc ? Theme.pickedPillInk : Color.inkBotLabel)
+                    .foregroundStyle(picked ? Theme.pickedPillInk : Color.inkBotLabel)
                     .lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                     .fixedSize()
             }
-            .padding(.horizontal, oc ? dp(11) : words ? dp(12) : dp(10))   // scale-ok: chats.html .tp padding
+            .padding(.horizontal, words ? dp(12) : dp(10))
             .padding(.vertical, dp(4))
             .frame(minHeight: pillHeight)
             .background {
-                if oc {
-                    OCPillCapsule(picked: picked)
-                } else if Theme.isDesktop {
+                if Theme.isDesktop {
                     RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(picked ? Color.inkBotTint : Color.inkBotFill3)
                 }
             }
@@ -1004,231 +762,15 @@ struct SessionsHeaderView: View {
         .id("status-\(chip.rawValue)")
     }
 
-    private func botRail(underTopRow: Bool) -> some View {
-        BotPillRail(bots: model.bots, picked: model.picked, allPicked: model.picked == nil && model.status == nil,
-                    identifier: "sessions.chip", allCaption: "All", allName: String(localized: "All Bots"),
-                    topPadding: underTopRow ? 0 : nil, leading: nil,
-                    showsAll: true, onPick: model.onPick, onPickAll: model.onPickAll) {
-            EmptyView()
-        }
-    }
-
-    /// [project-pills] Row 2 on Projects: All + each project pill (drag-reorderable, unclipped).
-    private func projectRail(underTopRow: Bool) -> some View {
-        BotPillRail(bots: [], picked: model.pickedProjectId,
-                    allPicked: model.pickedProjects.isEmpty && model.status == nil && !model.botPicked,
-                    identifier: "sessions.chip", label: String(localized: "Projects"), allCaption: String(localized: "All"), allName: String(localized: "All Projects"),
-                    topPadding: underTopRow ? 0 : nil, leading: nil,
-                    showsAll: true, scroll: pillScroll, onPick: { _ in },
-                    onPickAll: model.onPickAll) {
-            ProjectPillRun(model: model, scroll: pillScroll)
-        }
-    }
-
-    private var railRule: some View {
-        InkBotHairline(axis: .vertical, length: 22)
-            .accessibilityHidden(true)
-    }
-
-    private var railScroll: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: gap) {   // [mac] Stress test 2026-10-28 round 8: closes on a clamped rail
-                    SessionChip(caption: String(localized: "All"), name: String(localized: "All Bots"), picked: model.picked == nil, identifier: Self.allId) {
-                        model.onPick(nil)
-                    } face: {
-                        Image(systemName: "square.stack.3d.up")
-                            .font(Font.inkBotSystem(size: 19, weight: .medium))
-                            .foregroundStyle(Color.inkBotLabel2)
-                            .frame(width: chipFace, height: chipFace)
-                            .background {
-                                // [mac] Stress test 2026-10-28 #68: a circle in the look too, like the heads beside it.
-                                if Theme.isDesktop && !DeviceWord.isMac { RoundedRectangle(cornerRadius: DesktopRows.radius).fill(Color.inkBotFill3) }
-                                else { Circle().fill(Color.inkBotFill3) }
-                            }
-                    }
-                    .id(Self.allId)
-                    ForEach(model.bots) { bot in
-                        let head = bot.head
-                        // [photoheads] A photo is an app-icon tile, so its ring is the rounded square. Reading
-                        // `version` redraws the ring when a photo arrives or goes.
-                        let _ = BotFaces.shared.version
-                        let photo = BotFaces.shared.showsPhoto(bot.id)
-                        SessionChip(caption: bot.name, name: bot.name, picked: model.picked == bot.id,
-                                    identifier: "sessions.chip.\(bot.id)", round: Self.isRound(head) && !photo) {
-                            // The lit chip goes back to every bot.
-                            model.onPick(model.picked == bot.id ? nil : bot.id)
-                        } face: {
-                            HeadImage(head: head, profile: bot.id, size: chipFace, working: bot.isWorking,
-                                      phase: HeadView.phase(for: bot.id), moods: true)
-                        }
-                        .id(bot.id)
-                    }
-                }
-                .padding(.horizontal, side)
-                // [mac] Stress test 2026-10-28 round 7: the Desktop Look's 4 pt put the ring about 2 pt under the bar on
-                // the Mac; there it has the iOS look's room in both looks.
-                .padding(.vertical, Theme.isDesktop && !DeviceWord.isMac ? dp(4) : dp(8))
-                .padding(.bottom, barLane)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }   // [mac] #11
-            }
-            .scrollIndicators(.hidden)
-            .scrollPosition($position)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { railWidth = $0 }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, x in
-                if DeviceWord.isMac { railOffset = x }
-            }
-            .mask {
-                // [mac] Round 7: a clamped rail shows whole chips only, so neither end fades.
-                let moreBefore = moreBefore && !clamped, moreAfter = moreAfter && !clamped
-                HStack(spacing: 0) {
-                    LinearGradient(colors: [.black.opacity(moreBefore ? 0 : 1), .black], startPoint: .leading, endPoint: .trailing).frame(width: Self.fade)
-                    Rectangle()
-                    LinearGradient(colors: [.black, .black.opacity(moreAfter ? 0 : 1)], startPoint: .leading, endPoint: .trailing).frame(width: Self.fade)
-                }
-            }
-            .overlay(alignment: .leading) { if moreBefore && !clamped { pager(forward: false) } }
-            .overlay(alignment: .trailing) { if moreAfter && !clamped { pager(forward: true) } }
-            // item 20: the trailing chip read as clipped, not more to scroll to; the picked chip starts in view. The Mac
-            // has its own fade and scroll buttons (above), so this is the iPhone's only.
-            .inkBotScrollEdgeFade(width: DeviceWord.isMac ? 0 : 20)
-            .onAppear { if !DeviceWord.isMac { proxy.scrollTo(model.picked ?? Self.allId, anchor: .center) } }
-            .onChange(of: model.picked) { _, picked in
-                // [mac] Round 7: a clamped rail centres the picked chip on a whole-chip stop.
-                if clamped {
-                    let index = picked.flatMap { id in model.bots.firstIndex { $0.id == id }.map { $0 + 1 } } ?? 0
-                    let most = max(0, contentWidth - clampedWidth)
-                    let x = min(most, max(0, (CGFloat(index) - CGFloat(shown - 1) / 2).rounded(.down) * chipStep))
-                    if reduceMotion { position.scrollTo(x: x) } else { withAnimation(.easeInOut(duration: InkBotMotion.pane)) { position.scrollTo(x: x) } }
-                    return
-                }
-                if reduceMotion {
-                    proxy.scrollTo(picked ?? Self.allId, anchor: .center)
-                } else {
-                    withAnimation(.easeInOut(duration: InkBotMotion.pane)) { proxy.scrollTo(picked ?? Self.allId, anchor: .center) }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(String(localized: "Bots"))
-        .accessibilityIdentifier("sessions.chips")
-    }
-
-    /// [mac] Stress test 2026-10-28 #11: the width a cut-off end fades over.
-    private static let fade: CGFloat = dp(44)
-
-    /// [mac] Stress test 2026-10-28 #11: a small round arrow on a cut-off end, as a Mac's carousels have: the rail
-    /// scrolls (a mouse wheel turns it only with Shift), and a click moves it most of the pane's width.
-    private func pager(forward: Bool) -> some View {
-        Button {
-            // [mac] Round 7: a clamped rail moves a page of whole chips.
-            let step = clamped ? CGFloat(shown) * chipStep : max(80, railWidth - dp(120))
-            let target = forward ? min(railOffset + step, max(0, contentWidth - railWidth)) : max(0, railOffset - step)
-            if reduceMotion { position.scrollTo(x: target) } else { withAnimation(.easeInOut(duration: InkBotMotion.pane)) { position.scrollTo(x: target) } }
-        } label: {
-            Image(systemName: forward ? "chevron.forward" : "chevron.backward")
-                .font(Font.inkBot(.footnote, weight: .semibold))
-                .foregroundStyle(Color.inkBotLabel2)
-                .frame(width: dp(24), height: dp(24))
-                .background(Circle().fill(Color.inkBotPage))
-                .overlay(Circle().strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
-                .frame(width: clamped ? 24 + 2 * Self.pagerSlack : 32, height: dp(44))   // [mac] Stress test 2026-10-28 round 9: was 28 clamped
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .opacity(clamped && !(forward ? moreAfter : moreBefore) ? 0.35 : 1)   // [mac] Round 7: an end reached
-        .padding(.bottom, (Theme.isDesktop ? dp(14) : dp(20)) + barLane)   // on the faces, not the names under them
-        .padding(forward ? .trailing : .leading, clamped ? 0 : dp(2))   // [mac] Stress test 2026-10-28 round 9: the pair ends on the rows' edge
-        .accessibilityLabel(forward ? String(localized: "Show More Bots") : String(localized: "Show Earlier Bots"))
-        .accessibilityIdentifier(forward ? "sessions.chips.next" : "sessions.chips.previous")
-    }
-
     /// A head that is a plain circle (a round Shapes head with no backdrop, or any dot-matrix head: its LEDs sit in a
     /// round glow): its ring is a circle too. Every other head (a square, a pill, a star, a head on a tile) is ringed
     /// by a rounded square that clears its corners.
-    /// [desktoplook2] 32 pt faces in the look (the roster's), 44 pt otherwise.
-    /// [density] UI Scale only: Compact tightens the list's rows, not the controls above it (owner 2026-11-09).
-    private var chipFace: CGFloat { Theme.isDesktop ? DesktopRows.face : InkBotFont.scaled(44) }
-
     static func isRound(_ head: Head) -> Bool {
         (head.theme == .shape && head.form == .round && head.tile == .none) || head.theme == .matrix
     }
 }
 
-/// One chip: a 44 pt face with its name under it; picked, a 2 pt tint ring 2 pt outside the face. The ring follows
-/// the face's frame, as the web's does ("the selection ring follows the bot icon's rounded frame",
-/// phone-ui-bots.css): a circle around a round face, else a rounded square with the web's 22.37% corner, so it never
-/// crosses a square head's corners.
-private struct SessionChip<Face: View>: View {
-    var caption: String
-    var name: String
-    var picked: Bool
-    var identifier: String
-    var round = true
-    var action: () -> Void
-    @ViewBuilder var face: () -> Face
-    /// The caption's room: 64 pt, widening with larger text (to 96 pt, where the caption stops growing) so a name is
-    /// not cut to four letters; the web's pitch widens with the names under it the same way.
-    @ScaledMetric(relativeTo: .caption2) private var scaledPitch: CGFloat = 64
-
-    /// [mac] Stress test 2026-10-28 round 7: a chip's width on the Mac, where Dynamic Type doesn't move (`scaledPitch`
-    /// stays 64), so the rail can size itself to whole chips.
-    static var macPitch: CGFloat { min(max(64 * InkBotFont.scale, dp(64)), 96 * InkBotFont.scale).rounded() }
-
-    /// [mac] Stress test 2026-10-28 #11: Dynamic Type doesn't move on the Mac but UI Scale grows the caption, so the
-    /// pitch grows with UI Scale there ("Not…", "Her…", "Rese…" were cut at 64).
-    private var pitch: CGFloat {
-        if DeviceWord.isMac { return Self.macPitch }   // [mac] Round 7: the width the rail counts on
-        let scale: CGFloat = 1
-        return min(max(64 * scale, scaledPitch.rounded()), 96 * scale).rounded()
-    }
-
-    /// 52 pt across: the 44 pt face and 4 pt around it.
-    private static var ringCorner: CGFloat { 52 * 0.2237 }
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 0) {
-                face()
-                    .padding(dp(4))
-                    .overlay {
-                        if picked {
-                            // [mac] Stress test 2026-10-28 #68: on the Mac the look's ring follows a round face too (the
-                            // All chip read as a blue-outlined square among round heads).
-                            if Theme.isDesktop && DeviceWord.isMac && round {
-                                Circle().strokeBorder(Color.inkBotTintText, lineWidth: dp(1.5))
-                            } else if Theme.isDesktop {   // [desktoplook2] the desktop's square ring in the accent
-                                RoundedRectangle(cornerRadius: DesktopRows.radius).strokeBorder(Color.inkBotTintText, lineWidth: dp(1.5))
-                            } else if round {
-                                Circle().strokeBorder(Color.inkBotTint, lineWidth: dp(2))
-                            } else {
-                                RoundedRectangle(cornerRadius: Self.ringCorner, style: .continuous).strokeBorder(Color.inkBotTint, lineWidth: dp(2))
-                            }
-                        }
-                    }
-                Text(caption)
-                    .font(Font.inkBot(.caption2, weight: picked && !DeviceWord.isMac ? .semibold : .regular))   // [type] Mac: the ring shows the pick
-                    .foregroundStyle(picked ? Color.inkBotLabel : Color.inkBotLabel2)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                    .frame(width: pitch)
-            }
-            .frame(minHeight: dp(60))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // One element a chip: the button itself carries the name, the picked state and the identifier (a wrapping
-        // element left the button inside it in the tree, so each chip was there twice).
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(picked ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
-    }
-}
-
-/// [sessions-layout] One pill on the iPhone's and iPad's bot rail: a 24 pt face and the bot's name in a 34 pt capsule
-/// on Liquid Glass (the look's flat square corners in Desktop Look); picked, the tint with its words in the tint's ink. "All"
-/// has no face. [bot-pills] Tasks' rail draws the same pill (`BotPillRail`).
+/// Shared compact selector for favorites and choosing an agent for a new conversation.
 struct SessionPill<Face: View>: View {
     var caption: String
     var name: String
@@ -1237,11 +779,6 @@ struct SessionPill<Face: View>: View {
     var hasFace = false
     /// [sessions-fresh] The room before a small mark (a status chip's), in place of the face's.
     var lead: CGFloat? = nil
-    /// [tasks-first] A quiet count after the caption ("Today 6"), in the caption's ink at two-thirds strength.
-    var detail: String? = nil
-    /// [pill-reorder] A pill that can be held and dragged (`ProjectPillRun`), and whether it is lifted now: its run
-    /// draws the lift, so its glass stays still under the finger and its words keep their ink while it is carried.
-    var lifted: Bool? = nil
     var action: () -> Void
     @ViewBuilder var face: () -> Face
 
@@ -1261,14 +798,6 @@ struct SessionPill<Face: View>: View {
                     .foregroundStyle(picked ? Theme.pickedPillInk : Color.inkBotLabel)
                     .lineLimit(1)
                     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                if let detail {
-                    Text(detail)
-                        .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline)).monospacedDigit()
-                        .foregroundStyle((picked ? Theme.pickedPillInk : Color.inkBotLabel).opacity(0.68))
-                        .lineLimit(1)
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        .padding(.leading, -1)
-                }
             }
             .padding(.leading, lead ?? (hasFace ? (height - Self.faceSize) / 2 : 14))
             .padding(.trailing, hasFace ? dp(12) : dp(14))
@@ -1281,26 +810,16 @@ struct SessionPill<Face: View>: View {
             }
             // Owner 2026-11-01: the rows scroll under the rail (the bar is clear), so in the iOS look each pill is glass,
             // as the bar's buttons beside it are: a row passing under it is blurred, never read through a grey fill.
-            .inkBotPickGlass(picked, in: Capsule(), prominent: true, still: lifted != nil)
+            .inkBotPickGlass(picked, in: Capsule(), prominent: true)
             // The touch reaches 44 pt tall around the 34 pt pill.
             .frame(minHeight: dp(44))
             .contentShape(Rectangle())
         }
-        .modifier(PillPress(carried: lifted))
+        .buttonStyle(.plain)
         .animation(InkBotMotion.reduced ? nil : .snappy(duration: 0.2), value: picked)
         .accessibilityLabel(name)
         .accessibilityAddTraits(picked ? .isSelected : [])
         .accessibilityIdentifier(identifier)
-    }
-}
-
-/// A pill's press: the plain style, but a pill that can be carried keeps its words' ink while it is ([pill-reorder]).
-private struct PillPress: ViewModifier {
-    /// nil: a pill that is never carried.
-    var carried: Bool?
-
-    func body(content: Content) -> some View {
-        if let carried { content.buttonStyle(InkBotPressStyle.dims(carried ? 1 : 0.56)) } else { content.buttonStyle(.plain) }
     }
 }
 
@@ -1589,19 +1108,6 @@ extension View {
     }
 }
 
-/// [mac] Stress test 2026-10-28 round 7: a clamped chip rail comes to rest on a chip, so its leading chip sits at the
-/// rail's side room and its last shown chip is whole. `step` 0: free scrolling, as before.
-struct ChipPaging: ScrollTargetBehavior {
-    var step: CGFloat
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard step > 0 else { return }
-        let most = max(0, context.contentSize.width - context.containerSize.width)
-        target.rect.origin.x = min(most, max(0, (target.rect.origin.x / step).rounded() * step))
-    }
-}
-
-/// [projects-switch] The Bots | Projects switch: the pill rail's first item (iPhone, iPad and, since 2026-11-17, the Mac).
 /// [mac-scope-menu] The Mac's "All Bots" / "All Projects" menu: a clear button over the drawn one, opening a UIKit
 /// menu built when it opens (faces, subtitles and the submenu SwiftUI's picker could not draw).
 struct SessionsScopeMenuButton: UIViewRepresentable {
@@ -1717,19 +1223,18 @@ extension SessionsHeaderModel {
         return botMenuElements(dark: dark, scale: scale)
     }
 
-    /// Archived is a navigation destination on OpenClaw, not a removable status filter.
     var usesPhoneFilterMenu: Bool {
         UIDevice.current.userInterfaceIdiom == .phone && pills == .bots && !projectSearch && !onPage
     }
 
-    var phoneStatus: SessionStatusChip? { archiveSwitch && status == .done ? nil : status }
+    var phoneStatus: SessionStatusChip? { status }
 
     func phoneFilterElements(dark: Bool, scale: CGFloat) -> [UIMenuElement] {
         var items: [UIMenuElement] = []
         if botPicked || phoneStatus != nil {
             let clear = UIAction(title: String(localized: "Clear Filters"), image: UIImage(systemName: "xmark")) { [weak self] _ in
                 guard let self else { return }
-                if self.archiveSwitch && self.status == .done { self.onPick(nil) } else { self.onPickAll() }
+                self.onPickAll()
             }
             clear.accessibilityIdentifier = SessionsHeaderView.allId
             items.append(clear)
@@ -1871,11 +1376,7 @@ struct SessionsPillsSwitch: View {
             let glass = !Theme.isDesktop && !flatPicks && !Theme.flatPills
             let dark = colorScheme == .dark
             let paper = Theme.paperPills
-            let quiet = quietPick
             let thumbFill: Color = {
-                // [openclaw-look] chats.png's Active | Archived: the side shown is a quiet raised grey (`--sw-on`), as
-                // the look's own segments (`OCColor.chosenSegment`), never the accent.
-                if quiet { return OCColor.hover }
                 if !Theme.isDesktop && (flatPicks || Theme.flatPills), paper == .soft {
                     return Color(uiColor: InkBotPalette.iconTile)
                 }
@@ -1887,8 +1388,7 @@ struct SessionsPillsSwitch: View {
                 }
                 return Color.inkBotTint
             }()
-            // [openclaw-look] chats.html `.sw`: 34 pt tall with 3 pt round the chosen side.
-            let side: CGFloat = quiet ? InkBotFont.scaled(28) : Theme.isDesktop ? InkBotFont.scaled(24) : InkBotFont.scaled(30)
+            let side: CGFloat = Theme.isDesktop ? InkBotFont.scaled(24) : InkBotFont.scaled(30)
             let half = side + dp(8)
             // Each side's touch reaches this far past the capsule (into the rail's margin, and the gap before the
             // next control), so it is 44 pt wide as every pill's is.
@@ -1896,7 +1396,7 @@ struct SessionsPillsSwitch: View {
             let touch: CGFloat = dp(44)
             let views: [SessionPills] = [.bots, .projects]
             let selectedIndex = model.switchShows(.projects) ? 1 : 0
-            let opaqueThumb = !quiet && paper != .soft
+            let opaqueThumb = paper != .soft
             Group {
                 if opaqueThumb {
                     // Single persistent blue pill sliding smoothly across the track, with the selected white ink
@@ -1931,11 +1431,9 @@ struct SessionsPillsSwitch: View {
                 }
             }
             .animation(InkBotMotion.swiftUI(Self.switchSpring), value: selectedIndex)
-            .padding(quiet ? dp(3) : dp(2))   // scale-ok: chats.html .sw padding
+            .padding(dp(2))
             .background {
-                if quiet {
-                    OCPillCapsule(picked: false)
-                } else if Theme.isDesktop {
+                if Theme.isDesktop {
                     RoundedRectangle(cornerRadius: DesktopRows.radius, style: .continuous).fill(Color.inkBotFill3)
                 }
             }
@@ -1965,10 +1463,6 @@ struct SessionsPillsSwitch: View {
         }
     }
 
-    /// [openclaw-look] The OpenClaw Look's Active | Archived (an OpenClaw gateway's switch, in the look): the side
-    /// shown in the theme's ink on a quiet grey, the other in the muted grey (chats.html `.sw`).
-    private var quietPick: Bool { model.ocPills }
-
     /// [chats-switch] A tester, 2026-11-20: the switch's left side is "Chats", told apart from the bots themselves (the
     /// Bots tab, a bot's own sessions), with the Sessions tab's chat bubbles for its glyph; it was "Bots" and the
     /// robot. The view's value is still `SessionPills.bots` and its button `sessions.pills.bots`; the rail of bot
@@ -1978,9 +1472,7 @@ struct SessionsPillsSwitch: View {
 
     /// [switch-thumb] The side shown: concentric with the track (the Desktop Look's box, else the glass capsule).
     @ViewBuilder private func thumbBackground(fill: Color) -> some View {
-        if quietPick {
-            Capsule().fill(fill)   // [openclaw-look] `.sw .on`: a capsule in the capsule
-        } else if Theme.isDesktop {
+        if Theme.isDesktop {
             RoundedRectangle(cornerRadius: max(2, DesktopRows.radius - 2), style: .continuous).fill(fill)
         } else {
             Capsule().fill(fill)
@@ -1993,16 +1485,16 @@ struct SessionsPillsSwitch: View {
             if phoneIcons {
                 Image(systemName: model.switchSymbol(view))
                     .font(Font.inkBot(Theme.isDesktop ? .caption : .footnote, weight: .semibold))
-                    .foregroundStyle(here ? (quietPick ? Color.inkBotLabel : Theme.pickedPillInk) : Color.inkBotLabel2)
+                    .foregroundStyle(here ? Theme.pickedPillInk : Color.inkBotLabel2)
             }
             Text(model.switchWord(view))
-                .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: quietPick && here ? .semibold : .medium))
-                .foregroundStyle(here ? (quietPick ? Color.inkBotLabel : Theme.pickedPillInk) : (quietPick ? Color.inkBotLabel2 : Color.inkBotLabel))
+                .font(Font.inkBot(Theme.isDesktop ? .footnote : .subheadline, weight: .medium))
+                .foregroundStyle(here ? Theme.pickedPillInk : Color.inkBotLabel)
                 .lineLimit(1)
                 .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .fixedSize()
         }
-        .padding(.horizontal, quietPick ? dp(13) : phoneIcons ? dp(10) : dp(12))   // scale-ok: chats.html .sw span padding
+        .padding(.horizontal, phoneIcons ? dp(10) : dp(12))
         .frame(minWidth: half, minHeight: side, maxHeight: side)
     }
 
@@ -2067,7 +1559,6 @@ private struct ScopeNameKeep: Layout {
 /// [switch-sides] One side of the Chats | Projects switch to VoiceOver: its view's name, selected while shown (a tap
 /// there goes to that view's home). Its id is the view's (`sessions.pills.bots` is the Chats side).
 private struct SwitchSideAccessibility: ViewModifier {
-    /// The side's word and id ([openclaw-chats] Active | Archived on an OpenClaw gateway).
     let word: String
     let identifier: String
     let here: Bool
@@ -2078,18 +1569,6 @@ private struct SwitchSideAccessibility: ViewModifier {
             .accessibilityAddTraits(here ? .isSelected : [])
             .accessibilityHint(here ? String(localized: "Back to the top of ") + word : "")
             .accessibilityIdentifier(identifier)
-    }
-}
-
-/// [openclaw-look] chats.html's iPhone `.sw`, `.pill` and `.tp`: a capsule of the page's faint white (`--glass`) in its
-/// 1 pt ring (`--glass-bd`); a picked pill in the accent's wash and ring (`.pill.on`), its words still the label's.
-private struct OCPillCapsule: View {
-    var picked: Bool
-
-    var body: some View {
-        Capsule()
-            .fill(picked ? Color.inkBotTint.opacity(InkBotAlpha.border) : OCColor.glass)
-            .overlay(Capsule().strokeBorder(picked ? Color.inkBotTint.opacity(InkBotAlpha.borderStrong) : OCColor.glassEdge, lineWidth: 1))
     }
 }
 

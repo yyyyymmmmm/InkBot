@@ -4,10 +4,10 @@ import UIKit
 
 @MainActor @Suite struct MorePinningTests {
     private func plan(_ id: String, saved: [TabChoice] = TabOrder.defaultTabs, workspace: String = "kanban",
-                      account: String = "one", openClaw: Bool = false, dimmed: Bool = false,
+                      account: String = "one", dimmed: Bool = false,
                       card: Bool = false) -> MorePinning.Plan? {
         let gateway = GatewayAccount(id: account, baseURL: URL(string: "https://example.com")!,
-                                     kind: openClaw ? .openclaw : .password, username: nil, label: "Studio")
+                                     kind: .password, username: nil, label: "Studio")
         var row = MoreRow(id: id, title: id, symbol: nil, image: nil, tile: .clear, make: { nil })
         row.dimmed = dimmed
         if card { row.card = { UIListContentConfiguration.cell() } }
@@ -62,40 +62,19 @@ import UIKit
         }
     }
 
-    @Test func openClawUsesItsVisibleBarAndLeavesSetupInSettings() {
-        // Native OpenClaw bots and capability pages keep their saved slots, including a full bar.
-        #expect(plan("openclaw-workboard", openClaw: true)?.adding() == nil)
-        #expect(plan("openclaw-workboard", openClaw: true)?.adding(replacing: .main(.workspace))
-                == [.main(.sessions), .main(.bots), .main(.jobs), .page("openclaw-workboard")])
-        #expect(plan("openclaw-config", openClaw: true) == nil)
-        #expect(plan("bots", openClaw: true) == nil)
-        #expect(plan("artifacts", openClaw: true) == nil)
-        #expect(plan("kanban", openClaw: true) == nil)
-    }
-
-    @Test func openClawKeepsItsOnlyChatAndReservesUnavailablePins() throws {
-        let saved: [TabChoice] = [.main(.bots), .page("terminal"), .main(.jobs), .page("openclaw-skills")]
-        let pin = try #require(plan("openclaw-workboard", saved: saved, openClaw: true))
-        #expect(pin.adding() == nil)
-        #expect(pin.adding(replacing: .main(.sessions)) == nil)
-        #expect(pin.adding(replacing: .main(.bots)) == nil)
-        #expect(pin.adding(replacing: .main(.jobs)) ==
-            [.main(.bots), .page("terminal"), .page("openclaw-workboard"), .page("openclaw-skills")])
-    }
-
     @Test func undoRestoresTheOriginalGatewayOnlyWhileThePinIsCurrent() throws {
         let suite = "MorePinningTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let saved: [TabChoice] = [.main(.workspace), .main(.jobs), .main(.bots)]
         TabOrder.set(saved, for: "one", in: defaults)
-        let pin = try #require(plan("openclaw-workboard", saved: TabOrder.tabs(for: "one", in: defaults), openClaw: true))
+        let pin = try #require(plan("files", saved: TabOrder.tabs(for: "one", in: defaults)))
         let next = try #require(pin.adding())
         TabOrder.set(next, for: pin.accountID, in: defaults)
         let current = TabOrder.tabs(for: "one", in: defaults)
-        #expect(current == saved + [.page("openclaw-workboard")])
+        #expect(current == saved + [.page("files")])
         #expect(!pin.canUndo(next, on: "two", current: current))
-        #expect(!pin.canUndo(next, on: "one", current: current + [.page("files")]))
+        #expect(!pin.canUndo(next, on: "one", current: current + [.page("terminal")]))
         #expect(pin.canUndo(next, on: "one", current: current))
         TabOrder.set(pin.original, for: pin.accountID, in: defaults)
         #expect(TabOrder.tabs(for: "one", in: defaults) == saved)

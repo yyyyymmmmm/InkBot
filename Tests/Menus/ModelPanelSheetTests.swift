@@ -93,6 +93,23 @@ import UIKit
         }
     }
 
+    @Test func catalogOpensFromTheExistingPanelWithoutDismissingIt() {
+        let host = UIViewController()
+        var catalog: UIViewController?
+        var closes = 0
+        let (panel, _) = ModelPanelView.debugSheet(ModelPanelModel.debugSample, width: 375) {
+            $0.closed = { _ in closes += 1 }
+            $0.openCatalog = { catalog = $0 }
+            $0.openAll = { Issue.record("unexpected modal handoff") }
+        }
+        panel.sheetHost = host
+        panel.debugOpenMenu()
+        #expect(catalog === host)
+        #expect(closes == 0)
+        panel.debugTapClose()
+        #expect(closes == 1)
+    }
+
     /// The close disc closes it once (the actions hear it, not handing off).
     @Test func theCloseDiscCloses() {
         var closed: [Bool] = []

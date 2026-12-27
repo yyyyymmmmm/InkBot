@@ -8,7 +8,7 @@ import UIKit
     ]
 
     static func snapshot(pages: PagesTabs?) -> [String: String] {
-        guard let pages, let account = pages.account, !account.isOpenClaw,
+        guard let pages, let account = pages.account,
               let context = MorePages.context, context.account.id == account.id,
               let services = pages.services, services === context.pages, services.account?.id == account.id,
               services.gateway === context.client else { return [:] }

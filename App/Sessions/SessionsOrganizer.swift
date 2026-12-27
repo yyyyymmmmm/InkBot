@@ -52,7 +52,6 @@ extension AppModel: SessionsServices {}
         // Never apply a delayed menu choice to a newly focused gateway.
         return drawerOpen == nil || current === drawerStore ? current : nil
     }
-    private var isOpenClaw: Bool { services.account?.isOpenClaw == true }
 
     /// Where a row's HUD, Undo pill and popover show: the page its row is on (the list, or the Other Apps page pushed
     /// over it).
@@ -88,22 +87,19 @@ extension AppModel: SessionsServices {}
 
     /// Only the active profile's cached projects matter here. A submenu, if shown,
     /// can refresh its targets when opened without delaying the initial menu.
-    static func phoneActions(writable: Bool, main: Bool, projectCount: Int, snoozed: Bool) -> [PhoneAction] {
+    static func phoneActions(writable: Bool, projectCount: Int) -> [PhoneAction] {
         guard writable else { return [.read] }
-        if main { return [.read, .tools] }
         var actions: [PhoneAction] = [.pin, .rename, .read]
-        if snoozed { actions.append(.unsnooze) }
         if projectCount > 1 { actions.append(.move) }
         return actions + [.archive, .delete]
     }
 
-    enum PhoneAction { case pin, rename, read, tools, unsnooze, move, archive, delete }
+    enum PhoneAction { case pin, rename, read, move, archive, delete }
 
     private func phoneMenu(for session: SessionSummary, row: String?) -> [BotMenuNode] {
         guard let store else { return [] }
-        let actions = Self.phoneActions(writable: !store.readOnlyGateway, main: session.isMainChat,
-                                        projectCount: isOpenClaw ? 0 : store.projectsByProfile[session.profile]?.count ?? 0,
-                                        snoozed: isOpenClaw && session.isSnoozed())
+        let actions = Self.phoneActions(writable: !store.readOnlyGateway,
+                                        projectCount: store.projectsByProfile[session.profile]?.count ?? 0)
         var rows: [BotMenuNode] = []
         var delete: BotMenuNode?
         for action in actions {
@@ -116,14 +112,6 @@ extension AppModel: SessionsServices {}
                 let read = session.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread")
                 rows.append(.action(read, BotExtrasRules.readSymbol(unread: session.unread)) { [weak self] in
                     self?.toggleRead(session)
-                })
-            case .tools:
-                rows.append(.action(String(localized: "Session Tools"), "wrench.and.screwdriver") { [weak self] in
-                    self?.openOpenClawSessionTools(session)
-                })
-            case .unsnooze:
-                rows.append(.action(String(localized: "Unsnooze"), "bell") { [weak self] in
-                    self?.snoozeOpenClawSession(session, until: nil)
                 })
             case .move:
                 rows.append(BotMenuNode(title: String(localized: "Move to Project"), image: "folder",
@@ -176,94 +164,6 @@ extension AppModel: SessionsServices {}
         if UIDevice.current.userInterfaceIdiom == .phone { return phoneMenu(for: session, row: row) }
         func deleteNode() -> BotMenuNode {
             .action(String(localized: "Delete Chat"), "trash", destructive: true) { [weak self] in self?.deleteChat(session) }
-        }
-        if isOpenClaw {
-            if session.isMainChat {
-                let tiles: [BotMenuNode] = [
-                    .action(Self.readTitle(unread: session.unread), session.unread ? "envelope.open" : "envelope.badge") { [weak self] in
-                        self?.toggleRead(session)
-                    },
-                    .action(MenuWords.share, "square.and.arrow.up") { [weak self] in self?.share(session) },
-                ]
-                let main: [BotMenuNode] = [
-                    .action(String(localized: "Side Chat (/btw)"), "bubble.left.and.text.bubble.right") { [weak self] in self?.openOpenClawSideChat(session) },
-                    .action(String(localized: "Session Tools…"), "wrench.and.screwdriver") { [weak self] in self?.openOpenClawSessionTools(session) },
-                    .action(String(localized: "Compact Session"), "arrow.down.right.and.arrow.up.left") { [weak self] in self?.compactOpenClawSession(session) },
-                    .action(String(localized: "Reset Session…"), "arrow.counterclockwise") { [weak self] in self?.resetOpenClawSession(session) },
-                    .action(Self.exportTitle, "square.and.arrow.down") { [weak self] in self?.exportJSON(session) },
-                    .action(String(localized: "Copy Chat ID"), "doc.on.doc") { [weak self] in self?.copyID(session) },
-                ]
-                return [
-                    BotMenuNode(title: "", kind: .tiles(tiles)),
-                    BotMenuNode(title: "", kind: .inline(main)),
-                ]
-            }
-            let tiles: [BotMenuNode] = [
-                .action(Self.pinned(session) ? String(localized: "Unpin") : String(localized: "Pin"), Self.pinned(session) ? "pin.slash" : "pin") { [weak self] in self?.pin(session) },
-                .action(Self.readTitle(unread: session.unread), session.unread ? "envelope.open" : "envelope.badge") { [weak self] in
-                    self?.toggleRead(session)
-                },
-                .action(MenuWords.share, "square.and.arrow.up") { [weak self] in self?.share(session) },
-            ]
-            var main: [BotMenuNode] = [
-                .action(String(localized: "Rename…"), "pencil") { [weak self] in self?.rename(session) },
-                .action(String(localized: "Fork Chat"), "arrow.triangle.branch") { [weak self] in self?.forkOpenClawSession(session) },
-            ]
-            if session.isSnoozed() {
-                main.append(.action(String(localized: "Unsnooze"), "bell") { [weak self] in self?.snoozeOpenClawSession(session, until: nil) })
-            } else {
-                let presets = OpenClawSnoozePreset.availablePresets().map { item in
-                    BotMenuNode.action(item.preset.title, "moon.zzz") { [weak self] in
-                        self?.snoozeOpenClawSession(session, until: item.wakeAt)
-                    }
-                }
-                if !presets.isEmpty {
-                    main.append(BotMenuNode(title: String(localized: "Snooze"), image: "moon.zzz", kind: .submenu(presets)))
-                }
-            }
-            do {
-                let customGroups = store?.openClawGroups ?? []
-                var groupItems = customGroups.map { group in
-                    BotMenuNode(title: group.name, image: "folder", checked: session.openClawGroupId == group.id, kind: .action({ [weak self] in
-                        self?.moveOpenClawSession(session, toGroup: group.id)
-                    }))
-                }
-                if session.openClawGroupId != nil {
-                    groupItems.append(BotMenuNode(title: "", kind: .inline([
-                        .action(String(localized: "Remove from Group"), "folder.badge.minus") { [weak self] in
-                            self?.moveOpenClawSession(session, toGroup: nil)
-                        },
-                    ])))
-                }
-                groupItems.append(BotMenuNode(title: "", kind: .inline([
-                    .action(String(localized: "Manage Groups…"), "folder.badge.gearshape") { [weak self] in
-                        self?.openOpenClawGroupsManager()
-                    },
-                ])))
-                main.append(BotMenuNode(title: String(localized: "Move to Group"), image: "folder", kind: .submenu(groupItems)))
-            }
-            main += [
-                .action(String(localized: "Side Chat (/btw)"), "bubble.left.and.text.bubble.right") { [weak self] in self?.openOpenClawSideChat(session) },
-                .action(String(localized: "Compact Session"), "arrow.down.right.and.arrow.up.left") { [weak self] in self?.compactOpenClawSession(session) },
-                .action(String(localized: "Reset Session…"), "arrow.counterclockwise") { [weak self] in self?.resetOpenClawSession(session) },
-                .action(String(localized: "Session Tools…"), "wrench.and.screwdriver") { [weak self] in self?.openOpenClawSessionTools(session) },
-                .action(Self.exportTitle, "square.and.arrow.down") { [weak self] in self?.exportJSON(session) },
-                .action(String(localized: "Copy Chat ID"), "doc.on.doc") { [weak self] in self?.copyID(session) },
-            ]
-            let end: [BotMenuNode] = [
-                .action(archiveWords(session).menu, archiveWords(session).symbol) { [weak self] in
-                    self?.archive(session)
-                },
-            ]
-            let delete: [BotMenuNode] = [
-                deleteNode(),
-            ]
-            return [
-                BotMenuNode(title: "", kind: .tiles(tiles)),
-                BotMenuNode(title: "", kind: .inline(main)),
-                BotMenuNode(title: "", kind: .inline(end)),
-                BotMenuNode(title: "", destructive: true, kind: .inline(delete)),
-            ]
         }
         let tiles: [BotMenuNode] = [
             .action(Self.pinned(session) ? String(localized: "Unpin") : String(localized: "Pin"), Self.pinned(session) ? "pin.slash" : "pin") { [weak self] in self?.pin(session) },
@@ -446,17 +346,6 @@ extension AppModel: SessionsServices {}
     }
 
     func trailingActions(for session: SessionSummary) -> UISwipeActionsConfiguration {
-        if isOpenClaw && session.isMainChat {
-            let tools = UIContextualAction(style: .normal, title: String(localized: "Session Tools…")) { [weak self] _, _, done in
-                done(true)
-                RowMoreMenu.afterSwipe { self?.openOpenClawSessionTools(session) }
-            }
-            tools.image = UIImage(systemName: "wrench.and.screwdriver.fill")
-            tools.backgroundColor = InkBotPalette.actionBlue
-            let actions = UISwipeActionsConfiguration(actions: [tools])
-            actions.performsFirstActionWithFullSwipe = false
-            return actions
-        }
         let pin = UIContextualAction(style: .normal, title: Self.pinned(session) ? String(localized: "Unpin") : String(localized: "Pin")) { [weak self] _, _, done in
             self?.pin(session)
             done(true)
@@ -486,133 +375,6 @@ extension AppModel: SessionsServices {}
         let actions = UISwipeActionsConfiguration(actions: phone ? [delete, archive] : [delete, archive, pin])
         actions.performsFirstActionWithFullSwipe = false
         return actions
-    }
-
-    /// OpenClaw native `/btw` Side Chat sheet for this session.
-    private func openOpenClawSideChat(_ session: SessionSummary) {
-        NotificationCenter.default.post(
-            name: .inkBotOpenClawOpenSideChat,
-            object: (services as? PagesServices)?.gateway,
-            userInfo: ["sessionKey": session.id, "title": rowTitle(session)]
-        )
-    }
-
-    /// OpenClaw native `sessions.fork`: clones the session into a new side thread and opens it.
-    private func forkOpenClawSession(_ session: SessionSummary) {
-        guard let store else { return }
-        let hud = slowHUD(String(localized: "Forking…"))
-        run(String(localized: "Couldn’t Fork Chat"), {
-            defer { hud() }
-            let newKey = try await store.forkOpenClawSession(session)
-            guard self.store === store else { return }
-            var opened = session
-            opened.id = newKey
-            opened.isMainChat = false
-            opened.unread = false
-            opened.pinned = false
-            opened.archived = false
-            opened.openClawSnoozedUntil = nil
-            opened.color = nil
-            opened.searchSnippet = nil
-            opened.lastActive = Date()
-            self.host?.openChat(opened)
-        })
-    }
-
-    /// OpenClaw native snooze / unsnooze (`sessions.patch({ snoozedUntil })`) with Undo pill.
-    private func snoozeOpenClawSession(_ session: SessionSummary, until wakeDate: Date?) {
-        guard let store else { return }
-        Haptics.play(.selection)
-        guard let wakeDate else {
-            run(String(localized: "Couldn’t Unsnooze Chat"), owner: session.owner, { try await store.setSnoozed(session, until: nil) },
-                done: { [weak self] in MenusHUD.show(String(localized: "Unsnoozed"), in: self?.surface?.view) })
-            return
-        }
-        let snoozing = Task { try await store.setSnoozed(session, until: wakeDate) }
-        let pill = store.readOnlyGateway ? nil : UndoPill.show(
-            label: String(localized: "Snoozed “\(rowTitle(session))”"),
-            // [openclaw-chats] Snoozed is always a folded line at the foot of the list (Show › Snoozed is gone).
-            wayBack: String(localized: "Find it in Snoozed at the foot of the list."),
-            showsWayBack: true,
-            in: surface
-        ) { [weak self] in
-            Task { [weak self] in
-                guard (try? await snoozing.value) != nil, self?.store === store else { return }
-                self?.run(String(localized: "Couldn’t Unsnooze Chat"), owner: session.owner) { try await store.setSnoozed(session, until: nil) }
-            }
-        }
-        Task {
-            do {
-                try await snoozing.value
-            } catch {
-                pill?.dismiss(animated: true)
-                guard self.store === store else { return }
-                Haptics.play(.error)
-                FailureAlert.present(title: String(localized: "Couldn’t Snooze Chat"), reason: SessionActionText.reason(error, owner: session.owner), detail: SessionActionText.detail(error), from: surface)
-            }
-        }
-    }
-
-    /// OpenClaw custom group assignment (`sessions.patch({ category })`).
-    private func moveOpenClawSession(_ session: SessionSummary, toGroup groupId: String?) {
-        guard let store else { return }
-        Haptics.play(.selection)
-        run(String(localized: "Couldn’t Move Chat"), owner: session.owner) {
-            try await store.setOpenClawGroup(session, groupId: groupId)
-        }
-    }
-
-    private func openOpenClawSessionTools(_ session: SessionSummary) {
-        guard let host, let pages = services as? PagesServices, let client = pages.gateway, let account = pages.account else { return }
-        let page = OpenClawSessionWorkspaceScreen.make(client: client, account: account, sessionKey: session.id, title: rowTitle(session))
-        host.present(ChatSheet.wrap(page, title: String(localized: "Session Tools"), detents: [.large()]), animated: true)
-    }
-
-    private func compactOpenClawSession(_ session: SessionSummary) {
-        guard let store else { return }
-        Task { @MainActor in
-            guard self.store === store else { return }
-            do {
-                guard let client = (self.services as? PagesServices)?.gateway else { throw MenusError.offline }
-                _ = try await client.compressSession(.object(["session_id": .string(session.id)]), timeout: .seconds(30))
-                guard self.store === store else { return }
-                Haptics.play(.success)
-                self.services.refreshSessions()
-            } catch {
-                guard self.store === store else { return }
-                Haptics.play(.error)
-                FailureAlert.present(error, fallbackTitle: String(localized: "Couldn’t Compact Session"), from: self.surface)
-            }
-        }
-    }
-
-    private func resetOpenClawSession(_ session: SessionSummary) {
-        guard let store, let host, let top = FailureAlert.topmost(host) else { return }
-        let name = rowTitle(session)
-        let alert = UIAlertController(
-            title: String(localized: "Reset “\(name)”?"),
-            message: String(localized: "This clears the session’s conversation context on your OpenClaw gateway so you can start fresh."),
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(UIAlertAction(title: String(localized: "Reset"), style: .destructive) { [weak self] _ in
-            guard let self else { return }
-            Task { @MainActor in
-                guard self.store === store else { return }
-                do {
-                    guard let client = (self.services as? PagesServices)?.gateway else { throw MenusError.offline }
-                    _ = try await client.resetSession(.object(["session_id": .string(session.id)]), timeout: .seconds(15))
-                    guard self.store === store else { return }
-                    Haptics.play(.success)
-                    self.services.refreshSessions()
-                } catch {
-                    guard self.store === store else { return }
-                    Haptics.play(.error)
-                    FailureAlert.present(error, fallbackTitle: String(localized: "Couldn’t Reset Session"), from: self.surface)
-                }
-            }
-        })
-        top.present(alert, animated: true)
     }
 
     /// The desktop row button: the long press's menu as a pull-down from the row's end (`RowMoreMenu`); a row not on screen gets
@@ -696,11 +458,6 @@ extension AppModel: SessionsServices {}
     /// `asksProject`: a caller that is the go-to. Without it a `profile` starts its chat in no project at once (⌘N, a
     /// Home card's New Chat row); so does a picked chip with Settings › Chat › New Chat Asks for a Project off.
     func compose(profile: String? = nil, asksProject: Bool = false) {
-        if isOpenClaw {
-            if let profile { newChat(profile: profile) }
-            else { chooseBot(startsChat: true) { [weak self] profile in self?.newChat(profile: profile) } }
-            return
-        }
         if drawerOpen == nil, let only = store?.effectiveProjects, only.count == 1, let key = only.first, key != SessionProjects.homeKey {
             newChat(inProject: key, profile: profile)
             return

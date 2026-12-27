@@ -54,6 +54,7 @@ import UIKit
     /// Swipe to Reply: whether a bot's bubble can be replied to here, and the reply begun (a quote over the composer).
     func chatCellCanReply(rowId: String) -> Bool
     func chatCellReply(rowId: String)
+    func chatCellQuote(rowId: String, text: String)
     /// [threads] A thread's row was tapped: its own chat opens.
     func chatCellOpenThread(key: String)
 }
@@ -74,6 +75,7 @@ extension ChatCellDelegate {
     func chatCellRemoveReaction(rowId: String) {}
     func chatCellCanReply(rowId: String) -> Bool { false }
     func chatCellReply(rowId: String) {}
+    func chatCellQuote(rowId: String, text: String) {}
     func chatCellReadAloud(rowId: String) -> ReadAloudCenter.Button? { nil }
     func chatCellToggleReadAloud(rowId: String) {}
     func chatCellMenu(rowId: String, source: UIView) -> UIMenu? { nil }
@@ -804,7 +806,10 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     private var pointerOnLink = false
     private var bubbleHovered = false
     #endif
-    fileprivate var blockViewsOnShow: [BlockView] { blockViews.filter { !$0.isHidden } }
+    #if !targetEnvironment(macCatalyst)
+    private var phoneSelection: PhoneBubbleSelection?
+    #endif
+    var blockViewsOnShow: [BlockView] { blockViews.filter { !$0.isHidden } }
     private let timeLabel = UILabel()
     /// Sand `--sand-ts-peek`: quiet right-rail / hover-reveal timestamp outside clean bubbles.
     private let peekTimeLabel = UILabel()
@@ -914,6 +919,9 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         bubble.addGestureRecognizer(tap)
         bubble.isAccessibilityElement = true
         #if !targetEnvironment(macCatalyst)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            phoneSelection = PhoneBubbleSelection(cell: self, bubble: bubble, tap: tap)
+        }
         // Swipe to Reply: the Mac has Reply in the hold menu instead.
         replyPan.addTarget(self, action: #selector(replyPanned(_:)))
         replyGate.cell = self
@@ -938,6 +946,9 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func configure(_ row: ChatRow, layout: RowLayout) {
+        #if !targetEnvironment(macCatalyst)
+        phoneSelection?.restoreAccessibility()
+        #endif
         let receiptID = isStandIn ? nil : row.outgoingID
         if rowId != row.id || receiptMessageID != receiptID { updateReceipt(nil) }
         super.configure(row, layout: layout)
@@ -1122,6 +1133,8 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         configureMemo(b, row: row, speaker: spec.speaker)   // VOICE
         #if targetEnvironment(macCatalyst)
         textSelector?.refresh()   // [mac] a selection in this row draws again on the new pieces
+        #else
+        phoneSelection?.refresh(scope: row.scope)
         #endif
     }
 
@@ -1328,6 +1341,25 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         timeLabel.alpha = 1
         #if targetEnvironment(macCatalyst)
         endSelection()
+        #else
+        phoneSelection?.reset()
+        #endif
+    }
+
+    /// Keep an inline selection only while this bubble belongs to this window.
+    #if !targetEnvironment(macCatalyst)
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { phoneSelection?.reset() }
+    }
+    #endif
+
+    @discardableResult
+    func selectBubbleText() -> Bool {
+        #if targetEnvironment(macCatalyst)
+        return false
+        #else
+        return phoneSelection?.selectFromMenu() == true
         #endif
     }
 
@@ -1417,6 +1449,8 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         #if targetEnvironment(macCatalyst)
         // A click puts a selection away (a click on this message's text makes it the one ⌘A selects).
         if let active = ChatTextSelector.active, active.hasSelection { active.clear(); return }
+        #else
+        if phoneSelection?.contains(gr.location(in: bubble)) == true { return }
         #endif
         for v in blockViews where !v.isHidden {
             let p = gr.location(in: v)
@@ -1682,6 +1716,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     /// A code block or table that scrolls sideways keeps its own drag; the narrow leading strip belongs to edge Back.
     fileprivate func replyShouldReceive(_ touch: UITouch) -> Bool {
         #if !targetEnvironment(macCatalyst)
+        if phoneSelection?.isSelecting == true { return false }
         if let window, touch.location(in: window).x <= window.safeAreaInsets.left + ReplySwipe.leadingEdgeMargin {
             return false
         }
@@ -1715,6 +1750,10 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+        #if !targetEnvironment(macCatalyst)
+        if phoneSelection?.contains(location) == true { return nil }
+        phoneSelection?.menuLocation = location
+        #endif
         // [transcript] A link or a link chip under the finger gets the link's own menu; anywhere else, the message's.
         for v in blockViews where !v.isHidden {
             let p = bubble.convert(location, to: v)
@@ -2837,8 +2876,6 @@ final class ChatLineCell: ChatBaseCell {
     private let retry = RetryCapsule()
     /// [Mac AAA 2026-11-16] The tappable line's words as drawn, for the Mac's hover (its target is wider and taller).
     private let tapPlate = UIView()
-    /// [openclaw-chat] The reply arrow before "Replying to …", made on first use.
-    private var glyph: UIImageView?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -2901,14 +2938,10 @@ final class ChatLineCell: ChatBaseCell {
         text.frame = l.frame
         text.set(layout: l.text)
         text.alpha = 1
-        // [openclaw-chat] "Replying to …" and the source line stand on the pill too, the arrow inside it.
-        var words = Self.wordsFrame(l)
-        if let frame = l.glyphFrame { words = words.union(frame) }
+        let words = Self.wordsFrame(l)
         placeBacking(words.insetBy(dx: -dp(8), dy: -dp(3)), radius: 12)
         text.traitOverrides[PillInkTrait.self] = showsBacking   // [backdrop] its grey words in strong ink on the pill
-        configureGlyph(l.glyphFrame)
         accessibilityLabel = l.text.text.string
-        if case .contextLine(let line) = row.kind { accessibilityLabel = line.words }
         accessibilityCustomActions = linkActions(l.text.text)
         if let capsule = l.retryFrame, let target = l.retryTap {
             retry.isHidden = false
@@ -2942,27 +2975,6 @@ final class ChatLineCell: ChatBaseCell {
             accessibilityHint = nil
             accessibilityIdentifier = nil
         }
-    }
-
-    /// [openclaw-chat] The reply arrow at `frame`, in the line's own ink (strong on the pill); hidden without one.
-    private func configureGlyph(_ frame: CGRect?) {
-        guard let frame else {
-            glyph?.isHidden = true
-            return
-        }
-        let view = glyph ?? {
-            let made = UIImageView()
-            made.contentMode = .scaleAspectFit
-            made.isAccessibilityElement = false
-            contentView.addSubview(made)
-            glyph = made
-            return made
-        }()
-        view.isHidden = false
-        view.frame = frame
-        view.tintColor = showsBacking ? ChatPalette.label : ChatPalette.label2   // as `ChatPalette.lineInk` reads
-        view.image = UIImage(systemName: "arrowshape.turn.up.left",
-                             withConfiguration: UIImage.SymbolConfiguration(pointSize: frame.height * 0.8, weight: .medium))
     }
 
     /// [backdrop] Where the line's words are drawn: its frame spans the chat, and TextKit places them in it (centred,
@@ -3193,7 +3205,7 @@ final class ChatErrorCell: ChatBaseCell, UIContextMenuInteractionDelegate {
     }
 
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        let text = copyText
+        guard let text = InkBotErrorReference.code(for: copyText) else { return nil }
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
             UIMenu(children: [UIAction(title: String(localized: "Copy Details"), image: UIImage(systemName: "doc.on.doc")) { _ in
                 UIPasteboard.general.string = text

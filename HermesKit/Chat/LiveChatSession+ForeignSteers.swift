@@ -86,18 +86,19 @@ extension LiveChatSession {
                 localCounter += 1
                 let id = "local-user-correction-\(localCounter)"
                 appendMessage(ChatMessage(id: id, role: .user, parts: [.text(PhoneChatText.shown(text))], timestamp: Date(), rowId: nil,
-                                          phoneResultText: PhoneChatText.resultText(text)))
+                                          phoneResultText: PhoneChatText.resultText(text), authoredByUser: true))
                 turn.correctionIds.insert(id)
                 added += 1
             }
         }
         // A message Hermes holds for after this reply (sent from another device while it ran).
-        if let queued = snapshot["queued"]?["user"]?.nonEmptyString,
+        if let queued = PendingAdmission.snapshotUser(snapshot["queued"]?.object),
            !hasQueuedPreview(queued),
            !messages.suffix(4).contains(where: { $0.role == .user && Hydration.userDisplayKey($0.plainText) == Hydration.userDisplayKey(queued) }) {
             localCounter += 1
             appendMessage(ChatMessage(id: "local-user-queued-\(localCounter)", role: .user, parts: [.text(PhoneChatText.shown(queued))], timestamp: Date(), rowId: nil,
-                                          phoneResultText: PhoneChatText.resultText(queued)))
+                                          phoneResultText: PhoneChatText.resultText(queued),
+                                          authoredByUser: PendingAdmission.authoredByUser(snapshot["queued"]?.object, prompt: queued)))
             added += 1
         }
         guard added > 0 else { return }

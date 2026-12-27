@@ -358,9 +358,7 @@ extension SessionStripRules {
     /// Posted when the chats or the bots change (AppModel): every strip on screen reads its pills again.
     static let listChanged = Notification.Name("hq.sessionStrip.listChanged")
 
-    /// The tapped object determines the phone capsule. OpenClaw may reuse the agent's
-    /// primary model for a session row, so preserve that row's label on the screen
-    /// without changing the shared chat or overwriting subsequent regular renames.
+    /// Preserve the selected row’s title when an agent and a session share a live chat.
     static func configurePhoneEntry(_ page: UIViewController, agent: Bool, services: any AppServices,
                                     selectedTitle: String? = nil) {
         guard UIDevice.current.userInterfaceIdiom == .phone, let chat = page as? ChatViewController else { return }
@@ -1296,9 +1294,7 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
             rightRule.backgroundColor = Self.ruleColor
             return
         }
-        // [openclaw-look] The OpenClaw Look's chat has no line under its top (chat.html: the strip stands on the page
-        // colour, the rows fade out under it), so the Desktop Look's rule stays off there.
-        rule.isHidden = !desktop || screen?.ocLookChat == true
+        rule.isHidden = !desktop
         rule.backgroundColor = Self.ruleColor
         phoneRule.backgroundColor = Self.ruleColor
     }

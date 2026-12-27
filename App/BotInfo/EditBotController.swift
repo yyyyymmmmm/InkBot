@@ -120,7 +120,6 @@ final class EditBotModel {
         let showsPhoto = supportsPictures && faceShowsPhoto
         if let headNote, !(headNote == .reset && showsPhoto) { return (headNote.text, true) }
         if showsPhoto { return (HeadNote.photoText, false) }
-        if info.isOpenClaw { return (String(localized: "Saving a picture updates this agent’s avatar in OpenClaw."), false) }
         return (HeadNote.sameEverywhereText, false)
     }
 }

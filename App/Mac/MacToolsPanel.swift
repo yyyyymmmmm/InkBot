@@ -17,18 +17,17 @@ struct MacTool: Identifiable {
     let keywords: [String]
 
     static func tools(ids: [String], sections: [MoreSection], details: [String: String],
-                      movable: Set<String>, current: Int?, openClaw: Bool = false) -> [Self] {
+                      movable: Set<String>, current: Int?) -> [Self] {
         var available: [String: Self] = [:]
         let wanted = Set(ids)
         for section in sections {
             for row in section.rows() where wanted.contains(row.id) && row.card == nil && available[row.id] == nil {
                 let detail = details[row.id].map { MoreRowStatus(text: $0, isIssue: false, spoken: $0) }
-                let aliases = openClaw ? SettingsSearch.openClawMoreKeywords[row.id] ?? [] : []
                 available[row.id] = Self(id: row.id, title: row.title, group: section.header ?? String(localized: "Tools"),
                     symbol: MoreLauncher.symbol(row), tint: InkBotPalette.label,
                     status: row.status?() ?? detail, dimmed: row.dimmed, movable: movable.contains(row.id),
                     current: current == PagesTabs.placeTag(row.id),
-                    keywords: MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? []) + aliases)
+                    keywords: MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? []))
             }
         }
         return ids.compactMap { available.removeValue(forKey: $0) }

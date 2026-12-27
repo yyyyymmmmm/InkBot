@@ -56,10 +56,7 @@ extension LiveChatSession: ChatActivityProviding {
 
     var activityStore: ActivityStore? { activityLink.store }
     var activityRuntimeId: String? { activityLink.boundRid }
-    var providerWait: String? {
-        if account.isOpenClaw, let detail = turn.providerWait { return detail }
-        return activityLink.preparationText
-    }
+    var providerWait: String? { activityLink.preparationText }
 
     /// Called after folding an event batch. Never turn a replayed or interrupted turn
     /// into a new startup, and never let a generic wait outrank a real activity.
@@ -75,7 +72,7 @@ extension LiveChatSession: ChatActivityProviding {
         var deferUntil: Date?
         let queued = first && (activeReceiptQueued || turn.waitingForOwner != nil || turn.submitHeld
             || (turn.forwarded && !turn.turnLive))
-        let connecting = !account.isOpenClaw && turn.providerWait == ProviderWait.connecting
+        let connecting = turn.providerWait == ProviderWait.connecting
         let now = link.clock()
         if queued || link.connectionCaption?.anchor != anchor || (!connecting && turn.providerWait != nil) {
             link.connectionCaption = nil
@@ -91,7 +88,7 @@ extension LiveChatSession: ChatActivityProviding {
         }
         if queued {
             text = String(localized: "Queued")
-        } else if eligible, let wait = turn.providerWait, !account.isOpenClaw, !connecting {
+        } else if eligible, let wait = turn.providerWait, !connecting {
             text = ProviderWait.caption(wait, model: modelState.model)
         } else if let anchor, let since = turn.armedAt {
             let quietUntil = max(since.addingTimeInterval(2), link.connectionGrace?.until ?? since)

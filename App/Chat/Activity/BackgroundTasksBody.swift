@@ -843,3 +843,182 @@ final class BackgroundTaskDetailView: UIView {
         InkBotAnnounce.say(String(localized: "Command copied to clipboard"))
     }
 }
+
+// The compact row only needs a purpose. Keep shell arguments, paths and output inside the task detail.
+extension BackgroundProcess {
+    var activityPurpose: String {
+        if let words = BackgroundTaskText.comment(command: effectiveCommand) ?? botWords,
+           !words.isEmpty {
+            return String(words.prefix(80)).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        }
+        let tokens = (BackgroundTaskText.program(command: effectiveCommand) ?? "").split(separator: " ")
+        let executable = tokens.first?.split(separator: "/").last.map(String.init) ?? ""
+        if executable == "xcodebuild" {
+            if tokens.contains("test") { return String(localized: "Running tests") }
+            if tokens.contains("build") || tokens.contains("archive") { return String(localized: "Building the app") }
+        }
+        if executable == "pytest" || (["swift", "npm", "cargo"].contains(executable) && tokens.dropFirst().first == "test") {
+            return String(localized: "Running tests")
+        }
+        if let agent = BackgroundJobWords.agent(effectiveCommand) {
+            return String(localized: "Running \(agent.name)")
+        }
+        return String(localized: "Running in the background")
+    }
+
+    /// Only an explicit id on a visible live operation proves overlap. Matching by command, elapsed
+    /// time, or the parent running flag can make a different job (and its stop action) disappear.
+    static func inlineID(_ call: ToolCall) -> String? {
+        guard call.state == .running, ["process_manage", "process", "terminal"].contains(call.name),
+              let text = call.name == "terminal" ? call.summary : call.argsText,
+              text.utf8.count <= 8192, let data = text.data(using: .utf8),
+              let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let id = (fields["session_id"] ?? fields["process_id"]) as? String, !id.isEmpty else { return nil }
+        return id
+    }
+}
+
+/// Shares the chat's current process snapshot and poll. The sheet never creates another network reader.
+final class BackgroundTasksSheet: UITableViewController {
+    var onStop: ((String) -> Void)?
+    private var jobs: [BackgroundProcess] = []
+    private var stopping: Set<String> = []
+    private var timing: [String: BackgroundTaskTiming] = [:]
+    private weak var opened: BackgroundJobDetail?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.backgroundColor = InkBotPalette.sheetPage
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 58
+        tableView.accessibilityIdentifier = "chat.background.list"
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "process")
+    }
+
+    func update(_ jobs: [BackgroundProcess], stopping: Set<String>, timing: [String: BackgroundTaskTiming]) {
+        let changed = self.jobs.map(\.id) != jobs.map(\.id) || self.stopping != stopping
+            || self.jobs.map(\.activityPurpose) != jobs.map(\.activityPurpose) || self.jobs.map(\.detail) != jobs.map(\.detail)
+        self.jobs = jobs
+        self.stopping = stopping
+        self.timing = timing
+        if changed {
+            if jobs.isEmpty {
+                var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
+                empty.text = String(localized: "No background tasks")
+                contentUnavailableConfiguration = empty
+            } else {
+                contentUnavailableConfiguration = nil
+            }
+            tableView.reloadData()
+        }
+        if let opened {
+            if let job = jobs.first(where: { $0.id == opened.job.id }) {
+                opened.refresh(job, stopping: stopping.contains(job.id), timing: timing[job.id])
+            } else {
+                opened.detail.stop.isEnabled = false
+                if navigationController?.topViewController === opened {
+                    navigationController?.popViewController(animated: !InkBotMotion.reduced)
+                }
+                self.opened = nil
+            }
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { jobs.count }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let job = jobs[indexPath.row]
+        let cell = tableView.dequeueReusableCell(withIdentifier: "process", for: indexPath)
+        var config = UIListContentConfiguration.subtitleCell().inkBotScaled()
+        config.text = job.activityPurpose
+        config.textProperties.numberOfLines = 2
+        config.image = UIImage(systemName: "terminal")
+        config.imageProperties.tintColor = ChatPalette.label2
+        config.secondaryText = stopping.contains(job.id) ? String(localized: "Stopping…") : job.detail
+        config.secondaryTextProperties.numberOfLines = 1
+        config.secondaryTextProperties.color = ChatPalette.label2
+        cell.contentConfiguration = config
+        cell.backgroundColor = InkBotPalette.sheetCard
+        cell.accessoryType = .disclosureIndicator
+        cell.accessibilityIdentifier = "chat.background.row"
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: false)
+        guard jobs.indices.contains(indexPath.row) else { return }
+        let job = jobs[indexPath.row]
+        let page = BackgroundJobDetail(job: job)
+        page.refresh(job, stopping: stopping.contains(job.id), timing: timing[job.id])
+        page.detail.stop.addAction(UIAction { [weak self] _ in self?.onStop?(job.id) }, for: .touchUpInside)
+        opened = page
+        Haptics.play(.selection)
+        navigationController?.pushViewController(page, animated: !InkBotMotion.reduced)
+    }
+}
+
+private final class BackgroundJobDetail: UIViewController {
+    private(set) var job: BackgroundProcess
+    let detail = BackgroundTaskDetailView()
+    private var timing: BackgroundTaskTiming?
+    private var stopping = false
+    private var outputExpanded = false
+    private var commandExpanded = false
+
+    init(job: BackgroundProcess) {
+        self.job = job
+        super.init(nibName: nil, bundle: nil)
+        title = String(localized: "Background task")
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let scroll = UIScrollView()
+        scroll.backgroundColor = InkBotPalette.sheetPage
+        scroll.frame = view.bounds
+        scroll.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(scroll)
+        scroll.addSubview(detail)
+        detail.translatesAutoresizingMaskIntoConstraints = false
+        let content = scroll.contentLayoutGuide
+        NSLayoutConstraint.activate([
+            detail.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            detail.topAnchor.constraint(equalTo: content.topAnchor, constant: 12),
+            detail.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+            detail.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -16),
+            detail.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -32)
+        ])
+        detail.outputToggle.addAction(UIAction { [weak self] _ in
+            self?.outputExpanded.toggle()
+            self?.render()
+        }, for: .touchUpInside)
+        detail.commandToggle.addAction(UIAction { [weak self] _ in
+            self?.commandExpanded.toggle()
+            self?.render()
+        }, for: .touchUpInside)
+        render()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        ActivityClock.shared.subscribe(self) { [weak self] in self?.detail.tick(now: Date().timeIntervalSince1970) }
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        ActivityClock.shared.unsubscribe(self)
+    }
+
+    func refresh(_ job: BackgroundProcess, stopping: Bool, timing: BackgroundTaskTiming?) {
+        self.job = job
+        self.stopping = stopping
+        self.timing = timing
+        if isViewLoaded { render() }
+    }
+
+    private func render() {
+        detail.update(job, stopping: stopping, timing: timing, outputExpanded: outputExpanded,
+                      commandExpanded: commandExpanded, now: Date().timeIntervalSince1970)
+    }
+}

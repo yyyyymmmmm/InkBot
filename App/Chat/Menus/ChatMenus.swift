@@ -16,7 +16,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// The ⋯ rows in their fixed order (spec 1x §4.1). Later streams fill their slot through `slotItems` without moving
     /// the others.
     enum Slot: Int, CaseIterable {
-        case tiles = 0, model = 10, openClaw = 12, tools = 15, pin = 20, unread = 30, rename = 40, phone = 45, readAloud = 50, more = 60, danger = 70, browser = 80, screen = 90
+        case tiles = 0, model = 10, tools = 15, pin = 20, unread = 30, rename = 40, phone = 45, readAloud = 50, more = 60, danger = 70, browser = 80, screen = 90
     }
 
     private(set) weak var screen: ChatViewController?
@@ -73,22 +73,19 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         screen.menus = menus
         screen.moreMenu = menus.makeMoreMenu()
         if let live = menus.live {
-            if !live.client.account.isOpenClaw {
-                // [phone-calls] Phone Call sits in the ⋯ (owner 2026-11-21: not its own bar button), only with a connected
-                // samplehost key for this account; checked each time the menu opens.
-                menus.slotItems[.phone] = { [weak screen, weak live] in
-                    guard let screen, let live, PhoneCallController.shared(for: live.client.account.id).ready,
-                          let id = PhoneCallChat.key(live) else { return [] }
-                    let call = UIAction(title: String(localized: "Phone Call"), image: UIImage(systemName: "phone")) { [weak screen, weak live] _ in
-                        guard let screen, let live else { return }
-                        PhoneCallChat.present(account: live.client.account.id, session: id, profile: live.profile, from: screen)
-                    }
-                    call.accessibilityIdentifier = "chat.phone-calls"
-                    return [call]
+            // [phone-calls] Phone Call sits in the ⋯ (owner 2026-11-21: not its own bar button), only with a connected
+            // samplehost key for this account; checked each time the menu opens.
+            menus.slotItems[.phone] = { [weak screen, weak live] in
+                guard let screen, let live, PhoneCallController.shared(for: live.client.account.id).ready,
+                      let id = PhoneCallChat.key(live) else { return [] }
+                let call = UIAction(title: String(localized: "Phone Call"), image: UIImage(systemName: "phone")) { [weak screen, weak live] _ in
+                    guard let screen, let live else { return }
+                    PhoneCallChat.present(account: live.client.account.id, session: id, profile: live.profile, from: screen)
                 }
-                PhoneChatChip.install(on: screen, live: live)   // [phone-calls] a call on shows on the chat's shelf
+                call.accessibilityIdentifier = "chat.phone-calls"
+                return [call]
             }
-            menus.installApprovalsShield()         // [openclaw-look] the Mac box's shield on an OpenClaw gateway
+            PhoneChatChip.install(on: screen, live: live)   // [phone-calls] a call on shows on the chat's shelf
             screen.composer.showsCommands = true   // [m9/ipad] D12: iPad has the same one composer, so ☰ shows there too
             screen.composer.onCommands = { [weak screen] in screen?.presentCommandsSheet() }
             // [composer-expand] The two-row bar's model chip; [model-panel] a tap opens the model panel.
@@ -180,7 +177,6 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                     out.append(chats)
                 }
             case .tools: out += toolRows()
-            case .openClaw: out += openClawRows()
             case .pin: if actions != nil, let row = rows.first(where: { $0.id == .pin }) { out.append(menuAction(row)) }
             case .unread: if actions != nil, let row = rows.first(where: { $0.id == .unread }) { out.append(menuAction(row)) }
             case .rename: if session is ChatSessionActions, let row = rows.first(where: { $0.id == .rename }) { out.append(menuAction(row)) }
@@ -232,11 +228,11 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             call.accessibilityLabel = String(localized: "Talk with \(screen.voice.talk.name)")
             out.append(call)
         }
+        if let background = screen?.activity.backgroundAction() { out.append(background) }
         if space {
             out += contextualActions()
         } else {
             if let history = screen?.activity.turnHistoryAction() { out.append(history) }
-            out += openClawRows()
             out += slotItems[.browser]?() ?? []
             out += slotItems[.screen]?() ?? []
             if screen?.attachments == nil {
@@ -262,19 +258,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         return out
     }
 
-    /// In-progress work already has a timeline and running commands have a Stop action
-    /// on the activity shelf. Only surface saved progress here after its card goes away.
     private func contextualActions() -> [UIMenuElement] {
         guard let screen else { return [] }
         var actions: [UIMenuElement] = []
-        if let store = screen.taskProgressStore, store.savedCard != nil, store.shownCard == nil {
-            let progress = UIAction(title: ChatProgressWords.title, image: UIImage(systemName: "checklist")) { [weak screen] _ in
-                guard let screen, let store = screen.taskProgressStore, store.savedCard != nil else { return }
-                screen.present(ChatProgressDetails.make(store: store), animated: !InkBotMotion.reduced)
-            }
-            progress.accessibilityIdentifier = "chat.more.progress"
-            actions.append(progress)
-        }
+        if let usage = screen.chatSubscriptions?.usageAction() { actions.append(usage) }
         if screen.sessionPR != nil {
             let review = UIAction(title: String(localized: "Pull Request"), image: UIImage(systemName: "arrow.triangle.pull")) { [weak self] _ in
                 self?.presentChatPullRequest()
@@ -282,7 +269,6 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             review.accessibilityIdentifier = "chat.more.pull-request"
             actions.append(review)
         }
-        if let parent = openClawParentRow() { actions.append(parent) }
         return actions
     }
 
@@ -316,55 +302,11 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             }
             return children.isEmpty ? nil : UIMenu(title: "", options: .displayInline, children: children)
         }
-        let groups = [section([.model, .openClaw, .pin, .unread, .rename]), section([.readAloud, .browser, .screen, .phone]), section([.tools, .more]),
+        let groups = [section([.model, .pin, .unread, .rename]), section([.readAloud, .browser, .screen, .phone]), section([.tools, .more]),
                       section([.danger])]
         return (bySlot[.tiles] ?? []) + groups.compactMap { $0 }
     }
     #endif
-
-    /// [openclaw-from] OpenClaw chats: Side Chat (/btw) asks about this chat without interrupting it, and a side chat
-    /// opens the chat it came from. Nothing on Hermes accounts.
-    private func openClawRows() -> [UIMenuElement] {
-        guard let live, live.client.account.isOpenClaw, !isTaskChat, !(session is ChatRoomSurface) else { return [] }
-        var out: [UIMenuElement] = []
-        let key = live.readSessionId ?? live.storedSessionId ?? live.runtimeSessionId ?? ""
-        let available: UIMenuElement.Attributes = key.isEmpty ? .disabled : []
-        let side = UIAction(title: String(localized: "Side Chat"), image: UIImage(systemName: "bubble.left.and.text.bubble.right"),
-                            attributes: available) { [weak live, weak screen] _ in
-            guard let live else { return }
-            var info = ["sessionKey": key, "title": live.title]
-            #if targetEnvironment(macCatalyst)
-            info["quote"] = ChatTextSelector.selectedText(in: screen?.viewIfLoaded)
-            #endif
-            NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client, userInfo: info)
-        }
-        side.accessibilityHint = String(localized: "Ask without interrupting (/btw)")
-        side.accessibilityIdentifier = "chat.more.sideChat"
-        out.append(side)
-        let tools = UIAction(title: String(localized: "Session Tools"), image: UIImage(systemName: "wrench.and.screwdriver"),
-                             attributes: available) { [weak live, weak screen] _ in
-            guard let live, let screen else { return }
-            screen.stowKeys()
-            let page = OpenClawSessionWorkspaceScreen.make(client: live.client, account: live.account, sessionKey: key, title: live.title)
-            screen.present(ChatSheet.wrap(page, title: String(localized: "Session Tools"), detents: [.large()]), animated: true)
-        }
-        tools.accessibilityIdentifier = "chat.more.sessionTools"
-        out.append(tools)
-        if let parent = openClawParentRow() { out.append(parent) }
-        return out
-    }
-
-    private func openClawParentRow() -> UIAction? {
-        guard let live, live.client.account.isOpenClaw, live.openClawParentId != nil,
-              let screen, let app = host as? AppModel else { return nil }
-        let title = live.openClawParentTitle ?? String(localized: "Main chat")
-        let back = UIAction(title: String(localized: "Open \(title)"), image: UIImage(systemName: "arrow.turn.up.left")) { [weak live, weak screen, weak app] _ in
-            guard let live, let screen, let app else { return }
-            app.openOpenClawParent(of: live, replacing: screen)
-        }
-        back.accessibilityIdentifier = "chat.more.openParent"
-        return back
-    }
 
     /// Reuses /new's navigation and focus path; opening a menu never creates a session.
     private func newChatRow() -> UIAction? {
@@ -558,26 +500,17 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let current = input.current
         let options = context.options
         let listed = ModelsDevCache.shared.stored()
-        let isOpenClaw = live?.client.account.isOpenClaw == true
-        var built = ModelPanelModel.build(input, contextMax: live?.menus.usage?.contextMax, contextUsed: live?.menus.usage?.contextUsed,
-                                          listedContext: listed?.contextWindow(provider: current.provider, model: current.id),
-                                          compressions: live?.menus.usage?.compressions,
-                                          price: isOpenClaw ? nil : ModelPricesModel.menuSubtitle(options, model: current.id, provider: current.provider, fallback: listed),
-                                          limit: isOpenClaw ? nil : UsageLimitsModel.menuSubtitle(options, provider: current.provider))
-        if isOpenClaw {
-            built.fastSupported = false
-            built.fastOn = false
-            built.approvalMode = ""
-            built.yolo = false
-            built.showsSettings = false
-        }
-        return built
+        return ModelPanelModel.build(input, contextMax: live?.menus.usage?.contextMax, contextUsed: live?.menus.usage?.contextUsed,
+                                     listedContext: listed?.contextWindow(provider: current.provider, model: current.id),
+                                     compressions: live?.menus.usage?.compressions,
+                                     price: ModelPricesModel.menuSubtitle(options, model: current.id, provider: current.provider, fallback: listed),
+                                     limit: UsageLimitsModel.menuSubtitle(options, provider: current.provider))
     }
 
     /// Opens the panel out of the composer's model bubble (the bubble, or ⋯ › Model). It takes the keyboard's place: the
     /// keys go down, the bar keeps its two rows (growing into them first when it was one), and the caret comes back when
     /// the panel closes (if it was in the field). The Desktop Look's bar has no bubble: the card rises in place.
-    func presentModelPanel(from presenter: UIViewController? = nil) {
+    func presentModelPanel(from presenter: UIViewController? = nil, onModelChange: (() -> Void)? = nil) {
         #if targetEnvironment(macCatalyst)
         // Owner 2026-11-17: on the Mac this card "is not a good UX for Mac at all"; he chose design B, the Models list
         // as the one selector with the card's settings at its foot (`presentMacModelPicker`). This reverses his
@@ -585,7 +518,9 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         if DeviceWord.isMac { presentMacModelPicker(query: nil); return }
         #endif
         if let quickThinking {
-            quickThinking.close { [weak self, weak presenter] in self?.presentModelPanel(from: presenter) }
+            quickThinking.close { [weak self, weak presenter] in
+                self?.presentModelPanel(from: presenter, onModelChange: onModelChange)
+            }
             return
         }
         guard modelPanel == nil, let screen, let switcher, context != nil else { return }
@@ -611,7 +546,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let tray = composer.topAccessoryHeight > 0 ? composer.topAccessory?.frame.minY : nil
         let restsOn = min(composer.fieldFrame.minY, composer.editBanner?.frame.minY ?? .infinity, tray ?? .infinity)
         let floor = keysDownBottom - composer.bounds.height + restsOn - 12
-        let actions = modelPanelActions(screen: screen, switcher: switcher, presenter: presenter, closed: { [weak screen] handingOff in
+        let actions = modelPanelActions(screen: screen, switcher: switcher, presenter: presenter, onModelChange: onModelChange, closed: { [weak screen] handingOff in
             guard let screen else { return }
             screen.composer.holdsRows = false
             // [keys-return] Back to the keys it opened over; All Models brings them back when it closes instead.
@@ -621,7 +556,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         AppLog.trace("chatui", "model panel opened \(AppLog.tag(logScope))")
         // [model-sheet] Owner 2026-11-18: on the iPhone the card is a sheet from the bottom, as the +'s Add context is.
         // The iPad keeps the card over the message box.
-        if screen.traitCollection.userInterfaceIdiom == .phone {
+        if presenter != nil || screen.traitCollection.userInterfaceIdiom == .phone {
             modelPanel = ModelPanelView.presentSheet(over: presenter ?? screen, from: composer.modelChip,
                                                      face: (screen.session.head, screen.session.profile), actions: actions)
             if modelPanel == nil { composer.holdsRows = false }
@@ -637,6 +572,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// What the model card and the Mac's selector read and do: the switcher's switch, thinking, Fast, approvals and
     /// YOLO, the catalog, the stars, and the pages its facts and its bot open. Built once, for whichever shows it.
     private func modelPanelActions(screen: ChatViewController, switcher: ModelSwitcher, presenter: UIViewController? = nil,
+                                   onModelChange: (() -> Void)? = nil,
                                    closed: @escaping (_ handingOff: Bool) -> Void) -> ModelPanelActions {
         ModelPanelActions(
             state: { [weak self] in self?.modelPanelState() },
@@ -672,78 +608,19 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             openAll: { [weak self] in self?.presentModelSheet(query: nil) },
             closed: closed,
             // The facts' Price and Plan open the ⋯'s pages; the face opens the bot's Bot Info.
-            openUsage: { [weak self] in
-                guard self?.live?.client.account.isOpenClaw != true else { return }
-                self?.presentUsage()
-            },
-            openPrices: { [weak self] in
-                guard self?.live?.client.account.isOpenClaw != true else { return }
-                self?.presentPrices()
-            },
-            openContextWindow: live?.client.account.isOpenClaw == true ? nil : self.host?.contextWindow(for: screen.session, over: screen).map { open in
+            openUsage: { [weak self] in self?.presentUsage() },
+            openPrices: { [weak self] in self?.presentPrices() },
+            openContextWindow: self.host?.contextWindow(for: screen.session, over: screen).map { open in
                 { [weak screen] in
                     screen?.stowKeys()
                     open()
                 }
             },
             bot: Self.debugBot(self.host?.botInfo(for: screen.session, over: presenter ?? screen)),
-            execApprovals: execApprovals)
+            openCatalog: { [weak self] parent in
+                self?.presentModelSheet(query: nil, from: parent, onModelChange: onModelChange)
+            })
     }
-
-    // MARK: Approvals on an OpenClaw gateway [openclaw-look]
-
-    /// The chat's gateway's exec-approval policy (the shield in the Mac's message box, the Approvals row of the model
-    /// selector and card); nil on a Hermes gateway.
-    var execApprovals: ChatExecApprovals? { live.flatMap { ChatExecApprovals.shared(for: $0.client) } }
-
-    private var execWatch: NSObjectProtocol?
-
-    isolated deinit {
-        if let execWatch { NotificationCenter.default.removeObserver(execWatch) }
-    }
-
-    /// The shield in the Mac's message box: it follows the gateway's policy and the chat's waiting approvals.
-    private func installApprovalsShield() {
-        guard DeviceWord.isMac, execWatch == nil, let store = execApprovals, let screen else { return }
-        screen.composer.onApprovals = { [weak self] in self?.presentExecApprovals() }
-        execWatch = NotificationCenter.default.addObserver(forName: ChatExecApprovals.didChange, object: store, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncApprovalsShield() }
-        }
-        syncApprovalsShield()
-        Task { @MainActor in await store.load() }
-    }
-
-    /// The policy was read or saved, or the chat's open approvals changed: the shield's symbol, colour and words.
-    func syncApprovalsShield() {
-        guard DeviceWord.isMac, let screen, let store = execApprovals else { return }
-        let waiting = screen.promptsUI?.prompts.approvals.contains { !$0.leaving } ?? false
-        let shield = store.shield
-        let words = waiting ? String(localized: "An approval is waiting") : (store.error ?? store.summary)
-        screen.composer.approvalsShield = .init(symbol: shield.symbol, warning: shield.warning, waiting: waiting, words: words)
-    }
-
-    /// The shield: the Mac's model selector opens with the Approvals row's choices out. (The iPhone has no shield; its
-    /// model card carries the row.)
-    func presentExecApprovals() {
-        guard execApprovals != nil else { return }
-        #if targetEnvironment(macCatalyst)
-        presentMacModelPicker(query: nil)
-        // Once the pop-over has come up: a menu asked of a button that is not in a window yet does not open. It is
-        // asked again every 0.1 s for up to 1.5 s, so a slow first layout still opens it.
-        openExecApprovalsWhenShown(tries: 15)
-        #else
-        presentModelPanel()
-        #endif
-    }
-
-    #if targetEnvironment(macCatalyst)
-    private func openExecApprovalsWhenShown(tries: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
-            guard let self, let models = self.macModels else { return }
-            if !models.openExecApprovals(), tries > 1 { self.openExecApprovalsWhenShown(tries: tries - 1) }
-        }
-    }
-    #endif
 
     /// [Mac model selector] Screenshots of a long bot name (`-InkBotDebugModelPanelBotName <name>`); otherwise as given.
     private static func debugBot(_ bot: (name: String, open: () -> Void)?) -> (name: String, open: () -> Void)? {
@@ -785,15 +662,13 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let picker = MacModelsPanel(anchor: anchor, clearOf: screen.composer, context: context, query: query, bot: bot?.name,
                                     selector: .init(actions: actions, head: (screen.session.head, screen.session.profile), chip: onChip ? chip : nil),
                                     onPick: { _ in }, onCancel: { [weak screen] in screen?.focusComposer() })
-        if let top = MenusSheet.top(screen), MacPickPanel.present(picker.panel, from: top) { macPicker = picker.panel; macModels = picker }
+        if let top = MenusSheet.top(screen), MacPickPanel.present(picker.panel, from: top) { macPicker = picker.panel }
         AppLog.trace("chatui", "model selector opened \(AppLog.tag(logScope))")
         // A context window models.dev lists shows on the next open once its copy is fetched (a day old at most).
         Task { _ = await ModelsDevCache.shared.load() }
     }
 
     private weak var macPicker: MacPickPanel?
-    /// [openclaw-look] The selector's own object, for the shield (it opens the foot's Approvals choices).
-    private weak var macModels: MacModelsPanel?
     #endif
 
     /// [Mac model selector] Chat › Choose Model… can open the selector: a live chat whose model can be switched.
@@ -945,7 +820,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                 self?.presentPrompts()
             })
         }
-        if live?.client.account.isOpenClaw == false, context != nil {
+        if context != nil {
             func tool(_ row: ToolRow, _ title: String, _ symbol: String) -> DetailAction {
                 DetailAction(id: row.rawValue, title: title, symbol: symbol, enabled: canOpen(row)) { [weak self] in
                     guard let self, self.canOpen(row) else { return }
@@ -965,8 +840,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// and Prices in a live chat with a model list, with the gateway.
     func canOpen(_ row: ToolRow) -> Bool {
         if row == .prompts { return screen != nil }
-        guard let live, context != nil, !live.client.account.isOpenClaw else { return false }
-        return !offline
+        return context != nil && !offline
     }
 
     func open(_ row: ToolRow) {
@@ -1243,7 +1117,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     // MARK: Sheets
 
     /// More Models… (spec 1x §6); `query` fills its search field (`/model <query>`).
-    func presentModelSheet(query: String?) {
+    func presentModelSheet(query: String?, from presenter: UIViewController? = nil, onModelChange: (() -> Void)? = nil) {
         #if targetEnvironment(macCatalyst)
         // [mac-popups] A pop-over hung off the composer's ☰, not a window-tall form sheet; the caret goes back to the
         // field when it closes, whichever way.
@@ -1253,18 +1127,36 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         presentMacModelPicker(query: query)
         #else
         guard let context, let switcher, let screen else { return }
-        screen.stowKeys()
-        let bot = host?.botInfo(for: screen.session, over: screen)?.name   // [model-scope] for "Change <Bot>'s default…"
-        let anchor: UIView = screen.composer.plusAnchor ?? screen.composer
-        PanePopover.hangNext(on: anchor, arrow: .down, from: screen)   // [ipad-polish] off + (Compact) or model pill (Classic)
-        let sheet = ModelSheetViewController.make(context: context, query: query, bot: bot) { [weak screen] model in
+        if presenter == nil {
+            screen.stowKeys()
+            let anchor: UIView = screen.composer.plusAnchor ?? screen.composer
+            PanePopover.hangNext(on: anchor, arrow: .down, from: screen)
+        }
+        let bot = host?.botInfo(for: screen.session, over: screen)?.name
+        let sheet = ModelSheetViewController.make(context: context, query: query, bot: bot,
+                                                  subscriptions: screen.chatSubscriptions?.modelPickerStore,
+                                                  fromPanel: presenter != nil,
+                                                  onAccountChange: { [weak self] in
+                                                      self?.modelPanel?.refresh()
+                                                      onModelChange?()
+                                                  }) { [weak self, weak screen] model in
             Task { @MainActor in
-                _ = await switcher.switchModel(model)
-                screen?.composer.refreshModelChip()
-                screen?.refreshModelChrome()
+                guard let self, let screen, screen.menus === self, screen.session === self.session,
+                      await switcher.switchModel(model), screen.menus === self, screen.session === self.session else { return }
+                screen.composer.refreshModelChip()
+                screen.refreshModelChrome()
+                self.modelPanel?.refresh()
+                onModelChange?()
             }
         }
-        MenusSheet.top(screen)?.present(sheet, animated: true)
+        if let presenter {
+            guard presenter.presentedViewController == nil else { return }
+            sheet.sheetPresentationController?.detents = [.large()]
+            sheet.sheetPresentationController?.selectedDetentIdentifier = .large
+            presenter.present(sheet, animated: !InkBotMotion.reduced)
+        } else {
+            MenusSheet.top(screen)?.present(sheet, animated: true)
+        }
         #endif
     }
 
@@ -1339,7 +1231,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     // MARK: Hold menus (spec 1x §9)
 
-    var allowsMessageBranch: Bool { !isTaskChat && live?.client.account.isOpenClaw != true }
+    var allowsMessageBranch: Bool { !isTaskChat }
 
     func messageMenu(rowId: String, source: UIView) -> UIMenu? {
         let messageId = String(rowId.prefix { $0 != "|" })
@@ -1356,8 +1248,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let sender = delivery?.name ?? (you ? String(localized: "You") : (bot.isEmpty ? "Hermes" : bot))
         let markdown = delivery?.body ?? Self.copyText(message)
         let actions = session as? ChatSessionMoreActions
+        let phone = usesIPhoneChatMenuCopy
+        let words = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
         var ctx = MessageMenuContext()
-        ctx.streaming = message.isStreaming
+        ctx.streaming = message.isStreaming || (phone && message.isPending)
         ctx.running = session.isRunning
         ctx.offline = offline
         if you {
@@ -1367,14 +1261,12 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             ctx.canRewind = ctx.canEdit
             ctx.undelivered = actions != nil && message.error != nil && !message.isPending
         } else {
-            ctx.latest = actions != nil && latestReplyId == messageId
+            ctx.latest = phone ? canRegenerateBubble(messageId) : (actions != nil && latestReplyId == messageId)
             ctx.reading = screen?.voice.talkIsReading(messageId: messageId)   // [talk] the Read Aloud tile
         }
         let kind: MessageMenuKind = you ? .you : .reply
         ctx.canBranch = actions != nil && delivery == nil && allowsMessageBranch
         ctx.latest = ctx.latest && delivery == nil
-        let tiles = MessageMenuModel.tiles(kind, ctx)
-        let rows = MessageMenuModel.rows(kind, ctx)
         func item(_ row: MessageMenuRow, tile: Bool = false) -> UIAction {
             var attributes: UIMenuElement.Attributes = row.disabled ? .disabled : []
             if row.destructive { attributes.insert(.destructive) }
@@ -1397,30 +1289,46 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             if shortBranch { action.accessibilityLabel = row.title }
             return action
         }
-        // A partial answer has no stable target for actions that write, read aloud or share.
-        if ctx.streaming {
-            return UIMenu(title: "", children: (tiles + rows).filter { !$0.disabled }.map { item($0) })
-        }
-        var children: [UIMenuElement] = [UIMenu(title: "", options: .displayInline, preferredElementSize: .medium,
-                                                children: tiles.map { item($0, tile: true) })]
-        children += rows.map { item($0) }
-        // Reply (Swipe to Reply's menu twin, and the Mac's way in): first under the tiles.
-        if delivery == nil, let screen, screen.chatCellCanReply(rowId: rowId) {
-            let reply = UIAction(title: String(localized: "Reply"), image: UIImage(systemName: "arrowshape.turn.up.left")) { [weak self] _ in
-                self?.beginReply(messageId)
+        var children: [UIMenuElement] = []
+        var more: [UIMenuElement] = []
+        let canReply = delivery == nil && screen?.chatCellCanReply(rowId: rowId) == true
+        if phone {
+            let layout = MessageMenuModel.phone(kind, ctx, canReply: canReply, hasText: !words.isEmpty)
+            if layout.primary.count > 1 && !source.traitCollection.preferredContentSizeCategory.isAccessibilityCategory {
+                children.append(UIMenu(title: "", options: .displayInline, preferredElementSize: .medium,
+                                       children: layout.primary.map { item($0, tile: true) }))
+            } else {
+                children += layout.primary.map { item($0) }
             }
-            reply.accessibilityIdentifier = "message.reply"
-            children.insert(reply, at: 1)
-        }
-        if let live, live.account.isOpenClaw, !message.isPending, message.error == nil, !markdown.isEmpty,
-           let key = live.readSessionId ?? live.storedSessionId ?? live.runtimeSessionId, !key.isEmpty {
-            let side = UIAction(title: String(localized: "Ask in Side Chat"), image: UIImage(systemName: "bubble.left.and.text.bubble.right")) { [weak live] _ in
-                guard let live else { return }
-                NotificationCenter.default.post(name: .inkBotOpenClawOpenSideChat, object: live.client,
-                    userInfo: ["sessionKey": key, "title": live.title, "quote": markdown])
+            children += layout.rows.map { item($0) }
+            // Retry must still use the existing delivery review. Never offer a second way to send here.
+            if ctx.streaming || ctx.undelivered { return UIMenu(children: children) }
+            more = layout.more.map { item($0) }
+        } else {
+            let tiles = MessageMenuModel.tiles(kind, ctx)
+            let rows = MessageMenuModel.rows(kind, ctx)
+            if ctx.streaming {
+                return UIMenu(children: (tiles + rows).filter { !$0.disabled }.map { item($0) })
             }
-            side.accessibilityIdentifier = "message.sideChat"
-            children.insert(side, at: min(2, children.count))
+            children.append(UIMenu(title: "", options: .displayInline, preferredElementSize: .medium,
+                                   children: tiles.map { item($0, tile: true) }))
+            children += rows.map { item($0) }
+            if canReply {
+                let reply = UIAction(title: String(localized: "Reply"), image: UIImage(systemName: "arrowshape.turn.up.left")) { [weak self] _ in
+                    self?.beginReply(messageId)
+                }
+                reply.accessibilityIdentifier = "message.reply"
+                children.insert(reply, at: 1)
+            }
+        }
+        // Keep optional actions together on the phone, with Rewind last. Other platforms retain their ordering.
+        func insert(_ action: UIMenuElement, at index: Int) {
+            if phone {
+                let danger = more.firstIndex { ($0 as? UIAction)?.attributes.contains(.destructive) == true }
+                more.insert(action, at: danger ?? more.endIndex)
+            } else {
+                children.insert(action, at: min(index, children.endIndex))
+            }
         }
         // [threads] Reply in Thread, in a bot's own chat: the next message starts a thread hung under this one
         // (the way in when the bot is idle; while it works the thread button stands before Send).
@@ -1430,22 +1338,26 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             }
             thread.accessibilityIdentifier = "message.thread"
             let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.reply" }.map { $0 + 1 } ?? 1
-            children.insert(thread, at: min(at, children.count))
+            insert(thread, at: at)
         }
-        // [activity] Show / Hide Steps on a reply that has steps (docs/spec/1x-activity.md §10.5; spec 1x §9 table).
+        // When the user hides the work line, the same details remain reachable from More.
+        // StepsMenu omits the action entirely when the line itself is visible.
         if !you, let screen, let steps = StepsMenu.item(forMessage: messageId, in: screen) {
-            let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.rewind" } ?? children.count
-            children.insert(steps, at: at)
+            if phone && ToolCallSettings.presentationStyle == .line {
+                insert(steps, at: children.endIndex)
+            } else {
+                let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.rewind" } ?? children.count
+                children.insert(steps, at: at)
+            }
         }
         // Message Reactions (Settings, default Off): the six Tapbacks, after Select Text. Yours is ticked; picking it
         // again takes it off.
         if delivery == nil, let react = reactMenu(messageId: messageId, current: message.reactions.first(where: \.isMine)?.emoji) {
             let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.select" }.map { $0 + 1 }
                 ?? min(1, children.count)
-            children.insert(react, at: at)
+            insert(react, at: at)
         }
         // Offer Save as Prompt only while this text is new to the library.
-        let words = markdown.trimmingCharacters(in: .whitespacesAndNewlines)
         if you, !ctx.undelivered, !words.isEmpty, !PromptLibrary.shared.contains(text: words) {
             let save = UIAction(title: String(localized: "Save as Prompt"), image: UIImage(systemName: "text.book.closed")) { [weak self] _ in
                 PromptLibrary.shared.add(text: words)
@@ -1454,7 +1366,15 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             }
             save.accessibilityIdentifier = "message.savePrompt"
             let at = children.firstIndex { ($0 as? UIAction)?.attributes.contains(.destructive) == true } ?? children.count
-            children.insert(save, at: at)
+            insert(save, at: at)
+        }
+        if phone {
+            if !more.isEmpty {
+                let submenu = UIMenu(title: String(localized: "More"), image: UIImage(systemName: "ellipsis"), children: more)
+                submenu.accessibilityIdentifier = "message.more"
+                children.append(submenu)
+            }
+            return UIMenu(title: delivery?.name ?? "", children: children)
         }
         // "<sender> · <when>" (the model joins it only when a reply's own model differs from the chat's; the transcript
         // this app reads doesn't carry a reply's model).
@@ -1507,6 +1427,19 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         session.messages.last { $0.role == .assistant && !ChatTranscript.blocks($0).isEmpty }?.id
     }
 
+    // Regenerate rewinds a conversation. Recheck on tap because another turn may have arrived
+    // while the menu was open. Never apply that action to a newer question.
+    private func canRegenerateBubble(_ messageId: String) -> Bool {
+        guard !session.isRunning, !offline, let actions = session as? ChatSessionMoreActions else { return false }
+        let messages = session.messages
+        guard let last = messages.lastIndex(where: { $0.role != .system }),
+              messages[last].role == .assistant, messages[last].id == messageId,
+              !messages[last].isStreaming, !ChatTranscript.blocks(messages[last]).isEmpty,
+              let prompt = messages[..<last].last(where: { $0.role == .user }), prompt.sender == nil,
+              !CardWire.isAnswer(ChatTranscript.messageText(prompt)) else { return false }
+        return actions.canRewind(prompt.id)
+    }
+
     private func performMessage(_ id: MessageMenuItemID, messageId: String, markdown: String, source: UIView?) {
         switch id {
         case .copy:
@@ -1517,7 +1450,12 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             Haptics.play(.success)
             InkBotToast.copied(over: screen?.view)
         case .share: shareMessage(markdown, from: source)
-        case .selectText: selectText(markdown)
+        case .reply: beginReply(messageId)
+        case .selectText:
+            if usesIPhoneChatMenuCopy, screen?.selectMessageText(messageId: messageId, source: source) == true { return }
+            selectText(markdown)
+        case .regenerate where usesIPhoneChatMenuCopy:
+            if canRegenerateBubble(messageId) { performMessageAction(id, messageId: messageId) }
         case .steps: break   // the [activity] stream's own item
         case .readAloud: screen?.voice.talkToggleRead(messageId: messageId)   // [talk]
         default: performMessageAction(id, messageId: messageId)
@@ -1540,8 +1478,8 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         let markdown = ChatTranscript.messageText(message)
         if message.role == .assistant { return ReasoningTags.strip(markdown) }
         guard message.role == .user else { return markdown }
-        if let memo = VoiceMemo.parse(markdown) { return memo.copyText }
-        return RosterPreview.cardBubbleWords(markdown) ?? markdown
+        if let memo = ChatTranscript.visibleUserMemo(markdown) { return memo.copyText }
+        return RosterPreview.cardBubbleWords(markdown) ?? ChatTranscript.visibleUserQuote(markdown)
     }
 
     func shareMessage(_ markdown: String, from source: UIView?) {

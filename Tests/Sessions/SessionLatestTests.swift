@@ -15,6 +15,48 @@ import Testing
         return try! root.encoded()
     }
 
+    @Test func receiptsCannotReplaceTheNewestMessageOrItsSender() throws {
+        let worker = MessageEnvelope.notice + "[IMPORTANT: Background process proc_demo exited (exit code 0).]"
+        let combined = worker + "\n\n" + MessageEnvelope.footer + "\n\n" + MessageEnvelope.human + "Pick a fabric"
+        let rows: [JSONValue] = [
+            ["id": 1, "role": "user", "content": .string(combined)],
+            ["id": 2, "role": "user", "display_kind": "process_complete", "content": "internal worker details"],
+            ["id": 3, "role": "assistant", "display_kind": "failed_turn", "content": "technical failure"],
+        ]
+        let latest = try #require(SessionLatestRules.latestMessage(rows))
+        #expect(latest.text == "Pick a fabric")
+        #expect(latest.role == "user")
+        #expect(rows.first?["content"]?.string == combined)
+
+        let cached = worker.replacingOccurrences(of: "\n", with: " ")
+        let data = try (["at": 1, "role": "user", "text": .string(cached), "projectionVersion": 1] as JSONValue).encoded()
+        let old = try JSONDecoder().decode(SessionLatestMessage.self, from: data)
+        #expect(old.text.isEmpty && old.codingResult == nil)
+        #expect(old.projectionVersion == 1)
+        #expect(RosterPreview.rowPreview(cached).isEmpty)
+        #expect(!BotSaidRules.isOwnWords(cached))
+        let task = ChatMessage(id: "mixed", role: .user, parts: [.text(combined)], timestamp: nil, rowId: 1)
+        #expect(TodoSheetModel.glimpseText(task, hasPhoto: false) == "Pick a fabric")
+        let titled = SidebarSessionRow(id: "sample", profile: "ivy", title: "Fabric", preview: cached)
+        #expect(SessionRules.title(titled) == "Fabric")
+        #expect(SessionRules.preview(titled) == nil)
+    }
+
+    @Test func searchProjectsBeforeRankingWithoutDroppingGenuineText() throws {
+        let marked = "[Internal >>>notification<<<, not user input] [IMPORTANT: Background process proc_demo exited"
+        let data = try (["results": [
+            ["session_id": "same", "snippet": .string(marked)],
+            ["session_id": "same", "snippet": "A >>>notification<<< about fabric", "preview": .string(marked.replacingOccurrences(of: ">>>", with: "").replacingOccurrences(of: "<<<", with: ""))],
+            ["session_id": "empty", "title": "Fabric"],
+            ["session_id": "typed", "role": "user", "snippet": "Your request was not processed."],
+            ["session_id": "worker", "display_kind": "process_complete", "snippet": "private job details"],
+        ]] as JSONValue).encoded()
+        let hits = try SessionSearchHit.decode(data, profile: "ivy")
+        #expect(hits.map(\.sessionId) == ["same", "empty", "typed"])
+        #expect(hits.first?.snippet == "A >>>notification<<< about fabric")
+        #expect(hits.first?.preview == nil)
+    }
+
     @Test func newestMessageRules() {
         let rows: [JSONValue] = [
             ["id": 1, "role": "user", "content": "first"],

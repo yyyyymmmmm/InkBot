@@ -54,7 +54,7 @@ nonisolated enum TabChoice: Hashable, Sendable {
     private static let dashboardPages: Set<String> = ["tasks", "kanban"]
     #endif
     static let pageIDs = tagSlots.filter {
-        !dashboardPages.contains($0) && retired[$0] == nil && $0 != "pinned" && $0 != PluginCatalogEntry.gbrainRowID
+        !$0.isEmpty && !dashboardPages.contains($0) && retired[$0] == nil && $0 != "pinned" && $0 != PluginCatalogEntry.gbrainRowID
     }
 
     static func dashboardPage(forSavedTag tag: Int) -> String? {
@@ -79,13 +79,10 @@ nonisolated enum TabChoice: Hashable, Sendable {
                                    "passwords",   // [passwords-page]
                                    "composio",   // [composio-row]   // Usage, a page of its own since Command Center split: never a Mac Tool without it (owner 2026-11-07)
                                    "favorites",   // [favorites] retired: see `retired`
-                                   "quick-actions",   // [quick-actions]
-                                   "openclaw-skills", "openclaw-config", "openclaw-secrets", "openclaw-approvals", "openclaw-voice",
-                                   "openclaw-models", "openclaw-search", "openclaw-plugins", "openclaw-mcp", "openclaw-memory",
-                                   "openclaw-systems", "openclaw-custodian", "openclaw-meetings", "openclaw-profile", "openclaw-debug", "openclaw-live",
-                                   "openclaw-workboard", "openclaw-dreaming", "openclaw-skill-workshop", "openclaw-dashboards", "openclaw-activity", "openclaw-labs",
-                                   "shopping", "openclaw-questions", "openclaw-memory-import",
-                                   PluginCatalogEntry.gbrainRowID]
+                                   "quick-actions"]
+        // Removed pages leave holes so saved tag 145 still opens Shopping.
+        + Array(repeating: "", count: 22)
+        + ["shopping", "", "", PluginCatalogEntry.gbrainRowID]
     /// [favorites-retired] A page that is gone → the page its stored tab (key or tag) now opens. Owner 2026-11-22: the
     /// Quick Actions page replaces Favorites.
     static let retired = ["favorites": "quick-actions"]
@@ -234,12 +231,6 @@ nonisolated enum TabOrder {
     static func canHide(_ tab: TabChoice, from tabs: [TabChoice]) -> Bool {
         tabs.contains(tab) && (!tab.isList || tabs.filter(\.isList).count > 1)
     }
-
-    /// OpenClaw has its own native agent roster. Unsupported work surfaces show a capability
-    /// explanation and do not create a Hermes store or send unsupported RPCs.
-    static func displayed(_ tabs: [TabChoice], openClaw: Bool) -> [TabChoice] { tabs }
-
-    static func openClawChoice(_ tab: TabChoice, hasChats: Bool) -> TabChoice? { tab }
 
     /// Swap in place, keeping the remaining tabs in order and at least one list for opening chats.
     static func replacing(_ old: TabChoice, with new: TabChoice, in tabs: [TabChoice]) -> [TabChoice]? {

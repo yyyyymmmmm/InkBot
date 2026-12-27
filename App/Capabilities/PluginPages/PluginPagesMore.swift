@@ -35,7 +35,7 @@ enum PluginPagesMore {
 
     /// Every page any bot has, in name order, with its bots.
     static func listed() -> [Listed] {
-        guard let context = MorePages.context, !context.account.isOpenClaw,
+        guard let context = MorePages.context,
               let byBot = pagesByAccount[context.account.id] else { return [] }
         return merge(byBot, bots: context.botChoices.filter { !$0.hidden }.map(\.id))
     }

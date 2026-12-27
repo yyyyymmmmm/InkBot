@@ -684,15 +684,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         ThemeDebugHooks.applyAfterLaunch(root)         // [desktoplook] -InkBotDebugOpenTheme
         DesignCatalogDebugHook.presentIfAsked(over: root) // [design-system] -InkBotDebugDesignCatalog YES
         DesktopLookTourHooks.applyAfterLaunch(root)    // [desktoplook2] -InkBotDebugTour (screenshot tour)
-        OpenClawPageDebugHook.applyAfterLaunch(root)   // [openclaw-look] -InkBotDebugOpenClawPage (one page, for pictures)
         WhatsNewCoordinator.shared.appShown(on: root)
         #endif
     }
 
     func showSignIn(prefill: SignInService.Prefill?) {
         guard let model else { return }
-        pendingJobKey = nil
-        pendingSession = nil
         launch?.signInShown()                         // [offline] the launch and offline screens stand down
         #if targetEnvironment(macCatalyst)
         MacSettingsWindow.close()                     // [mac-ui-issues] signed out: Settings has no gateway to show
@@ -701,15 +698,30 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
         let driver = SignInServiceDriver(service: model.signIn)
         self.driver = driver
         var address = prefill?.address ?? ""
-        var linked = false   // A connection link takes precedence over saved engine preferences.
-        if let connect = pendingConnect { address = connect; pendingConnect = nil; linked = true }   // [notifications] hermes://connect
+        var username = prefill?.username ?? ""
+        if let connect = pendingConnect { address = connect }   // [notifications] hermes://connect
         #if DEBUG
         if address.isEmpty, let debug = DebugHooks.address { address = debug }
         #endif
+        #if targetEnvironment(macCatalyst)
+        // A temporary password session ends with the process. Only suggest its last
+        // address and name on an ordinary launch. Never restore a session from a hint.
+        if restoreGeneration == 1, !launchedFromExternalSource, prefill == nil, address.isEmpty,
+           pendingConnect == nil, pendingSession == nil, pendingJobKey == nil, pendingMarketplace == nil,
+           OnboardingGate.signedInBefore, !DeviceLock.shared.session.covered,
+           model.signIn.store.accounts.isEmpty, model.signIn.store.vault.isSessionOnly,
+           let hint = LastGatewayHint.load(), let name = hint.username, !name.isEmpty,
+           let base = try? GatewayAddress.validated(hint.url) {
+            address = base.absoluteString
+            username = name
+        }
+        #endif
+        pendingConnect = nil
+        pendingJobKey = nil
+        pendingSession = nil
         // A prefill means this account's saved session ended (refused after renewal, revoked, or the gateway forgot it):
         // say so, as the web does (spec 01 §5, `connection-startup.ts:312-314`), instead of a silent form.
         let notice: String? = prefill.map {
-            if $0.engine == .openclaw { return SignInCopy.OpenClaw.sessionEnded }
             return $0.username == nil ? GatewayFailure.sessionEnded.message : SignInCopy.messages["session-ended"]!
         }
         // [onboarding] The welcome for a first run, the form (one Back from the welcome) for a returning one (§3.2).
@@ -718,7 +730,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
             startAtForm: OnboardingGate.startAtForm)
         updateShowing = false
         let flow = OnboardingFlow(mode: .root, driver: driver, entry: entry, address: address,
-                                  username: prefill?.username ?? "", notice: notice) { [weak self, weak driver] outcome in
+                                  username: username, notice: notice) { [weak self, weak driver] outcome in
             guard let self, let account = driver?.signedIn ?? self.model?.signIn.currentAccount else { return }
             let name = driver?.signedInName ?? GatewayNaming.unnamed
             self.driver = nil
@@ -730,7 +742,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate, LaunchHost {
             case .update(let info): self.showUpdate(info, account: account, name: name)
             }
         }
-        if !linked, prefill?.engine == .openclaw { flow.formModel.engine = .openclaw }
         // Audit 06-13: a gateway that ended this phone's session doesn't hide the other saved ones (the offline screen's
         // "Switch to <name>", on the form's bar).
         if prefill != nil {

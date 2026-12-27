@@ -58,7 +58,7 @@ nonisolated enum AuthorityConvenienceSlash {
 extension LiveChatSession {
     /// True only for commands this authority-specific dispatcher owns; never falls back to the executor.
     func performAuthorityConvenience(_ command: String, shown: String?) async -> Bool {
-        guard !account.isOpenClaw, ModelMutation.isAuthority(client) else { return false }
+        guard ModelMutation.isAuthority(client) else { return false }
         let (rawName, arg) = SlashCommand.parse(command)
         let name = "/" + rawName
         guard AuthorityConvenienceSlash.commands.contains(name) else { return false }

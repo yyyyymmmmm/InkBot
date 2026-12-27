@@ -197,22 +197,20 @@ struct ProfileDetailView: View {
                         .padding(.vertical, DeviceWord.isMac ? 0 : dp(6))   // [macpass-settings2] ValueRow has the Mac form's row height
                         .accessibilityIdentifier("profiles.detail.model")
                         .disabled(model.modelChange.switching != nil)
-                    if !model.isOpenClaw {
-                        // Tester 2026-10-30: this profile's own, not only the default's under Settings › Model.
-                        link(String(localized: "Context Window"), id: "profiles.detail.context-window") { model.openContextWindow(row, from: state.host) }   // [context-window]
-                            .profileRowPadding()
-                        link(String(localized: "Fallback Models"), id: "profiles.detail.fallbacks") { model.openFallbacks(row, from: state.host) }
-                            .profileRowPadding()
-                        link(String(localized: "Auxiliary Models"), id: "profiles.detail.auxiliary") { model.openAuxiliary(row, from: state.host) }
-                            .profileRowPadding()
-                        link(String(localized: "Subagents"), id: "profiles.detail.subagents") { model.openSubagents(row, from: state.host) }
-                            .profileRowPadding()
-                    }
+                    // Tester 2026-10-30: this profile's own, not only the default's under Settings › Model.
+                    link(String(localized: "Context Window"), id: "profiles.detail.context-window") { model.openContextWindow(row, from: state.host) }   // [context-window]
+                        .profileRowPadding()
+                    link(String(localized: "Fallback Models"), id: "profiles.detail.fallbacks") { model.openFallbacks(row, from: state.host) }
+                        .profileRowPadding()
+                    link(String(localized: "Auxiliary Models"), id: "profiles.detail.auxiliary") { model.openAuxiliary(row, from: state.host) }
+                        .profileRowPadding()
+                    link(String(localized: "Subagents"), id: "profiles.detail.subagents") { model.openSubagents(row, from: state.host) }
+                        .profileRowPadding()
                 } else if let name = model.modelName(row) {
                     fact(String(localized: "Default Model"), name, id: "model")
                 }
                 if let provider = row.provider { fact(String(localized: "Provider"), provider, id: "provider") }
-                if !model.isOpenClaw || row.hasSkillCount { fact(String(localized: "Skills Installed"), String(row.skillCount), id: "skills") }
+                fact(String(localized: "Skills Installed"), String(row.skillCount), id: "skills")
                 if let path = row.path { folder(path) }
             } footer: { InkBotSectionFooter {
                 // [model-scope] Owner 2026-11-03: whose models these rows change, as Bot Info › Brain says.
@@ -225,17 +223,10 @@ struct ProfileDetailView: View {
                 (String(localized: "Bot ID"), row.name),
                 (String(localized: "Default Model"), model.canChangeModel(row) ? model.modelValue(row) : model.modelName(row)),
                 (String(localized: "Provider"), row.provider),
-                (String(localized: "Skills Installed"), !model.isOpenClaw || row.hasSkillCount ? String(row.skillCount) : nil)
+                (String(localized: "Skills Installed"), String(row.skillCount))
             ])
             Section {
                 link(String(localized: "Instructions"), id: "profiles.detail.soul") { model.openSoul(row, from: state.host) }
-                if model.isOpenClaw {
-                    link(OpenClawPageTitle.files, id: "profiles.detail.openclaw-files") { model.openOpenClawAgentFiles(row, from: state.host) }
-                    link(OpenClawPageTitle.skills, id: "profiles.detail.openclaw-skills") { model.openOpenClawSkills(row, from: state.host) }
-                    link(String(localized: "Dreaming"), id: "profiles.detail.openclaw-dreaming") { model.openOpenClawDreaming(row, from: state.host) }
-                    link(String(localized: "Memory & Wiki"), id: "profiles.detail.openclaw-memory") { model.openOpenClawMemory(row, from: state.host) }
-                    link(String(localized: "Memory Import"), id: "profiles.detail.openclaw-memory-import") { model.openOpenClawMemoryImport(row, from: state.host) }
-                }
             } footer: { InkBotSectionFooter {
                 Text(BotInfoWords.instructionsFooter(botName: model.title(row)))
             } }

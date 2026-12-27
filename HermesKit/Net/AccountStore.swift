@@ -106,10 +106,10 @@ import Foundation
         return done
     }
 
-    /// Only password accounts have a user-facing username. The OpenClaw account key is a sentinel.
-    func prefill() -> (address: String, username: String?, engine: GatewayEngine)? {
+    /// Only password accounts have a user-facing username.
+    func prefill() -> (address: String, username: String?)? {
         guard let stored = currentStored, !stored.hasSession else { return nil }
-        return (stored.url, stored.isNous || stored.isOpenClaw ? nil : stored.username, stored.resolvedEngine)
+        return (stored.url, stored.isNous ? nil : stored.username)
     }
 
     func setRoutes(_ routes: GatewayRoutes?, for account: GatewayAccount, validated: StoredAccount? = nil) throws(GatewayFailure) {

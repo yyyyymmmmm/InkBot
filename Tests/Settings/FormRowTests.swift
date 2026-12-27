@@ -139,18 +139,6 @@ struct FormRowTests {
         }
     }
 
-    @Test func onlyDuplicateModelNamesNeedAProviderOrVersion() {
-        let names = OpenClawModelsModel.displayNames([
-            "a/sonnet": "Sonnet", "b/sonnet": "SONNET", "c/haiku": "Haiku",
-            "a/mini-v1": "Mini", "a/mini-v2": "Mini"
-        ])
-        #expect(names["a/sonnet"] == "Sonnet · a")
-        #expect(names["b/sonnet"] == "SONNET · b")
-        #expect(names["c/haiku"] == "Haiku")
-        #expect(names["a/mini-v1"] == "a/mini-v1")
-        #expect(names["a/mini-v2"] == "a/mini-v2")
-    }
-
     private func height(value: String?, width: CGFloat, neighbor: String? = nil,
                         size: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight) -> CGFloat {
         let row = InkBotFormRow(value: value) { Text("Chat").font(Font.inkBot(.body)) }

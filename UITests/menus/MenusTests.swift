@@ -108,24 +108,25 @@ final class MenusTests: XCTestCase {
         XCTAssertTrue(app.cells["models.row.anthropic::claude-sonnet-5"].waitForExistence(timeout: 10), "rows load")
         XCTAssertTrue(app.cells["models.row.anthropic::claude-sonnet-5"].descendants(matching: .any)
             .matching(NSPredicate(format: "value == 'Current'")).firstMatch.exists, "the current model is checked")
-        let headers = app.descendants(matching: .any).matching(NSPredicate(format: "label IN %@", ["Anthropic", "ChatGPT or Codex Subscription", "OpenRouter", "Favorites"]))
-        XCTAssertEqual(headers.firstMatch.label, "Anthropic", "Anthropic leads with no favourites")
+        XCTAssertTrue(app.buttons["models.provider.anthropic"].isSelected)
         XCTAssertFalse(labelled(app, "Favorites").exists)
         // [model-scope] Owner 2026-11-03: a pick is this chat's; the bot's own default is in its Bot Info.
         let scope = app.staticTexts["models.scope"]
         XCTAssertTrue(scope.exists && scope.label.hasPrefix("Applies to this chat only."), scope.label)
         shot(app, "models-sheet")
+        app.buttons["models.provider.openai-codex"].tap()
         let gptRow = app.cells.matching(identifier: "models.row.openai-codex::gpt-5.5")
         let before = gptRow.element(boundBy: 0).frame.minY
         app.buttons.matching(identifier: "models.star.openai-codex::gpt-5.5").element(boundBy: 0).tap()
         XCTAssertTrue(labelled(app, "Favorites").waitForExistence(timeout: 3), "a Favorites section appears")
-        XCTAssertEqual(gptRow.count, 2, "the starred row stays in its provider's section too")
-        XCTAssertEqual(gptRow.element(boundBy: 1).frame.minY, before, accuracy: 1, "the starred row didn't move under the finger")
+        XCTAssertEqual(gptRow.count, 1, "provider rows are not duplicated by the favorites chip")
+        XCTAssertEqual(gptRow.element(boundBy: 0).frame.minY, before, accuracy: 1, "the starred row didn't move under the finger")
         shot(app, "models-sheet-favorites")
-        app.buttons["sheet.cancel"].tap()
+        closeModelPicker(app)
         openModelPanel(app)
         openModelPicker(app)
         XCTAssertTrue(labelled(app, "Favorites").waitForExistence(timeout: 5))
+        app.buttons["models.favorites"].tap()
         XCTAssertEqual(firstPick(app), "models.row.openai-codex::gpt-5.5", "the favorite leads the picker")
         XCTAssertTrue(scope.exists)
         shot(app, "model-switch-favorite")
@@ -133,47 +134,32 @@ final class MenusTests: XCTestCase {
         // Leave the phone as it was: unstar.
         openModelSheet(app)
         XCTAssertTrue(labelled(app, "Favorites").waitForExistence(timeout: 5))
+        app.buttons["models.favorites"].tap()
         app.buttons.matching(identifier: "models.star.openai-codex::gpt-5.5").element(boundBy: 0).tap()
         XCTAssertTrue(waitUntil(timeout: 3) { !labelled(app, "Favorites").exists })
         app.buttons["sheet.cancel"].tap()
         try assertWireClean(account)
     }
 
-    /// [model-fold] Tester 2026-11-09: a provider's heading folds its models away; the fold is kept the next
-    /// time the sheet opens, a search still finds a folded provider's models, and the hold menu opens them all.
-    @MainActor func test02c_ModelSheetFoldsProviders() throws {
+    @MainActor func test02c_ModelSheetSearchRestoresProvider() throws {
         let (account, app) = try start()
         openBotChat(app)
         openModelSheet(app)
         let sonnet = app.cells["models.row.anthropic::claude-sonnet-5"]
-        XCTAssertTrue(sonnet.waitForExistence(timeout: 10), "rows load")
-        let anthropic = app.buttons["models.provider.anthropic"]
-        XCTAssertTrue(anthropic.exists, "Anthropic's heading")
-        XCTAssertEqual(anthropic.value as? String, "Expanded")
-        anthropic.tap()
-        XCTAssertTrue(waitUntil(timeout: 3) { !sonnet.exists }, "folded: its models are gone")
-        XCTAssertTrue((anthropic.value as? String ?? "").hasPrefix("Collapsed, "), "\(anthropic.value ?? "")")
-        XCTAssertTrue(app.cells["models.row.openai-codex::gpt-5.5"].exists, "the other providers stay open")
-        shot(app, "models-sheet-folded")
-        app.buttons["sheet.cancel"].tap()
-        openModelSheet(app)
-        XCTAssertTrue(app.cells["models.row.openai-codex::gpt-5.5"].waitForExistence(timeout: 10))
-        XCTAssertFalse(sonnet.exists, "the fold is kept")
-        // A search shows every match, folded or not.
+        let codex = app.buttons["models.provider.openai-codex"]
+        XCTAssertTrue(sonnet.waitForExistence(timeout: 10))
+        codex.tap()
+        XCTAssertTrue(codex.isSelected)
+        XCTAssertFalse(sonnet.exists)
         let field = app.searchFields.firstMatch
         field.tap()
         field.typeText("sonnet")
-        XCTAssertTrue(sonnet.waitForExistence(timeout: 3), "a search finds a folded provider's model")
+        XCTAssertTrue(sonnet.waitForExistence(timeout: 3), "search crosses provider boundaries")
+        XCTAssertTrue(app.buttons["models.all"].isSelected)
         field.buttons["Clear text"].tap()
-        XCTAssertTrue(waitUntil(timeout: 3) { !sonnet.exists }, "folded again once the search is cleared")
-        // Hold a heading: Collapse All, then Expand All.
-        app.buttons["models.provider.openai-codex"].press(forDuration: 1)
-        app.buttons["Collapse All"].tap()
-        XCTAssertTrue(waitUntil(timeout: 3) { !app.cells["models.row.openai-codex::gpt-5.5"].exists }, "every provider folds")
-        shot(app, "models-sheet-all-folded")
-        anthropic.press(forDuration: 1)
-        app.buttons["Expand All"].tap()
-        XCTAssertTrue(sonnet.waitForExistence(timeout: 3), "every provider opens")
+        XCTAssertTrue(waitUntil(timeout: 3) { codex.isSelected && !sonnet.exists })
+        app.buttons["models.provider.anthropic"].tap()
+        XCTAssertTrue(sonnet.waitForExistence(timeout: 3))
         app.buttons["sheet.cancel"].tap()
         try assertWireClean(account)
     }
@@ -203,6 +189,8 @@ final class MenusTests: XCTestCase {
         try account.control("/__menus/mode", ["profileReasoning": "high"])
         openBotChat(app)
         openModelSheet(app)
+        XCTAssertTrue(app.buttons["models.provider.openai-codex"].waitForExistence(timeout: 10))
+        app.buttons["models.provider.openai-codex"].tap()
         let gpt = app.cells["models.row.openai-codex::gpt-5.5"]
         XCTAssertTrue(gpt.waitForExistence(timeout: 10))
         gpt.tap()
@@ -220,6 +208,7 @@ final class MenusTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["model.panel"].waitForExistence(timeout: 5))
         openModelPicker(app)
         XCTAssertTrue(labelled(app, "Recent").waitForExistence(timeout: 5))
+        app.buttons["models.recent"].tap()
         XCTAssertEqual(firstPick(app), "models.row.anthropic::claude-sonnet-5", "the previous model is a recent")
         shot(app, "model-switch-recent")
         closeModelPicker(app)
@@ -230,6 +219,7 @@ final class MenusTests: XCTestCase {
         // Switch back from Switch Model's recents.
         openModelPanel(app)
         openModelPicker(app)
+        app.buttons["models.recent"].tap()
         let previous = app.cells["models.row.anthropic::claude-sonnet-5"].firstMatch
         XCTAssertTrue(previous.waitForExistence(timeout: 5))
         previous.tap()
@@ -245,6 +235,8 @@ final class MenusTests: XCTestCase {
         let (_, app) = try start()
         openBotChat(app)
         openModelSheet(app)
+        XCTAssertTrue(app.buttons["models.provider.openai-codex"].waitForExistence(timeout: 10))
+        app.buttons["models.provider.openai-codex"].tap()
         let gpt = app.cells["models.row.openai-codex::gpt-5.5"]
         XCTAssertTrue(gpt.waitForExistence(timeout: 10))
         gpt.tap()
@@ -383,7 +375,7 @@ final class MenusTests: XCTestCase {
         shot(app, "models-sheet-offline")
         app.cells.matching(identifier: "models.row.anthropic::claude-haiku-4-5").element(boundBy: 0).tap()
         Thread.sleep(forTimeInterval: 0.5)
-        XCTAssertTrue(app.navigationBars["Models"].exists, "a row does nothing offline")
+        XCTAssertTrue(app.navigationBars["All Models"].exists, "a row does nothing offline")
         app.buttons.matching(identifier: "models.star.anthropic::claude-haiku-4-5").element(boundBy: 0).tap()
         app.buttons["sheet.cancel"].tap()
         openMore(app)
@@ -615,6 +607,25 @@ final class MenusTests: XCTestCase {
 
     // MARK: 30 · Hold menus
 
+    @MainActor var phoneBubbleMenu: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    @MainActor func openBubbleMoreIfNeeded(_ app: XCUIApplication) {
+        guard phoneBubbleMenu else { return }
+        let more = app.descendants(matching: .any)["message.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+    }
+
+    @MainActor private func verifyInlineSelection(_ app: XCUIApplication) {
+        let field = app.textViews["message.inline-selection"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Select Text"].exists)
+        XCTAssertTrue(app.tables["chat.table"].exists)
+        shot(app, "select-text")
+        app.tables["chat.table"].coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.32)).tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 3))
+    }
+
     @MainActor func test13_HoldMenus() throws {
         clearTextOut()
         let (account, app) = try start()
@@ -628,9 +639,14 @@ final class MenusTests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 10) { !app.buttons["composer.stop"].exists })
         reply.press(forDuration: 0.9)
         XCTAssertTrue(app.buttons["message.copy"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["message.share"].exists)
         XCTAssertTrue(app.buttons["message.select"].exists)
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hermes · '")).firstMatch.exists, "the menu's title")
+        let senderTitle = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Hermes · '")).firstMatch
+        XCTAssertEqual(senderTitle.exists, !phoneBubbleMenu)
+        XCTAssertEqual(app.buttons["message.share"].exists, !phoneBubbleMenu)
+        if phoneBubbleMenu {
+            XCTAssertTrue(app.buttons["message.reply"].exists)
+            XCTAssertTrue(app.descendants(matching: .any)["message.more"].firstMatch.exists)
+        }
         shot(app, "hold-menu-reply")
         app.buttons["message.copy"].tap()
         // The HUD lasts 1.5 s: look it up by identifier (a whole-tree label search can take longer than that).
@@ -645,31 +661,37 @@ final class MenusTests: XCTestCase {
         reply.press(forDuration: 0.9)
         XCTAssertTrue(app.buttons["message.select"].waitForExistence(timeout: 5))
         app.buttons["message.select"].tap()
-        XCTAssertTrue(app.navigationBars["Select Text"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.textViews["select.text"].exists)
-        shot(app, "select-text")
-        app.buttons["select.copy-all"].tap()
-        XCTAssertTrue(app.otherElements["menus.hud"].waitForExistence(timeout: 2), "the HUD over the sheet")
-        shot(app, "select-text-copied")
-        app.buttons["select.done"].tap()
+        if phoneBubbleMenu {
+            verifyInlineSelection(app)
+        } else {
+            XCTAssertTrue(app.navigationBars["Select Text"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.textViews["select.text"].exists)
+            shot(app, "select-text")
+            app.buttons["select.copy-all"].tap()
+            XCTAssertTrue(app.otherElements["menus.hud"].waitForExistence(timeout: 2), "the HUD over the sheet")
+            shot(app, "select-text-copied")
+            app.buttons["select.done"].tap()
+        }
         let mine = message(app, containing: "You said: Hello there")
         XCTAssertTrue(mine.waitForExistence(timeout: 5))
         mine.press(forDuration: 0.9)
         XCTAssertTrue(app.buttons["message.copy"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["message.select"].exists)
-        XCTAssertFalse(app.buttons["message.share"].exists, "your bubble has no Share")
+        XCTAssertEqual(app.buttons["message.share"].exists, !phoneBubbleMenu, "sharing moves under More on iPhone")
+        XCTAssertTrue(app.buttons["message.reply"].exists)
         shot(app, "hold-menu-mine")
         dismissMenu(app)
-        // A reply still streaming: Share waits ("Still Replying").
+        // While streaming only safe text actions are visible.
         try account.control("/__fixture/plan", ["plans": [["chunks": Array(repeating: "word ", count: 80), "chunkDelay": 0.3]]])
         send(app, "One more")
         let live = message(app, containing: "said: word word")
         XCTAssertTrue(live.waitForExistence(timeout: 10))
         live.press(forDuration: 0.9)
-        let share = app.buttons["message.share"]
-        XCTAssertTrue(share.waitForExistence(timeout: 5))
-        XCTAssertFalse(share.isEnabled, "Share is off while it streams")
-        XCTAssertTrue(share.label.contains("Still Replying") || app.staticTexts["Still Replying"].exists)
+        XCTAssertTrue(app.buttons["message.copy"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["message.select"].exists)
+        XCTAssertFalse(app.buttons["message.share"].exists)
+        XCTAssertFalse(app.buttons["message.regenerate"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["message.more"].firstMatch.exists)
         shot(app, "hold-menu-streaming")
         dismissMenu(app)
         try account.control("/__fixture/finish", ["profile": "default"])
@@ -723,6 +745,7 @@ final class MenusTests: XCTestCase {
         shot(app, "model-panel")
         openModelPicker(app)
         XCTAssertTrue(app.cells["models.row.anthropic::claude-sonnet-5"].waitForExistence(timeout: 10))
+        app.buttons["models.provider.openai-codex"].tap()
         app.buttons.matching(identifier: "models.star.openai-codex::gpt-5.5").element(boundBy: 0).tap()
         XCTAssertTrue(labelled(app, "Favorites").waitForExistence(timeout: 3))
         shot(app, "models-sheet-favorites")
@@ -744,9 +767,13 @@ final class MenusTests: XCTestCase {
         XCTAssertTrue(app.buttons["message.select"].waitForExistence(timeout: 5))
         shot(app, "hold-menu-reply")
         app.buttons["message.select"].tap()
-        XCTAssertTrue(app.navigationBars["Select Text"].waitForExistence(timeout: 5))
-        shot(app, "select-text")
-        app.buttons["select.done"].tap()
+        if phoneBubbleMenu {
+            verifyInlineSelection(app)
+        } else {
+            XCTAssertTrue(app.navigationBars["Select Text"].waitForExistence(timeout: 5))
+            shot(app, "select-text")
+            app.buttons["select.done"].tap()
+        }
         openModelSheet(app)
         let opus = app.cells["models.row.anthropic::claude-opus-4-5-20251101"]
         XCTAssertTrue(opus.waitForExistence(timeout: 10))
@@ -817,6 +844,8 @@ final class MenusTests: XCTestCase {
         send(app, "A long one please")
         XCTAssertTrue(app.buttons["composer.stop"].waitForExistence(timeout: 8))
         openModelSheet(app)
+        XCTAssertTrue(app.buttons["models.provider.openai-codex"].waitForExistence(timeout: 10))
+        app.buttons["models.provider.openai-codex"].tap()
         let gpt = app.cells["models.row.openai-codex::gpt-5.5"]
         XCTAssertTrue(gpt.waitForExistence(timeout: 10))
         gpt.tap()
@@ -964,7 +993,7 @@ final class MenusTests: XCTestCase {
         let name = app.buttons["model.panel.switch"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
-        XCTAssertTrue(app.navigationBars["Models"].waitForExistence(timeout: 5), "the Models sheet opens directly")
+        XCTAssertTrue(app.navigationBars["All Models"].waitForExistence(timeout: 5), "the Models sheet opens directly")
     }
 
     /// A tap outside the card: above it, or beside it when it reaches the top. Never where a menu over the card may be.
@@ -979,14 +1008,22 @@ final class MenusTests: XCTestCase {
 
     @MainActor func closeModelPicker(_ app: XCUIApplication) {
         app.buttons["sheet.cancel"].tap()
-        XCTAssertTrue(waitUntil(timeout: 3) { !app.navigationBars["Models"].exists })
+        XCTAssertTrue(waitUntil(timeout: 3) { !app.navigationBars["All Models"].exists })
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            XCTAssertTrue(app.buttons["model.panel.switch"].waitForExistence(timeout: 3), "back keeps the controls available")
+            closePanel(app)
+        }
     }
 
     /// A tap outside the card closes the panel.
     @MainActor func closePanel(_ app: XCUIApplication) {
         let card = app.descendants(matching: .any)["model.panel"]
         guard card.exists else { return }
-        tapOutsidePanel(app)
+        if app.buttons["model.panel.close"].exists {
+            app.buttons["model.panel.close"].tap()
+        } else {
+            tapOutsidePanel(app)
+        }
         XCTAssertTrue(waitUntil(timeout: 3) { !card.exists }, "the panel closes")
     }
 
@@ -1002,7 +1039,7 @@ final class MenusTests: XCTestCase {
 
     /// The panel header opens the Models sheet.
     @MainActor func openModelSheet(_ app: XCUIApplication) {
-        openModelPanel(app)
+        if !app.buttons["model.panel.switch"].exists { openModelPanel(app) }
         openModelPicker(app)
     }
 

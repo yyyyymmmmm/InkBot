@@ -1,5 +1,4 @@
 // One theme wallpaper for pages and chats. Legacy chat files are not restored or migrated.
-// OpenClaw's desktop contour pattern remains separate from native wallpaper.
 
 import CoreImage
 import ImageIO
@@ -49,8 +48,6 @@ final class Backdrop {
 
     nonisolated struct Keys: Sendable {
         let photo: String, preset: String, color: String, dim: String, blur: String, sameAsApp: String, cards: String
-        /// [openclaw-chat] Chats only: the OpenClaw Look's contour lines, stored only when they are turned off.
-        let lookLines: String
         /// Legacy card keys are kept only for Reset.
         let cardStyle: String
         init(_ prefix: String) {
@@ -62,9 +59,8 @@ final class Backdrop {
             sameAsApp = prefix + ".sameAsApp"
             cards = prefix + ".cards"
             cardStyle = prefix + ".cardStyle"
-            lookLines = prefix + ".lookLines"
         }
-        var all: [String] { [photo, preset, color, dim, blur, sameAsApp, cards, cardStyle, lookLines] }
+        var all: [String] { [photo, preset, color, dim, blur, sameAsApp, cards, cardStyle] }
     }
 
     nonisolated static func keys(_ place: Place) -> Keys { Keys(place == .app ? "hqn.appBackground" : "hqn.chatBackground") }
@@ -86,9 +82,6 @@ final class Backdrop {
     private(set) var sameAsApp: Bool
     /// Always use the original cards-off layout, regardless of saved preferences.
     let cards = false
-    /// [openclaw-chat] Chats only, on until turned off (owner 2026-12-08): the faint contour lines the OpenClaw Look
-    /// draws behind a chat (`BackdropLines`). The Native look and the Hermes side never draw them.
-    private(set) var lookLines: Bool
     /// Bumped on every change (the Theme page's previews read it).
     private(set) var revision = 0
 
@@ -118,7 +111,6 @@ final class Backdrop {
         dim = Self.clampedDim(defaults.object(forKey: keys.dim), place: place)
         blur = (defaults.object(forKey: keys.blur) as? NSNumber)?.boolValue ?? false
         sameAsApp = place == .chats
-        lookLines = place == .chats && ((defaults.object(forKey: keys.lookLines) as? NSNumber)?.boolValue ?? true)
     }
 
     /// Outside `dimRange` or not a number is the place's standard.
@@ -163,19 +155,12 @@ final class Backdrop {
     /// Whether what is drawn here is a solid-color Studio Matte surface (Blur is hidden and skipped for solids).
     var drawnIsSolid: Bool { drawn?.source.isSolid == true }
 
-    /// Whether this place draws something behind its page: a picture (`showsPicture`), or the OpenClaw Look's contour
-    /// lines behind a chat (`drawsLines`). The small lines of a chat take their frosted pills on either.
-    var shows: Bool { drawsLines || showsPicture }
+    var shows: Bool { showsPicture }
 
     /// Whether this place draws a picture: one is chosen and the look is the iOS one.
     var showsPicture: Bool { drawn != nil && !Theme.isDesktop }
 
-    /// [openclaw-chat] Whether the contour lines are drawn here: chats, in the OpenClaw Look (the Desktop Look's switch
-    /// on the OpenClaw side), until the person turns them off. Never in the Native look or on the Hermes side.
-    var drawsLines: Bool { place == .chats && lookLines && Theme.isDesktop && Theme.shared.state.side == .openClaw }
-
-    /// The Dim the page lays over what is drawn: none over the lines, which are faint already and have no ground.
-    var shownDim: Int { drawsLines ? 0 : (app?.shownDim ?? dim) }
+    var shownDim: Int { app?.shownDim ?? dim }
 
     /// The picture as drawn for `traits` (Light or Dark, the theme's tint), or nil while it is made the first time:
     /// that happens off the main thread, and `pictureReady` is posted when it's done.
@@ -185,7 +170,6 @@ final class Backdrop {
     }
 
     func picture(for traits: UITraitCollection) -> BackdropPicture? {
-        if drawsLines { return BackdropLines.picture(traits) }
         if let app { return app.picture(for: traits) }
         guard let drawn else { return nil }
         return BackdropPicture.make(drawn.source, folder: drawn.folder, blur: blur, traits: traits)
@@ -324,7 +308,6 @@ final class Backdrop {
         dim = Self.defaultDim(place)
         blur = false
         sameAsApp = place == .chats
-        lookLines = place == .chats
         removeFiles(keeping: nil)
         changed()
     }
@@ -337,15 +320,6 @@ final class Backdrop {
         guard percent != dim else { return }
         dim = percent
         if percent == Self.defaultDim(place) { defaults.removeObject(forKey: keys.dim) } else { defaults.set(percent, forKey: keys.dim) }
-        changed()
-    }
-
-    /// [openclaw-chat] The OpenClaw Look's contour lines behind chats. Stored only when off: on is the standard.
-    func setLookLines(_ on: Bool) {
-        guard place == .chats, on != lookLines else { return }
-        lookLines = on
-        if on { defaults.removeObject(forKey: keys.lookLines) } else { defaults.set(false, forKey: keys.lookLines) }
-        AppLog.trace("backdrop", "chat contour lines: \(on)")
         changed()
     }
 
@@ -371,8 +345,6 @@ nonisolated struct BackdropPicture: Hashable, Sendable {
         case photo(URL)
         case preset(BackdropPreset, dark: Bool, accent: BackdropPreset.Ink, width: Int, height: Int)
         case color(UInt32, dark: Bool, width: Int, height: Int)
-        /// [openclaw-chat] The OpenClaw Look's contour lines: the theme's ink at `alpha`, on no ground.
-        case lines(ink: BackdropPreset.Ink, alpha: Double, width: Int, height: Int)
     }
 
     var kind: Kind
@@ -439,9 +411,6 @@ nonisolated struct BackdropPicture: Hashable, Sendable {
             return finish(pixels)
         case .color(let hex, let dark, let width, let height):
             guard let pixels = BackdropPreset.renderCustomColor(hex, width: width, height: height, dark: dark) else { return nil }
-            return finish(pixels)
-        case .lines(let ink, let alpha, let width, let height):
-            guard let pixels = BackdropLines.render(width: width, height: height, ink: ink, alpha: alpha) else { return nil }
             return finish(pixels)
         }
     }
@@ -629,9 +598,6 @@ final class BackdropView: UIView {
 
     /// Whether a picture is drawn (the page then leaves its own colour off under it).
     var showsPicture: Bool { !isHidden }
-    /// [openclaw-chat] A picture of the person's own choosing, not the OpenClaw Look's contour lines (which have no
-    /// ground: the chat's top edge keeps its own veil over them).
-    var showsOwnPicture: Bool { !isHidden && !backdrop.drawsLines }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -681,8 +647,7 @@ final class BackdropView: UIView {
         lastInkKey = key
         var bar: BackdropInk?, page: BackdropInk?
         var dim = Double(backdrop.shownDim) / 100
-        // [openclaw-chat] The contour lines are not a picture: the words keep the page's own ink over them.
-        if !isHidden, !backdrop.drawsLines, let image = img, let tones = BackdropTones.of(image) {
+        if !isHidden, let image = img, let tones = BackdropTones.of(image) {
             let size = imageView.bounds.size
             let whole = tones.tone(in: BackdropInkMath.region(image: image.size, view: size, band: nil))
             // A one-look skin's rows can't take the other mode's ink: with Soft Cards off, more Dim instead.

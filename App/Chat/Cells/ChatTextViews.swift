@@ -1041,6 +1041,55 @@ final class BlockView: UIView, UIScrollViewDelegate {
     /// The text views' texts for prefetching layouts.
     var pieceTexts: [TextPiece] { pieces }
 
+    #if !targetEnvironment(macCatalyst)
+    /// A finger may start a scroll. Don't segment words, allocate a text view or
+    /// delay an actionable single tap until we actually recognize a double tap.
+    func acceptsTextTap(at point: CGPoint) -> Bool {
+        guard !isHidden, scroll.frame.contains(point) else { return false }
+        switch block {
+        case .text?, .quote?: return link(at: point) == nil && copyable(at: point) == nil
+        default: return false
+        }
+    }
+
+    /// Only ordinary prose is a selection target. Code, links, tables, attachments and
+    /// media retain their dedicated gestures. Use the *drawn* layout, including RTL shifts.
+    func phoneSelection(at point: CGPoint? = nil, keeping index: Int? = nil) -> PhoneBubbleSelection.Target? {
+        guard !isHidden, let width = layoutWidth, width > 0 else { return nil }
+        switch block {
+        case .text?, .quote?: break
+        default: return nil
+        }
+        let i: Int
+        let word: NSRange?
+        if let point {
+            guard scroll.frame.contains(point), link(at: point) == nil, copyable(at: point) == nil else { return nil }
+            let local = convert(point, to: content)
+            guard let hit = pieces.firstIndex(where: { $0.frame.contains(local) }),
+                  let drawn = pieceViews[hit], let textKit = drawn.textKit,
+                  let range = PhoneBubbleSelection.word(in: textKit, at: convert(point, to: drawn))
+            else { return nil }
+            i = hit
+            word = range
+        } else {
+            i = index ?? pieceViews.keys.min() ?? 0
+            word = nil
+        }
+        guard pieces.indices.contains(i), pieces[i].text.length > 0 else { return nil }
+        let part = pieces[i]
+        let bounds = content.convert(part.frame, to: self)
+        let visible = bounds.intersection(scroll.frame)
+        guard !visible.isEmpty else { return nil }
+        let layout = pieceViews[i]?.textKit ?? TextKitPool.layout(part.text, width: width)
+        // Never expose the hidden tail of a collapsed outgoing message via its handles.
+        let length = layout.lines.first(where: { $0.y >= visible.maxY - bounds.minY })?.character ?? part.text.length
+        guard length > 0 else { return nil }
+        let text = length == part.text.length ? part.text : part.text.attributedSubstring(from: NSRange(location: 0, length: length))
+        return .init(block: self, piece: i, frame: CGRect(origin: bounds.origin, size: CGSize(width: width, height: visible.height)),
+                     text: text, word: word)
+    }
+    #endif
+
     // MARK: [mac] Selecting with the mouse (Mac audit #11, ChatTextSelection.swift)
 
     /// Draws `marks` (each piece's selected range, by piece index) under the text in `color`; empty clears it.

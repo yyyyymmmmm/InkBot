@@ -204,7 +204,7 @@ import UIKit
         MenusSheet.expand(sheet)
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
 
-        sheet.tableView.contentOffset.y = 140
+        sheet.tableView.contentOffset.y = 0
         sheet.tableView.layoutIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.1))
 
@@ -243,7 +243,7 @@ import UIKit
 
         func providerCell(_ key: String) -> UITableViewCell? {
             for cell in sheet.tableView.visibleCells where cell.accessibilityIdentifier == "models.row.\(key)" {
-                if let path = sheet.tableView.indexPath(for: cell), path.section > 0 { return cell }
+                if sheet.tableView.indexPath(for: cell) != nil { return cell }
             }
             return nil
         }
@@ -257,6 +257,27 @@ import UIKit
             btn.sendActions(for: .primaryActionTriggered)
         }
 
+        // The old per-account fold must not suppress the new selectable rail.
+        func chip(_ id: String, in view: UIView) -> UIButton? {
+            if let button = view as? UIButton, button.accessibilityIdentifier == id { return button }
+            for child in view.subviews {
+                if let found = chip(id, in: child) { return found }
+            }
+            return nil
+        }
+        #expect(chip("models.provider.openai-codex", in: sheet.view)?.isSelected == true)
+        chip("models.provider.openrouter", in: sheet.view)?.sendActions(for: .primaryActionTriggered)
+        #expect(sheet.tableView.numberOfRows(inSection: 0) == 3)
+        if let search = sheet.navigationItem.searchController {
+            search.searchBar.text = "gpt"
+            sheet.updateSearchResults(for: search)
+            #expect(chip("models.all", in: sheet.view)?.isSelected == true)
+            #expect(sheet.tableView.numberOfRows(inSection: 0) == 5)
+            search.searchBar.text = ""
+            sheet.updateSearchResults(for: search)
+            #expect(chip("models.provider.openrouter", in: sheet.view)?.isSelected == true)
+        }
+        chip("models.provider.openai-codex", in: sheet.view)?.sendActions(for: .primaryActionTriggered)
         verifyVisibleCardBackgrounds("initial")
         let astraBefore = providerCell("openai-codex::gpt-6.2-astra")
         let terraTopBefore = sheet.debugRowTop("openai-codex::gpt-6.1-terra", provider: "openai-codex")
@@ -282,14 +303,16 @@ import UIKit
         verifyVisibleCardBackgrounds("after unstar luna")
         #expect(providerCell("openai-codex::gpt-6.2-astra") === astraBefore)
 
-        // Transition Favorites from 1 -> 0 -> 1 (delete section 0, then insert section 0)
+        // The favorites chip disappears and returns while the current provider stays selected.
         prefs.setFavorites(["openai-codex::gpt-6.2-sol"])
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
         sheet.tableView.contentOffset.y = 0
         sheet.tableView.layoutIfNeeded()
         tapStar("openai-codex::gpt-6.2-sol")
         verifyVisibleCardBackgrounds("after deleting last favorite")
+        #expect(chip("models.favorites", in: sheet.view) == nil)
         tapStar("openai-codex::gpt-6.2-sol")
         verifyVisibleCardBackgrounds("after inserting first favorite")
+        #expect(chip("models.favorites", in: sheet.view) != nil)
     }
 }

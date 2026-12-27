@@ -41,15 +41,11 @@ struct TabOrderPage: View {
         _kanban = State(initialValue: Self.kanbanChoice(account))
     }
 
-    private var isOpenClaw: Bool { currentAccount?.isOpenClaw == true }
-    private var visibleShown: [TabChoice] { TabOrder.displayed(shown, openClaw: isOpenClaw) }
-    private var visibleLayout: [SidebarEntry] { SidebarLayout.displayed(layout, openClaw: isOpenClaw) }
-
     var body: some View {
         let pages = Self.pageChoices()
-        let current = visibleShown
+        let current = shown
         let editingAccountID = currentAccount?.id
-        let movable = TabOrder.displayed(TabOrder.defaultTabs, openClaw: isOpenClaw)
+        let movable = TabOrder.defaultTabs
         let more = (movable + pages.map { TabChoice.page($0.id) }).filter { !current.contains($0) }
         let full = current.count >= TabOrder.limit
         ScrollViewReader { proxy in
@@ -57,26 +53,26 @@ struct TabOrderPage: View {
                 Section {
                     if DeviceWord.isMac {
                         // [sidebar-separators] The sidebar's own list, separators and all, moved as it is there.
-                        let visible = visibleLayout
+                        let visible = layout
                         ForEach(visible, id: \.self) { entry in
                             if let tab = entry.place {
-                                row(tab, pages: pages, isOn: true, enabled: TabOrder.canHide(tab, from: visibleShown))
+                                row(tab, pages: pages, isOn: true, enabled: TabOrder.canHide(tab, from: shown))
                             } else {
                                 separatorRow(entry)
                             }
                         }
                         .onMove { from, to in
-                            guard currentAccount?.id == editingAccountID, visibleLayout == visible else { return }
+                            guard currentAccount?.id == editingAccountID, layout == visible else { return }
                             var next = visible
                             next.move(fromOffsets: from, toOffset: to)
                             saveLayout(next)
                         }
                     } else {
-                        ForEach(visibleShown, id: \.self) { tab in
-                            row(tab, pages: pages, isOn: true, enabled: TabOrder.canHide(tab, from: visibleShown))
+                        ForEach(shown, id: \.self) { tab in
+                            row(tab, pages: pages, isOn: true, enabled: TabOrder.canHide(tab, from: shown))
                         }
                         .onMove { from, to in
-                            guard currentAccount?.id == editingAccountID, visibleShown == current else { return }
+                            guard currentAccount?.id == editingAccountID, shown == current else { return }
                             var next = current
                             next.move(fromOffsets: from, toOffset: to)
                             save(next)
@@ -158,7 +154,7 @@ struct TabOrderPage: View {
     /// The choice to show, nil while there is none to make: the gateway's Kanban API hasn't answered yet, or it has
     /// none (a picker then would do nothing; §3.9). The Settings and More searches leave the picker's result out then.
     static func kanbanChoice(_ account: GatewayAccount?) -> KanbanTabOverride? {
-        guard let account, !account.isOpenClaw, let availability = SettingsHooks.kanbanAvailability?(account), availability != "absent" else { return nil }
+        guard let account, let availability = SettingsHooks.kanbanAvailability?(account), availability != "absent" else { return nil }
         return KanbanTabOverride.value(for: account)
     }
 
@@ -168,7 +164,7 @@ struct TabOrderPage: View {
     @ViewBuilder
     private var macSidebarOptionsSection: some View {
         Section {
-            if visibleShown.contains(.main(.bots)) {
+            if shown.contains(.main(.bots)) {
                 Toggle(isOn: Binding(get: { botsInSidebar }, set: { on in
                     Haptics.play(.selection)
                     botsInSidebar = on
@@ -373,10 +369,6 @@ struct TabOrderPage: View {
     }
 
     private var barFooter: String {
-        if isOpenClaw {
-            return DeviceWord.isMac ? String(localized: "Drag to reorder. Chats stays in the sidebar.")
-                                    : String(localized: "Drag to reorder. Keep Bots or Sessions for opening chats.")
-        }
         var words = DeviceWord.isMac
             ? String(localized: "Bots or Sessions always stays: chats open there.")
             : String(localized: "Drag to reorder. Keep Bots or Sessions for opening chats.")
@@ -406,9 +398,9 @@ struct TabOrderPage: View {
 
     private func turn(_ tab: TabChoice, on: Bool) {
         if DeviceWord.isMac {
-            saveLayout(on ? SidebarLayout.adding(tab, to: visibleLayout) : SidebarLayout.removing(.place(tab), from: visibleLayout))
+            saveLayout(on ? SidebarLayout.adding(tab, to: layout) : SidebarLayout.removing(.place(tab), from: layout))
         } else {
-            save(on ? visibleShown + [tab] : visibleShown.filter { $0 != tab })
+            save(on ? shown + [tab] : shown.filter { $0 != tab })
         }
     }
 
@@ -423,8 +415,8 @@ struct TabOrderPage: View {
             }
             Spacer()
             Button {
-                if let entry { saveLayout(SidebarLayout.removing(entry, from: visibleLayout)) }
-                else { saveLayout(SidebarLayout.addingSeparator(to: visibleLayout)) }
+                if let entry { saveLayout(SidebarLayout.removing(entry, from: layout)) }
+                else { saveLayout(SidebarLayout.addingSeparator(to: layout)) }
             } label: {
                 Image(systemName: entry == nil ? "plus.circle.fill" : "minus.circle.fill")
                     .font(Font.inkBot(.title2))
@@ -439,10 +431,8 @@ struct TabOrderPage: View {
     }
 
     private func name(_ tab: TabChoice, pages: [PageChoice]) -> String {
-        if isOpenClaw, tab == .main(.sessions) { return String(localized: "Chats") }
         if case .page(let id) = tab {
             if let page = pages.first(where: { $0.id == id }) { return page.title }
-            if isOpenClaw, let title = MorePages.openClawTitle(for: id) { return title }
         }
         return Self.title(tab)
     }
@@ -465,7 +455,7 @@ struct TabOrderPage: View {
                             if let next = TabOrder.replacing(old, with: tab, in: current) {
                                 Button("Replace \(name(old, pages: pages))") {
                                     // The gateway or layout may have changed while the menu was open.
-                                    guard currentAccount?.id == accountID, visibleShown == current else { return }
+                                    guard currentAccount?.id == accountID, shown == current else { return }
                                     if let page, !Self.pageChoices().contains(where: { $0.id == page.id }) { return }
                                     save(next)
                                 }
@@ -619,31 +609,7 @@ struct TabOrderPage: View {
                                                   "marketplace": (String(localized: "Marketplace"), "bag"), "passwords": (String(localized: "Passwords"), "key"),
                                                   "shopping": (String(localized: "Shopping & Payments"), "bag"),
                                                   ComposioRow.id: (ComposioRow.title, ComposioRow.outline),
-                                                  QuickTileStore.rowID: (IntentsText.quickActions, "star.circle"),
-                                                  "openclaw-workboard": (OpenClawPageTitle.workboard, "rectangle.split.3x1"),
-                                                  "openclaw-dashboards": (OpenClawPageTitle.dashboards, "rectangle.3.group"),
-                                                  "openclaw-live": (OpenClawPageTitle.live, "apple.terminal"),
-                                                  "openclaw-systems": (OpenClawPageTitle.systems, "server.rack"),
-                                                  "openclaw-custodian": (OpenClawPageTitle.custodian, "wand.and.stars"),
-                                                  "openclaw-dreaming": (OpenClawPageTitle.dreaming, "moon.stars"),
-                                                  "openclaw-activity": (OpenClawPageTitle.activity, "waveform.path.ecg"),
-                                                  "openclaw-memory": (OpenClawPageTitle.memory, "brain.head.profile"),
-                                                  "openclaw-memory-import": (OpenClawPageTitle.memoryImport, "square.and.arrow.down"),
-                                                  "openclaw-meetings": (OpenClawPageTitle.meetings, "text.bubble"),
-                                                  "openclaw-skills": (OpenClawPageTitle.skills, "sparkles"),
-                                                  "openclaw-skill-workshop": (OpenClawPageTitle.skillWorkshop, "hammer"),
-                                                  "openclaw-plugins": (OpenClawPageTitle.plugins, "puzzlepiece.extension"),
-                                                  "openclaw-mcp": (OpenClawPageTitle.mcp, "powerplug"),
-                                                  "openclaw-models": (OpenClawPageTitle.models, "cpu"),
-                                                  "openclaw-search": (OpenClawPageTitle.search, "globe"),
-                                                  "openclaw-config": (OpenClawPageTitle.config, "slider.horizontal.3"),
-                                                  "openclaw-secrets": (OpenClawPageTitle.secrets, "key"),
-                                                  "openclaw-approvals": (OpenClawPageTitle.approvals, "checkmark.shield"),
-                                                  "openclaw-questions": (OpenClawPageTitle.questions, "questionmark.bubble"),
-                                                  "openclaw-voice": (OpenClawPageTitle.voice, "waveform"),
-                                                  "openclaw-labs": (OpenClawPageTitle.labs, "flask"),
-                                                  "openclaw-profile": (OpenClawPageTitle.profile, "person.crop.square"),
-                                                  "openclaw-debug": (OpenClawPageTitle.debug, "ant")]   // [quick-actions]
+                                                  QuickTileStore.rowID: (IntentsText.quickActions, "star.circle")]
         let (title, symbol) = known[id] ?? (id.capitalized, "square.dashed")
         return PageChoice(id: id, title: title, symbol: symbol)
     }

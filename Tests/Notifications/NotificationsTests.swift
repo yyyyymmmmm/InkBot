@@ -54,6 +54,26 @@ private func environment(keys: [Data], face: Data? = nil, locked: Bool = false, 
         #expect(recorder.outcomes == ["noFace"], "opened, but no face saved for Sam")
     }
 
+    @Test func bridgeRouteAlwaysComesFromTheOpenedPayload() {
+        let content = Vectors.content("approval").mutableCopy() as! UNMutableNotificationContent
+        var info = content.userInfo
+        info["dispatch"] = ["request": "outer"]
+        info["inkbot"] = ["request": "outside"]
+        content.userInfo = info
+        let shown = NotificationOpener.process(content, environment: environment(keys: [Vectors.key], recorder: Recorder()))
+        for opened in [PushSeal.opened(info, keys: [Vectors.key]), shown.userInfo] {
+            #expect((opened["dispatch"] as? [String: Any])?["request"] as? String == "req_42")
+            #expect(opened["inkbot"] == nil)
+        }
+        #expect(PushSeal.verifyProof(in: shown.userInfo, keys: [Vectors.key]))
+        let unopened = NotificationOpener.process(content, environment: environment(keys: [], recorder: Recorder()))
+        for rejected in [PushSeal.opened(info, keys: []), unopened.userInfo] {
+            #expect(rejected["dispatch"] == nil)
+            #expect(rejected["inkbot"] == nil)
+            #expect(rejected["seal"] != nil)
+        }
+    }
+
     @Test func aReplyOpensWithoutActionsAndCountsAsOpenedWithAFace() {
         let recorder = Recorder()
         let face = NotificationHub.roundPNG(UIImageForTests.dot) ?? Data([1])
@@ -103,6 +123,48 @@ private func environment(keys: [Data], face: Data? = nil, locked: Bool = false, 
         #expect(NotificationOpener.process(plain, environment: environment(keys: [], recorder: recorder)).title == "Plain")
         #expect(NotificationOpener.expired(Vectors.content("approval")) { recorder.outcomes.append($0) }.categoryIdentifier.isEmpty)
         #expect(recorder.outcomes == ["noKey", "plain", "expired"])
+    }
+
+    @Test func syntheticTurnNeverClaimsTheReplyOrAnAttachment() {
+        var event = GatewayEvent(type: "message.complete", sessionId: "sample", payload: ["display_kind": "process_complete", "text": "ok"])
+        #expect(NotificationText.turn(event) == nil)
+        event.payload = ["text": "[Internal notification, not user input] [IMPORTANT: Background process proc_abc exited"]
+        #expect(NotificationText.turn(event) == nil)
+        event.payload = ["role": "user", "text": "A normal question"]
+        #expect(NotificationText.turn(event) == nil)
+        event.payload = ["text": "Report ready"]
+        #expect(NotificationText.turn(event)?.text == "Report ready")
+        event.payload = ["text": ""]
+        #expect(NotificationText.turn(event)?.text == "")
+        event.payload = ["status": "error", "error": "Traceback: unexpected backend detail"]
+        #expect(NotificationText.turn(event)?.text == "")
+        event.payload = ["status": "error", "error_surface": ["code": "timeout"]]
+        #expect(NotificationText.turn(event)?.text.isEmpty == false)
+    }
+
+    @Test func receiptIsPassiveAndCannotBeAnsweredEvenOnTimeout() {
+        let original = UNMutableNotificationContent()
+        original.body = "[Internal notification, not user input] [IMPORTANT: Background process proc_test exited"
+        original.sound = .default
+        original.badge = 3
+        original.categoryIdentifier = "reply"
+        original.userInfo = ["dispatch": ["kind": "turnDone", "session": "sample"]]
+        let env = environment(keys: [], recorder: Recorder())
+        let shown = NotificationOpener.process(original, environment: env)
+        let expired = NotificationOpener.expired(original, hasSealKeys: false, record: { _ in })
+        for alert in [shown, expired] {
+            #expect(NotificationOpener.suppressed(alert))
+            #expect(alert.interruptionLevel == .passive)
+            #expect(alert.badge == nil && alert.sound == nil)
+            #expect(alert.categoryIdentifier.isEmpty)
+            #expect(alert.userInfo["dispatch"] == nil)
+            #expect(!alert.body.contains("proc_test"))
+        }
+        original.userInfo = ["dispatch": ["kind": "approval"]]
+        #expect(NotificationOpener.process(original, environment: env).body == original.body)
+        original.userInfo = ["dispatch": ["kind": "backgroundDone"]]
+        original.body = "Background task failed: echo dummy"
+        #expect(!NotificationOpener.process(original, environment: env).body.contains("echo"))
     }
 
     @Test func diagnosticsCountsAddUpAndKeepTheLatestTime() {

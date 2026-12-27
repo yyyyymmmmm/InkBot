@@ -9,7 +9,6 @@ struct JobRowModel: Hashable {
     var running: Bool
     var paused: Bool
     var overdue = false
-    var wrapsSchedule = false
     /// [jobs-edge] When it runs next (or how late, or how long it has run), at the row's trailing edge.
     var edge: JobWords.RowEdge?
     /// [jobfaces] The bot that owns the job, and its head as the bot list has it (nil before the bots load).
@@ -41,7 +40,7 @@ struct JobRowView: View {
                         .lineLimit(large ? nil : 2)
                     subtitle
                         .font(Font.inkBot(.subheadline))
-                        .lineLimit(large ? nil : (row.wrapsSchedule ? 3 : 2))
+                        .lineLimit(large ? nil : 2)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,7 +97,7 @@ struct JobRowView: View {
                 }
                 subtitle
                     .font(Font.inkBot(native && !compact ? .subheadline : .footnote))
-                    .lineLimit(large ? nil : (row.wrapsSchedule ? 2 : 1))
+                    .lineLimit(large ? nil : 1)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -201,7 +200,7 @@ struct UIMenuButton: UIViewRepresentable {
     }
 
     /// 20 pt at the default text size, growing with the text up to 28: the same ⋯ as every other row's
-    /// (`RowMoreButton`, the Bots and Sessions rows), where a fixed 20 stayed small beside Extra Large words.
+    /// (the Bots and Sessions rows), where a fixed 20 stayed small beside Extra Large words.
     private static func sizeGlyph(_ button: UIButton) {
         let size = InkBotFont.symbolSize(20, cap: 28, category: button.traitCollection.preferredContentSizeCategory)
         button.configuration?.image = InkGlyph.barImage("ellipsis", size: size)

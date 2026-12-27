@@ -101,6 +101,18 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
 
     // MARK: GatewayClient
 
+    /// All chats on this account share the same socket and cooldown. The connection checks again
+    /// before sending, so two active windows cannot both consume a slot.
+    var canPreflightComposer: Bool {
+        !closed.value && state == .ready && hermesCapabilities.sessionAuthority &&
+            connection.composerPreflightGate.value.allows(at: ProcessInfo.processInfo.systemUptime)
+    }
+
+    func chatComposerPreflight() async {
+        guard canPreflightComposer else { return }
+        await connection.composerPreflight()
+    }
+
     func rest(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> Data {
         try await rest(method, path, query: query, body: body, timeout: 30)
     }

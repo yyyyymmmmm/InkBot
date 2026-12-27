@@ -141,6 +141,40 @@ import UIKit
         #expect(chat == [.soft])
     }
 
+    @Test func thinkingTicksOnlyOnNewStopsAndCancelsSilently() {
+        let bar = ThinkingBar(frame: CGRect(x: 0, y: 0, width: 320, height: 80))
+        bar.stops = ["none", "low", "medium", "high", "ultra"]
+        let cues = heard {
+            bar.setStop(1, animated: false)
+            bar.beginExternalScrub()
+            bar.scrubExternal(byDeltaX: 1)
+            bar.scrubExternal(byDeltaX: 45)
+            #expect(bar.level == "medium")
+            bar.scrubExternal(byDeltaX: 300)
+            bar.scrubExternal(byDeltaX: 8)
+            #expect(bar.level == "ultra")
+            bar.endExternalScrub(commit: false)
+        }
+        #expect(cues == [.selection, .light])
+        #expect(bar.level == "low")
+    }
+
+    @Test func thinkingAccessibilityRespectsEndpointsAndTheHapticsSwitch() {
+        let bar = ThinkingBar(frame: CGRect(x: 0, y: 0, width: 320, height: 80))
+        bar.stops = ["low", "medium", "high"]
+        let cues = heard {
+            bar.accessibilityDecrement()
+            bar.accessibilityIncrement()
+            bar.accessibilityIncrement()
+            bar.accessibilityIncrement()
+            bar.accessibilityDecrement()
+            UserDefaults.standard.set(false, forKey: Haptics.key)
+            bar.accessibilityIncrement()
+        }
+        #expect(cues == [.selection, .light, .selection])
+        #expect(bar.level == "high")
+    }
+
     @Test func drawerCommitsOneLightTapPerChange() {
         var drawer = InkBotDrawerFeedback()
         let cues = heard {

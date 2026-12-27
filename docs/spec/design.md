@@ -30,4 +30,4 @@
 
 ## Check a change
 
-Exercise the affected flow in Native and the applicable Hermes or OpenClaw look. Compare a narrow phone, an iPad pane and a Mac window. Check selected and unselected states, errors and empty results, default and accessibility text, long labels, right-to-left, light and dark, keyboard and spoken output. For shared filters, check IDs and counts on Windows. Use fixture data for captures and keep private content out of saved examples.
+Exercise the affected flow with the Hermes gateway. Compare a narrow phone, an iPad pane and a Mac window. Check selected and unselected states, errors and empty results, default and accessibility text, long labels, right-to-left, light and dark, keyboard and spoken output. For shared filters, check IDs and counts on Windows. Use fixture data for captures and keep private content out of saved examples.

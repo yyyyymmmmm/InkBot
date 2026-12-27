@@ -17,17 +17,9 @@ nonisolated enum ThemeContrast {
     #else
     static let systemNote = String(localized: "On while Increase Contrast is on in iOS Settings › Accessibility › Display & Text Size.")
     #endif
-    static let skinNote = String(localized: "This theme keeps its own colors when Increase Contrast is on in \(DeviceWord.settingsApp).")
 
     /// What the High Contrast switch's note adds: why it is on, when iOS turned it on.
     static func switchNote(_ state: ThemeState, increaseContrast: Bool) -> String? {
         increaseContrast && !state.highContrast ? systemNote : nil
-    }
-
-    /// What the skin grid's note adds in the iOS look: a picked skin does not follow Increase Contrast.
-    static func skinGridNote(_ state: ThemeState, increaseContrast: Bool) -> String? {
-        guard increaseContrast, !state.desktopLook else { return nil }
-        let id = state.skin.id
-        return id == SkinCatalog.defaultID || SkinCatalog.usesNativeBase(id) ? nil : skinNote
     }
 }

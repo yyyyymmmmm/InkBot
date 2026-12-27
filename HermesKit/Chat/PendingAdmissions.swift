@@ -57,24 +57,58 @@ nonisolated struct PendingAdmission: Identifiable, Hashable, Sendable, Codable {
     /// Hermes queues its own work alongside people's messages. Keep those admissions for turn
     /// tracking and reconciliation, but never offer them as messages a person can send or edit.
     var isComposerMessage: Bool {
-        guard !automation, !isHidden else { return false }
-        switch displayKind {
-        case "internal_notification", "process_complete", "async_delegation_complete", "plugin_card": return false
-        default: break
-        }
+        guard !automation, !Self.isNotice(displayKind), !Self.isProducer(inputId) else { return false }
+        // A person can paste the exact notice into chat. Trust client attribution and our own IDs.
+        if client != nil || inputId.hasPrefix("hq-local-user-") { return true }
+        let projected = composerText
+        if projected != text { return !projected.isEmpty }
+        return !Self.isLegacyNotice(text)
+    }
+
+    var composerText: String {
+        if client != nil || inputId.hasPrefix("hq-local-user-") { return text }
+        return MessagePresentation.userText(text)
+    }
+
+    private static func isNotice(_ kind: String?) -> Bool {
+        MessagePresentation.isInternal(kind) || kind == "plugin_card" || kind == "failed_turn"
+    }
+
+    private static func isProducer(_ inputId: String) -> Bool {
         // Earlier snapshots can carry the producer's JSON request ID without the automation flag.
-        if inputId.hasPrefix("bot:"), inputId.wholeMatch(of: #/bot:[0-9a-f]{32,64}(?::retry)?/#) != nil { return false }
+        if inputId.hasPrefix("bot:"), inputId.wholeMatch(of: #/bot:[0-9a-f]{32,64}(?::retry)?/#) != nil { return true }
         if inputId.hasPrefix("["), let parts = ChatJSON.parse(string: inputId)?.array,
            let producer = parts.first?.string {
             switch parts.count {
-            case 3 where Self.wakeProducers.contains(producer): return false
-            case 4 where producer == "heartbeat" || producer == "plugin": return false
+            case 3 where Self.wakeProducers.contains(producer): return true
+            case 4 where producer == "heartbeat" || producer == "plugin": return true
             default: break
             }
         }
-        // A person can paste the exact notice into chat. Trust client attribution and our own IDs.
-        if client != nil || inputId.hasPrefix("hq-local-user-") { return true }
-        return !Self.isLegacyNotice(text)
+        return false
+    }
+
+    /// A snapshot's `user` slot is model input. An individual pending admission is never a
+    /// batch, but a started turn can contain both the user's words and a background result.
+    static func authoredByUser(_ fields: [String: JSONValue]?, prompt: String) -> Bool {
+        guard let fields, let raw = fields["user"]?.string else { return false }
+        let meta = fields["display_metadata"]?.looseObject
+        return raw != prompt || meta?["typed_ask"]?.string == raw || meta?["submission_ids"]?.array?.isEmpty == false
+            || meta?["submission_id"]?.nonEmptyString != nil || fields["submission_id"]?.nonEmptyString != nil
+            || fields["input_id"]?.string?.hasPrefix("hq-local-user-") == true || PendingAdmissionClient(fields["client"]) != nil
+    }
+
+    static func snapshotUser(_ fields: [String: JSONValue]?) -> String? {
+        guard let fields, let raw = fields["user"]?.nonEmptyString,
+              fields["automation"]?.bool != true,
+              !isNotice(fields["display_kind"]?.string) else { return nil }
+        let metadata = fields["display_metadata"]
+        let input = fields["input_id"]?.string ?? fields["submission_id"]?.string ?? ""
+        guard !isProducer(input) else { return nil }
+        if metadata?.looseObject?["submission_ids"]?.array == nil, metadata?.looseObject?["mixed_batch"]?.bool != true,
+           input.hasPrefix("hq-local-user-") || PendingAdmissionClient(fields["client"]) != nil { return raw }
+        let text = MessagePresentation.userText(raw, metadata: metadata)
+        return text.nilIfEmpty
     }
 
     private static let wakeProducers: Set<String> = [
@@ -128,6 +162,26 @@ nonisolated struct PendingAdmission: Identifiable, Hashable, Sendable, Codable {
 }
 
 nonisolated enum PendingAdmissions {
+    /// Only admissions that actually started in this generation prove a mixed batch.
+    /// A waiting background job elsewhere in the queue says nothing about this prompt.
+    static func inflight(_ snapshot: JSONValue?) -> [String: JSONValue]? {
+        guard var fields = snapshot?["inflight"]?.object else { return nil }
+        for key in ["display_kind", "display_metadata", "automation", "client", "input_id", "submission_id"] where fields[key] == nil {
+            fields[key] = snapshot?[key]
+        }
+        guard let raw = fields["user"]?.string, raw.hasPrefix(MessageEnvelope.notice) || raw.hasPrefix(MessageEnvelope.human),
+              let generation = snapshot?["execution_generation"]?.int else { return fields }
+        let batch = parse(snapshot?["pending"]).filter {
+            $0.status == "started" && !$0.steering && $0.executionGeneration == generation
+        }
+        if batch.contains(where: { $0.automation }), batch.contains(where: { $0.isComposerMessage }) {
+            var metadata = fields["display_metadata"]?.looseObject ?? [:]
+            metadata["mixed_batch"] = true
+            fields["display_metadata"] = .object(metadata)
+        }
+        return fields
+    }
+
     /// Parse `pending` array from `session.resume` / `session.info` / queue payloads.
     static func parse(_ json: JSONValue?) -> [PendingAdmission] {
         (json?.array ?? []).compactMap(PendingAdmission.init)
@@ -144,7 +198,7 @@ nonisolated enum PendingAdmissions {
         visible(items).map { item in
             QueuedMessage(
                 id: item.admissionId,
-                text: item.text,
+                text: item.composerText,
                 hidden: item.isHidden,
                 display: nil,
                 automation: item.automation,

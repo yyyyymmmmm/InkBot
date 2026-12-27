@@ -58,23 +58,21 @@ import UIKit
         #expect(store.load().colors == AppearanceColors())
     }
 
-    @Test func themeControlsFollowThePaletteOnBothSides() {
+    @Test func themeControlsFollowThePaletteInLightAndDark() {
         let ids = ["featherBlue"]
-        for side in ThemeSide.allCases {
-            let choices = SkinCatalog.offered(in: ThemeState(side: side))
-            #expect(choices.map(\.id) == ids)
-            for skin in choices {
-                let set = ThemeResolver.resolve(ThemeState(skinID: skin.id, side: side))
-                for (mode, colors) in [("light", set.light), ("dark", set.dark)] {
-                    let tag = "\(side) \(skin.id) \(mode)"
-                    let page = colors.page.over(.white)
-                    let card = colors.groupedCard.over(colors.grouped.over(page))
-                    let button = colors.tintFill.over(page)
-                    #expect(colors.tabSelected.over(page).contrast(with: page) >= 3, "\(tag) tab")
-                    #expect(colors.onTintFill.over(button).contrast(with: button) >= 4.5, "\(tag) send")
-                    #expect(colors.label.over(card).contrast(with: card) >= 4.5, "\(tag) card")
-                    #expect(colors.tintText.over(page).contrast(with: page) >= 4.5, "\(tag) link")
-                }
+        let choices = SkinCatalog.all
+        #expect(choices.map(\.id) == ids)
+        for skin in choices {
+            let set = ThemeResolver.resolve(ThemeState(skinID: skin.id))
+            for (mode, colors) in [("light", set.light), ("dark", set.dark)] {
+                let tag = "\(skin.id) \(mode)"
+                let page = colors.page.over(.white)
+                let card = colors.groupedCard.over(colors.grouped.over(page))
+                let button = colors.tintFill.over(page)
+                #expect(colors.tabSelected.over(page).contrast(with: page) >= 3, "\(tag) tab")
+                #expect(colors.onTintFill.over(button).contrast(with: button) >= 4.5, "\(tag) send")
+                #expect(colors.label.over(card).contrast(with: card) >= 4.5, "\(tag) card")
+                #expect(colors.tintText.over(page).contrast(with: page) >= 4.5, "\(tag) link")
             }
         }
     }
@@ -88,24 +86,21 @@ import UIKit
         #expect(!store.loadAppearance().plainReplies)
         store.setMessageColour(.custom(0x175696))
         store.setColors(AppearanceColors(paper: .soft))
-        for side in ThemeSide.allCases {
-            store.setSide(side)
-            for plain in [true, false] {
-                store.setPlainReplies(plain)
-                for skin in SkinCatalog.inkBotThemes {
-                    store.pick(skin: skin.id)
-                    let current = ThemeStore(defaults: defaults).loadAppearance()
-                    #expect(current.skinID == skin.id && current.side == side)
-                    #expect(!current.plainReplies && !current.appliedPlainReplies)
-                    #expect(store.load().plainReplies == plain)
-                    #expect(current.messageColour == .theme && current.colors.paper == .theme)
-                    let expected = ThemeResolver.resolve(ThemeState(skinID: skin.id, side: side))
-                    let actual = ThemeResolver.resolve(current)
-                    #expect(actual.light.meBubble == expected.light.meBubble)
-                    #expect(actual.dark.meBubble == expected.dark.meBubble)
-                    #expect(actual.light.botBubble == expected.light.botBubble)
-                    #expect(actual.dark.botBubble == expected.dark.botBubble)
-                }
+        for plain in [true, false] {
+            store.setPlainReplies(plain)
+            for skin in SkinCatalog.all {
+                store.pick(skin: skin.id)
+                let current = ThemeStore(defaults: defaults).loadAppearance()
+                #expect(current.skinID == skin.id)
+                #expect(!current.plainReplies && !current.appliedPlainReplies)
+                #expect(store.load().plainReplies == plain)
+                #expect(current.messageColour == .theme && current.colors.paper == .theme)
+                let expected = ThemeResolver.resolve(ThemeState(skinID: skin.id))
+                let actual = ThemeResolver.resolve(current)
+                #expect(actual.light.meBubble == expected.light.meBubble)
+                #expect(actual.dark.meBubble == expected.dark.meBubble)
+                #expect(actual.light.botBubble == expected.light.botBubble)
+                #expect(actual.dark.botBubble == expected.dark.botBubble)
             }
         }
         #expect(store.load().messageColour == .custom(0x175696))

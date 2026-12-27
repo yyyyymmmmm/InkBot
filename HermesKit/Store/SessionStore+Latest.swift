@@ -37,8 +37,11 @@ nonisolated struct SessionLatestMessage: Codable, Sendable, Hashable {
     }
 
     init(at: Double, text: String, role: String? = nil, count: Int? = nil) {
-        self.at = at; self.text = text; self.role = role; self.count = count
-        self.codingResult = CodingSessionSubtitle.result(self)
+        // Old subtitle caches may contain a clipped, one-line gateway envelope. Reproject just
+        // this derived value on read, without invalidating the whole cache or rewriting history.
+        self.at = at; self.role = role; self.count = count
+        self.text = MessagePresentation.preview(text, role: role) ?? ""
+        self.codingResult = self.text.isEmpty ? nil : CodingSessionSubtitle.result(self)
     }
 }
 
@@ -66,7 +69,8 @@ nonisolated enum SessionLatestRules {
         }.map(\.element)
         for row in ordered {
             guard let role = row["role"]?.string, role == "user" || role == "assistant" else { continue }
-            if let kind = row["display_kind"]?.string, kind == "scheduled_wake" || kind == "loop_wakeup" { continue }
+            let kind = row["display_kind"]?.string
+            if kind == "scheduled_wake" || kind == "loop_wakeup" { continue }
             // The words the chat shows: a compaction carrier's `content` is Hermes's whole summary.
             var source = row["display_content"]?.string != nil ? row["display_content"] : row["content"]
             if role == "user", let s = source {
@@ -95,7 +99,10 @@ nonisolated enum SessionLatestRules {
             // [restated] Your request restated after a compaction repeats one already in the chat.
             if role == "user", let restated = TimelineNotes.restatedRequest(raw) { raw = restated.before }
             if role == "user", raw.contains("(Task id "), let asked = TodoWords.askShown(raw) { raw = asked }   // [tasks]
-            let text = raw.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            // Classify before joining lines or clipping. A delivery and a real question can share one row.
+            guard let visible = MessagePresentation.preview(raw, role: role, kind: kind,
+                                                            metadata: row["display_metadata"]) else { continue }
+            let text = visible.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             if role == "user", VoiceChatRecord.isRecord(raw) { continue }   // [voice record] its line is not a message to preview
             if text.isEmpty || (role == "assistant" && Hydration.isSilentWords(text)) { continue }
             return (text.count > 200 ? String(text.prefix(200)) : text, role)
@@ -136,7 +143,7 @@ extension SessionStore {
 
     /// The newest message to show for `row`, else nil (the gateway's preview stands).
     func latestText(_ row: SidebarSessionRow) -> String? {
-        guard let text = device.latest[Self.writeKey(id: row.id, profile: row.profile)]?.text,
+        guard let text = device.latest[Self.writeKey(id: row.id, profile: row.profile)]?.text, !text.isEmpty,
               !TimelineNotes.isTaskSnapshot(text), !TimelineNotes.isScheduledWake(text) else { return nil }
         return text
     }
@@ -182,7 +189,6 @@ extension SessionStore {
         latestQueue.removeAll(keepingCapacity: true)
         if latestMisses.count > SessionLatestRules.keep { latestMisses = latestMisses.filter { pickedKeys.contains($0.key) } }
         var queued = 0
-        var seeded = false
         for row in candidates {
             let key = Self.writeKey(id: row.id, profile: row.profile)
             let cached = device.latest[key]
@@ -192,18 +198,10 @@ extension SessionStore {
                 && !TimelineNotes.isTaskSnapshot(cached?.text ?? "") && !TimelineNotes.isScheduledWake(cached?.text ?? "")
             if current || latestReads.contains(key) { continue }
             if !stale, latestMisses[key]?.covers(row) == true { continue }
-            if account.isOpenClaw, !stale, let role = row.openClawPreviewRole,
-               role == "assistant" || role == "user", let text = row.preview, !text.isEmpty {
-                device.latest[key] = SessionLatestMessage(at: row.recency, text: text, role: role, count: row.messageCount)
-                latestDirty += 1
-                seeded = true
-                continue
-            }
             latestQueue.append(row)
             queued += 1
         }
         if queued > 0 { AppLog.trace("sessions", "latest preview: \(queued) rows queued of \(candidates.count) candidates") }
-        if seeded { flushLatest(immediate: true) }
         pumpLatest()
     }
 
@@ -223,7 +221,8 @@ extension SessionStore {
 
     /// A chat just seen or answered on this device: its row says so before the next read.
     func noteLatest(profile: String, sessionId: String, text: String, role: String? = nil) {
-        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let visible = MessagePresentation.preview(text, role: role) else { return }
+        let line = visible.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty, !Hydration.isSilentWords(line), !TimelineNotes.isTaskSnapshot(line), !TimelineNotes.isScheduledWake(line),
               let row = rowsById[sessionId], row.profile == profile else { return }
         let key = Self.writeKey(id: sessionId, profile: profile)
@@ -239,7 +238,8 @@ extension SessionStore {
 
     /// Record a completed reply only when the event was tied to this exact stored session.
     func noteConfirmedReply(profile: String, sessionId: String, text: String) {
-        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let visible = MessagePresentation.preview(text, role: "assistant") else { return }
+        let line = visible.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard !line.isEmpty, !Hydration.isSilentWords(line),
               let row = (recents + cron + messaging + archivedRows).first(where: { $0.id == sessionId && $0.profile == profile }) else { return }
         let key = Self.writeKey(id: sessionId, profile: profile)

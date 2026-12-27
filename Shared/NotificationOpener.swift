@@ -39,7 +39,7 @@ nonisolated enum NotificationOpener {
                 return untrustedUnsealed(content)
             }
             env.record("plain")
-            return content
+            return displayContent(content)
         }
         guard let openedSeal = PushSeal.openWithKey(content.userInfo, keys: keys),
               let alert = PushSeal.alert(openedSeal.inner),
@@ -54,17 +54,20 @@ nonisolated enum NotificationOpener {
         opened.threadIdentifier = alert.thread
         opened.categoryIdentifier = alert.category
         if let relevance = alert.relevance { opened.relevanceScore = relevance }
-        var info = content.userInfo
-        info["seal"] = nil
-        info[PushSeal.openedProofKey] = nil
-        for (key, value) in inner { info[key] = value }
-        let remote = inner["dispatch"] as? [String: Any] ?? [:]
+        var info = PushSeal.deliveryInfo(content.userInfo, verifiedInner: inner)
+        let remote = info["dispatch"] as? [String: Any] ?? [:]
         info[PushSeal.openedProofKey] = PushSeal.proof(dispatch: remote, key: openedSeal.key)
         opened.userInfo = info
+        // Before donating a communication intent or treating this as a completed Live Activity.
+        let visible = displayContent(opened)
+        if suppressed(visible) {
+            env.record("opened")
+            return visible
+        }
         let account = remote["account"] as? String ?? "", profile = remote["profile"] as? String ?? ""
         let face = env.face(account, profile)
         env.record(face == nil && !profile.isEmpty ? "noFace" : "opened")
-        let shown = PushFaces.message(opened, sender: alert.title, profile: profile, face: face, chat: alert.subtitle,
+        let shown = PushFaces.message(visible, sender: visible.title, profile: profile, face: face, chat: visible.subtitle,
                                       conversation: remote["session"] as? String ?? "")
         // A muted bot's finished reply (Bot Info › Mute Notifications): an extension can't drop an alert without
         // Apple's filtering entitlement, so it arrives quietly in Notification Center (no sound, no banner, no wake), as
@@ -75,6 +78,52 @@ nonisolated enum NotificationOpener {
         let loud = BotMutes.allows(kind: kind, account: account, profile: profile, mutes: env.mutes())
             && ProjectMutes.allows(kind: kind, account: account, session: remote["session"] as? String ?? "", levels: env.projectLevels())
         return loud ? shown : quieted(shown)
+    }
+
+    // A service extension can't drop a delivered alert. Never donate, badge, route, or offer actions on
+    // an internal receipt. Rebuilding from scratch also discards the unfiltered aps.alert and dispatch fields.
+    private static let suppressedKey = "inkbot_internal_receipt"
+
+    static func suppressed(_ content: UNNotificationContent) -> Bool {
+        content.userInfo[suppressedKey] as? Bool == true
+    }
+
+    static func isReceipt(_ content: UNNotificationContent, kind: String) -> Bool {
+        if MessageEnvelope.isInternal(kind) || kind == "failed_turn" { return true }
+        // An approval may legitimately quote the exact command or data a bot wants permission to use.
+        if ["approval", "approval.request", "input", "task", "read", "device"].contains(kind) { return false }
+        let remote = content.userInfo["dispatch"] as? [String: Any]
+        if remote?["hidden"] as? Bool == true || MessageEnvelope.isInternal(remote?["display_kind"] as? String) {
+            return true
+        }
+        return [content.body, content.subtitle, content.title].contains { value in
+            let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            // A mixed queue record contains a human message. Never attribute it to a bot's reply.
+            return !text.isEmpty && MessageEnvelope.preview(text, role: "assistant") != text
+        }
+    }
+
+    private static func displayContent(_ content: UNNotificationContent) -> UNNotificationContent {
+        let remote = content.userInfo["dispatch"] as? [String: Any]
+        let kind = remote?["kind"] as? String ?? content.userInfo["kind"] as? String ?? ""
+        if isReceipt(content, kind: kind) {
+            let safe = UNMutableNotificationContent()
+            safe.title = "InkBot"
+            safe.body = String(localized: "New notification")
+            safe.interruptionLevel = .passive
+            safe.userInfo = [suppressedKey: true]
+            return safe
+        }
+        // Older add-ons append a command, exit code and output tail to process alerts.
+        if kind == "backgroundDone", let copy = content.mutableCopy() as? UNMutableNotificationContent {
+            if content.body.hasPrefix("Background task failed:") {
+                copy.body = String(localized: "Background task failed")
+            } else if content.body.hasPrefix("Background task finished:") {
+                copy.body = String(localized: "A background task finished")
+            } else { return content }
+            return copy
+        }
+        return content
     }
 
     /// Returns `dispatch` from `opened` only when it came from an authenticated source (a decrypted seal when seal
@@ -101,7 +150,8 @@ nonisolated enum NotificationOpener {
     /// `dispatch` or seal proof. Its placeholder says "InkBot".
     static func unopened(_ content: UNNotificationContent) -> UNNotificationContent {
         let renamed = content.title == "Dispatch" || content.title == "InkBot" || content.title == "InkBot"
-        let hasExtra = content.userInfo["dispatch"] != nil || content.userInfo[PushSeal.openedProofKey] != nil
+        let hasExtra = content.userInfo["dispatch"] != nil || content.userInfo["inkbot"] != nil
+            || content.userInfo[PushSeal.openedProofKey] != nil
         let isPlaceholder = content.body == "New notification"
         guard renamed || isPlaceholder || !content.categoryIdentifier.isEmpty || hasExtra,
               let copy = content.mutableCopy() as? UNMutableNotificationContent else { return content }
@@ -111,6 +161,7 @@ nonisolated enum NotificationOpener {
         if hasExtra {
             var info = copy.userInfo
             info["dispatch"] = nil
+            info["inkbot"] = nil
             info[PushSeal.openedProofKey] = nil
             copy.userInfo = info
         }
@@ -127,6 +178,7 @@ nonisolated enum NotificationOpener {
         copy.categoryIdentifier = ""
         var info = copy.userInfo
         info["dispatch"] = nil
+        info["inkbot"] = nil
         info[PushSeal.openedProofKey] = nil
         copy.userInfo = info
         return copy
@@ -139,7 +191,7 @@ nonisolated enum NotificationOpener {
                         record: (String) -> Void) -> UNNotificationContent {
         record("expired")
         if original.userInfo["seal"] != nil { return unopened(original) }
-        return hasSealKeys ? untrustedUnsealed(original) : original
+        return hasSealKeys ? untrustedUnsealed(original) : displayContent(original)
     }
 
     /// Time expired after decryption succeeded (for example while waiting on Live Activity teardown): deliver the already-opened

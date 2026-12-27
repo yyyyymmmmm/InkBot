@@ -40,6 +40,24 @@ import UIKit
         }
     }
 
+    @Test func lastGatewayHintAcceptsOnlyLegacyHermesAccounts() throws {
+        let suite = "offline-legacy-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var hint = ["url": "https://studio.example.com", "accountName": "Studio", "username": "sample"]
+        for engine in [nil, "hermes", "unknown"] as [String?] {
+            hint["engine"] = engine
+            defaults.set(try JSONEncoder().encode(hint), forKey: LastGatewayHint.key)
+            let loaded = LastGatewayHint.load(defaults)
+            if engine == "unknown" {
+                #expect(loaded == nil)
+            } else {
+                #expect(loaded?.url == hint["url"])
+                #expect(loaded?.username == hint["username"])
+            }
+        }
+    }
+
     @Test func theLastGatewayHintRoundTripsAndHoldsNothingSecret() throws {
         let defaults = try #require(UserDefaults(suiteName: "offline-hint-\(UUID().uuidString)"))
         #expect(LastGatewayHint.load(defaults) == nil)

@@ -74,7 +74,7 @@ private final class KeyboardScrollTestSession: ChatSessionModel, ChatActivityPro
         }
     }
 
-    private func open(_ session: KeyboardScrollTestSession) async throws -> (ChatViewController, UIWindow, NSLayoutConstraint) {
+    private func open(_ session: any ChatSessionModel) async throws -> (ChatViewController, UIWindow, NSLayoutConstraint) {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let chat = ChatViewController(session: session)
         let window = UIWindow(windowScene: scene)
@@ -103,6 +103,119 @@ private final class KeyboardScrollTestSession: ChatSessionModel, ChatActivityPro
         chat.view.setNeedsLayout()
         chat.view.layoutIfNeeded()
         await settle(chat, seconds: 0.15)
+    }
+
+    @Test func inlineSelectionStaysInTheBubbleAndKeepsDraft() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let session = KeyboardScrollTestSession(messages: makeHistory(count: 2))
+        let (chat, window, _) = try await open(session)
+        defer { window.isHidden = true; window.rootViewController = nil }
+        await settle(chat, seconds: 1) { chat.didAppear && chat.tableView.visibleCells.count >= 2 }
+        chat.composer.text = "draft"
+        let cells = chat.tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }
+        let mine = try #require(cells.first { $0.rowId.hasPrefix("hist-0|") })
+        let answer = try #require(cells.first { $0.rowId.hasPrefix("hist-1|") })
+        #expect(chat.selectMessageText(messageId: "hist-0", source: mine))
+        let first = try #require(mine.blockViewsOnShow.flatMap(\.subviews).compactMap { $0 as? UITextView }.first)
+        #expect(first.selectedRange.length > 0 && !first.isEditable && first.isSelectable)
+        #expect(chat.selectMessageText(messageId: "hist-1", source: answer))
+        #expect(first.superview == nil)
+        #expect(!chat.selectMessageText(messageId: "unknown", source: answer))
+        #expect(chat.composer.text == "draft")
+        #expect(chat.presentedViewController == nil)
+    }
+
+    #if !targetEnvironment(macCatalyst)
+    @Test func selectingAFragmentQuotesOnlyThoseWordsInLiveComposer() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let client = FakeGatewayClient()
+        let session = LiveChatSession(client: client, account: client.account, profile: "default",
+                                      storedSessionId: nil, title: "Example", head: nil, cache: makeTempCache(),
+                                      resolveSessionId: nil, startsNew: true, frameMode: .manual)
+        session.opensOnFirstSend = true
+        session.connection = .ready
+        session.messages = makeHistory(count: 2)
+        let (chat, window, _) = try await open(session)
+        defer { window.isHidden = true; window.rootViewController = nil; session.stopObserving() }
+        ChatMenus.install(on: chat, account: client.account, info: {})
+        await settle(chat, seconds: 1) { chat.didAppear && chat.tableView.visibleCells.count >= 2 }
+        chat.composer.text = "draft"
+        let cells = chat.tableView.visibleCells.compactMap { $0 as? ChatBubbleCell }
+        let answer = try #require(cells.first { $0.rowId.hasPrefix("hist-1|") })
+        #expect(chat.selectMessageText(messageId: "hist-1", source: answer))
+        let field = try #require(answer.blockViewsOnShow.flatMap(\.subviews).compactMap { $0 as? UITextView }.first)
+        field.selectedRange = (field.text as NSString).range(of: "conversation")
+        let delegate = try #require(field.delegate as? PhoneBubbleSelection)
+        let menu = delegate.textView(field, editMenuForTextInRanges: [NSValue(range: field.selectedRange)], suggestedActions: [])
+        let actions = menu?.children.compactMap { $0 as? UIAction } ?? []
+        let quote = try #require(actions.first { $0.title == String(localized: "Quote") })
+        UIButton(primaryAction: quote).sendActions(for: .primaryActionTriggered)
+        #expect(field.superview == nil)
+        #expect(chat.replyQuote == "> conversation")
+        #expect(chat.composer.text == "draft")
+        let banner = try #require(chat.composer.replyBanner)
+        banner.onCancel?()
+        #expect(chat.replyQuote == nil && chat.composer.replyBanner == nil)
+        #expect(chat.composer.text == "draft")
+        #expect(client.calls("prompt.submit").isEmpty)
+    }
+    #endif
+
+    @Test func phoneCapsuleKeepsNativeEdgeBeforeHistoryAndAfterReturning() async throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let navigation = UINavigationController(rootViewController: UIViewController())
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = navigation
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true; window.rootViewController = nil }
+        for fromAgent in [false, true] {
+            let session = KeyboardScrollTestSession(messages: [])
+            let chat = ChatViewController(session: session)
+            chat.inkSpaceUsesAgentName = fromAgent
+            chat.onInkAgentSpace = {}
+            navigation.pushViewController(chat, animated: false)
+            window.layoutIfNeeded()
+            let host = try #require(chat.contentScrollView(for: .top))
+            let table = chat.tableViewForTests
+            #expect(host !== table)
+            #expect(table.isDescendant(of: host))
+            #expect(table.topEdgeEffect.isHidden)
+            // The navigation bar can still be transitioning from hidden. A registration
+            // on an empty spacer alone leaves the first transcript frames unprotected.
+            let capsule = try #require(chat.inkSpaceSourceView)
+            let registration = try #require(capsule.interactions.compactMap { $0 as? UIScrollEdgeElementContainerInteraction }.first)
+            #expect(registration.edge == .top)
+            #expect(registration.scrollView === host)
+            #expect(host.topEdgeEffect.style == .soft)
+            #expect(!host.topEdgeEffect.isHidden)
+            #expect(chat.navigationItem.standardAppearance?.backgroundEffect == nil)
+            #expect(chat.navigationItem.scrollEdgeAppearance?.backgroundEffect == nil)
+
+            session.messages = makeHistory(count: 24)
+            session.onChange?(.reset)
+            await settle(chat, seconds: 2) { table.contentSize.height > table.bounds.height }
+            #expect(table.contentSize.height > table.bounds.height)
+            #expect(!host.topEdgeEffect.isHidden)
+            navigation.pushViewController(UIViewController(), animated: false)
+            window.layoutIfNeeded()
+            host.topEdgeEffect.isHidden = true
+            navigation.popViewController(animated: false)
+            window.layoutIfNeeded()
+            await settle(chat)
+            #expect(chat.contentScrollView(for: .top) === host)
+            #expect(!host.topEdgeEffect.isHidden)
+            let bindings = chat.view.subviews.flatMap { $0.interactions }
+                .compactMap { $0 as? UIScrollEdgeElementContainerInteraction }
+                .filter { $0.edge == .top && $0.scrollView === host }
+            #expect(bindings.count == 1)
+            let titleEdges = capsule.interactions.compactMap { $0 as? UIScrollEdgeElementContainerInteraction }
+            #expect(titleEdges.count == 1)
+            #expect(titleEdges.first === registration)
+            #expect(registration.scrollView === host)
+            navigation.popViewController(animated: false)
+            window.layoutIfNeeded()
+        }
     }
 
     @Test func detailReturnAppliesHiddenMessagesOnceAndKeepsDraftAndReadingLine() async throws {

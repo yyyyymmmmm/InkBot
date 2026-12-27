@@ -20,7 +20,7 @@ import UIKit
         account = live.account.id
         profile = live.profile
         runtime = live.runtimeSessionId
-        stored = live.account.isOpenClaw ? live.readSessionId : live.storedSessionId
+        stored = live.storedSessionId
         folder = live.completionFolder
         bot = live.isBotChat
         readOnly = MorePages.context?.readOnly ?? false

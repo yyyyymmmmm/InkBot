@@ -3,7 +3,7 @@ import Testing
 @testable import InkBot
 
 /// [sidebar-usage] Owner 2026-11-28: "make it so that usage bars can show up on the bottom" of the Mac's sidebar. What
-/// the foot lists (`SidebarUsage`): one clean entry per provider (rolling up pooled logins), crisp short provider names,
+/// the foot lists (`SidebarUsage`): one clean entry per provider (a count for multiple logins), crisp short provider names,
 /// normalized labels, clear ring text, and event-driven refresh gating.
 @Suite struct SidebarUsageTests {
     private func gauge(_ title: String, _ left: Double, reset: String? = nil, resetsAt: Date? = nil) -> UsageGauge {
@@ -36,7 +36,6 @@ import Testing
         let listed = SidebarUsage.rows([
             block("alpha", notes: [UsageLimitsModel.notReported]),
             block("beta", notes: ["Signed out"]),
-            block("gamma", notes: [UsageLimitsModel.refilledNote]),
             block("delta", notes: [UsageLimitsModel.notReported, "Used up · resets in 2h"]),
         ])
         #expect(listed.rows.map(\.id) == ["delta"])
@@ -65,9 +64,9 @@ import Testing
         #expect(SidebarUsage.providerName(slug: "custom-acme", fallback: "Acme Subscription") == "Acme")
     }
 
-    @Test func pooledAccountsRollUpIntoOneCleanProviderRow() throws {
+    @Test func pooledAccountsHaveOneCountAndNoInventedPercentage() throws {
         let listed = SidebarUsage.rows([
-            block("openai-codex.1", provider: "openai-codex", title: "ChatGPT or Codex Subscription", account: "alice@acme.com",
+            block("openai-codex.1", provider: "openai-codex", title: "ChatGPT or Codex Subscription", account: "person@example.com",
                   gauges: [gauge("Session", 0.0), gauge("Weekly", 0.30)]),
             block("openai-codex.2", provider: "openai-codex", title: "ChatGPT or Codex Subscription", account: "Personal",
                   gauges: [gauge("Session", 1.0), gauge("Weekly", 0.90)]),
@@ -78,14 +77,14 @@ import Testing
         #expect(listed.rows.map(\.title) == ["Codex", "Claude"])
         let codex = try #require(listed.rows.first)
         #expect(codex.accountCount == 2)
-        #expect(codex.gauges.map(SidebarUsage.shortTitle) == ["Session", "Weekly"])
-        #expect(codex.gauges.map(SidebarUsage.figure) == ["50%", "60%"])
-        #expect(codex.ringText == "50%")
-        #expect(!SidebarUsage.tip(codex).contains("alice@acme.com"))
+        #expect(codex.gauges.isEmpty)
+        #expect(codex.tightest == nil)
+        #expect(codex.ringText == "×2")
+        #expect(!SidebarUsage.tip(codex).contains("person@example.com"))
         #expect(SidebarUsage.tip(codex).contains("Codex (2 accounts)"))
     }
 
-    @Test func pooledAccountExhaustedWithoutWindowsCountsAsZero() throws {
+    @Test func limitedLoginWithNoReadingCannotHalveAnotherAccountsQuota() throws {
         let listed = SidebarUsage.rows([
             block("openai-codex.1", provider: "openai-codex", title: "ChatGPT or Codex Subscription", account: "Account 1",
                   gauges: [], notes: ["Used up · resets in 2h"]),
@@ -94,7 +93,9 @@ import Testing
         ])
         let codex = try #require(listed.rows.first)
         #expect(codex.accountCount == 2)
-        #expect(codex.ringText == "50%")
+        #expect(codex.ringText == "×2")
+        #expect(codex.all.isEmpty)
+        #expect(!SidebarUsage.spoken(codex).contains("%"))
     }
 
     @Test func theTightestTwoAllowancesKeepThePlansOrder() {
@@ -233,8 +234,8 @@ import Testing
     /// Reproduces the desktop bot-switch regression: the user has Codex + Nous, switches from default to `otto`,
     /// gateway's first `/api/model/options?profile=otto` returns Nous immediately (from `any_age=True`) while Codex's
     /// per-profile `account_usage_cache` is cold (`usage: nil`), and the 4s follow-up returns both Codex and Nous.
-    /// Codex must never disappear between the two reads.
-    @MainActor @Test func switchingBotsWithColdCodexCacheDoesNotDropCodex() async {
+    /// The new bot must never inherit a previous bot's unconfirmed balance.
+    @MainActor @Test func switchingBotsWithColdCodexCacheClearsPreviousReadings() async {
         let clock = Date(timeIntervalSince1970: 1_800_000_000)
         let engine = SidebarUsageEngine()
         engine.now = { clock }
@@ -272,10 +273,10 @@ import Testing
         engine.setProfile("otto")
         await engine.waitForIdle()
 
-        // Codex must stay present through the entire switch (never dropping to ["Nous"]).
-        #expect(!timeline.contains(["Nous"]), "Codex disappeared during switch: \(timeline)")
+        #expect(timeline.contains(["Nous"]))
+        #expect(timeline.contains([]))
         #expect(engine.rows.rows.map(\.title) == ["Codex", "Nous"])
-        // And after the follow-up lands, `otto`'s own Codex percentages replace the provisional ones.
+        // Only show the new profile's own figures when they arrive.
         let codex = engine.rows.rows.first { $0.title == "Codex" }
         #expect(codex?.gauges.map(SidebarUsage.figure) == ["60%", "50%"])
 
@@ -363,7 +364,7 @@ import Testing
         engine.setProfile("otto")
         for _ in 0..<20 where holdFollowUp == nil { await Task.yield() }
         #expect(ottoReads == 1)
-        #expect(engine.rows.rows.map(\.title) == ["Codex", "Nous"])
+        #expect(engine.rows.rows.map(\.title) == ["Nous"])
 
         // Switch back to default before `otto`'s 4s follow-up finishes.
         engine.setProfile("default")
@@ -448,9 +449,8 @@ import Testing
         #expect(engine.rows.rows.map(\.title) == ["Nous"])
     }
 
-    /// If a brand-new bot's Codex still returns no usage even after the 4s follow-up, provisional cross-profile Codex
-    /// settles away cleanly so we never permanently show another bot's quota.
-    @MainActor @Test func provisionalCrossProfileCodexSettlesWhenFollowUpStillHasNone() async {
+    /// A new bot whose follow-up also returns no usage cannot inherit a previous bot's numbers.
+    @MainActor @Test func coldProfileHasNoPriorBotsReadingsWhileItLoadsOrAfterward() async {
         let clock = Date(timeIntervalSince1970: 1_800_000_000)
         let engine = SidebarUsageEngine()
         engine.now = { clock }
@@ -470,6 +470,7 @@ import Testing
         #expect(engine.rows.rows.map(\.title) == ["Codex", "Nous"])
 
         engine.setProfile("herald")
+        #expect(engine.rows.rows.isEmpty)
         await engine.waitForIdle()
         #expect(engine.rows.rows.map(\.title) == ["Nous"])
     }
@@ -508,13 +509,13 @@ import Testing
         engine.fetchCatalog = { profile in
             let key = SidebarUsage.normalizeProfile(profile)
             if key == "" {
-                return pooledCatalog(acc1Used: 20, acc2Used: 40, nousLeft: 0.90) // avg left: 70%
+                return pooledCatalog(acc1Used: 20, acc2Used: 40, nousLeft: 0.90)
             }
             ottoReads += 1
             if ottoReads == 1 {
                 return pooledCatalog(acc1Used: nil, acc2Used: nil, nousLeft: 0.85) // both unknown on cold first read
             }
-            return pooledCatalog(acc1Used: 10, acc2Used: 30, nousLeft: 0.85) // avg left: 80%
+            return pooledCatalog(acc1Used: 10, acc2Used: 30, nousLeft: 0.85)
         }
 
         var timeline: [[String]] = []
@@ -532,7 +533,8 @@ import Testing
 
         #expect(!timeline.contains(["Nous"]), "Pooled Codex disappeared during switch: \(timeline)")
         #expect(engine.rows.rows.map(\.title) == ["Codex", "Nous"])
-        #expect(engine.rows.rows.first?.gauges.map(SidebarUsage.figure) == ["80%"])
+        #expect(engine.rows.rows.first?.ringText == "×2")
+        #expect(engine.blocks.filter { $0.provider == "openai-codex" }.flatMap(\.gauges).map(SidebarUsage.figure) == ["90%", "70%"])
     }
 
     /// `ModelCatalogCache.latest(account:normalizedProfile:)` matches chats stored under `"default"` when queried
@@ -605,7 +607,7 @@ import Testing
                  "limit": ["scope": "account", "resets_at": .string(reset)]],
             ],
         ])
-        let merged = SidebarUsage.stabilized(incoming: limited, sameProfile: catalogJSON(), displayed: catalogJSON(), isProvisional: true)
+        let merged = SidebarUsage.stabilized(incoming: limited, sameProfile: catalogJSON())
         #expect(merged.providers.first?.usage == nil)
         #expect(merged.providers.first?.limit?.account == true)
 
@@ -614,5 +616,78 @@ import Testing
         engine.refresh(reason: .initial)
         await engine.waitForIdle()
         #expect(engine.rows.rows.map(\.title) == ["Nous"])
+    }
+
+    @Test func unreportedSecondGrokAccountIsStillCounted() throws {
+        let result = SidebarUsage.rows([
+            block("xai-oauth.one", provider: "xai-oauth", gauges: [gauge("Weekly", 0.3)]),
+            block("xai-oauth.two", provider: "xai-oauth", notes: [UsageLimitsModel.notReported])
+        ])
+        let row = try #require(result.rows.first)
+        #expect(row.title == "Grok")
+        #expect(row.accountCount == 2)
+        #expect(row.gauges.isEmpty)
+        #expect(row.ringText == "×2")
+        #expect(!SidebarUsage.tip(row).contains("%"))
+    }
+
+    @Test func changingPoolMembershipNeverBorrowsByLabel() throws {
+        func pool(_ id: String, known: Bool) -> ModelOptions {
+            let window: JSONValue = ["label": "Weekly", "used_percent": 82]
+            let entry: JSONValue = ["id": .string(id), "label": "Personal", "state": "unknown",
+                                    "windows": .array(known ? [window] : [])]
+            return ModelOptions(json: ["providers": [
+                ["slug": "openai-codex", "models": ["demo"], "usage": ["accounts": [entry]]]
+            ]])
+        }
+        let baseline = pool("first", known: true)
+        let changed = SidebarUsage.stabilized(incoming: pool("second", known: false), sameProfile: baseline)
+        let login = try #require(changed.providers.first?.usage?.accounts?.first)
+        #expect(login.id == "second")
+        #expect(login.windows.isEmpty)
+        let unchanged = SidebarUsage.stabilized(incoming: pool("first", known: false), sameProfile: baseline)
+        #expect(unchanged.providers.first?.usage?.accounts?.first?.windows.first?.usedPercent == 82)
+    }
+
+    @MainActor @Test func grokQuotaArrivesAfterTheCatalogWithoutPollingOrPoisoningOtherProfiles() async throws {
+        let engine = SidebarUsageEngine()
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        engine.currentAccount = { "demo" }
+        engine.now = { now }
+        let ready = ModelOptions(json: ["providers": [
+            ["slug": "xai-oauth", "authenticated": true, "models": ["demo"], "usage": ["windows": [
+                ["label": "Weekly", "used_percent": 31, "resets_at": "2030-01-01T00:00:00Z"],
+                ["label": "Model", "scope": "model", "used_percent": 99],
+                ["label": "Session", "used_percent": 72, "resets_at": "2020-01-01T00:00:00Z"]
+            ]]]
+        ]])
+        let pending = ModelOptions(json: ["providers": [
+            ["slug": "xai-oauth", "authenticated": true, "models": ["demo"]]
+        ]])
+        var refreshes: [Bool] = []
+        engine.fetcher = { manual in
+            { _ in
+                refreshes.append(manual)
+                return pending
+            }
+        }
+        engine.refresh(reason: .initial)
+        await engine.waitForIdle()
+        #expect(refreshes == [false])
+        #expect(engine.rows.rows.first?.unreported == true)
+        engine.catalogStored(account: "demo", profile: "default", loaded: ready)
+        let row = try #require(engine.rows.rows.first)
+        #expect(row.title == "Grok")
+        #expect(row.ringText == "69%")
+        #expect(row.gauges.map(\.title) == ["Weekly"])
+        #expect(engine.blocks.first?.gauges.count == 2)
+        engine.setProfile("otto")
+        #expect(engine.rows.rows.isEmpty)
+        await engine.waitForIdle()
+        engine.catalogStored(account: "demo", profile: "default", loaded: ready)
+        #expect(engine.rows.rows.first?.unreported == true)
+        engine.refresh(reason: .manual)
+        await engine.waitForIdle()
+        #expect(refreshes == [false, false, true])
     }
 }

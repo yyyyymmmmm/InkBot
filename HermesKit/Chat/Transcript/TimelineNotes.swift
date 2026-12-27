@@ -16,9 +16,27 @@ nonisolated enum TimelineNote: Equatable, Sendable {
 
 nonisolated enum TimelineNotes {
     private static let modelSwitch = TRx(#"^\[System: The active model for this chat has changed to (\S+?)(?: via provider (\S+?))?\. From this point"#)
-    private static let failedTurn = TRx(#"^(?:Your request was not processed\.|This turn did not complete\.)"#)
-    /// The note of a turn that failed ("Your request was not processed. …").
-    static func isFailedTurn(_ words: String) -> Bool { failedTurn.test(words) }
+    private static let failedTurn = TRx(#"^(?:Your request was not processed\.|This turn did not complete\.|An automated delivery was interrupted and was not run again\.|Hermes restarted before it finished your last message,)"#)
+    private static let interrupted = String(localized: "Reply interrupted")
+    private static let incomplete = String(localized: "Reply incomplete")
+    private static let verify = String(localized: "Reply incomplete. Check what ran before trying again.")
+
+    /// Only call on a gateway failure, never on an ordinary user or assistant bubble.
+    /// Keep the partial-execution warning, without copying a provider's error into the timeline.
+    static func failedTurnLabel(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t == verify || t.hasPrefix("This turn did not complete. Some actions may") { return verify }
+        if t == interrupted || t.hasPrefix("Your request was not processed.")
+            || t.hasPrefix("Hermes restarted before it finished your last message,")
+            || t.hasPrefix("An automated delivery was interrupted and was not run again.") { return interrupted }
+        return incomplete
+    }
+
+    /// A stored failure may have already passed through the presentation layer.
+    static func isFailedTurn(_ words: String) -> Bool {
+        words == interrupted || words == incomplete || words == verify || failedTurn.test(words)
+    }
+
     private static let systemNote = TRx(#"^\[System:\s*([\s\S]*?)\]?\s*$"#)
     /// A reply's text longer than this (UTF-8 bytes, all text parts) can't be a padded "[SILENT]".
     static let silentScanLimit = 256
@@ -54,14 +72,15 @@ nonisolated enum TimelineNotes {
 
     /// Hermes closing a failed turn (`agent/turn_failure_copy.py`).
     static func isFailedTurnNote(_ text: String) -> Bool {
-        failedTurn.test(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        isFailedTurn(text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     /// A system row's text as the timeline reads it. `errorNearby`: an error card covers the same turn.
     static func note(_ text: String, errorNearby: Bool = false,
                      displayName: (String) -> String = { ModelNames.displayModelName($0) }) -> TimelineNote {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if isFailedTurnNote(trimmed) { return errorNearby ? .hidden : .raw(text) }
+        if isFailedTurn(trimmed) { return errorNearby ? .hidden : .words(failedTurnLabel(trimmed)) }
+        if !trimmed.isEmpty, MessagePresentation.userText(trimmed).isEmpty { return .hidden }
         guard trimmed.hasPrefix("[System:") else { return .raw(text) }
         if isModelSwitch(trimmed) { return .words(modelSwitchLabel(trimmed, displayName: displayName)) }
         guard let groups = systemNote.groups(trimmed), let inside = groups[1] else { return .raw(text) }
@@ -73,7 +92,7 @@ nonisolated enum TimelineNotes {
     /// - a system message is worded (`note`); a failed-turn note beside an error card of its turn is dropped;
     /// - a user or assistant message that is only a `[System: …]` model-switch sentence becomes the note;
     /// - a settled assistant message whose whole text is `[SILENT]` (or a stand-in, `Hydration.isSilentWords`) becomes the silent-run note (its tool calls stay);
-    /// - an "[IMPORTANT: …]" process note becomes a note with the words inside;
+    /// - a legacy background receipt is reduced to its outcome, leaving ordinary bracketed text alone;
     /// - your request as Hermes restates it after compressing the chat becomes a note that opens on it.
     /// The same array comes back when nothing changed.
     static func resolve(_ messages: [ChatMessage]) -> [ChatMessage] {
@@ -84,6 +103,18 @@ nonisolated enum TimelineNotes {
         }
         for index in messages.indices {
             let m = messages[index]
+            if m.role == .user, m.authoredByUser || m.isPending { continue }
+            if m.role == .user, m.sender == nil, let t = text(m), t.first == "[" {
+                let projected = MessagePresentation.userText(t)
+                if projected != t {
+                    if out == nil { out = messages }
+                    out![index].role = projected.isEmpty ? .system : .user
+                    out![index].parts = [.text(projected)]
+                    out![index].authoredByUser = !projected.isEmpty
+                    out![index].report = nil
+                    continue
+                }
+            }
             if m.role != .assistant, m.sender == nil, let t = text(m), isTaskSnapshot(t) {
                 // Live and already-cached messages bypass history normalisation. Hide only the display copy,
                 // keeping the message's position for the transcript's row ranges and its original task context.
@@ -103,6 +134,7 @@ nonisolated enum TimelineNotes {
                     // Kept in place with nothing to draw: the rows' ranges index this array like the session's own.
                     if out == nil { out = messages }
                     out![index].parts = [.text("")]
+                    out![index].report = nil
                 case .words(let words):
                     if out == nil { out = messages }
                     out![index].parts = [.text(words)]
@@ -114,16 +146,15 @@ nonisolated enum TimelineNotes {
                     if out == nil { out = messages }
                     out![index].role = .system
                     out![index].parts = [.text(modelSwitchLabel(t))]
-                } else if let words = CronDeliveries.processNote(t) {
+                } else if let words = CronDeliveries.processNote(t),
+                          words.prefix(180).prefixMatch(of: #/Background process (?:proc_[A-Za-z0-9_-]+|[0-9]+) /#) != nil,
+                          let first = words.split(separator: "\n", maxSplits: 1).first,
+                          let outcome = processWords(String(first), detail: "") {
+                    // Legacy receipts can carry a command and its entire output. Neither is part of a person's message.
                     if out == nil { out = messages }
                     out![index].role = .system
-                    if let split = processHeadline(words) {
-                        // The desktop's ProcessNotificationNote: the first line is the note, the rest opens under it.
-                        out![index].parts = [.text(ChatText.clip(split.headline, max: 600))]
-                        out![index].report = split.detail
-                    } else {
-                        out![index].parts = [.text(ChatText.clip(words, max: 600))]
-                    }
+                    out![index].parts = [.text(outcome)]
+                    out![index].report = ""
                 } else if let restated = restatedRequest(t) {
                     if out == nil { out = messages }
                     if restated.before.isEmpty {

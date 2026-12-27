@@ -7,7 +7,6 @@ enum ChatSettingsRows {
     static let dictationShortcut = "row:dictation-shortcut"
     static let workSummary = "row:work-summary"
     static let showFileChanges = "row:show-file-changes"
-    static let showTaskProgress = "row:show-task-progress"
     static let newChatAsksProject = "row:new-chat-asks-project"
     static let desktopModelSync = "row:desktop-model-sync"
     static let attachmentLimit = "row:attachment-limit"
@@ -24,12 +23,12 @@ enum ChatSettingsRows {
     static let swipeLeft = "row:swipe-left"
 
     static func isDisplayOption(_ row: String?) -> Bool {
-        row == showFileChanges || row == showTaskProgress || row == messageReactions
+        row == showFileChanges || row == messageReactions
     }
 
     static func contains(_ row: String) -> Bool {
         switch row {
-        case dictationShortcut, workSummary, showFileChanges, showTaskProgress, newChatAsksProject, desktopModelSync, attachmentLimit,
+        case dictationShortcut, workSummary, showFileChanges, newChatAsksProject, desktopModelSync, attachmentLimit,
              sendWhileBusy, openLinksIn, newChatMode, newChatKey, newChatProject, shortcutDefaultBot,
              resumeLastChat, tips, sessionStrip, messageReactions, swipeLeft:
             true
@@ -87,7 +86,6 @@ struct ChatSections: View {
     var includeAppStartup = true
 
     @State var displayExpanded = false
-    @AppStorage(ChatProgressPreference.key) private var showTaskProgress = true
     @AppStorage(SendWhileBusy.key) private var savedSendMode: SendWhileBusy?
 
     private var notes: Bool { DeviceWord.isMac }
@@ -151,60 +149,49 @@ struct ChatSections: View {
     // MARK: Additional display options
 
     @ViewBuilder private var displayOptions: some View {
-        if model.isOpenClaw {
-            let hint = DeviceWord.isMac ? String(localized: "Show the task plan in the Info panel.") : String(localized: "Show active task progress above the message bar.")
-            Toggle(isOn: Binding(get: { showTaskProgress }, set: { ChatProgressPreference.isEnabled = $0 })) {
-                SettingsRowLabel(title: SettingsSearch.showTaskProgressLabel, systemImage: "checklist")
-            }
-            .help(hint)
-            .accessibilityHint(Text(hint))
-            .accessibilityIdentifier("settings.show-task-progress")
-            .revealRow(ChatSettingsRows.showTaskProgress, revealed)
-        } else {
-            let fileChanges = Binding(get: { model.fileChanges }, set: { (value: FileChangesLook) in
-                Haptics.play(.selection)
-                model.fileChanges = value
-                ToolCallSettings.fileChanges = value
-                AppLog.note("settings", "File Changes set to \(value.rawValue)")
-            })
-            if DeviceWord.isMac {
-                HStack(spacing: dp(12)) {
-                    SettingsRowLabel(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis")
-                    Spacer(minLength: 16)
-                    MacPopUp(label: String(localized: "File Changes"), selection: fileChanges, options: FileChangesLook.allCases) { $0.title }
-                        .accessibilityIdentifier("settings.show-file-changes")
-                        .inkBotMacSettingsControl()
-                }
-                .help(ChatRowNotes.showFileChanges)
-                .revealRow(ChatSettingsRows.showFileChanges, revealed)
-            } else {
-                SettingsMenuRowFace(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis", value: model.fileChanges.title)
-                .overlay {
-                    Menu {
-                        Picker("File Changes", selection: fileChanges) {
-                            ForEach(FileChangesLook.allCases) { Text($0.title).tag($0) }
-                        }
-                    } label: {
-                        Color.clear.frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .accessibilityLabel("File Changes")
-                    .accessibilityValue(model.fileChanges.title)
+        let fileChanges = Binding(get: { model.fileChanges }, set: { (value: FileChangesLook) in
+            Haptics.play(.selection)
+            model.fileChanges = value
+            ToolCallSettings.fileChanges = value
+            AppLog.note("settings", "File Changes set to \(value.rawValue)")
+        })
+        if DeviceWord.isMac {
+            HStack(spacing: dp(12)) {
+                SettingsRowLabel(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis")
+                Spacer(minLength: 16)
+                MacPopUp(label: String(localized: "File Changes"), selection: fileChanges, options: FileChangesLook.allCases) { $0.title }
                     .accessibilityIdentifier("settings.show-file-changes")
+                    .inkBotMacSettingsControl()
+            }
+            .help(ChatRowNotes.showFileChanges)
+            .revealRow(ChatSettingsRows.showFileChanges, revealed)
+        } else {
+            SettingsMenuRowFace(title: String(localized: "File Changes"), systemImage: "doc.badge.ellipsis", value: model.fileChanges.title)
+            .overlay {
+                Menu {
+                    Picker("File Changes", selection: fileChanges) {
+                        ForEach(FileChangesLook.allCases) { Text($0.title).tag($0) }
+                    }
+                } label: {
+                    Color.clear.frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .revealRow(ChatSettingsRows.showFileChanges, revealed)
+                .accessibilityLabel("File Changes")
+                .accessibilityValue(model.fileChanges.title)
+                .accessibilityIdentifier("settings.show-file-changes")
             }
-            #if targetEnvironment(macCatalyst)
-            Toggle(isOn: Binding(get: { model.messageReactions }, set: { on in
-                model.messageReactions = on
-                MessageReactionsPref.isOn = on
-            })) {
-                SettingsRowLabel(title: String(localized: "Message Reactions"), systemImage: "face.smiling")
-            }
-            .help(ChatRowNotes.messageReactions)
-            .accessibilityIdentifier("settings.message-reactions")
-            .revealRow(ChatSettingsRows.messageReactions, revealed)
-            #endif
+            .revealRow(ChatSettingsRows.showFileChanges, revealed)
         }
+        #if targetEnvironment(macCatalyst)
+        Toggle(isOn: Binding(get: { model.messageReactions }, set: { on in
+            model.messageReactions = on
+            MessageReactionsPref.isOn = on
+        })) {
+            SettingsRowLabel(title: String(localized: "Message Reactions"), systemImage: "face.smiling")
+        }
+        .help(ChatRowNotes.messageReactions)
+        .accessibilityIdentifier("settings.message-reactions")
+        .revealRow(ChatSettingsRows.messageReactions, revealed)
+        #endif
     }
 
     // MARK: 2. Toolbar & Navigation
@@ -265,14 +252,13 @@ struct ChatSections: View {
     }
 
     private var sendMenu: some View {
-        let automatic = !model.isOpenClaw
-        let chosen = (savedSendMode ?? SendWhileBusy.chosen).available(allowAuto: automatic)
+        let chosen = savedSendMode ?? SendWhileBusy.chosen
         let title = String(localized: "Send During Reply")
         return SettingsMenuRowFace(title: title, systemImage: "paperplane", value: chosen.pickerTitle)
             .overlay {
                 Menu {
                     Picker(title, selection: Binding(get: { chosen }, set: { SendWhileBusy.chosen = $0 })) {
-                        ForEach(SendWhileBusy.options(running: true, allowAuto: automatic)) { mode in
+                        ForEach(SendWhileBusy.options(running: true, allowAuto: true)) { mode in
                             Label(mode.pickerTitle, systemImage: mode.symbol).tag(mode)
                         }
                     }
@@ -289,8 +275,8 @@ struct ChatSections: View {
     // MARK: 3. Sending & New Chats
 
     private var sendWhileReplyingSection: some View {
-        let modes = SendWhileBusy.options(running: true, allowAuto: !model.isOpenClaw)
-        let chosen = (savedSendMode ?? SendWhileBusy.chosen).available(allowAuto: !model.isOpenClaw)
+        let modes = SendWhileBusy.options(running: true, allowAuto: true)
+        let chosen = savedSendMode ?? SendWhileBusy.chosen
         return Section {
             ForEach(modes) { mode in
                 ChatChoiceRow(title: mode.pickerTitle, symbol: mode.symbol, subtitle: mode.explanation, selected: mode == chosen) {
@@ -313,17 +299,15 @@ struct ChatSections: View {
 
     private var sendingAndNewChatsSection: some View {
         Section {
-            if !model.isOpenClaw {
-                Toggle(isOn: Binding(get: { model.newChatAsksProject }, set: { on in
-                    model.newChatAsksProject = on
-                    NewChatProjectChoice.isOn = on
-                })) {
-                    SettingsRowLabel(title: String(localized: "New Chat Asks for a Project"), systemImage: "folder")
-                }
-                .help(ChatRowNotes.newChatAsksProject)
-                .accessibilityIdentifier("settings.new-chat-asks-project")
-                .revealRow(ChatSettingsRows.newChatAsksProject, revealed)
+            Toggle(isOn: Binding(get: { model.newChatAsksProject }, set: { on in
+                model.newChatAsksProject = on
+                NewChatProjectChoice.isOn = on
+            })) {
+                SettingsRowLabel(title: String(localized: "New Chat Asks for a Project"), systemImage: "folder")
             }
+            .help(ChatRowNotes.newChatAsksProject)
+            .accessibilityIdentifier("settings.new-chat-asks-project")
+            .revealRow(ChatSettingsRows.newChatAsksProject, revealed)
             // With a gateway connected, Largest Attachment lives in Chat Behavior › Attachments on both iOS and Mac.
             if model.configStore == nil {
                 if DeviceWord.isMac {
@@ -370,7 +354,7 @@ struct ChatSections: View {
                         .inkBotMacSettingsControl()
                 }
                 .revealRow(ChatSettingsRows.newChatKey, revealed)
-                if !model.isOpenClaw, model.newChatKeyMode == .session, model.newChatKeyProjects.count > 1 {
+                if model.newChatKeyMode == .session, model.newChatKeyProjects.count > 1 {
                     HStack(spacing: dp(12)) {
                         SettingsRowLabel(title: String(localized: "⌘N Project"), systemImage: "folder.badge.plus")
                         Spacer(minLength: 16)
@@ -461,28 +445,26 @@ struct ChatSections: View {
                 #endif
             }
             #if targetEnvironment(macCatalyst)
-            if !model.isOpenClaw {
-                let desktopSyncHelp = model.desktopSyncFolder.map {
-                    String(localized: "Syncing model lists and favorites with \($0) (and to your other InkBot devices).")
-                } ?? String(localized: "Choose your ~/.hermes folder to sync model lists and favorites with Hermes Desktop on this Mac. Hermes Cloud and Webapp gateways sync automatically.")
-                HStack(spacing: dp(12)) {
-                    SettingsRowLabel(title: String(localized: "Sync with Hermes Desktop"), systemImage: "arrow.triangle.2.circlepath")
-                    Spacer(minLength: 16)
-                    if model.desktopSyncFolder != nil {
-                        Button("Disconnect") { actions.disconnectDesktopHermesFolder() }
-                            .inkBotMacPushButton()
-                            .fixedSize()
-                            .accessibilityIdentifier("settings.desktop-model-sync.disconnect")
-                    }
-                    Button(model.desktopSyncFolder == nil ? "Choose Folder…" : "Change…") { actions.pickDesktopHermesFolder() }
+            let desktopSyncHelp = model.desktopSyncFolder.map {
+                String(localized: "Syncing model lists and favorites with \($0) (and to your other InkBot devices).")
+            } ?? String(localized: "Choose your ~/.hermes folder to sync model lists and favorites with Hermes Desktop on this Mac. Hermes Cloud and Webapp gateways sync automatically.")
+            HStack(spacing: dp(12)) {
+                SettingsRowLabel(title: String(localized: "Sync with Hermes Desktop"), systemImage: "arrow.triangle.2.circlepath")
+                Spacer(minLength: 16)
+                if model.desktopSyncFolder != nil {
+                    Button("Disconnect") { actions.disconnectDesktopHermesFolder() }
                         .inkBotMacPushButton()
                         .fixedSize()
-                        .accessibilityIdentifier("settings.desktop-model-sync.choose")
+                        .accessibilityIdentifier("settings.desktop-model-sync.disconnect")
                 }
-                .help(desktopSyncHelp)
-                .inkBotMacFormRowHeight()
-                .revealRow(ChatSettingsRows.desktopModelSync, revealed)
+                Button(model.desktopSyncFolder == nil ? "Choose Folder…" : "Change…") { actions.pickDesktopHermesFolder() }
+                    .inkBotMacPushButton()
+                    .fixedSize()
+                    .accessibilityIdentifier("settings.desktop-model-sync.choose")
             }
+            .help(desktopSyncHelp)
+            .inkBotMacFormRowHeight()
+            .revealRow(ChatSettingsRows.desktopModelSync, revealed)
             #endif
             if model.services.account != nil {
                 if DeviceWord.isMac {

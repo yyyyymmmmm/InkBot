@@ -6,6 +6,71 @@
 import Foundation
 
 nonisolated enum ChatTranscript {
+    // MARK: Replies
+
+    // Hermes has no reply-to field. Preserve this attribution in model context, including edits and branches.
+    static let ownReplyHeader = "> My earlier message:\n"
+    static let ownSelectionHeader = "> Selected from my earlier message:\n"
+    static let replyExcerptLimit = 160
+
+    /// Match only the bounded, leading quotation produced by ChatMenus.replyQuote. Never search the body:
+    /// pasted logs, code blocks and ordinary Markdown quotations are part of the person's message.
+    private static func ownReplyExcerpt(_ text: String) -> Substring? {
+        guard text.hasPrefix(ownReplyHeader) else { return nil }
+        let quote = text.dropFirst(ownReplyHeader.count)
+        var remaining = quote
+        var room = replyExcerptLimit
+        for _ in 0..<2 {
+            guard room > 0, remaining.hasPrefix("> ") else { return nil }
+            let line = remaining.dropFirst(2).prefix(room + 3).prefix { !$0.isNewline }
+            guard let first = line.first, !first.isWhitespace, line.last?.isWhitespace == false else { return nil }
+            room -= line.count
+            // The composer may append "…" for a truncated line, or " …" for more lines.
+            guard room >= 0 || (room == -1 && line.hasSuffix("…")) || (room == -2 && line.hasSuffix(" …")) else { return nil }
+            remaining = remaining[line.endIndex...]
+            if remaining.isEmpty || remaining.hasPrefix("\n\n") { return quote[..<line.endIndex] }
+            guard remaining.first == "\n" else { return nil }
+            remaining = remaining.dropFirst()
+        }
+        return nil
+    }
+
+    /// An explicit selection can contain paragraphs and code. Only recognize a leading,
+    /// canonical Markdown block, never an embedded marker or unquoted pasted content.
+    private static func selectionExcerpt(_ text: String) -> Substring? {
+        guard text.hasPrefix(ownSelectionHeader) else { return nil }
+        let body = text.dropFirst(ownSelectionHeader.count)
+        let block = body[..<(body.range(of: "\n\n")?.lowerBound ?? body.endIndex)]
+        guard block.hasPrefix("> "), block.last?.isWhitespace == false else { return nil }
+        let lines = block.split(separator: "\n", omittingEmptySubsequences: false)
+        guard lines.last != ">", lines.allSatisfy({ $0 == ">" || ($0.hasPrefix("> ") && $0.count > 2) })
+        else { return nil }
+        return block
+    }
+
+    /// Display the standard Markdown quote, leaving stored messages and outgoing prompts untouched.
+    static func visibleUserQuote(_ text: String) -> String {
+        if selectionExcerpt(text) != nil { return String(text.dropFirst(ownSelectionHeader.count)) }
+        guard ownReplyExcerpt(text) != nil else { return text }
+        return String(text.dropFirst(ownReplyHeader.count))
+    }
+
+    /// Project only a memo's typed caption. Its transcript is dictated content, even if it mentions the marker.
+    static func visibleUserMemo(_ text: String) -> VoiceMemo? {
+        guard var memo = VoiceMemo.parse(text) else { return nil }
+        memo.rest = visibleUserQuote(memo.rest)
+        return memo
+    }
+
+    /// Reattach the attribution only if the original excerpt survived editing, never to replacement text.
+    static func editedUserQuote(_ edited: String, original: String) -> String {
+        guard let excerpt = ownReplyExcerpt(original) ?? selectionExcerpt(original),
+              edited.hasPrefix(excerpt) else { return edited }
+        let rest = edited.dropFirst(excerpt.count)
+        guard rest.isEmpty || rest.hasPrefix("\n\n") else { return edited }
+        return String(original[..<excerpt.startIndex]) + edited
+    }
+
     // MARK: Transcript
 
     /// The message's text blocks as the web joins them (`joinTextParts`): consecutive text parts run together, a tool
@@ -34,9 +99,10 @@ nonisolated enum ChatTranscript {
         var lines: [String] = []
         if let title = title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty { lines += [title, ""] }
         let bot = botName.trimmingCharacters(in: .whitespacesAndNewlines)
-        for message in messages where message.role == .user || message.role == .assistant {
+        // Export can start from a legacy offline tail, before the chat view resolves it.
+        for message in TimelineNotes.resolve(messages) where message.role == .user || message.role == .assistant {
             var text = Rx.replace(manyNewlines, in: blocks(message), with: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
-            if message.role == .user, let line = userLine?(text) { text = line }
+            if message.role == .user { text = userLine?(text) ?? visibleUserQuote(text) }
             if message.role == .assistant { text = ReasoningTags.strip(text).trimmingCharacters(in: .whitespacesAndNewlines) }   // hidden thinking
             guard !text.isEmpty else { continue }
             lines += [message.role == .user ? "You:" : "\(bot.isEmpty ? "Hermes" : bot):", text, ""]
@@ -46,7 +112,7 @@ nonisolated enum ChatTranscript {
 
     // MARK: Copy and readable text
 
-    /// What Copy puts on the pasteboard: the message's text parts joined by a line break, as Markdown.
+    /// Raw Markdown for edits and replay. Display and copy apply the role-specific projection separately.
     static func messageText(_ message: ChatMessage) -> String {
         message.parts.compactMap { if case .text(let t) = $0 { return t } else { return nil } }.joined(separator: "\n")
     }
@@ -143,9 +209,6 @@ nonisolated enum ChatTranscript {
     /// Every stored row as the gateway sent it, oldest first (Export JSON writes them as they are).
     @concurrent
     static func fetchAllRows(client: any GatewayClient, storedSessionId: String, profile: String?) async throws -> [JSONValue] {
-        if client.account.isOpenClaw {
-            return try await openClawRows(client: client, storedSessionId: storedSessionId, profile: profile)
-        }
         var rows: [JSONValue] = []
         var offset = 0
         var characters = 0
@@ -167,32 +230,6 @@ nonisolated enum ChatTranscript {
             offset += page.rows.count
         }
         return rows
-    }
-
-    /// OpenClaw offsets count raw records backwards from the newest end, even when a
-    /// byte-limited page projects only a few messages. Reverse the pages, never their rows.
-    static func openClawRows(client: any GatewayClient, storedSessionId: String, profile: String?) async throws -> [JSONValue] {
-        var pages: [[JSONValue]] = []
-        var seen = Set<Int>()
-        var offset = 0
-        var bytes = 0
-        while true {
-            try Task.checkCancellation()
-            let request = HistoryRequest(storedSessionId: storedSessionId, profile: profile, limit: pageLimit, offset: offset)
-            let (path, query) = request.core()
-            let data = try await client.rest("GET", path, query: query, body: nil)
-            bytes += data.count
-            if bytes > characterCap { throw MenusError(tooLong) }
-            let page = try HistoryAPI.decodePage(data, request: request)
-            pages.append(page.rows.filter { row in
-                guard let id = HistoryPage.rowId(row) else { return true }
-                return seen.insert(id).inserted
-            })
-            guard page.possiblyTruncated else { break }
-            guard page.nextOffset > offset else { throw MenusError(String(localized: "OpenClaw couldn’t load the rest of this chat.")) }
-            offset = page.nextOffset
-        }
-        return pages.reversed().flatMap { $0 }
     }
 
     /// `text(...)` off the main actor.

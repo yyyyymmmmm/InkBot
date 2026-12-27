@@ -36,6 +36,10 @@ nonisolated enum ChatCoreMethod {
 
     // Prompts and queue controls (RPC)
     static let promptCancel = "prompt.cancel"
+    static let composerPreflight = "plugin.inkbot-bridge.composer.preflight"
+    static let subscriptionCurrent = "plugin.inkbot-bridge.subscriptions.current"
+    static let subscriptionSelect = "plugin.inkbot-bridge.subscriptions.select"
+    static let subscriptionGrokUsage = "plugin.inkbot-bridge.subscriptions.grok_usage"
     static let promptSteerQueued = "prompt.steer_queued"
     static let promptResumeQueue = "prompt.resume_queue"
 
@@ -108,7 +112,38 @@ nonisolated enum ChatCorePath {
     }
 }
 
+/// Never use a reply from another provider, including after a concurrent model change.
+nonisolated struct SubscriptionRoute: Sendable, Equatable {
+    var selected: String?
+    var choices = Set<String>()
+    var pending = false
+    var accepted = false
+
+    init(_ result: JSONValue, expected provider: String) {
+        guard !provider.isEmpty, result["provider"]?.string == provider, result["status"]?.string == "ok" else { return }
+        accepted = true
+        if let id = result["account_id"]?.string, !id.isEmpty { selected = id }
+        choices = Set((result["switchable_ids"]?.array ?? []).compactMap(\.string).filter { !$0.isEmpty })
+        pending = result["pending"]?.bool == true
+    }
+}
+
 extension GatewayClient {
+    nonisolated func grokUsage(profile: String, refresh: Bool) async throws -> JSONValue {
+        var params: [String: JSONValue] = ["profile": .string(profile.isEmpty ? "default" : profile)]
+        if refresh { params["refresh"] = true }
+        return try await call(ChatCoreMethod.subscriptionGrokUsage, .object(params), timeout: .seconds(5))
+    }
+
+    func subscriptionRoute(session: String, profile: String?, provider: String, selecting id: String? = nil) async throws -> SubscriptionRoute {
+        var params: [String: JSONValue] = ["session_id": .string(session), "provider": .string(provider)]
+        if let profile, !profile.isEmpty { params["profile"] = .string(profile) }
+        if let id { params["account_id"] = .string(id) }
+        let result = try await call(id == nil ? ChatCoreMethod.subscriptionCurrent : ChatCoreMethod.subscriptionSelect,
+                                    .object(params), timeout: .seconds(6))
+        return SubscriptionRoute(result, expected: provider)
+    }
+
     // MARK: - Session lifecycle (RPC)
 
     /// `session.close` — closes the chat's live runtime.
@@ -277,5 +312,23 @@ extension GatewayClient {
     /// `POST /api/plugins/inkbot-bridge/sessions/pr-status` — PR status for a batch of chats.
     func chatPostPRStatus(body: Data?) async throws -> Data {
         try await rest("POST", ChatCorePath.prStatus, query: [], body: body)
+    }
+}
+
+/// One instance per gateway connection. Preflight is optional and never carries draft or session data.
+nonisolated struct ComposerPreflightGate: Sendable {
+    private var nextAllowed: TimeInterval = 0
+
+    func allows(at now: TimeInterval) -> Bool { now >= nextAllowed }
+
+    /// Only called immediately before writing a frame. Cancelling the UI delay costs no quota.
+    mutating func admit(at now: TimeInterval) -> Bool {
+        guard allows(at: now) else { return false }
+        nextAllowed = now + 30
+        return true
+    }
+
+    mutating func backOff(at now: TimeInterval, unsupported: Bool) {
+        nextAllowed = max(nextAllowed, now + (unsupported ? 3600 : 120))
     }
 }

@@ -827,3 +827,26 @@ extension ChatPromptCell: UIContextMenuInteractionDelegate {
         return UIMenu(children: [copyAction(copy.title, copy.text, id: "approval.copyCommand")])
     }
 }
+
+/// Prevent a second tap from approving a newly displayed request. Keep the first timestamp across redraws.
+@MainActor enum ApprovalTapGuard {
+    static let settle: TimeInterval = 0.5
+    /// Ids remembered; past it the oldest half goes (only a card shown again after a thousand others would wait once
+    /// more).
+    static let kept = 1024
+    private static var firstShown: [String: Date] = [:]
+
+    static func shown(_ id: String, now: Date = Date()) {
+        guard firstShown[id] == nil else { return }
+        if firstShown.count >= kept {
+            let oldest = firstShown.sorted { $0.value < $1.value }.prefix(kept / 2).map(\.key)
+            for key in oldest { firstShown[key] = nil }
+        }
+        firstShown[id] = now
+    }
+
+    static func ready(_ id: String, now: Date = Date()) -> Bool {
+        guard let at = firstShown[id] else { return true }
+        return now.timeIntervalSince(at) >= settle
+    }
+}

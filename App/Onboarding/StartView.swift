@@ -8,26 +8,20 @@ struct StartView: View {
     let cloud: (() -> Void)?
     /// [cf-access] Behind Cloudflare Access: the form with the token's fields open; nil hides the row.
     let access: (() -> Void)?
-    /// [openclaw] Connect to an OpenClaw gateway: opens the OpenClaw pairing flow; nil hides the row.
-    let openClaw: (() -> Void)?
     /// [ssh] Over SSH: its own screen; false hides the row.
     let ssh: Bool
 
     init(go: @escaping (OnboardingStep) -> Void, fill: @escaping (String) -> Void = { _ in }, cloud: (() -> Void)? = nil,
-         access: (() -> Void)? = nil, openClaw: (() -> Void)? = nil, ssh: Bool = true) {
-        self.go = go; self.fill = fill; self.cloud = cloud; self.access = access; self.openClaw = openClaw; self.ssh = ssh
+         access: (() -> Void)? = nil, ssh: Bool = true) {
+        self.go = go; self.fill = fill; self.cloud = cloud; self.access = access; self.ssh = ssh
     }
-
 
     var body: some View {
         GuidePage(id: "onboarding.start", heading: String(localized: "Connection guide")) {
             GuideParagraph(String(localized: "InkBot connects to an assistant you run or have access to. Choose the situation that matches yours."))
             topic("sparkles", String(localized: "I don’t have an assistant yet"), "setup") {
-                step(1, String(localized: "Choose Hermes or OpenClaw. For a shared assistant, ask its owner for a server address or a device setup code."))
-                step(2, String(localized: "For your own assistant, open the installation guide on your computer. Finish setup and send a test message there first."))
+                Text(String(localized: "For your own assistant, open the installation guide on your computer. Finish setup and send a test message there first."))
                 docs("Hermes", "https://hermesagent.com/docs/")
-                docs("OpenClaw", "https://docs.openclaw.ai/start/getting-started")
-                step(3, String(localized: "Once it replies, follow the Hermes or OpenClaw steps below."))
                 if let cloud { action(String(localized: "I have Hermes Cloud"), cloud) }
             }
             topic("desktopcomputer", String(localized: "Find my Hermes address"), "hermes") {
@@ -40,18 +34,9 @@ struct StartView: View {
                 }
                 if let cloud { action(String(localized: "Sign in to Hermes Cloud"), cloud) }
             }
-            topic("qrcode", String(localized: "Pair an OpenClaw device"), "openclaw") {
-                step(1, String(localized: "On your computer, open the OpenClaw control panel. Go to Settings → Devices → Connect a device → Create setup code. Or run openclaw qr on the gateway."))
-                step(2, String(localized: "Scan the QR code from the connection screen or paste the device setup code. Check the address and tap Connect. Keep the code private."))
-                step(3, String(localized: "If approval is requested, match this device in Devices and approve its request. Return to InkBot to check the result. If the code expired, generate a new one."))
-                if let openClaw { action(String(localized: "Enter device setup code"), openClaw) }
-                docs(String(localized: "OpenClaw pairing guide"), "https://docs.openclaw.ai/channels/pairing")
-            }
             topic("wrench.and.screwdriver", String(localized: "Can’t connect or sign in?"), "repair") {
                 Text(String(localized: "Server unreachable")).bold()
                 Text(String(localized: "Open the address in a browser on this device. Check the port and network. For private servers, join the same Wi-Fi or VPN and try again."))
-                Text(String(localized: "No nearby devices")).bold()
-                Text(String(localized: "Check local network permission in system settings. If discovery is unavailable, use a setup code or enter the address."))
                 Text(String(localized: "Sign-in failed")).bold()
                 Text(String(localized: "Confirm the server and use its account. If the web page opens but InkBot can’t sign in, ask the owner to check API compatibility and access restrictions."))
                 if let access { action(String(localized: "Use Cloudflare Access"), access) }

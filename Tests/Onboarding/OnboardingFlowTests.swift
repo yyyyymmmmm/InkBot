@@ -126,19 +126,7 @@ struct OnboardingGateTests {
         #expect(flow.current == .welcome)
         #expect(!model.fromPartnerPicker && model.password.isEmpty)
         #expect(model.address == "https://studio.example")
-        model.choosePartner(.openclaw)
-        #expect(model.engine == .openclaw && model.openClawEntry == .choices)
-        #expect(model.address.isEmpty && model.username.isEmpty)
-        model.openClawSecret = "sample"
-        model.openClawSetupCodeInput = "sample"
-        model.choosePartner(.hermes)
-        #expect(model.openClawSecret.isEmpty && model.openClawSetupCodeInput.isEmpty)
         #expect(!model.reviewing && !model.checking)
-        model.accessOpen = true
-        model.accessId = "sample"
-        model.accessSecret = "sample"
-        model.choosePartner(.openclaw)
-        #expect(!model.accessOpen && model.accessId.isEmpty && model.accessSecret.isEmpty)
     }
 
     @Test func partnerIntroMotionEndpoints() {

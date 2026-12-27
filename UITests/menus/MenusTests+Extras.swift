@@ -56,6 +56,7 @@ extension MenusTests {
 
         // Your own message's hold menu saves it as a prompt.
         mine.press(forDuration: 0.9)
+        openBubbleMoreIfNeeded(app)
         let save = app.buttons["message.savePrompt"]
         XCTAssertTrue(save.waitForExistence(timeout: 5), "Save as Prompt on your message")
         shot(app, "extras-hold-save-prompt")

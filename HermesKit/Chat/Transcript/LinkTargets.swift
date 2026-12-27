@@ -330,9 +330,9 @@ nonisolated enum SpokenMarkdown {
         var i = 0
         func plural(_ n: Int, _ word: String) -> String {
             switch word {
-            case "line": return String(localized: "\(n) lines")
-            case "row": return String(localized: "\(n) rows")
-            case "column": return String(localized: "\(n) columns")
+            case "line": return n == 1 ? String(localized: "1 line") : String(localized: "\(n) lines")
+            case "row": return n == 1 ? String(localized: "1 row") : String(localized: "\(n) rows")
+            case "column": return n == 1 ? String(localized: "1 column") : String(localized: "\(n) columns")
             default: return "\(n) \(word)s"
             }
         }

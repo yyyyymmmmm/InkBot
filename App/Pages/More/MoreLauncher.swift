@@ -216,8 +216,7 @@ final class MoreAccountCell: UICollectionViewCell {
             let model = SettingsRootModel(services: services)
             contentConfiguration = UIHostingConfiguration {
                 HStack(spacing: 10) {
-                    if model.isOpenClaw { OpenClawMark().frame(width: 44, height: 44) }
-                    else { InkBotAppMark(side: 44) }
+                    InkBotAppMark(side: 44)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(model.gatewayName).font(Font.inkBot(.headline)).foregroundStyle(Color.inkBotLabel)
                             .lineLimit(1).truncationMode(.middle)

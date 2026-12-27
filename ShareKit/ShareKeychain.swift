@@ -162,6 +162,24 @@ nonisolated struct ShareNous: Equatable, Sendable {
     }
 }
 
+/// Only the storage boundary knows the retired wire marker. Older Hermes entries
+/// have no engine field. Foreign credentials are never treated as a Hermes login.
+nonisolated enum GatewayRecordFormat: String, CodingKey {
+    case username, engine, retired = "openclaw"
+
+    static func supports(username: String?, engine: String?, hasPayload: Bool) -> Bool {
+        guard !hasPayload else { return false }
+        if let engine { return engine == "hermes" }
+        return username != retired.rawValue
+    }
+
+    static func supports(_ row: [String: Any]) -> Bool {
+        let name = row[username.rawValue] as? String
+        let type = row[engine.rawValue].map { ($0 as? String) ?? "" }
+        return supports(username: name, engine: type, hasPayload: row[retired.rawValue] != nil)
+    }
+}
+
 /// The Keychain item's JSON. Shapes: this app's list `{"current": key, "accounts": [{url, username, cookies?, provider?,
 /// label?, nous?}]}`, or a build-89 single account `{url, username, password?, cookies?}` (it holds a password, which the
 /// extension never reads or sends).
@@ -181,7 +199,8 @@ nonisolated enum ShareAccounts {
         } else {
             entry = object
         }
-        guard let entry, let url = entry["url"] as? String, let username = entry["username"] as? String else { return nil }
+        guard let entry, GatewayRecordFormat.supports(entry),
+              let url = entry["url"] as? String, let username = entry["username"] as? String else { return nil }
         let cookies = (entry["cookies"] as? [[String: Any]]) ?? []
         // The extension has no live route selector. Only reuse its canonical jar on a permitted TLS
         // endpoint: the remote fallback in automatic mode, or the explicitly selected fixed address.
@@ -203,7 +222,8 @@ nonisolated enum ShareAccounts {
     }
 
     private static func key(_ entry: [String: Any]) -> String? {
-        guard let url = entry["url"] as? String, let username = entry["username"] as? String else { return nil }
+        guard GatewayRecordFormat.supports(entry),
+              let url = entry["url"] as? String, let username = entry["username"] as? String else { return nil }
         return ShareRules.accountKey(url: url, username: username)
     }
 

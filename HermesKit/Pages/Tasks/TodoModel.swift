@@ -985,16 +985,6 @@ nonisolated enum TodoWords {
         return day(date, now: now, calendar: calendar)
     }
 
-    /// The question a needs-you task asks, or what a ready task holds, for the sheet's now card.
-    static func nowTitle(_ task: TodoTask, botName: (String?) -> String) -> String? {
-        let name = botName(task.helper)
-        switch task.status {
-        case "ready": return String(localized: "\(name) got this ready")
-        case "needs_you": return String(localized: "\(name) needs you")
-        default: return nil
-        }
-    }
-
     /// [tasks] The brief's state line: "Ready for you", "Inbox is on it", "Inbox needs you", "To do", "Done".
     static func stateWords(_ task: TodoTask, botName: (String?) -> String) -> String {
         switch task.status {

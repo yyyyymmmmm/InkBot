@@ -95,6 +95,7 @@ actor GatewayConnection {
     private var cellularOnly = false
     /// Bumped on every close: answers, dials and timers from an older socket are ignored.
     private var socketEpoch = 0
+    nonisolated let composerPreflightGate = Locked(ComposerPreflightGate())
     private var socketReady = false          // gateway.ready arrived on this socket
     private var published = false            // gateway.ready announced: callers may use the socket
     private var openedAt: ContinuousClock.Instant?
@@ -283,6 +284,30 @@ actor GatewayConnection {
     func authRejected(_ failure: GatewayFailure) { becomeSignedOut(failure) }
 
     // MARK: Calls
+
+    /// A speculative hint can only use an already published authority socket. It never dials,
+    /// waits for replay, touches REST caches, rotates credentials, or retries on another route.
+    func composerPreflight() async {
+        guard published, socketReady, socket != nil, sessionAuthority, socketProfile == "default",
+              mayDial, !backgrounded, !held, !relaxedCadence, !needsCellularExit,
+              streaming.isEmpty, !pending.values.contains(where: { $0.method == ChatScreenWire.promptSubmit }),
+              !Task.isCancelled,
+              composerPreflightGate.mutate({ $0.admit(at: ProcessInfo.processInfo.systemUptime) }) else { return }
+        let epoch = socketEpoch
+        let unsupported: Bool
+        do {
+            let reply = try await send(ChatCoreMethod.composerPreflight, [:], timeout: .seconds(2), epoch: epoch)
+            // A supported adapter may already be warm or busy. Either way the regular cooldown applies.
+            if reply["supported"]?.bool == true { return }
+            unsupported = true
+        } catch is CancellationError {
+            return
+        } catch {
+            unsupported = (error as? RPCError)?.code == -32601
+        }
+        guard epoch == socketEpoch else { return }
+        composerPreflightGate.mutate { $0.backOff(at: ProcessInfo.processInfo.systemUptime, unsupported: unsupported) }
+    }
 
     /// A JSON-RPC call. Waits for the socket (at most min(timeout, 60 s)), then gives the gateway `timeout` to answer.
     func call(_ method: String, _ params: JSONValue, timeout: Duration) async throws -> JSONValue {
@@ -1630,7 +1655,7 @@ actor GatewayConnection {
 
     nonisolated private static func openRoute(stored: StoredAccount, routes: GatewayRoutes?,
                                               profile: String, loginTransport: HTTPTransport? = nil) async throws -> OpenRoute {
-        guard !stored.isOpenClaw, stored.ssh == nil, routes?.mode != .automatic else { throw GatewayFailure.invalidDestination }
+        guard stored.ssh == nil, routes?.mode != .automatic else { throw GatewayFailure.invalidDestination }
         let base = try routes == nil ? GatewayAddress.validated(stored.url) : GatewayAddress.validatedRoute(stored.url)
         // An isolated sign-in session can reuse its TLS connection for the ticket.
         // Reinstall both jars before any routed request. Never borrow the live client.
@@ -1700,10 +1725,11 @@ actor GatewayConnection {
         }
     }
 
-    /// Do not move a pending RPC, a stream, a voice conversation, or an unfinished replay.
+    /// A speculative composer hint may be discarded. Protect every other RPC, stream, voice call and replay.
     /// Check again after every suspension; another path update cancels this task.
     private var idleForHandoff: Bool {
-        !held && pending.isEmpty && streaming.isEmpty && helloCallId == nil && !book.isParking &&
+        !held && pending.values.allSatisfy { $0.method == ChatCoreMethod.composerPreflight } &&
+            streaming.isEmpty && helloCallId == nil && !book.isParking &&
             replayBarriers.isEmpty && transport.requestsInFlight == 0 && !transport.hasTransfers
     }
 

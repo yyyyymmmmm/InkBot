@@ -31,7 +31,6 @@ extension AppModel {
 
     /// Browser is a local, collaborative preview. Watch Browser is the separate browser on the bot's computer.
     func installBrowser(on screen: ChatViewController, menus: ChatMenus) {
-        guard account?.isOpenClaw != true else { return }
         if let previewTabs {
             previewTabs.register(screen)
             screen.onOpenPreviewSuggestion = { [weak previewTabs, weak screen] target in
@@ -116,12 +115,10 @@ extension AppModel {
         if !Self.browserInfoInstalled {
             Self.browserInfoInstalled = true
             BotInfoHooks.sections.append { [weak self] bot, host in
-                guard self?.account?.isOpenClaw != true else { return nil }
                 return self?.computerInfoSection(bot, host: host)
             }
         }
         BotMenuHooks.providers[.watchBrowser] = { [weak self] bot, host in
-            guard self?.account?.isOpenClaw != true else { return nil }
             guard self?.browser != nil else { return nil }
             return .action(String(localized: "Watch Browser"), "safari") { [weak self, weak host] in
                 guard let self, let host else { return }

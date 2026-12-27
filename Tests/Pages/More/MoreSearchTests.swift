@@ -192,39 +192,6 @@ struct MoreSearchTests {
         #expect(MoreSearch.first(find("")) == nil)
     }
 
-    @Test func chatBackgroundSearchFollowsLookChanges() {
-        func results(_ query: String, look: Bool) -> [Item] {
-            let entries = SettingsSearch.openClawIndex(connected: false, openClawLook: look)
-            return MoreSearch.results(query: query, pages: [], bots: [], sessions: [], settings: entries, actions: [])
-                .first { $0.kind == .settings }?.rows ?? []
-        }
-        for query in ["Chat Background", "Plain background", "Contour Lines"] {
-            let rows = results(query, look: true)
-            #expect(rows.map(\.id) == ["app:chat-background"])
-            #expect(rows.first?.detail == "Settings › Appearance")
-        }
-        #expect(results("Contour Lines", look: false).isEmpty)
-        let native = results("Chat Background", look: false)
-        #expect(native.first?.id == "app:chat-background")
-        #expect(native.first?.title == "App Background")
-        #expect(native.first?.detail == "Settings › Appearance")
-        for look in [false, true] {
-            let entries = SettingsSearch.openClawIndex(connected: false, openClawLook: look)
-            let matched = SettingsSearch.results("Chat Background", in: entries).filter { $0.id == "app:chat-background" }
-            #expect(matched.map(\.target) == [.root(look ? "row:chat-background" : "background:app")])
-        }
-    }
-
-    @Test func taskProgressSearchFindsOneChatSwitchAlongsideDashboardTools() {
-        let id = "openclaw-dashboards"
-        let page = Item(id: id, title: "Dashboards", keywords: SettingsSearch.openClawMoreKeywords[id] ?? [])
-        let settings = SettingsSearch.openClawIndex(connected: true)
-        let groups = MoreSearch.results(query: "task progress", pages: [page], bots: [], sessions: [],
-                                        settings: settings, actions: [])
-        #expect(groups.map(\.kind) == [.settings])
-        #expect(groups.first?.rows.map(\.id) == ["app:show-task-progress"])
-    }
-
     @MainActor @Test func matchedLettersKeepTheirOriginalSpellingAndTextSize() {
         let font = UIFont.preferredFont(forTextStyle: .footnote)
         let words = "Café · CAFÉ · notes"
@@ -373,7 +340,7 @@ struct MoreSearchTests {
     }
 
     @Test func appearanceSearchFindsModesWithoutSurfacingOldSkins() {
-        let settings = SettingsSearch.index(side: .hermes)
+        let settings = SettingsSearch.index()
         #expect(SettingsSearch.results("Theme", in: settings).contains { $0.id == "app:appearance" && $0.target == .root("row:appearance") })
         for query in ["Feather Blue", "Pine Mist", "VS Code", "vscode", "深度求索"] {
             let groups = MoreSearch.results(query: query, pages: Self.pages, bots: [], sessions: [], settings: settings, actions: [])

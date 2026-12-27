@@ -59,8 +59,6 @@ nonisolated struct ThemeState: Sendable, Hashable {
     /// replies are plain already unless High Contrast is on, where turning Reply Bubbles off keeps them plain too
     /// (`appliedPlainReplies`).
     var plainReplies = false
-    /// Both gateways share the same local palettes but keep independent selections.
-    var side = ThemeSide.hermes
 
     static let `default` = ThemeState()
     static let scalePresets = [90, 100, 110, 125, 150]
@@ -73,7 +71,7 @@ nonisolated struct ThemeState: Sendable, Hashable {
     static let defaultDesktopRadius = 4
     static let desktopRadiusRange = 0...20
 
-    var skin: Skin { SkinCatalog.resolved(stored: skinID, on: side) }
+    var skin: Skin { SkinCatalog.resolved(skinID) }
     var contrastApplies: Bool { desktopLook && highContrast }
     /// [density] Compact draws only in the iOS look.
     var compact: Bool { !desktopLook && density == .compact }
@@ -138,9 +136,6 @@ nonisolated struct ThemeState: Sendable, Hashable {
     var appliedDesktopRadius: Int { desktopLook ? desktopRadius : Self.defaultDesktopRadius }
     /// The typeface text is drawn in (`InkBotFont`, `Font.inkBot`): the skin's own (nil is the system font).
     var effectiveSansFamily: String? { skin.sansFamily }
-    /// Appearance › Corners was moved off its default. A value is stored only then (`setDesktopRadius` removes
-    /// the key at the default), so the default and "never chosen" are one state.
-    var radiusChosen: Bool { desktopRadius != Self.defaultDesktopRadius }
     /// Chat Bubbles › Corners was set for the look (its key is stored, or a state was built with a value).
     var cornersChosen: Bool { desktopCornersOverridden || desktopCorners != Self.defaultDesktopCorners }
     /// [desktop-corners] What Chat Bubbles › Corners follows while nothing is stored for it: the look's `desktopRadius`.
@@ -309,16 +304,10 @@ nonisolated enum TopEdge: String, Sendable, Hashable, CaseIterable {
     case hard
 }
 
-/// Shared appearance preferences and the last selection for each gateway type.
+/// Shared appearance preferences for the active device.
 nonisolated struct ThemeStore: @unchecked Sendable {
     enum Key {
-        /// The Hermes side's pick.
         static let skin = "hqn.theme.skin"
-        /// [openclaw-themes] The OpenClaw side's pick (owner 2026-12-07), so nobody's Hermes theme moves.
-        static let openClawSkin = "hqn.theme.openClawSkin"
-        /// [openclaw-themes] `ThemeSide`'s raw value, stored only for OpenClaw. Follows the active account, so not in
-        /// `all` (Reset keeps it) and not synced between devices.
-        static let side = "hqn.theme.side"
         static let chosen = "hqn.theme.chosen"
         static let desktopLook = "hqn.theme.desktopLook"
         static let skinBeforeLook = "hqn.theme.skinBeforeLook"
@@ -348,7 +337,7 @@ nonisolated struct ThemeStore: @unchecked Sendable {
         /// [plain-replies] Stored only when on (`true`).
         static let plainReplies = "hqn.theme.plainReplies"
         static let colors = "inkbot.appearance.colors"
-        static let all = [colors, skin, openClawSkin, chosen, desktopLook, skinBeforeLook, highContrast, uiScale, bubbleCorners, glassBubbles, bubbleStyle, topEdge,
+        static let all = [colors, skin, chosen, desktopLook, skinBeforeLook, highContrast, uiScale, bubbleCorners, glassBubbles, bubbleStyle, topEdge,
                           desktopCorners, desktopRadius, desktopComposer, density, desktopDensity, messageColour, plainReplies]
     }
 
@@ -394,16 +383,6 @@ nonisolated struct ThemeStore: @unchecked Sendable {
         return Int(points)
     }
 
-    /// [openclaw-themes] The side saved last; anything but OpenClaw's raw value is Hermes.
-    var side: ThemeSide { defaults.string(forKey: Key.side) == ThemeSide.openClaw.rawValue ? .openClaw : .hermes }
-
-    /// [openclaw-themes] Hermes is stored as nothing.
-    func setSide(_ side: ThemeSide) {
-        if side == .hermes { defaults.removeObject(forKey: Key.side) } else { defaults.set(side.rawValue, forKey: Key.side) }
-    }
-
-    static func skinKey(for side: ThemeSide) -> String { side == .openClaw ? Key.openClawSkin : Key.skin }
-
     /// Read only controls exposed in Appearance. Older builds can still read their original
     /// preferences through load(), including values synced from another device.
     func loadAppearance() -> ThemeState {
@@ -424,11 +403,10 @@ nonisolated struct ThemeStore: @unchecked Sendable {
 
     func load() -> ThemeState {
         var state = ThemeState()
-        state.side = side
         // Resolve legacy ids on read. A device receiving an older preference must not write a
         // replacement back to the gateway just because the active catalog has changed.
-        let storedID = defaults.object(forKey: Self.skinKey(for: state.side)) as? String
-        state.skinID = SkinCatalog.resolved(stored: storedID, on: state.side).id
+        let storedID = defaults.object(forKey: Key.skin) as? String
+        state.skinID = SkinCatalog.resolved(storedID).id
         state.desktopLook = lookAllowed && flag(Key.desktopLook)
         state.highContrast = flag(Key.highContrast)
         let stored = defaults.object(forKey: Key.uiScale)
@@ -477,12 +455,9 @@ nonisolated struct ThemeStore: @unchecked Sendable {
     /// by the read path and by the gateway adapter, never by a picker or debug shortcut.
     func pick(skin id: String) {
         guard SkinCatalog.inkBotThemes.contains(where: { $0.id == id }) else { return }
-        let current = side
-        defaults.set(id, forKey: Self.skinKey(for: current))
-        if current == .hermes {
-            defaults.set("picked", forKey: Key.chosen)
-            defaults.removeObject(forKey: Key.skinBeforeLook)
-        }
+        defaults.set(id, forKey: Key.skin)
+        defaults.set("picked", forKey: Key.chosen)
+        defaults.removeObject(forKey: Key.skinBeforeLook)
     }
 
     /// Keep the legacy argument so a stored hand-off can never replace a more recent selection.
@@ -493,7 +468,7 @@ nonisolated struct ThemeStore: @unchecked Sendable {
         return next
     }
 
-    /// Desktop layout and the active palette are independent on both gateway types.
+    /// Desktop layout and the active palette are independent.
     func setDesktopLook(_ on: Bool) {
         guard lookAllowed || !on else { return }
         if on {

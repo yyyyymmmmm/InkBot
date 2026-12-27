@@ -58,23 +58,20 @@ import UIKit
 
     @Test func hiddenPreviewKeepsStatusWithoutMessageText() {
         let secret = "fixture-body-492"
-        for main in [false, true] {
-            var source = chat(title: " ", preview: secret, status: .draft, pending: SessionPending(failed: false, text: secret))
-            source.lastResult = secret
-            source.inputDetail = secret
-            source.step = secret
-            source.isMainChat = main
-            let row = SessionRowWords.presentation(source, detail: [.time])
-            #expect(row.preview == nil && row.lastResult == nil && row.inputDetail == nil && row.step == nil)
-            #expect(row.pending?.text == "")
-            let title = SessionListPipeline.displayTitle(row)
-            #expect(!title.contains(secret))
-            let spoken = SessionRowWords.accessibilityLabel(title: title, session: row, ownerName: "Otto", detail: [.time], time: "12:30")
-            #expect(!spoken.contains(secret))
-            #expect(spoken.contains(String(localized: "Draft:")) && spoken.contains("12:30"))
-            #expect(SessionRowWords.presentation(source, detail: [.preview]) == source)
-            #expect(source.pending?.text == secret && source.preview == secret)
-        }
+        var source = chat(title: " ", preview: secret, status: .draft, pending: SessionPending(failed: false, text: secret))
+        source.lastResult = secret
+        source.inputDetail = secret
+        source.step = secret
+        let row = SessionRowWords.presentation(source, detail: [.time])
+        #expect(row.preview == nil && row.lastResult == nil && row.inputDetail == nil && row.step == nil)
+        #expect(row.pending?.text == "")
+        let title = SessionListPipeline.displayTitle(row)
+        #expect(!title.contains(secret))
+        let spoken = SessionRowWords.accessibilityLabel(title: title, session: row, ownerName: "Otto", detail: [.time], time: "12:30")
+        #expect(!spoken.contains(secret))
+        #expect(spoken.contains(String(localized: "Draft:")) && spoken.contains("12:30"))
+        #expect(SessionRowWords.presentation(source, detail: [.preview]) == source)
+        #expect(source.pending?.text == secret && source.preview == secret)
     }
 
     @Test func hiddenPreviewPreservesExplicitTitleAndSearchMatch() {

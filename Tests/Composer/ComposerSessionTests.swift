@@ -8,6 +8,30 @@ import Testing
 
 @MainActor @Suite("Composer · queue pause, Resume and the empty Return", .serialized)
 struct ComposerQueueTests {
+
+    @Test func preflightCooldown() {
+        var gate = ComposerPreflightGate()
+        let results = [0.0, 0.1, 29.999, 30, 31, 180].map { gate.admit(at: $0) }
+        #expect(results == [true, false, false, true, false, true])
+    }
+
+    @Test func preflightDoesNotConsumeOnLookupAndBacksOffByAccount() {
+        var first = ComposerPreflightGate()
+        var second = ComposerPreflightGate()
+        #expect(first.allows(at: 0))
+        #expect(first.allows(at: 0.1))
+        let started = first.admit(at: 0.2)
+        #expect(started)
+        first.backOff(at: 1, unsupported: true)
+        #expect(!first.allows(at: 3600))
+        #expect(first.allows(at: 3601))
+        let otherStarted = second.admit(at: 1)
+        #expect(otherStarted)
+        second.backOff(at: 2, unsupported: false)
+        #expect(!second.allows(at: 121))
+        #expect(second.allows(at: 122))
+    }
+
     /// A chat with a reply running and "second", "third" queued behind it.
     private func busyWithTwoQueued() async throws -> (ChatHarness, LiveChatSession) {
         let h = try ChatHarness()

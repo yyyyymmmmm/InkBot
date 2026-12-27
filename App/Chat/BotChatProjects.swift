@@ -15,7 +15,7 @@ nonisolated struct BotChatProject: Equatable {
     /// A chat in a shared folder can make a bot a participant before that bot has the
     /// project. Starting a chat from the drawer must never create a project for it.
     @MainActor static func startFolder(_ key: String, profile: String, store: SessionStore) -> String? {
-        guard !store.account.isOpenClaw, !store.archivedProjects.contains(key) else { return nil }
+        guard !store.archivedProjects.contains(key) else { return nil }
         let holders = store.projectHolders(key: key)
         let own = holders.first { SessionStripRules.sameBot($0.profile, profile) }
         guard let project = own?.project, !project.root.isEmpty else { return nil }
@@ -26,7 +26,7 @@ nonisolated struct BotChatProject: Equatable {
     /// page, chats kept in the project are available only after the user chooses that project.
     @MainActor static func list(for profile: String?, store: SessionStore, sessions: [SessionSummary],
                                 hidden: Set<String>, order: [String], showArchived: Bool = false) -> [Self] {
-        guard !store.account.isOpenClaw, !store.projectsByProfile.isEmpty else { return [] }
+        guard !store.projectsByProfile.isEmpty else { return [] }
         func normalized(_ id: String) -> String { id.isEmpty ? "default" : id }
         var members: [String: Set<String>] = [:]
         for (holder, projects) in store.projectsByProfile {

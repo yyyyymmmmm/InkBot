@@ -42,7 +42,9 @@ nonisolated struct CronInboxItem: Identifiable, Hashable, Sendable, Codable {
         let rawName = json["job_name"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.jobName = rawName.isEmpty ? (jobId.isEmpty ? String(localized: "Scheduled Run") : jobId) : rawName
         self.deliveredAt = json["delivered_at"]?.double ?? 0
-        self.preview = json["preview"]?.string ?? ""
+        // A real scheduled run can have a stale internal preview. Keep the run and its read state.
+        self.preview = MessagePresentation.preview(json["preview"]?.string ?? "", role: "assistant",
+                                                   kind: json["preview_kind"]?.string, metadata: json) ?? ""
         self.unread = json["unread"]?.bool ?? false
         self.running = json["running"]?.bool ?? false
         let cleanProfile = profile.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -79,9 +81,16 @@ nonisolated enum CronInboxAPI {
             let result = try await client.inboxList(.object(params), timeout: .seconds(10))
             let owner = effectiveProfile ?? "default"
             guard let values = result["items"]?.array else { throw URLError(.cannotParseResponse) }
-            let items = values.compactMap { CronInboxItem(json: $0, profile: owner) }
-            guard values.isEmpty || !items.isEmpty else { throw URLError(.cannotParseResponse) }
-            let reportedUnread = result["unread_count"]?.int
+            var hiddenUnread = 0
+            let visible = values.filter { row in
+                let kind = row["display_kind"]?.string ?? row["kind"]?.string
+                guard row["hidden"]?.bool == true || MessagePresentation.isInternal(kind) else { return true }
+                if row["unread"]?.bool == true { hiddenUnread += 1 }
+                return false
+            }
+            let items = visible.compactMap { CronInboxItem(json: $0, profile: owner) }
+            guard visible.isEmpty || !items.isEmpty else { throw URLError(.cannotParseResponse) }
+            let reportedUnread = result["unread_count"]?.int.map { max(0, $0 - hiddenUnread) }
             let computedUnread = items.count(where: \.unread)
             return .page(CronInboxPage(items: items, unreadCount: reportedUnread ?? computedUnread))
         } catch let error as RPCError where error.code == -32601 {

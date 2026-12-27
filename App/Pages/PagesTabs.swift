@@ -112,7 +112,7 @@ final class PagesTabs {
     /// Kanban's store, made on first use (its page or More row), not at launch (P-NAV-6).
     var kanbanStore: KanbanStore? {
         if let madeKanban { return madeKanban }
-        guard let account, !account.isOpenClaw, let client, let services else { return nil }
+        guard let account, let client, let services else { return nil }
         let store = KanbanStore(api: KanbanAPI(client: client), account: account, directory: directory)
         store.readOnlyGateway = services.readOnlyGateway || Self.debugReadOnly
         madeKanban = store
@@ -121,7 +121,7 @@ final class PagesTabs {
     /// Artifacts' store, made on first use; its index is read when its page draws (P-NAV-6).
     var artifactsStore: ArtifactsStore? {
         if let madeArtifacts { return madeArtifacts }
-        guard let account, !account.isOpenClaw, let client, let services, let scope else { return nil }
+        guard let account, let client, let services, let scope else { return nil }
         let store = ArtifactsStore(client: client, account: account, directory: directory, scope: scope.effective(bots: services.bots))
         store.profilesProvider = { [weak services] in services?.bots.map(\.id) ?? [] }
         store.displayName = { [weak services] name in PagesNames.botName(name, bots: services?.bots ?? []) }
@@ -223,16 +223,10 @@ final class PagesTabs {
         jobs.readOnlyGateway = pages.readOnlyGateway || Self.debugReadOnly
         jobsStore = jobs
         JobsStore.current = jobs
-        availability = account.isOpenClaw ? .absent : Self.decision(account)
+        availability = Self.decision(account)
 
         let jobsList = JobsViewController(store: jobs, scope: scope, services: pages, makeChat: makeChat)
         let more = MoreViewController(sections: { [weak self] in self?.visibleMoreSections() ?? [] })
-        if account.isOpenClaw && !DeviceWord.isMac {
-            for root in [jobsList as UIViewController, more] {
-                OCLookBar.markTab(root.navigationItem)
-                ListBarAppearance.apply(to: root.navigationItem)
-            }
-        }
         let tasksRoot = InkBotTasksController(pages: self, jobs: jobsList)
         let jobsNav = PageChrome.navigation(tasksRoot)
         jobsNav.tabBarItem = UITabBarItem(title: String(localized: "Task Overview"), image: Self.jobsIcon, tag: 2)
@@ -255,16 +249,12 @@ final class PagesTabs {
         watchEvents(client)
         watchLifecycle()
         MorePages.attach(self, services: services, client: client, account: account, makeChat: makeChat)   // [morepages]
-        if !account.isOpenClaw {
-            // [tasks-widget] The Tasks widget follows the list the Tasks page shows (this gateway's).
-            TasksWidgetWriter.shared.attach(account: account) { [weak self] in self?.services?.bots ?? [] }
-        }
+        // [tasks-widget] The Tasks widget follows the list the Tasks page shows (this gateway's).
+        TasksWidgetWriter.shared.attach(account: account) { [weak self] in self?.services?.bots ?? [] }
         // [customtabs] After the More pages know this account: a More page chosen as a tab is built from its row.
         tabs = buildTabs()
         built = true
-        if !account.isOpenClaw {
-            Task { [weak self] in await self?.probe() }
-        }
+        Task { [weak self] in await self?.probe() }
     }
 
     /// The Jobs tab while jobs run (owner 2026-10-30: "some indicator on the Jobs page icon … that jobs are currently
@@ -343,7 +333,7 @@ final class PagesTabs {
     /// `GET /api/plugins/kanban/boards` (10 s): after sign-in/activation, and on foreground when the last probe is over
     /// 10 minutes old. A transport failure keeps the last decision.
     func probe() async {
-        guard let account, !account.isOpenClaw, let client = services?.gateway else { return }
+        guard let account, let client = services?.gateway else { return }
         lastProbe = Date()
         guard let found = await KanbanAvailability.probe(client) else { return }
         UserDefaults.standard.set(found.rawValue, forKey: Self.availabilityKey(account))
@@ -470,11 +460,8 @@ final class PagesTabs {
         // [mac-favorites] Quick Actions next, first of the pages as it is first in the iPhone's Workspace.
         if rows[QuickTileStore.rowID] != nil, !chosen.contains(QuickTileStore.rowID) { tools.append(QuickTileStore.rowID) }
         tools += sections.filter { Self.toolSections.contains($0.id) }.flatMap { $0.rows() }
-            .filter { $0.card == nil && TabChoice.pageIDs.contains($0.id) && !SettingsDirectory.isSetupPage($0.id) && !chosen.contains($0.id) && !tools.contains($0.id) }.map(\.id)
-        let extraToolPages = account?.isOpenClaw == true
-            ? ["openclaw-skills", "openclaw-skill-workshop", "openclaw-plugins", "openclaw-mcp", "messaging"]
-            : Self.toolPages
-        tools += extraToolPages.filter { rows[$0] != nil && !chosen.contains($0) && !tools.contains($0) }
+            .filter { $0.card == nil && TabChoice.pageIDs.contains($0.id) && !chosen.contains($0.id) && !tools.contains($0.id) }.map(\.id)
+        tools += Self.toolPages.filter { rows[$0] != nil && !chosen.contains($0) && !tools.contains($0) }
         tools += sections.filter { $0.id == PluginPagesMore.section }.flatMap { $0.rows() }.map(\.id)
         // Explicitly pinned pages remain independent. The default task destinations share one stack.
         if TabOrder.tabs(for: account?.id).contains(.main(.jobs)) {
@@ -486,20 +473,19 @@ final class PagesTabs {
         pageNavs = pageNavs.filter { chosen.contains($0.key) && rows[$0.key] != nil }
         return chosen.compactMap { id in
             if let nav = pageNavs[id] { return nav }
-            guard let row = rows[id], let nav = Self.pageTab(row, openClaw: account?.isOpenClaw == true) else { return nil }
+            guard let row = rows[id], let nav = Self.pageTab(row) else { return nil }
             pageNavs[id] = nav
             return nav
         }
     }
 
     /// Keep the row's own compact title when pushed. Only its dedicated tab gets a leading root title.
-    static func pageTab(_ row: MoreRow, openClaw: Bool) -> UINavigationController? {
+    static func pageTab(_ row: MoreRow) -> UINavigationController? {
         guard row.card == nil, let page = row.make() else { return nil }
         #if targetEnvironment(macCatalyst)
         MacPlaceTitle.mark(page)
         #endif
         let nav = PageChrome.navigation(page)
-        if openClaw { OCLookBar.stylePinnedPage(page) }
         nav.tabBarItem = UITabBarItem(title: row.title, image: tabImage(row), tag: placeTag(row.id))
         nav.tabBarItem.accessibilityIdentifier = "tab-page-\(row.id)"
         return nav
@@ -559,13 +545,8 @@ final class PagesTabs {
 
     /// Bot-specific artifact lists keep the original factory and scope.
     func makeWorkLibrary() -> UIViewController {
-        let root: UIViewController
-        if account?.isOpenClaw == true {
-            root = InkBotLibraryUnavailable(services: appServices)
-        } else {
-            root = makeArtifacts()
-            (root as? ArtifactsViewController)?.isInkBotLibrary = true
-        }
+        let root = makeArtifacts()
+        (root as? ArtifactsViewController)?.isInkBotLibrary = true
         attachTitleSwitcher(root, title: String(localized: "Work Library"), header: true)
         return root
     }
@@ -593,24 +574,9 @@ final class PagesTabs {
 
     // MARK: More
 
-    /// Hermes-only More row IDs that must never appear when connected to or disconnected from an OpenClaw gateway.
-    private static let openClawExcludedMoreRowIDs: Set<String> = [
-        "marketplace", "capabilities", "connectors", ComposioRow.id, "passwords", "shopping", PluginCatalogEntry.gbrainRowID,
-        "kanban", "artifacts", QuickTileStore.rowID,
-    ]
-
     /// Every More row, the ones that are tabs now too (More search, Settings › Tabs).
     func moreSections() -> [MoreSection] {
         var sections = Self.registered
-        if account?.isOpenClaw == true {
-            sections.removeValue(forKey: PluginPagesMore.section)
-            let excluded = Self.openClawExcludedMoreRowIDs
-            for (key, sec) in sections {
-                sections[key] = MoreSection(id: sec.id, header: sec.header) {
-                    sec.rows().filter { !excluded.contains($0.id) }
-                }
-            }
-        }
         var workspace: [MoreRow] = []
         let shown = TabOrder.tabs(for: account?.id)
         #if targetEnvironment(macCatalyst)
@@ -620,15 +586,13 @@ final class PagesTabs {
                                      tile: UIColor(red: 1, green: 0x45 / 255, blue: 0x3A / 255, alpha: 1)) { [weak self] in self?.makeJobs() })
         }
         let workspaceHidden = !shown.contains(.main(.workspace))
-        if account?.isOpenClaw != true {
-            if availability != .absent {
-                workspace.append(MoreRow(id: "kanban", title: String(localized: "Kanban"), symbol: nil, image: PagesTabIcons.kanban,
-                                         tile: UIColor(red: 1, green: 0x9F / 255, blue: 0x0A / 255, alpha: 1)) { [weak self] in self?.makeKanban(fromMore: true) })
-            }
-            if workspaceHidden {
-                workspace.append(MoreRow(id: "artifacts", title: String(localized: "Artifacts"), symbol: "photo.on.rectangle", image: nil,
-                                         tile: UIColor(red: 1, green: 0x37 / 255, blue: 0x5F / 255, alpha: 1)) { [weak self] in self?.makeArtifacts() })
-            }
+        if availability != .absent {
+            workspace.append(MoreRow(id: "kanban", title: String(localized: "Kanban"), symbol: nil, image: PagesTabIcons.kanban,
+                                     tile: UIColor(red: 1, green: 0x9F / 255, blue: 0x0A / 255, alpha: 1)) { [weak self] in self?.makeKanban(fromMore: true) })
+        }
+        if workspaceHidden {
+            workspace.append(MoreRow(id: "artifacts", title: String(localized: "Artifacts"), symbol: "photo.on.rectangle", image: nil,
+                                     tile: UIColor(red: 1, green: 0x37 / 255, blue: 0x5F / 255, alpha: 1)) { [weak self] in self?.makeArtifacts() })
         }
         #else
         if !shown.contains(.main(.jobs)), jobsStore != nil {
@@ -655,7 +619,7 @@ final class PagesTabs {
         #endif
         // [quick-actions] Quick Actions leads Workspace (everyday destinations), right above Tasks, Files, Changes,
         // Terminal. On the Mac it stays the first of the sidebar's Tools (`pageTabs`).
-        if services != nil, account?.isOpenClaw != true {
+        if services != nil {
             let quick = MoreRow(id: QuickTileStore.rowID, title: IntentsText.quickActions, symbol: "star.circle.fill", image: nil,
                                 tile: UIColor(red: 1, green: 0xB3 / 255, blue: 0, alpha: 1)) { [weak self] in self?.makeQuickActions() }
             let ws = all["workspace"]
@@ -663,7 +627,7 @@ final class PagesTabs {
         }
         // [more-bots] A hidden Bots tab is a page in More too, right above Bot Profiles. On the
         // Mac it stays the first of the sidebar's Tools (`pageTabs`).
-        if account?.isOpenClaw != true, !shown.contains(.main(.bots)) {
+        if !shown.contains(.main(.bots)) {
             let rest = all["channels"]
             let bots = MoreRow(id: Self.botsRowID, title: String(localized: "Bots"), symbol: nil, image: TabIcons.bot,
                                tile: UIColor(red: 0x32 / 255, green: 0xAD / 255, blue: 0xE6 / 255, alpha: 1)) { [weak self] in self?.makeBots() }
@@ -677,13 +641,11 @@ final class PagesTabs {
         }
     }
 
-    /// OpenClaw setup lives in Settings. Keep its factories in the full registry so existing pins and
-    /// the tab editor still work. Search reads those destinations from the Settings directory.
     private func visibleMoreSections() -> [MoreSection] {
         let asTabs = Set(pageNavs.keys)
         return moreSections().map { section in
             MoreSection(id: section.id, header: section.header) {
-                section.rows().filter { !asTabs.contains($0.id) && !SettingsDirectory.isSetupPage($0.id) }
+                section.rows().filter { !asTabs.contains($0.id) }
             }
         }
     }

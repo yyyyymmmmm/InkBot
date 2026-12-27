@@ -19,11 +19,14 @@ extension MorePages {
 enum UsagePage {
     private static let lastReport = RecentUsageReport()
 
+    static func history(client: any GatewayClient) -> UsagePageModel {
+        UsagePageModel(api: CommandCenterAPI(client: client), recent: lastReport, initialDays: 7)
+    }
+
     static func make(context: MorePages.Context) -> UIViewController {
         let model = UsagePageModel(
             api: CommandCenterAPI(client: context.client),
-            openClawExtra: context.account.isOpenClaw ? OpenClawUsageExtraModel(client: context.client, pinScope: context.account.id) : nil,
-            recent: UIDevice.current.userInterfaceIdiom == .phone && !context.account.isOpenClaw ? lastReport : nil
+            recent: UIDevice.current.userInterfaceIdiom == .phone ? lastReport : nil
         )
         let page = MorePageController(title: CommandCenterNames.usage, identifier: "more-usage.page", UsagePageView(model: model))
         page.retained = [model]
@@ -66,24 +69,37 @@ final class UsagePageModel {
 
     @ObservationIgnored let api: CommandCenterAPI
     @ObservationIgnored private let recent: RecentUsageReport?
-    let openClawExtra: OpenClawUsageExtraModel?
-    var isOpenClaw: Bool { openClawExtra != nil }
 
     // Plan windows are current gateway readings, independent of the selected history range.
     private(set) var allowances: [UsageBlock] = []
     private(set) var balance: String?
     var allowanceRefresh = 0
+    @ObservationIgnored private var lastAllowanceRefresh = 0
+    private var allowanceSettings: GatewaySettingsAPI { GatewaySettingsAPI(client: api.client) }
+
+    private func showAllowances(_ catalog: ModelOptions) {
+        let blocks = UsageLimitsModel.blocks(catalog, currentProvider: catalog.provider).filter { !$0.gauges.isEmpty }
+        if blocks != allowances { allowances = blocks }
+    }
+
+    /// Grok can finish after the catalog read. Consume its overlay without starting another read.
+    func catalogStored(_ notification: Notification) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, usage != nil,
+              let account = notification.userInfo?["account"] as? String, account == api.client.account.id,
+              let profile = notification.userInfo?["profile"] as? String,
+              SidebarUsage.normalizeProfile(profile) == SidebarUsage.normalizeProfile(allowanceSettings.profile),
+              let snapshot = ModelCatalogCache.shared.quotaSnapshot(account: account, profile: profile) else { return }
+        showAllowances(snapshot.options)
+    }
 
     func readAllowances() async {
-        guard !isOpenClaw, UIDevice.current.userInterfaceIdiom == .phone else { return }
-        let settings = GatewaySettingsAPI(client: api.client)
-        guard let catalog = try? await settings.modelCatalog(), !Task.isCancelled else { return }
-        allowances = UsageLimitsModel.blocks(catalog, currentProvider: catalog.provider).compactMap { block in
-            var shown = block
-            // The chat estimates a refill after a reset. The report only shows measured values.
-            shown.gauges.removeAll { $0.reset == UsageLimitsModel.refilledNote.lowercased() }
-            return shown.gauges.isEmpty ? nil : shown
-        }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        let settings = allowanceSettings
+        let manual = allowanceRefresh != lastAllowanceRefresh
+        lastAllowanceRefresh = allowanceRefresh
+        guard let responseCatalog = try? await settings.modelCatalog(refreshQuota: manual), !Task.isCancelled else { return }
+        let catalog = ModelCatalogCache.shared.quotaSnapshot(account: api.client.account.id, profile: settings.profile ?? "")?.options ?? responseCatalog
+        showAllowances(catalog)
         guard catalog.providers.contains(where: { $0.slug == UsageLimitsModel.nous && $0.authenticated != false }) else {
             balance = nil
             return
@@ -105,12 +121,11 @@ final class UsagePageModel {
     @ObservationIgnored private var readSerial = 0
     @ObservationIgnored private var appeared = false
 
-    init(api: CommandCenterAPI, openClawExtra: OpenClawUsageExtraModel? = nil, recent: RecentUsageReport? = nil) {
+    init(api: CommandCenterAPI, recent: RecentUsageReport? = nil, initialDays: Int = 30) {
         self.api = api
-        self.openClawExtra = openClawExtra
         self.recent = recent
         let last = recent?.snapshot(for: api.client)
-        days = last?.days ?? 30
+        days = last?.days ?? initialDays
         if let last {
             usage = last.report
             shownDays = last.days
@@ -134,14 +149,6 @@ final class UsagePageModel {
         let serial = readSerial, asked = days
         busy = true
         defer { if serial == readSerial { busy = false } }
-        if let extra = openClawExtra {
-            // This page draws the native report exclusively. A second, unrelated Hermes
-            // period read could hide a successful OpenClaw report or finish the refresh early.
-            await extra.loadAll()
-            guard serial == readSerial else { return }
-            load = .ready
-            return
-        }
         do {
             let report = try await api.usage(days: asked)
             guard serial == readSerial else { return }
@@ -163,7 +170,7 @@ final class UsagePageModel {
     }
 
     func retry() {
-        if usage == nil && !isOpenClaw { load = .loading }
+        if usage == nil { load = .loading }
         Task { await read() }
     }
 }
@@ -172,6 +179,7 @@ final class UsagePageModel {
 
 struct UsagePageView: View {
     @Bindable var model: UsagePageModel
+    var embedded = false
     @State private var showProgress = false
     /// [mac-tools] The page's width: wide enough on the Mac, it is the dashboard (UsageDashboard.swift).
     @State private var width: CGFloat = 0
@@ -185,18 +193,10 @@ struct UsagePageView: View {
                 MoreErrorState(title: String(localized: "Couldn’t Load \(CommandCenterNames.usage)"), reason: reason) { model.retry() }
             // [macpass r4 tools] Also with nothing used yet: picking a period with no usage swapped the whole page for the
             // phone's list (a centred "Period" menu row), so the range switch moved and changed kind under the pointer.
-            // [openclaw-look] An OpenClaw gateway's page is the web's Usage, laid out once for both looks (usage.html):
-            // the Reporting range card first, then the Daily Token Usage card. It takes the place of the Hermes list
-            // (Period, three tiles, Daily tokens, By model) and of the Mac dashboard, whose numbers it holds too.
-            case .ready where model.isOpenClaw, .loading where model.isOpenClaw:
-                if let extra = model.openClawExtra {
-                    OpenClawUsagePage(model: extra, refresh: { await model.read() })
-                        .modifier(OCPaneLayout())
-                }
             case .ready where DeviceWord.isMac && width >= UsageDashboard.wideAt && model.usage != nil:
                 if let usage = model.usage { UsageDashboard(model: model, usage: usage) }
             case .ready, .loading:
-                List { UsageSections(model: model, showProgress: showProgress) }
+                List { UsageSections(model: model, showProgress: showProgress, embedded: embedded) }
                     .inkBotMacForm()   // [mac] Stress test 2026-10-28 #8: the rows at a readable width
                     .inkBotGroupedPage()
                     .listStyle(.insetGrouped)
@@ -209,13 +209,19 @@ struct UsagePageView: View {
                         if model.busy { showProgress = true }
                     }
                     .task(id: model.usage == nil ? nil : model.allowanceRefresh) {
-                        if model.usage != nil { await model.readAllowances() }
+                        if !embedded, model.usage != nil { await model.readAllowances() }
                     }
-                    .refreshable { model.allowanceRefresh += 1; await model.read() }
+                    .onReceive(NotificationCenter.default.publisher(for: ModelCatalogCache.didStore)) { note in
+                        if !embedded { model.catalogStored(note) }
+                    }
+                    .refreshable {
+                        if !embedded { model.allowanceRefresh += 1 }
+                        await model.read()
+                    }
                     .accessibilityIdentifier("more-usage.list")
             }
         }
-        .background(model.isOpenClaw ? OCColor.page : Color.inkBotGroupedPage)
+        .background(Color.inkBotGroupedPage)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
@@ -223,6 +229,7 @@ struct UsagePageView: View {
 struct UsageSections: View {
     @Bindable var model: UsagePageModel
     let showProgress: Bool
+    var embedded = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -245,7 +252,24 @@ struct UsageSections: View {
 
     var body: some View {
         Section {
-            if phone && !typeSize.isAccessibilitySize {
+            if embedded {
+                HStack {
+                    Text("All Agents")
+                    Spacer()
+                    if model.busy && showProgress {
+                        ProgressView().controlSize(.small)
+                    } else if let daily = model.usage?.daily, let start = daily.first, let end = daily.last {
+                        let format = Date.FormatStyle.dateTime.month(.twoDigits).day()
+                        Text(verbatim: start.date.formatted(format) + " – " + end.date.formatted(format))
+                    }
+                }
+                .foregroundStyle(Color.inkBotLabel2)
+                .font(Font.inkBot(.footnote))
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            if (phone || embedded) && !typeSize.isAccessibilitySize {
                 InkBotSegmentedPicker(String(localized: "Period"), options: periods, selection: $model.days, ticks: false)
                     .accessibilityIdentifier("more-usage.period")
                     .listRowInsets(EdgeInsets())
@@ -281,22 +305,38 @@ struct UsageSections: View {
                         .inkBotDesktopBareRow()   // Mac polish 2026-11-06 #104: on the page, not in an empty outlined box
                         .accessibilityIdentifier("more-usage.empty")
                 }
-                if phone { UsageAllowanceSection(blocks: model.allowances, balance: model.balance) }
+                if phone && !embedded { UsageAllowanceSection(blocks: model.allowances, balance: model.balance) }
             } else {
-                if phone {
-                    phoneSummary(usage)
+                if phone || embedded {
+                    if embedded {
+                        Section {
+                            UsageFigures(tokens: usage.tokens, count: usage.sessions, cost: usage.cost)
+                        }
+                    } else {
+                        phoneSummary(usage)
+                    }
                     if usage.daily.contains(where: \.hasTokens) {
                         Section {
                             UsageDailyTrend(report: usage)
                                 .id(model.shownDays)
                         } header: { InkBotSectionLabel { Text("Daily token usage") } }
                     }
-                    UsageAllowanceSection(blocks: model.allowances, balance: model.balance)
+                    if !embedded { UsageAllowanceSection(blocks: model.allowances, balance: model.balance) }
                     if !usage.models.isEmpty {
                         let base = usage.modelShareBase
                         Section {
-                            ForEach(usage.models.sorted { $0.tokens > $1.tokens }.prefix(12)) { row in
-                                UsageModelSummary(row: row, base: base)
+                            let rows = usage.models.sorted { $0.tokens > $1.tokens }.prefix(12)
+                            if embedded {
+                                UsageDistribution(rows: rows.map { row in
+                                    UsageDistribution.Entry(title: row.id, tokens: row.hasTokens ? row.tokens : nil,
+                                                            note: [row.sessions.map { UsageFormat.sessions($0) },
+                                                                   row.cost.map { UsageFormat.cost($0) }]
+                                                            .compactMap { $0 }.joined(separator: " · "))
+                                }, total: base)
+                            } else {
+                                ForEach(rows) { row in
+                                    UsageModelSummary(row: row, base: base)
+                                }
                             }
                         } header: { InkBotSectionLabel { Text("Token share by model") } }
                     }
@@ -309,10 +349,30 @@ struct UsageSections: View {
                             LabeledContent(row.id, value: UsageFormat.actions(row.count))
                         }
                     } header: { InkBotSectionLabel {
-                        Text(model.isOpenClaw ? String(localized: "Top Tools") : String(localized: "Top Skills"))
+                        Text(String(localized: "Top Skills"))
                     } }
                 }
+                if embedded {
+                    historyDetails(usage)
+                }
             }
+        }
+    }
+
+    @ViewBuilder private func historyDetails(_ usage: UsageReport) -> some View {
+        if usage.inputTokens != nil || usage.outputTokens != nil {
+            Section {
+                DisclosureGroup("Token breakdown") {
+                    LabeledContent("Input tokens", value: usage.inputTokens?.formatted() ?? "—")
+                    LabeledContent("Output tokens", value: usage.outputTokens?.formatted() ?? "—")
+                }
+            }
+        }
+        if usage.cost != nil {
+            Text("Estimate excludes subscription fees.")
+                .foregroundStyle(Color.inkBotLabel2)
+                .font(Font.inkBot(.footnote))
+                .listRowBackground(Color.clear)
         }
     }
 

@@ -1,9 +1,7 @@
 import UIKit
 
-/// More Models… (spec 1x §6; S:ui-chat/model-sheet.tsx): the catalog by provider, Favorites first, search, a star per
-/// row that keeps its row under the finger, the current model checked. A pick closes the sheet, then switches.
-/// A provider's heading folds its section (tester 2026-11-09), as the Chats list's headings do; its hold
-/// menu folds or opens them all. Folds are kept per account; a search shows every match, folded or not.
+/// A provider rail above the list. Searches start across the full catalog, without
+/// changing the provider or scroll position the user was browsing.
 final class ModelSheetViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate,
     UISearchResultsUpdating {
     /// A plain controller around the table, so the error and empty states are reachable by VoiceOver (a table
@@ -21,8 +19,32 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     private var models: [ModelChoice] = []
     private var sections: [ModelSection] = []
     private var query = ""
-    /// The provider slugs folded to their heading (`ModelPrefs.foldedProviders`).
-    private lazy var folded = context.prefs.foldedProviders
+    private enum Source: Hashable {
+        case favorites, recent, all, provider(String)
+        var id: String {
+            switch self {
+            case .favorites: "models.favorites"
+            case .recent: "models.recent"
+            case .all: "models.all"
+            case .provider(let slug): "models.provider." + slug
+            }
+        }
+    }
+
+    private var source: Source?
+    private var browseSource: Source?
+    private var offsets: [Source: CGFloat] = [:]
+    private var groups: [(source: Source, section: ModelSection)] = []
+    private let rail = UIScrollView()
+    private let chips = UIStackView()
+    private let chooser = UIButton(type: .system)
+    private let filters = UIStackView()
+    private let subscriptions: SubscriptionStore?
+    private var onAccountChange: (() -> Void)?
+    private var pendingAccount: String?
+    private lazy var railHeight = rail.heightAnchor.constraint(equalToConstant: 0)
+    private var selecting = false
+    private var revealSelection = false
     private var loadTask: Task<Void, Never>?
     private var clearRefreshNotice: Task<Void, Never>?
     private var showsRefreshNotice = false
@@ -61,8 +83,9 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         return item
     }()
 
-    init(context: ModelMenuContext, query: String?, bot: String? = nil, onPick: @escaping (ModelChoice) -> Void) {
+    init(context: ModelMenuContext, query: String?, bot: String? = nil, subscriptions: SubscriptionStore? = nil, onPick: @escaping (ModelChoice) -> Void) {
         self.context = context
+        self.subscriptions = subscriptions
         self.initialQuery = query?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.scope = ModelPanelModel.switchScope(bot: bot)
         self.onPick = onPick
@@ -72,8 +95,22 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// `bot`: the chat's bot's name, for where its own default is changed.
-    static func make(context: ModelMenuContext, query: String? = nil, bot: String? = nil, onPick: @escaping (ModelChoice) -> Void) -> UINavigationController {
-        MenusSheet.wrap(ModelSheetViewController(context: context, query: query, bot: bot, onPick: onPick), title: String(localized: "Models"))
+    static func make(context: ModelMenuContext, query: String? = nil, bot: String? = nil,
+                     subscriptions: SubscriptionStore? = nil, fromPanel: Bool = false,
+                     onAccountChange: (() -> Void)? = nil, onPick: @escaping (ModelChoice) -> Void) -> UINavigationController {
+        let picker = ModelSheetViewController(context: context, query: query, bot: bot, subscriptions: subscriptions, onPick: onPick)
+        picker.onAccountChange = onAccountChange
+        let nav = MenusSheet.wrap(picker, title: String(localized: "All Models"))
+        nav.sheetPresentationController?.selectedDetentIdentifier = .large
+        if fromPanel {
+            let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), primaryAction: UIAction { [weak picker] _ in
+                if let picker { MenusSheet.close(picker) {} }
+            })
+            back.accessibilityLabel = String(localized: "Back")
+            back.accessibilityIdentifier = "sheet.cancel"
+            picker.navigationItem.leftBarButtonItem = back
+        }
+        return nav
     }
 
     override func viewDidLoad() {
@@ -83,8 +120,41 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         tableView.delegate = self
         tableView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(tableView)
+        filters.axis = .vertical
+        filters.translatesAutoresizingMaskIntoConstraints = false
+        filters.isHidden = true
+        view.addSubview(filters)
+        filters.addArrangedSubview(rail)
+        filters.addArrangedSubview(chooser)
+        rail.accessibilityIdentifier = "models.providers"
+        rail.showsHorizontalScrollIndicator = false
+        rail.contentInsetAdjustmentBehavior = .never
+        railHeight.isActive = true
+        chips.spacing = dp(6)
+        chips.alignment = .center
+        chips.translatesAutoresizingMaskIntoConstraints = false
+        rail.addSubview(chips)
+        chooser.showsMenuAsPrimaryAction = true
+        chooser.accessibilityIdentifier = "models.accounts"
+        chooser.isHidden = true
+        chooser.tintColor = ChatPalette.tintText
+        chooser.titleLabel?.font = InkBotFont.preferred(.subheadline)
+        chooser.titleLabel?.adjustsFontForContentSizeCategory = true
+        chooser.titleLabel?.lineBreakMode = .byTruncatingMiddle
+        chooser.setImage(UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(scale: .small)), for: .normal)
+        let minimum = chooser.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44))
+        minimum.priority = .defaultHigh
+        minimum.isActive = true
         NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.topAnchor),
+            filters.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            filters.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            filters.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            chips.leadingAnchor.constraint(equalTo: rail.contentLayoutGuide.leadingAnchor, constant: dp(16)),
+            chips.trailingAnchor.constraint(equalTo: rail.contentLayoutGuide.trailingAnchor, constant: -dp(16)),
+            chips.topAnchor.constraint(equalTo: rail.contentLayoutGuide.topAnchor),
+            chips.bottomAnchor.constraint(equalTo: rail.contentLayoutGuide.bottomAnchor),
+            chips.heightAnchor.constraint(equalTo: rail.frameLayoutGuide.heightAnchor),
+            tableView.topAnchor.constraint(equalTo: filters.bottomAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -94,12 +164,11 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         tableView.register(ModelRowCell.self, forCellReuseIdentifier: ModelRowCell.reuse)
         tableView.register(MenusSkeletonCell.self, forCellReuseIdentifier: MenusSkeletonCell.reuse)
         tableView.register(MenusSectionHeader.self, forHeaderFooterViewReuseIdentifier: MenusSectionHeader.reuse)
-        tableView.register(ModelProviderHeader.self, forHeaderFooterViewReuseIdentifier: ModelProviderHeader.reuse)
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension
         tableView.keyboardDismissMode = .onDrag
         navigationItem.rightBarButtonItem = refreshItem
-        let search = MenusSheet.searchController(placeholder: String(localized: "Search Models"), autocorrect: true, delegate: self)
+        let search = MenusSheet.searchController(placeholder: String(localized: "Search All Models"), autocorrect: false, delegate: self)
         navigationItem.searchController = search
         navigationItem.hidesSearchBarWhenScrolling = false
         navigationItem.preferredSearchBarPlacement = .stacked
@@ -108,10 +177,10 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
             query = initialQuery
         }
         updateOfflineHeader()
-        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (sheet: ModelSheetViewController, _) in
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self, UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (sheet: ModelSheetViewController, _) in
             sheet.view.layoutIfNeeded()
             sheet.sizeHeader()
-            if sheet.state == .loaded { sheet.tableView.reloadData() }
+            if sheet.state == .loaded { sheet.updateRail(); sheet.tableView.reloadData() }
         }
         // The cached catalog paints at once (a second open shows rows instantly); a stale one is read again.
         if context.hasCatalog {
@@ -127,7 +196,6 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
                 if let changed = note.userInfo?["accountId"] as? String, changed != accountId { return }
                 MainActor.assumeIsolated {
                     guard let self, !self.mutatingPrefs, self.state == .loaded else { return }
-                    self.folded = self.context.prefs.foldedProviders
                     self.rebuild()
                 }
             },
@@ -155,12 +223,14 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if let initialQuery, !initialQuery.isEmpty { MenusSheet.expand(self) }
+        positionOnce()
         shownOffline = context.offline
         offlineWatch?.invalidate()
         let timer = Timer(timeInterval: 1.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, AppVisibility.shared.isVisible else { return }
                 self.connectionChanged()
+                self.updateAccounts()
             }
         }
         timer.tolerance = 0.4
@@ -291,6 +361,13 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        if revealSelection, rail.bounds.width > 0,
+           let button = chips.arrangedSubviews.first(where: { $0.accessibilityIdentifier == source?.id }) {
+            revealSelection = false
+            rail.layoutIfNeeded()
+            let x = button.convert(button.bounds, to: rail).midX - rail.bounds.width / 2
+            rail.contentOffset.x = max(0, min(x, rail.contentSize.width - rail.bounds.width))
+        }
         if tableView.tableHeaderView != nil, abs(tableView.bounds.width - headerWidth) > 0.5 { sizeHeader() }
         if tableView.tableFooterView != nil, abs(tableView.bounds.width - footerWidth) > 0.5 { sizeFooter() }
         if rowWidth > 0, abs(rowWidth - laidOutRowWidth) > 0.5 {
@@ -326,14 +403,139 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     // MARK: Sections
 
     private func buildSections() -> [ModelSection] {
-        ModelSheetModel.pickerSections(models, query: query, current: context.current(),
-                                       favorites: query.isEmpty ? context.sheetFavorites() : [],
-                                       recents: query.isEmpty ? context.input().recents : [])
+        let current = context.current()
+        let available = ModelSheetModel.pickerSections(models, query: query, current: current,
+                                                       favorites: query.isEmpty ? context.sheetFavorites() : [],
+                                                       recents: query.isEmpty ? context.input().recents : [])
+        groups = available.map { section in
+            if !section.provider.isEmpty { return (.provider(section.provider), section) }
+            return (section.title == String(localized: "Favorites") ? .favorites : .recent, section)
+        }
+        if !query.isEmpty, !available.isEmpty {
+            groups.insert((.all, ModelSection(provider: "", title: String(localized: "All"), models: available.flatMap(\.models))), at: 0)
+        }
+        let preferred: Source = query.isEmpty ? .provider(context.canonicalProvider(current.provider)) : .all
+        if !groups.contains(where: { $0.source == source }) {
+            source = groups.first(where: { $0.source == preferred })?.source ?? groups.first?.source
+            pendingAccount = nil
+        }
+        updateRail()
+        if source == .all { return available }
+        return groups.filter { $0.source == source }.map(\.section)
+    }
+
+    private func updateRail() {
+        filters.isHidden = groups.isEmpty
+        chips.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        var maxHeight: CGFloat = 0
+        for (id, section) in groups {
+            let selected = id == source
+            let title: String
+            switch section.provider {
+            case "openai-codex", "codex": title = "ChatGPT"
+            case "xai-oauth": title = "Grok"
+            default: title = section.title
+            }
+            let count = section.models.count.formatted()
+            let button = UIButton(type: .custom)
+            let pill = UILabel()
+            pill.isAccessibilityElement = false
+            let text = NSMutableAttributedString(string: title, attributes: [
+                .font: UIFont.menusFont(.subheadline, weight: selected ? .semibold : .medium),
+                .foregroundColor: selected ? ChatPalette.tintText : ChatPalette.label2
+            ])
+            text.append(NSAttributedString(string: "  " + count, attributes: [
+                .font: InkBotFont.preferred(.caption1), .foregroundColor: ChatPalette.label2
+            ]))
+            pill.attributedText = text
+            pill.textAlignment = .center
+            pill.backgroundColor = selected ? ChatPalette.tintFill.withAlphaComponent(0.12) : InkBotPalette.sheetCard
+            let height = max(dp(34), ceil(pill.intrinsicContentSize.height) + dp(10))
+            maxHeight = max(maxHeight, height + dp(10))
+            pill.layer.cornerRadius = height / 2
+            pill.clipsToBounds = true
+            pill.layer.borderWidth = selected ? 1.5 : 0
+            pill.layer.borderColor = ChatPalette.tint.resolvedColor(with: traitCollection).cgColor
+            pill.translatesAutoresizingMaskIntoConstraints = false
+            button.addSubview(pill)
+            NSLayoutConstraint.activate([
+                button.heightAnchor.constraint(equalToConstant: max(dp(44), height + dp(10))),
+                button.widthAnchor.constraint(equalToConstant: ceil(pill.intrinsicContentSize.width) + dp(26)),
+                pill.heightAnchor.constraint(equalToConstant: height),
+                pill.widthAnchor.constraint(equalTo: button.widthAnchor),
+                pill.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+                pill.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            ])
+            button.accessibilityIdentifier = id.id
+            button.accessibilityLabel = title
+            button.accessibilityValue = count
+            button.isSelected = selected
+            button.addAction(UIAction { [weak self] _ in self?.choose(id) }, for: .primaryActionTriggered)
+            chips.addArrangedSubview(button)
+        }
+        railHeight.constant = maxHeight
+        updateAccounts()
+        revealSelection = true
+        view.setNeedsLayout()
+    }
+
+    private func choose(_ next: Source) {
+        guard next != source, !selecting else { return }
+        Haptics.play(.selection)
+        if let source, query.isEmpty { offsets[source] = tableView.contentOffset.y + tableView.adjustedContentInset.top }
+        pendingAccount = nil
+        source = next
+        positioned = true
+        rebuild()
+        restoreOffset()
+    }
+
+    private func restoreOffset() {
+        tableView.layoutIfNeeded()
+        let offset = query.isEmpty ? source.flatMap { offsets[$0] } ?? 0 : 0
+        let top = -tableView.adjustedContentInset.top
+        let bottom = tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom
+        tableView.contentOffset.y = max(top, min(top + offset, bottom))
     }
 
     private func rebuild() {
         sections = buildSections()
         applyState()
+    }
+
+    /// This choice stays local until a model is tapped. Never guess an identity
+    /// from row order, and never switch a different conversation or a bot default.
+    private func updateAccounts() {
+        guard case .provider(let provider) = source, let subscriptions,
+              subscriptions.chat === context.chat, subscriptions.gateway != nil else {
+            chooser.isHidden = true
+            return
+        }
+        let rows = subscriptions.accounts.filter { $0.provider == provider && $0.accountID != nil }
+        guard rows.count > 1 else { chooser.isHidden = true; return }
+        chooser.isHidden = false
+        let selected: SubscriptionAccount?
+        if let pendingAccount {
+            selected = rows.first { $0.id == pendingAccount }
+        } else {
+            selected = rows.first(where: \.isCurrent)
+        }
+        let title = selected?.subtitle ?? String(localized: "Switch account")
+        chooser.setTitle(" " + title, for: .normal)
+        chooser.accessibilityLabel = String(localized: "Account")
+        chooser.accessibilityValue = title
+        chooser.menu = UIMenu(children: rows.map { account in
+            let allowed = account.isCurrent || subscriptions.canSwitch(account)
+            let action = UIAction(title: account.subtitle, attributes: allowed ? [] : [.disabled],
+                                  state: selected?.id == account.id ? .on : .off) { [weak self] _ in
+                guard let self, !self.selecting, self.source == .provider(provider) else { return }
+                self.pendingAccount = account.isCurrent ? nil : account.id
+                self.updateAccounts()
+                self.tableView.reloadData()
+            }
+            if !allowed { action.subtitle = subscriptions.switchHint(account) }
+            return action
+        })
     }
 
     private func applyState() {
@@ -437,33 +639,28 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         }
     }
 
-    /// With favorites or recent models the list opens at its top; without, the current model's provider section starts at the top
-    /// when the current row isn't fully visible (spec 1x §6 "Opening position").
     private func positionOnce() {
-        guard !positioned, state == .loaded, !sections.isEmpty, query.isEmpty else { return }
+        guard !positioned, state == .loaded, !sections.isEmpty, query.isEmpty, tableView.bounds.height > 0 else { return }
         positioned = true
-        guard sections.first?.provider.isEmpty != true else { return }
         let current = context.current()
-        guard let s = sections.firstIndex(where: { $0.models.contains { $0.id == current.id && $0.provider == current.provider } }),
-              !isFolded(s),
-              let r = sections[s].models.firstIndex(where: { $0.id == current.id && $0.provider == current.provider }) else { return }
-        tableView.layoutIfNeeded()
-        let row = tableView.rectForRow(at: IndexPath(row: r, section: s))
-        let visibleTop = tableView.contentOffset.y + tableView.adjustedContentInset.top
-        let visibleHeight = tableView.bounds.height - tableView.adjustedContentInset.top - tableView.adjustedContentInset.bottom
-        if row.minY >= visibleTop && row.maxY <= visibleTop + visibleHeight { return }
-        let header = tableView.rectForHeader(inSection: s)
-        let maxOffset = max(0, tableView.contentSize.height - tableView.bounds.height + tableView.adjustedContentInset.bottom)
-        tableView.contentOffset.y = min(maxOffset, header.minY - tableView.adjustedContentInset.top)
+        guard let path = rowPath(current.key, provider: current.provider) else { return }
+        tableView.scrollToRow(at: path, at: .none, animated: false)
     }
 
     // MARK: Search
 
     func updateSearchResults(for searchController: UISearchController) {
-        let text = searchController.searchBar.text ?? ""
+        let text = (searchController.searchBar.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard text != query else { return }
+        if query.isEmpty {
+            browseSource = source
+            if let source { offsets[source] = tableView.contentOffset.y + tableView.adjustedContentInset.top }
+        }
         query = text
+        source = query.isEmpty ? browseSource : .all
+        pendingAccount = nil
         rebuild()
+        restoreOffset()
     }
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) { MenusSheet.expand(self) }
@@ -473,77 +670,26 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     func numberOfSections(in tableView: UITableView) -> Int { state == .loading ? 1 : sections.count }
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        state == .loading ? 5 : isFolded(section) ? 0 : sections[section].models.count
+        state == .loading ? 5 : sections[section].models.count
+    }
+
+    private func heading(_ index: Int) -> String? {
+        guard state == .loaded, sections.indices.contains(index) else { return nil }
+        let section = sections[index]
+        if source == .all { return section.title }
+        guard !section.provider.isEmpty else { return nil }
+        return PlanUsageMultiplier.basisLine(context.options?.row(matching: section.provider), models: section.models.map(\.id))
+    }
+
+    func tableView(_ tableView: UITableView, heightForHeaderInSection section: Int) -> CGFloat {
+        heading(section) == nil ? .leastNormalMagnitude : UITableView.automaticDimension
     }
 
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
-        guard state != .loading, section < sections.count else { return nil }
-        let provider = sections[section].provider
-        // Favorites, and every heading while searching, stay plain: nothing to fold there.
-        guard !provider.isEmpty, query.isEmpty else {
-            let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: MenusSectionHeader.reuse) as? MenusSectionHeader
-            header?.configure(sections[section].title)
-            return header
-        }
-        let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: ModelProviderHeader.reuse) as? ModelProviderHeader
-        configure(header, section: section)
+        guard let title = heading(section) else { return nil }
+        let header = tableView.dequeueReusableHeaderFooterView(withIdentifier: MenusSectionHeader.reuse) as? MenusSectionHeader
+        header?.configure(title)
         return header
-    }
-
-    /// A folded section keeps no gap under its heading: the headings stack like a list.
-    func tableView(_ tableView: UITableView, heightForFooterInSection section: Int) -> CGFloat {
-        isFolded(section) ? .leastNormalMagnitude : UITableView.automaticDimension
-    }
-
-    private func configure(_ header: ModelProviderHeader?, section: Int) {
-        guard let header else { return }
-        let provider = sections[section].provider
-        let foldable = sections.filter { !$0.provider.isEmpty }.map(\.provider)
-        let row = context.options?.row(matching: provider)
-        let basisLine = PlanUsageMultiplier.basisLine(row, models: sections[section].models.map(\.id))
-        header.configure(sections[section].title, provider: provider, count: sections[section].models.count,
-                         folded: folded.contains(provider), afterFold: section > 0 && isFolded(section - 1),
-                         canFoldAll: foldable.contains { !folded.contains($0) }, canOpenAll: foldable.contains { folded.contains($0) },
-                         basisLine: basisLine)
-        header.onToggle = { [weak self] in self?.toggleFold(provider) }
-        header.onAll = { [weak self] fold in self?.setAllFolded(fold) }
-    }
-
-    // MARK: Folding
-
-    /// A provider's section shows its heading alone (never while searching, never Favorites).
-    private func isFolded(_ section: Int) -> Bool {
-        query.isEmpty && section < sections.count && !sections[section].provider.isEmpty && folded.contains(sections[section].provider)
-    }
-
-    private func toggleFold(_ provider: String) {
-        Haptics.play(.selection)
-        var next = folded
-        if !next.insert(provider).inserted { next.remove(provider) }
-        applyFolds(next)
-    }
-
-    private func setAllFolded(_ fold: Bool) {
-        let providers = Set(sections.map(\.provider).filter { !$0.isEmpty })
-        applyFolds(fold ? folded.union(providers) : folded.subtracting(providers))
-    }
-
-    /// Folds or opens the sections that changed in place, the headings staying put.
-    private func applyFolds(_ next: Set<String>) {
-        let changed = sections.indices.filter { !sections[$0].provider.isEmpty && folded.contains(sections[$0].provider) != next.contains(sections[$0].provider) }
-        folded = next
-        mutatingPrefs = true
-        context.prefs.setFoldedProviders(next)
-        mutatingPrefs = false
-        AppLog.note("chatui", "models: \(next.count) provider(s) folded")
-        guard state == .loaded, query.isEmpty, !changed.isEmpty else { return }
-        tableView.performBatchUpdates {
-            for s in changed {
-                let rows = (0..<sections[s].models.count).map { IndexPath(row: $0, section: s) }
-                if folded.contains(sections[s].provider) { tableView.deleteRows(at: rows, with: .fade) } else { tableView.insertRows(at: rows, with: .fade) }
-            }
-        }
-        for s in sections.indices { configure(tableView.headerView(forSection: s) as? ModelProviderHeader, section: s) }
     }
 
     // [glass] Rows keep a solid card while the sheet sits on glass.
@@ -564,7 +710,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         let chip = PlanUsageMultiplier.chip(context.options?.row(matching: model.provider), model: model.id)
         cell.configure(model, subtitle: section.provider.isEmpty ? (model.providerName ?? model.provider) : nil,
                        fact: fact(for: model), usageChip: chip, rowWidth: rowWidth,
-                       selected: model.id == current.id && model.provider == current.provider,
+                       selected: pendingAccount == nil && model.id == current.id && model.provider == current.provider,
                        favorite: context.prefs.isFavorite(model), offline: context.offline)
         cell.onStar = { [weak self, weak cell] in
             guard let self, let cell else { return }
@@ -581,51 +727,77 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         tableView.deselectRow(at: indexPath, animated: true)
         guard state == .loaded, !context.offline, indexPath.section < sections.count else { return }
         let model = sections[indexPath.section].models[indexPath.row]
-        let pick = onPick
-        MenusSheet.close(self) { pick(model) }
+        guard !selecting else { return }
+        guard let pendingAccount else {
+            let pick = onPick
+            MenusSheet.close(self) { pick(model) }
+            return
+        }
+        guard let subscriptions, subscriptions.chat === context.chat, subscriptions.menus?.screen?.menus === subscriptions.menus,
+              let account = subscriptions.accounts.first(where: { $0.id == pendingAccount && $0.provider == model.provider }) else {
+            showSwitchFailure()
+            return
+        }
+        selecting = true
+        isModalInPresentation = true
+        navigationController?.isModalInPresentation = true
+        navigationItem.leftBarButtonItem?.isEnabled = false
+        filters.isUserInteractionEnabled = false
+        tableView.isUserInteractionEnabled = false
+        navigationItem.searchController?.searchBar.isUserInteractionEnabled = false
+        let spinner = UIActivityIndicatorView(style: .medium)
+        spinner.startAnimating()
+        navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
+        Task { [weak self] in
+            let success = await subscriptions.select(account, model: model.id)
+            guard let self else { return }
+            selecting = false
+            isModalInPresentation = false
+            navigationController?.isModalInPresentation = false
+            navigationItem.leftBarButtonItem?.isEnabled = true
+            filters.isUserInteractionEnabled = true
+            tableView.isUserInteractionEnabled = true
+            navigationItem.searchController?.searchBar.isUserInteractionEnabled = true
+            navigationItem.rightBarButtonItem = refreshItem
+            subscriptions.menus?.screen?.composer.refreshModelChip()
+            subscriptions.menus?.screen?.refreshModelChrome()
+            guard success else {
+                if presentedViewController is UIAlertController { return }
+                showSwitchFailure()
+                return
+            }
+            let changed = onAccountChange
+            MenusSheet.close(self) { changed?() }
+        }
     }
 
-    /// A star can move a shortcut between Recent and Favorites. Replace the shortcut sections together
-    /// and keep provider rows in place, including the one under the user's finger.
+    private func showSwitchFailure() {
+        pendingAccount = nil
+        updateAccounts()
+        tableView.reloadData()
+        let text = String(localized: "Couldn’t verify the switch. Check the current account.")
+        let alert = UIAlertController(title: text, message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .cancel))
+        MenusSheet.top(self)?.present(alert, animated: true)
+    }
+
+    /// Starring a provider row changes the shortcut counts without reloading
+    /// its table. A shortcut itself can disappear, including the very last one.
     private func toggleStar(_ model: ModelChoice, from cell: UITableViewCell, section provider: String) {
         Haptics.play(.selection)
         let before = cell.convert(cell.bounds, to: nil).minY
         mutatingPrefs = true
         context.prefs.toggleFavorite(provider: model.provider, model: model.id)
         mutatingPrefs = false
-
         let next = buildSections()
-        guard state == .loaded, !sections.isEmpty, !next.isEmpty else {
-            sections = next
-            applyState()
-            tableView.layoutIfNeeded()
-            if let path = rowPath(model.key, provider: provider) {
-                tableView.inkBotHoldRow(at: path, onScreenAt: before)
-            }
+        if sections == next, let cell = cell as? ModelRowCell {
+            cell.updateFavorite(context.prefs.isFavorite(model), model: model)
             return
         }
-
-        let oldCount = sections.prefix { $0.provider.isEmpty }.count
-        let newCount = next.prefix { $0.provider.isEmpty }.count
-        UIView.performWithoutAnimation {
-            tableView.performBatchUpdates {
-                sections = next
-                if oldCount > 0 { tableView.deleteSections(IndexSet(integersIn: 0..<oldCount), with: .none) }
-                if newCount > 0 { tableView.insertSections(IndexSet(integersIn: 0..<newCount), with: .none) }
-            }
-
-            let targetKey = ModelPrefs.lowercasedKey(model.key)
-            for path in tableView.indexPathsForVisibleRows ?? [] {
-                guard path.section < sections.count, path.row < sections[path.section].models.count else { continue }
-                let rowModel = sections[path.section].models[path.row]
-                guard ModelPrefs.lowercasedKey(rowModel.key) == targetKey,
-                      let visible = tableView.cellForRow(at: path) as? ModelRowCell else { continue }
-                visible.updateFavorite(context.prefs.isFavorite(rowModel), model: rowModel)
-            }
-
-            if let path = rowPath(model.key, provider: provider) {
-                tableView.inkBotHoldRow(at: path, onScreenAt: before)
-            }
+        sections = next
+        applyState()
+        if let path = rowPath(model.key, provider: provider) {
+            tableView.inkBotHoldRow(at: path, onScreenAt: before)
         }
     }
 
@@ -645,86 +817,6 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         return tableView.convert(tableView.rectForRow(at: path), to: nil).minY
     }
     #endif
-}
-
-/// A provider's heading in the Models sheet: its name with the Chats list's caret after it (down while open, right
-/// while folded) and, folded, how many models it holds. A tap folds or opens it; the hold menu does all of them.
-final class ModelProviderHeader: UITableViewHeaderFooterView, UIContextMenuInteractionDelegate {
-    static let reuse = "models.provider"
-    var onToggle: (() -> Void)?
-    /// true: fold every provider; false: open them all.
-    var onAll: ((Bool) -> Void)?
-    private var canFoldAll = false
-    private var canOpenAll = false
-
-    override init(reuseIdentifier: String?) {
-        super.init(reuseIdentifier: reuseIdentifier)
-        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-        addInteraction(UIContextMenuInteraction(delegate: self))
-        isAccessibilityElement = true
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// `afterFold`: the heading above is folded too, so this one sits close under it.
-    func configure(_ title: String, provider: String, count: Int, folded: Bool, afterFold: Bool, canFoldAll: Bool, canOpenAll: Bool,
-                   basisLine: String? = nil) {
-        self.canFoldAll = canFoldAll
-        self.canOpenAll = canOpenAll
-        // MenusSectionHeader's type and grey, drawn as attributed words for the count and caret.
-        var content = UIListContentConfiguration.header().inkBotScaled()
-        content.textProperties.transform = .none
-        // [design-study step 2] the one section header's type (`InkBotSectionHeaderStyle`)
-        let font = DeviceWord.isMac && !Theme.isDesktop ? MacType.sectionHeader : InkBotSectionHeaderStyle.uiFont
-        let words = NSMutableAttributedString(string: title, attributes: [.font: font, .foregroundColor: ChatPalette.label2])
-        if folded {
-            words.append(NSAttributedString(string: "  \(count)", attributes: [.font: font, .foregroundColor: ChatPalette.label3]))
-        } else if let basisLine, !basisLine.isEmpty {
-            words.append(NSAttributedString(string: "  ·  \(basisLine)", attributes: [.font: font, .foregroundColor: ChatPalette.label3]))
-        }
-        let caret = UIImage(systemName: folded ? "chevron.forward" : "chevron.down",
-                            withConfiguration: UIImage.SymbolConfiguration(font: InkBotFont.system(ofSize: font.pointSize * 0.7, weight: .semibold)))
-        if let caret {
-            words.append(NSAttributedString(string: "  "))
-            words.append(NSAttributedString(attachment: NSTextAttachment(image: caret.withTintColor(ChatPalette.label3, renderingMode: .alwaysOriginal))))
-        }
-        content.textProperties.numberOfLines = 0
-        content.attributedText = words
-        // Folded, the heading sits close to the next one (no card under it to clear).
-        if folded { content.directionalLayoutMargins.bottom = min(content.directionalLayoutMargins.bottom, 4) }
-        if afterFold { content.directionalLayoutMargins.top = min(content.directionalLayoutMargins.top, 4) }
-        contentConfiguration = content
-        accessibilityIdentifier = "models.provider.\(provider)"
-        accessibilityLabel = folded ? title : [title, basisLine].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        accessibilityValue = folded ? (count == 1 ? String(localized: "Collapsed, 1 model") : String(localized: "Collapsed, \(count) models")) : String(localized: "Expanded")
-        accessibilityTraits = [.header, .button]
-        accessibilityHint = folded ? String(localized: "Shows this provider’s models.") : String(localized: "Hides this provider’s models.")   // [macpass-chat] no touch gesture (the Mac)
-        var actions: [UIAccessibilityCustomAction] = []
-        if canFoldAll { actions.append(UIAccessibilityCustomAction(name: String(localized: "Collapse All")) { [weak self] _ in self?.onAll?(true); return true }) }
-        if canOpenAll { actions.append(UIAccessibilityCustomAction(name: String(localized: "Expand All")) { [weak self] _ in self?.onAll?(false); return true }) }
-        accessibilityCustomActions = actions
-    }
-
-    @objc private func tapped() { onToggle?() }
-
-    override func accessibilityActivate() -> Bool {
-        onToggle?()
-        return true
-    }
-
-    func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
-        guard canFoldAll || canOpenAll else { return nil }
-        return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
-            var items: [UIMenuElement] = []
-            if self?.canFoldAll == true {
-                items.append(UIAction(title: String(localized: "Collapse All"), image: UIImage(systemName: "rectangle.compress.vertical")) { [weak self] _ in self?.onAll?(true) })
-            }
-            if self?.canOpenAll == true {
-                items.append(UIAction(title: String(localized: "Expand All"), image: UIImage(systemName: "rectangle.expand.vertical")) { [weak self] _ in self?.onAll?(false) })
-            }
-            return UIMenu(children: items)
-        }
-    }
 }
 
 /// A model row: its name (Body) with the provider under it in Favorites, and a 44 pt star button 6 pt from the
@@ -850,7 +942,9 @@ final class ModelRowCell: UITableViewCell {
         title.textColor = offline ? ChatPalette.label2 : ChatPalette.label
         subtitle.text = text
         subtitle.isHidden = text == nil
-        check.isHidden = !selected
+        check.image = selected
+            ? UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(textStyle: .body, scale: .medium))
+            : ProviderLogo.image(provider: model.provider, modelId: model.id, size: Self.checkColumn, traits: traitCollection)
         updateFavorite(favorite, model: model)
         selectionStyle = offline ? .none : .default
         isAccessibilityElement = false

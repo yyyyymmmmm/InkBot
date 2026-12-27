@@ -169,20 +169,23 @@ final class TodoSheetModel {
         func hasPhoto(_ message: ChatMessage) -> Bool {
             media?.attachments(for: message.id).contains { $0.kind == .image } == true
         }
-        guard let message = session.messages.last(where: {
-            ($0.role == .user || $0.role == .assistant) && (!ChatText.trimmed($0.plainText).isEmpty || hasPhoto($0))
-        }) else { return nil }
-        let text = Self.glimpseText(message, hasPhoto: hasPhoto(message))
-        let words = text.split(whereSeparator: \.isNewline).joined(separator: " ").replacingOccurrences(of: "**", with: "")
-        return Glimpse(id: message.id, mine: message.role == .user, words: ChatText.trimmed(words), at: message.timestamp)
+        for message in session.messages.reversed() where message.role == .user || message.role == .assistant {
+            let text = Self.glimpseText(message, hasPhoto: message.role == .user && hasPhoto(message))
+            let words = text.split(whereSeparator: \.isNewline).joined(separator: " ").replacingOccurrences(of: "**", with: "")
+            let visible = ChatText.trimmed(words)
+            guard !visible.isEmpty else { continue }
+            return Glimpse(id: message.id, mine: message.role == .user && message.sender == nil && message.job == nil,
+                           words: visible, at: message.timestamp)
+        }
+        return nil
     }
 
     nonisolated static func glimpseText(_ message: ChatMessage, hasPhoto: Bool) -> String {
-        guard message.role == .user else { return message.plainText }
+        guard message.role == .user else { return MessagePresentation.preview(message.plainText, role: "assistant") ?? "" }
         let clean = Hydration.strippingTurnContext(message.plainText)
         let text = TodoWords.askShown(clean) ?? clean
         if hasPhoto, ChatText.trimmed(text).isEmpty || ChatText.trimmed(text) == AttachmentSender.defaultQuestion { return String(localized: "Photo") }
-        return text
+        return MessagePresentation.preview(text, role: "user") ?? ""
     }
 
     /// The newest message you've seen (the chat on show, or already there when the task opened).

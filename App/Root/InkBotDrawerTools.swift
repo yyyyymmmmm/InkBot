@@ -52,7 +52,7 @@ import UIKit
         for group in pages.moreSections() {
             for row in group.rows() {
                 let id = row.id
-                guard row.card == nil, !row.dimmed, !SettingsDirectory.isSetupPage(id),
+                guard row.card == nil, !row.dimmed,
                       !SettingsDirectory.retiredTool(id), seen.insert(id).inserted else { continue }
                 if TabChoice.pageIDs.contains(id), tabs.placedTab(tagged: TabChoice.page(id).tag) != nil { continue }
                 let brand = (symbols[id] ?? row.symbol).flatMap { InkGlyph.image($0, size: 23) }
@@ -75,7 +75,7 @@ import UIKit
                             status: nil, spokenStatus: nil, isIssue: false, group: String(localized: "Workspace"),
                             originalTitle: label, account: account.id))
         }
-        let suggested = account.isOpenClaw ? ["files", "openclaw-skills"] : ["files", "computer", "capabilities"]
+        let suggested = ["files", "computer", "capabilities"]
         let saved = UserDefaults.standard.stringArray(forKey: Self.key(account.id)) ?? suggested
         var unique = Set<String>()
         pins = saved.filter { unique.insert($0).inserted }

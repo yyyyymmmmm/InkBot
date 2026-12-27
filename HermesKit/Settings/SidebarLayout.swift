@@ -53,19 +53,8 @@ nonisolated enum SidebarLayout {
         entries(for: nil, in: defaults)
     }
 
-    static func entries(for accountId: String?, openClaw: Bool = false, in defaults: UserDefaults = .standard) -> [SidebarEntry] {
-        let saved = entries(tabs: TabOrder.tabs(for: accountId, in: defaults), anchors: anchors(for: accountId, in: defaults) ?? [])
-        return displayed(saved, openClaw: openClaw)
-    }
-
-    /// Expand the anchors before projecting the tabs. A line after a hidden place stays in its original gap.
-    static func displayed(_ entries: [SidebarEntry], openClaw: Bool) -> [SidebarEntry] {
-        guard openClaw else { return entries }
-        let hasChats = entries.contains(.place(.main(.sessions)))
-        return entries.compactMap { entry in
-            guard let place = entry.place else { return entry }
-            return TabOrder.openClawChoice(place, hasChats: hasChats).map(SidebarEntry.place)
-        }
+    static func entries(for accountId: String?, in defaults: UserDefaults = .standard) -> [SidebarEntry] {
+        entries(tabs: TabOrder.tabs(for: accountId, in: defaults), anchors: anchors(for: accountId, in: defaults) ?? [])
     }
 
     static func setEntries(_ entries: [SidebarEntry], for accountId: String?) {

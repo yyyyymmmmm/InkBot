@@ -269,16 +269,6 @@ import UIKit
         #expect(reads(client, limit: "300") == 3)
     }
 
-    @Test func openClawDrawerDoesNotRequestADeeperPage() {
-        var account = GatewayAccount.botsTestAccount
-        account.engine = .openclaw
-        let store = SessionStore(client: BotsFakeGatewayClient(account: account), account: account,
-                                 cacheDirectory: BotsTest.tempDirectory(), timing: .fast, autoStart: false)
-        store.setBotChatsDrawer(NSObject(), shown: true)
-        #expect(!store.wantsDeepRead)
-    }
-
-    // MARK: Mark All as Read (§5.6)
 
     @Test func markAllReadWritesFourAtATime() async throws {
         let rows = (0..<200).map { Self.srow("s\($0)", profile: $0 % 2 == 0 ? "ivy" : "inbox", lastActive: 1_791_000_000 - Double($0), unread: true) }

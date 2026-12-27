@@ -211,7 +211,7 @@ extension View { func inkBotFont(_ style: Font.TextStyle, weight: Font.Weight? =
   700, 700 to 800), since iOS does not make a bundled font heavier. The accessibility fonts (`InkBotFont.scaled`, `style`,
   `digits`) are set in it at the sizes they always had. Colours are
   `ThemeResolver.portalDesktop`, corners `ThemeState.portalOwnShape`, the text box `PortalComposer`, the Mac's chrome
-  `PortalChrome`. Every other skin in the look, the OpenClaw Look and the Native Look are as this spec describes.
+  `PortalChrome`. Every other skin in the look and the Native Look are as this spec describes.
 
 ### 3.5 Shapes and metrics (`InkBotShape`)
 

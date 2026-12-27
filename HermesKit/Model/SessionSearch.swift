@@ -29,14 +29,17 @@ nonisolated struct SessionSearchHit: Sendable, Hashable {
         sessionId = id
         self.profile = RosterText.trimmed(json["profile"]) ?? profile
         title = json["title"]?.string
-        snippet = json["snippet"]?.string ?? ""
+        let raw = json["snippet"]?.string ?? ""
+        guard let visible = SessionSearch.visibleSnippet(raw, role: json["role"]?.string, kind: json["display_kind"]?.string,
+                                                         metadata: json["display_metadata"]) else { return nil }
+        snippet = visible
         source = RosterText.trimmed(json["source"])
         model = RosterText.trimmed(json["model"])
         lineageRoot = RosterText.trimmed(json["lineage_root"])
         lastActive = RosterText.number(json["last_active"])
         started = RosterText.number(json["session_started"])
-        firstMessage = json["first_message"]?.string
-        preview = json["preview"]?.string
+        firstMessage = json["first_message"]?.string.flatMap { MessagePresentation.preview($0, role: "user") }
+        preview = json["preview"]?.string.flatMap { MessagePresentation.preview($0) }
         hidden = json["hidden"]?.bool
     }
 
@@ -191,6 +194,17 @@ nonisolated enum SessionSearch {
     }
 
     // MARK: Snippets (`S/search-snippet.ts`)
+
+    /// FTS can put its highlight delimiters *inside* a gateway header. Check the plain form
+    /// before ranking or merging by session ID, keeping the gateway's marks on ordinary hits.
+    static func visibleSnippet(_ raw: String, role: String? = nil, kind: String? = nil, metadata: JSONValue? = nil) -> String? {
+        if raw.isEmpty { return kind == nil ? "" : nil } // A legitimate title-only match.
+        let plain = raw.replacingOccurrences(of: ">>>", with: "").replacingOccurrences(of: "<<<", with: "")
+        let candidate = String(plain.drop(while: { $0.isWhitespace || $0 == "…" || $0 == "." }))
+        guard !candidate.isEmpty else { return raw }
+        guard let visible = MessagePresentation.preview(candidate, role: role, kind: kind, metadata: metadata) else { return nil }
+        return visible == candidate ? raw : visible
+    }
 
     static let markOpen: Character = "\u{E000}"
     static let markClose: Character = "\u{E001}"

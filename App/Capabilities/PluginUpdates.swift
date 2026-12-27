@@ -1,15 +1,6 @@
-// [plugin-updates] Owner 2026-11-11: "When plugins have an update available I want that to show just like an update
-// for the InkBot plugin shows." A plugin's update showed only as a small "Update available" line in Capabilities › Plugins,
-// under the one bot being looked at; nobody who didn't open that list knew. Now it shows as the add-on's does:
-//  - a red count on the tab that holds Settings and on More's Settings row (beside the add-on's);
-//  - a "Plugin Update Available" row at the top of Settings, under the add-on's, saying which plugins;
-//  - the same update sheet (AddOnUpdate): Check Hermes, Install the update (naming the plugin and the bot), Restart
-//    Hermes (the main bot from its chat, or "I'll Restart Hermes Myself"), Check it's on. A plugin page's "Update to…"
-//    opens that sheet for the one plugin.
-// What has an update is whatever Hermes's own list says (`plugins.manage list`: a catalog install behind its pin, a Git
-// install the gateway's daily check found behind). Every list the app reads reports here; a quiet read after launch
-// asks the bots not read in the last six hours. The app's own add-ons (inkbot-bridge, inkbot-browser) are left to
-// the add-on update, which knows the version a build needs.
+// Hermes reports third-party updates. The four InkBot plugins share one repository, so a change to
+// its HEAD cannot tell us which component is newer. Compare installed versions with the same release
+// manifest as the deployment screen. Keep those targets out of the third-party bulk updater.
 
 import Observation
 import SwiftUI
@@ -30,6 +21,12 @@ import UIKit
     nonisolated struct Saved: Codable, Equatable, Sendable {
         var items: [String: [Item]] = [:]
         var read: [String: Double] = [:]
+        // Separate from items: the generic updater must never act on these plugins. Optional fields
+        // keep existing saved reminders readable. Only locally installed components are recorded.
+        var installed: [String: [String: String]]? = nil
+        var releases: [String: String]? = nil
+        var reviewed: [String: [String: String]]? = nil
+        var releaseRead: Double? = nil
         /// [plugin-update-run] Plugin → the version Hermes would only take on its computer (it adds Python packages):
         /// not counted, since there is nothing to tap here for it, until a newer version is out.
         var computer: [String: String]? = nil
@@ -161,7 +158,7 @@ import UIKit
 
     private func key(_ account: String) -> String { "plugins.updateReminder.\(account)" }
 
-    /// The app's own add-ons, updated by the add-on sheet.
+    /// Official components are handled only by Extensions & Updates.
     nonisolated static let ownAddOns: Set<String> = [PushPolicy.pluginName, PushSetupOffer.browserPlugin, ProactivePlugin.pluginName, "inkbot-screen"]
 
     private nonisolated static func eligible(_ name: String) -> Bool {
@@ -231,6 +228,11 @@ import UIKit
         }.map { Item(name: $0.name, from: $0.version, to: $0.newVersion) }
         next.items[profile] = items.isEmpty ? nil : items
         next.read[profile] = now().timeIntervalSince1970
+        let grouped = Dictionary(grouping: list.filter { Self.ownAddOns.contains($0.name) }, by: \.name)
+        let installed = grouped.compactMapValues { $0.count == 1 ? $0.first?.version : nil }
+        var snapshots = next.installed ?? [:]
+        snapshots[profile] = installed // An empty dictionary records a completed read with no InkBot plugins.
+        next.installed = snapshots
         if var computer = next.computer {
             for plugin in list where !plugin.updateAvailable { computer[plugin.name] = nil }
             next.computer = computer.isEmpty ? nil : computer
@@ -246,6 +248,8 @@ import UIKit
         let known = Set(profiles)
         next.items = next.items.filter { known.contains($0.key) }
         next.read = next.read.filter { known.contains($0.key) }
+        next.installed = next.installed?.filter { known.contains($0.key) }
+        next.reviewed = next.reviewed?.filter { known.contains($0.key) }
         if var confirmed = next.confirmedCurrent {
             confirmed = confirmed.filter { known.contains($0.key) }
             next.confirmedCurrent = confirmed.isEmpty ? nil : confirmed
@@ -262,11 +266,99 @@ import UIKit
         return age >= 0 && age < Self.keep
     }
 
+    /// Versions before the unified feed have timestamps but no component inventory. Read once
+    /// on upgrade, then honour the normal TTL even if the newly checked profile has no plugins.
+    func needsInventory(_ profile: String) -> Bool {
+        saved.installed?[profile] == nil || !isFresh(profile)
+    }
+
     /// Signing out of an account forgets its reminder.
     func signOut(account: String) {
         pendingSaves[account] = nil
         defaults.removeObject(forKey: key(account))
         if self.account == nil || account == self.account { use(account: "") }
+    }
+
+    // MARK: InkBot releases
+
+    /// Only actionable, versioned releases count. Keep a separate unread state so looking at
+    /// a release clears the sidebar dot without hiding an outstanding update in Settings.
+    private func pending(in profile: String, unreadOnly: Bool) -> Set<String> {
+        guard let copies = saved.installed?[profile], let releases = saved.releases else { return [] }
+        return Set(copies.compactMap { id, from -> String? in
+            guard let to = releases[id], !unreadOnly || saved.reviewed?[profile]?[id] != to,
+                  InkBotPluginDeployment.shouldUpdate(id: id, from: from, to: to) else { return nil }
+            return id
+        })
+    }
+
+    private func pendingNames(unreadOnly: Bool) -> Set<String> {
+        (saved.installed ?? [:]).keys.reduce(into: Set<String>()) {
+            $0.formUnion(pending(in: $1, unreadOnly: unreadOnly))
+        }
+    }
+
+    func unreadProfile(account: String?, profiles: [String]) -> String? {
+        guard account == self.account, let account, !account.isEmpty else { return nil }
+        return profiles.first { !pending(in: $0, unreadOnly: true).isEmpty }
+    }
+
+    func unreadCount(account: String?) -> Int {
+        guard account == self.account, let account, !account.isEmpty else { return 0 }
+        return pendingNames(unreadOnly: true).isEmpty ? 0 : 1
+    }
+
+    // One installable release, even if all components changed across several profiles.
+    var deploymentCount: Int { pendingNames(unreadOnly: false).isEmpty ? 0 : 1 }
+
+    var deploymentValue: String? {
+        let total = deploymentCount + count
+        if total == 0 { return nil }
+        return total == 1 ? String(localized: "1 Update") : String(localized: "\(total) Updates")
+    }
+
+    /// A successful manual check acknowledges just what the active profile displayed. A failed
+    /// feed lookup must not consume an unseen release. An uninstall drops its local copy.
+    func reviewed(account: String, profile: String, items: [InkBotPluginDeployment.Item]) {
+        guard !items.isEmpty, acceptsResult(for: account), !profile.isEmpty else { return }
+        var copies = saved.installed?[profile] ?? [:]
+        var targets: [String: String] = [:]
+        for item in items where Self.ownAddOns.contains(item.id) {
+            copies[item.id] = item.installedVersion
+            if let target = item.changeVersion ?? item.releaseVersion, item.state != "blocked" { targets[item.id] = target }
+        }
+        record(account: account, versions: targets, review: (profile, copies))
+    }
+
+    /// A single release lookup serves all profiles. Never infer a target from a Git update flag.
+    func record(account: String, versions: [String: String], review: (profile: String, copies: [String: String])? = nil) {
+        guard acceptsResult(for: account) else { return }
+        var next = saved
+        let versions = versions.filter { Self.ownAddOns.contains($0.key) && !$0.value.isEmpty }
+        if let review {
+            var installed = next.installed ?? [:]
+            installed[review.profile] = review.copies
+            next.installed = installed
+            var seen = next.reviewed ?? [:]
+            var marked = seen[review.profile] ?? [:]
+            for (name, target) in versions where review.copies[name] != nil { marked[name] = target }
+            seen[review.profile] = marked.isEmpty ? nil : marked
+            next.reviewed = seen.isEmpty ? nil : seen
+        }
+        if !versions.isEmpty {
+            next.releases = (next.releases ?? [:]).merging(versions) { _, new in new }
+            if Set(versions.keys) == Self.ownAddOns { next.releaseRead = now().timeIntervalSince1970 }
+        }
+        guard next != saved else { return }
+        store(next, account)
+        show(next)
+    }
+
+    var needsReleaseCheck: Bool {
+        guard saved.installed?.values.contains(where: { !$0.isEmpty }) == true else { return false }
+        guard let at = saved.releaseRead else { return true }
+        let age = now().timeIntervalSince1970 - at
+        return age < 0 || age >= Self.keep
     }
 
     // MARK: Automatic checks
@@ -288,18 +380,19 @@ import UIKit
     }
 
     /// Settings footer for the automatic plugin update checks section.
-    nonisolated static let autoCheckFooter = String(localized: "Checks your bots for plugin updates after launch. Turn off on slow gateways to check only when you ask or open Plugins.")
+    nonisolated static let autoCheckFooter = String(localized: "Checks in the background when you open the app. Updates are never installed automatically.")
 
     private func show(_ value: Saved) {
         guard value != saved else { return }
-        if saved.items == value.items, saved.computer == value.computer, saved.confirmedCurrent == value.confirmedCurrent {
+        let officialChanged = saved.installed != value.installed || saved.releases != value.releases || saved.reviewed != value.reviewed
+        if !officialChanged, saved.items == value.items, saved.computer == value.computer, saved.confirmedCurrent == value.confirmedCurrent {
             saved = value
             return
         }
         let before = names
         saved = value
         // The tab's count, More's Settings row and the Mac's gear follow the add-on reminder's notice.
-        if names != before { NotificationCenter.default.post(name: AddOnReminder.didChange, object: nil) }
+        if officialChanged || names != before { NotificationCenter.default.post(name: AddOnReminder.didChange, object: nil) }
     }
 
     // MARK: Words
@@ -566,21 +659,31 @@ nonisolated enum PluginUpdateWords {
 
     // MARK: The quiet read after launch
 
-    /// Once the roster is there, and the launch's own reads have had their turn: the bots whose plugin list wasn't
-    /// read in the last six hours are asked, one at a time, unless automatic checks are off for this gateway.
+    /// Launch, a real foreground return or a restored connection. Wait until the chat has had
+    /// first use of the connection. A cached inventory and release date avoid all network work.
     func afterLaunch(model: AppModel) {
         cancelLaunchCheck()
-        guard let initialAccount = model.account?.id, !model.readOnlyGateway,
-              PluginUpdateReminder.isAutomatic(account: initialAccount) else { return }
-        launchCheck = Task { @MainActor [weak model] in
+        guard let account = model.account, !model.readOnlyGateway,
+              PluginUpdateReminder.isAutomatic(account: account.id) else { return }
+        let id = account.id
+        launchCheck = Task(priority: .utility) { @MainActor [weak model] in
             await model?.waitForDiscoveryRoster()
-            try? await Task.sleep(for: .seconds(20))
-            guard !Task.isCancelled, let model, model.botsLoaded, let account = model.account?.id, account == initialAccount,
-                  let store = model.settingsHub.capabilitiesStore else { return }
-            let profiles = model.bots.map(\.id)
-            await Self.checkStale(account: account, profiles: profiles, store: store,
-                                  reminder: PluginUpdateReminder.shared,
-                                  isConnected: { [weak model] in model?.connection == .ready })
+            do { try await Task.sleep(for: .seconds(12)) } catch { return }
+            guard let model, model.botsLoaded, !model.bots.isEmpty, !model.readOnlyGateway,
+                  model.account?.id == id, let store = model.settingsHub.capabilitiesStore,
+                  store.client.account.id == id, !store.readOnlyGateway else { return }
+            let current: () -> Bool = { [weak model] in
+                !Task.isCancelled && model?.account?.id == id && model?.settingsHub.capabilitiesStore === store &&
+                model?.connection == .ready && !store.readOnlyGateway && !AddOnUpdate.shared.busy &&
+                PluginUpdateReminder.isAutomatic(account: id)
+            }
+            guard current() else { return }
+            let profiles = model.bots.filter { !$0.hidden }.map(\.id)
+            let reminder = PluginUpdateReminder.shared
+            await Self.checkStale(account: id, profiles: profiles, store: store, reminder: reminder, isConnected: current)
+            guard current(), reminder.needsReleaseCheck,
+                  let release = await InkBotReleaseFeed.current(force: false), current() else { return }
+            reminder.record(account: id, versions: release.notificationVersions)
         }
     }
 
@@ -599,7 +702,7 @@ nonisolated enum PluginUpdateWords {
             AppLog.note("plugins", "update check: skipped after a recent plugin list timeout")
             return 0
         }
-        let stale = profiles.filter { !reminder.isFresh($0) }
+        let stale = profiles.filter { reminder.needsInventory($0) }
         guard !stale.isEmpty else { return 0 }
         AppLog.trace("plugins", "update check: reading \(stale.count) of \(profiles.count) bots' plugin lists")
         reminder.beginSweep(account)
@@ -608,7 +711,7 @@ nonisolated enum PluginUpdateWords {
         for profile in stale {
             guard !Task.isCancelled, isConnected(),
                   PluginUpdateReminder.isAutomatic(account: account, defaults: defaults) else { return checked }
-            if reminder.isFresh(profile) { continue }
+            if !reminder.needsInventory(profile) { continue }
             if store.pluginListTimedOutRecently() { return checked }
             checked += 1
             do {

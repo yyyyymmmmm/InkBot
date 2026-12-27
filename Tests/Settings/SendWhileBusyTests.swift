@@ -173,10 +173,10 @@ import UIKit
             "Add a detail or correction to guide the current reply.",
             "Send your message separately after the current reply finishes."
         ])
-        let openClaw = SendWhileBusy.options(running: true, allowAuto: false)
-        #expect(openClaw == [.steer, .queue])
+        let restricted = SendWhileBusy.options(running: true, allowAuto: false)
+        #expect(restricted == [.steer, .queue])
         for saved in modes {
-            #expect(openClaw.filter { $0 == saved.available(allowAuto: false) }.count == 1)
+            #expect(restricted.filter { $0 == saved.available(allowAuto: false) }.count == 1)
         }
         #expect(ChatRowNotes.sendOverride(mac: false).contains("Touch and hold Send"))
         #expect(ChatRowNotes.sendOverride(mac: true).contains("⌘Return"))
@@ -244,13 +244,6 @@ import UIKit
         for query in ["auto", "follow up", "background work", "steer", "queue", "helper", "guide the current reply", "send separately"] {
             let matches = SettingsSearch.results(query, in: SettingsSearch.appRows).filter { $0.id == entry?.id }
             #expect(matches.count == 1)
-        }
-        let openClaw = SettingsSearch.appRows(for: .openClaw)
-        for query in ["auto", "helper", "background work"] {
-            #expect(!SettingsSearch.results(query, in: openClaw).contains { $0.id == entry?.id })
-        }
-        for query in ["correction", "separately"] {
-            #expect(SettingsSearch.results(query, in: openClaw).contains { $0.id == entry?.id })
         }
     }
 }

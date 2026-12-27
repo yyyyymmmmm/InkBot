@@ -62,11 +62,10 @@ import UserNotifications
     }
 }
 
-nonisolated private struct PluginFailure: Identifiable, Sendable {
-    let id = UUID()
-    let item: InkBotPluginDeployment.Item
-    let reason: String
+private struct PluginIssue {
+    let description: String
     let detail: String
+    let requiresReadBack: Bool
 }
 
 nonisolated private struct KitRecord: Codable {
@@ -159,7 +158,7 @@ private struct ScopedKitChange {
 private struct PluginPlan: Identifiable {
     let id = UUID()
     let scope: InkBotDeploymentScope
-    let items: [InkBotPluginDeployment.Item]
+    let item: InkBotPluginDeployment.Item
 }
 
 @MainActor struct InkBotDeploymentView: View {
@@ -175,13 +174,19 @@ private struct PluginPlan: Identifiable {
     @State private var riskScope: InkBotDeploymentScope?
     @State private var plan: PluginPlan?
     @State private var confirmedPlan: PluginPlan?
-    @State private var showingSkills = false
-    @State private var showingMore = false
-    @State private var directoryRequest: Bool?
-    @State private var shouldRecheck = false
-    @State private var batchVerified = 0
-    @State private var batchTotal = 0
-    @State private var pluginFailure: PluginFailure?
+    private var page: Page = .home
+    @State private var manager: InkBotSuiteManager.Status?
+    @State private var lastKnownRelease: String?
+    @State private var lastCompleted: UUID?
+    @State private var managementChecked = false
+    @State private var updateIntent: UpdateIntent?
+    @State private var confirmingUpdate = false
+    @State private var remindersEnabled: Bool?
+    @State private var savingReminders = false
+    @State private var loadingReminders = false
+    @State private var reminderLookupFailed = false
+    @State private var shouldRecheckSkills = false
+    @State private var issues: [String: PluginIssue] = [:]
     @State private var accepting: InkBotPluginDeployment.Item?
     @State private var ownsTransfer = false
     @State private var visitedCatalog = false
@@ -213,19 +218,21 @@ private struct PluginPlan: Identifiable {
          openPlugins: @escaping (String) -> Void, openMarket: @escaping (String) -> Void) {
         self.updateRouter = updateRouter
         self.reveal = reveal
+        if reveal == "row:plugin-update-checks" || reveal == "row:check-plugin-updates" { self.page = .updates }
         self.openPlugins = openPlugins
         self.openMarket = openMarket
         self.services = services
-        _profile = State(initialValue: InkBotHeader.currentBot(in: services)?.id ?? "default")
+        let unread = PluginUpdateReminder.shared.unreadProfile(account: services.account?.id, profiles: services.bots.filter { !$0.hidden }.map(\.id))
+        _profile = State(initialValue: unread ?? InkBotHeader.currentBot(in: services)?.id ?? "default")
         _account = State(initialValue: services.account?.id)
     }
 
     private var store: CapabilitiesStore? { (services as? SettingsServices)?.capabilities as? CapabilitiesStore }
     private var bots: [Bot] { services.bots.filter { !$0.hidden } }
     private var name: String { bots.first { $0.id == profile }?.name ?? profile }
-    private var busy: Bool { !stage.isEmpty || (transfer.scope != nil && !ownsTransfer) }
+    private var busy: Bool { savingReminders || !stage.isEmpty || (transfer.scope != nil && !ownsTransfer) }
     private var allowsWrites: Bool {
-        services.account?.isOpenClaw == false && store?.readOnlyGateway == false
+        services.account != nil && store?.readOnlyGateway == false
             && (services as? AppModel)?.isReadOnlyGateway != true
     }
     private var currentScope: InkBotDeploymentScope? {
@@ -246,22 +253,9 @@ private struct PluginPlan: Identifiable {
     private var eligible: [KitEntry] { entries.filter(\.installable) }
     private var recommended: Set<String> { Set(entries.filter(\.recommended).map(\.id)) }
     private var unmodified: Set<String> { Set(eligible.filter { !$0.custom }.map(\.id)) }
-    private var actionablePlugins: [InkBotPluginDeployment.Item] { plugins.filter { $0.action != nil } }
     private var catalogOK: Bool { verifiedProfile == profile && kitNotice.isEmpty }
     private var pluginInventoryOK: Bool {
         pluginNotice.isEmpty && Set(plugins.map(\.id)) == InkBotPluginDeployment.ids
-    }
-    private var overviewState: InkBotDeploymentStatus {
-        InkBotDeploymentStatus(
-            connected: currentScope != nil, writeAllowed: allowsWrites, checked: checked != nil, busy: busy,
-            pluginInventoryOK: pluginInventoryOK, catalogOK: catalogOK, expectedPlugins: InkBotPluginDeployment.ids,
-            verifiedPlugins: Set(plugins.filter { $0.state == "current" }.map(\.id)),
-            changes: actionablePlugins.count + eligible.count,
-            actionBlocked: shouldRecheck || plugins.contains {
-                ["restart", "blocked"].contains($0.state) || ($0.installedVersion != nil && $0.releaseVersion == nil)
-            } || entries.contains { $0.state == "blocked" },
-            knownFeatures: plugins.contains { ["current", "missing", "update", "disabled"].contains($0.state) }
-        )
     }
     private var availablePromptIDs: Set<String> {
         promptIDs.intersection(["SOUL.md", "SYSTEM_PROMPT.md", "AGENTS.md", "IDENTITY.md", "INBOX.md",
@@ -296,9 +290,56 @@ private struct PluginPlan: Identifiable {
         if let data = try? JSONEncoder().encode(history) { UserDefaults.standard.set(data, forKey: historyKey) }
     }
 
+    private enum Page: Equatable {
+        case home, updates, skills, diagnostics, feature(String)
+    }
+
+    // Each pushed page has its own interaction state. Reuse the last checked inventory from
+    // this account only. Pending confirmations and selections never migrate between pages.
+    private init(parent: Self, page: Page) {
+        self.init(services: parent.services, updateRouter: parent.updateRouter,
+                  openPlugins: parent.openPlugins, openMarket: parent.openMarket)
+        self.page = page
+        _account = State(initialValue: parent.account)
+        // Suite management belongs to the default profile. A feature's local picker must
+        // never turn into implicit permission to update that different profile.
+        _profile = State(initialValue: parent.profile)
+        _lastCompleted = State(initialValue: parent.transfer.completed)
+        _storeID = State(initialValue: parent.storeID)
+        _checked = State(initialValue: parent.checked)
+        _plugins = State(initialValue: parent.plugins)
+        _issues = State(initialValue: parent.issues)
+        _pluginNotice = State(initialValue: parent.pluginNotice)
+        _manager = State(initialValue: parent.manager)
+    }
+
+    private func push(_ next: Page, title: String) {
+        guard let updateRouter, services.account?.id == account,
+              updateRouter.navigation?.topViewController is SettingsPageController<InkBotDeploymentView>
+        else { return }
+        updateRouter.push(title, Self(parent: self, page: next))
+    }
+
+    private var suite: InkBotSuiteStatus { InkBotSuiteStatus(plugins: plugins) }
+    private var phase: String { manager?.phase ?? "" }
+    private var waiting: Bool { phase == "queued" || phase == "installing" }
+    private var updateSummary: String? {
+        switch phase {
+        case "queued": return String(localized: "Waiting for idle")
+        case "installing": return String(localized: "Updating…")
+        case "restart": return String(localized: "Pending activation")
+        case "failed": return String(localized: "Update failed")
+        default: break
+        }
+        if suite.availableVersion != nil { return String(localized: "Update available") }
+        if suite.pendingActivation { return String(localized: "Pending activation") }
+        guard suite.isCurrent, pluginInventoryOK else { return nil }
+        return String(localized: "Up to date")
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
-            mainList.task {
+            content.task {
                 guard let reveal, !didReveal else { return }
                 didReveal = true
                 do {
@@ -310,67 +351,40 @@ private struct PluginPlan: Identifiable {
                 revealed = nil
             }
         }
-    }
-
-    /// The raw line behind Show Details and the banner's ERR code: the error's own sentence when it has one,
-    /// otherwise its description (for an RPCError: its code and message), scrubbed of tokens and paths.
-    private func failureDetail(_ error: Error) -> String {
-        PageStates.scrubbed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
-    }
-
-    /// The persistent half of a failed install: the system alert has been dismissed, the cause and its ERR code
-    /// stay here until the install succeeds or the owner closes the banner.
-    @ViewBuilder private func pluginFailureSection(_ failure: PluginFailure) -> some View {
-        Section {
-            InkBotBanner(tone: .danger,
-                         title: String(localized: "Couldn’t Install \(failure.item.title)"),
-                         message: failure.reason,
-                         detail: failure.detail,
-                         route: "extensions",
-                         actionTitle: String(localized: "Check again"),
-                         actionIdentifier: "inkbot.extensions.retry",
-                         onAction: { Task { await recheck() } },
-                         onDismiss: { pluginFailure = nil })
-        }
-    }
-
-    private var mainList: some View {
-        List { Group {
-            overview
-            if !DeviceWord.isMac, let app = services as? AppModel, let updateRouter,
-               CapabilitiesHubView.canUpdatePlugins(app) {
-                PluginUpdateControls(app: app, router: updateRouter, revealed: revealed)
-                    .disabled(transfer.scope != nil || ownsTransfer)
-            }
-            targetSection
-            if let pluginFailure { pluginFailureSection(pluginFailure) }
-            firstParty
-            entrySection
-            if !kitNotice.isEmpty && !catalogOK {
-                Section("Skills & Templates") {
-                    Text(kitNotice).font(Font.inkBot(.subheadline)).textSelection(.enabled)
-                }
-            }
-        }.inkBotMacSettingsRowInsets() }
-        .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-        .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom, spacing: 0) { overviewActionBar }
         .task {
             history = readHistory()
-            if checked == nil || visitedCatalog { visitedCatalog = false; await refresh() }
+            let changed = lastCompleted != transfer.completed
+            lastCompleted = transfer.completed
+            if page == .skills || (page == .updates && !suite.releaseKnown) || checked == nil || visitedCatalog || changed || storeID != store.map({ ObjectIdentifier($0) }) {
+                visitedCatalog = false
+                await refresh()
+            }
+            if page == .updates {
+                markReviewed()
+                if !suite.releaseKnown { lastKnownRelease = await InkBotReleaseFeed.lastKnown()?.suiteVersion }
+                await monitorUpdates()
+            } else if page == .feature("inkbot-proactive") {
+                await readReminders()
+            } else if page == .home && changed {
+                await readManager()
+            }
         }
-        .refreshable { await recheck() }
         .onChange(of: transfer.completed) { _, _ in
             guard !busy, review == nil, pending == nil, plan == nil else { return }
             history = readHistory()
-            if checked == nil { Task { await refresh(keeping: result) } }
+            guard lastCompleted != transfer.completed else { return }
+            lastCompleted = transfer.completed
+            Task {
+                await refresh(keeping: result)
+                if page == .home { await readManager() }
+            }
         }
         .sheet(item: $plan, onDismiss: {
             guard let confirmed = confirmedPlan else { return }
             confirmedPlan = nil
-            Task { await run(confirmed) }
+            Task { await apply(.plugin(confirmed.item), expected: confirmed.scope) }
         }) { proposal in
-            PluginPlanReview(plan: proposal, destination: destination) {
+            PluginPlanReview(item: proposal.item, destination: destination) {
                 confirmedPlan = proposal
                 plan = nil
             }
@@ -381,10 +395,7 @@ private struct PluginPlan: Identifiable {
             let item = accepting
             accepting = nil
             guard let item, let expected else { return }
-            Task {
-                let receipt = await apply(.plugin(item), expected: expected)
-                if receipt != .verified { shouldRecheck = true }
-            }
+            Task { await apply(.plugin(item), expected: expected) }
         }) { request in
             InkBotInstallReview(title: request.item.title, destination: destination,
                                 report: request.report, summary: request.item.summary) {
@@ -392,25 +403,239 @@ private struct PluginPlan: Identifiable {
                 review = nil
             }
         }
-        .sheet(isPresented: $showingSkills) {
-            NavigationStack {
-                skillsWithActions
-                    .navigationTitle("Skills & Templates").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showingSkills = false } } }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch page {
+        case .home: homeList
+        case .updates: updateList
+        case .skills: skillsWithActions
+        case .diagnostics: moreList
+        case .feature(let id): featureList(id)
+        }
+    }
+
+    private var homeList: some View {
+        List { Group {
+            Section {
+                updateLink.accessibilityIdentifier("inkbot.deployment.updates")
+            }
+            Section {
+                ForEach(InkBotPluginNames.ids, id: \.self) { id in
+                    let item = plugins.first { $0.id == id }
+                    if id != "inkbot-bridge" || (item?.state == "missing" || item?.state == "disabled") {
+                        let title = InkBotPluginNames.title(id) ?? ""
+                        NavRow(title: title, systemImage: Self.symbol(id), value: featureStatus(item)) {
+                            if id == "inkbot-browser", let updateRouter, updateRouter.gatewaySettings?.configStore != nil,
+                               item?.state != "missing", item?.state != "disabled", item?.state != "blocked" {
+                                SettingsNavigator.openRoot(SettingsDestination.config("browser").storageKey, router: updateRouter)
+                            } else {
+                                push(.feature(id), title: title)
+                            }
+                        }
+                        .accessibilityIdentifier("inkbot.extensions.action." + id)
+                    }
+                }
+            } header: { Text("Extensions") }
+            Section {
+                NavRow(title: String(localized: "Skills & Templates"), systemImage: "wand.and.stars") {
+                    push(.skills, title: String(localized: "Skills & Templates"))
+                }.accessibilityIdentifier("inkbot.deployment.skills")
+            }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
+        .refreshable { await recheck() }
+    }
+
+    private func failureDetail(_ error: Error) -> String {
+        PageStates.scrubbed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
+    }
+
+    private var updateList: some View {
+        List { Group {
+            Section {
+                VStack(spacing: dp(8)) {
+                    Image("AppIcon-Preview").resizable().scaledToFit()
+                        .frame(width: dp(66), height: dp(66))
+                        .clipShape(RoundedRectangle(cornerRadius: dp(15), style: .continuous))
+                        .accessibilityHidden(true)
+                    Text("InkBot Extensions").font(Font.inkBot(.title3, weight: .semibold))
+                    if let version = manager?.version ?? suite.installedVersion {
+                        Text(verbatim: version).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                    }
+                    if busy {
+                        ProgressView().accessibilityLabel(stage)
+                    } else if !result.isEmpty {
+                        Text(result).foregroundStyle(Color.inkBotLabel2)
+                    } else if let status = manager?.message ?? updateSummary {
+                        Text(status).foregroundStyle(Color.inkBotLabel2)
+                    } else if !suite.releaseKnown, let lastKnownRelease {
+                        Text("Last known release: \(lastKnownRelease)").foregroundStyle(Color.inkBotLabel2)
+                    } else if checked != nil, !suite.releaseKnown {
+                        Text("Unable to check for updates").foregroundStyle(Color.inkBotLabel2)
+                    }
+                }
+                .font(Font.inkBot(.subheadline))
+                .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, dp(12))
+            }.listRowBackground(Color.clear)
+            if profile != "default", bots.contains(where: { $0.id == "default" }), suite.availableVersion != nil {
+                agentPicker
+            }
+            updateAction
+            if let app = services as? AppModel, let updateRouter, CapabilitiesHubView.canUpdatePlugins(app) {
+                PluginUpdateControls(app: app, router: updateRouter, revealed: revealed,
+                                     recheck: { Task { await recheck() } }, checking: busy || waiting)
+                    .disabled(transfer.scope != nil || ownsTransfer)
+            } else {
+                Section { retryRow }
+            }
+            Section {
+                NavRow(title: String(localized: "Advanced"), systemImage: "slider.horizontal.3") {
+                    push(.diagnostics, title: String(localized: "Advanced"))
+                }
+            }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
+        .refreshable { await recheck() }
+        .alert("Update InkBot Extensions?", isPresented: $confirmingUpdate) {
+            Button("Cancel", role: .cancel) { updateIntent = nil }
+            Button("Continue") {
+                guard let intent = updateIntent else { return }
+                updateIntent = nil
+                Task { await submitUpdate(intent) }
+            }
+        } message: {
+            Text("\(destination)\n\nThis updates all InkBot extensions on this gateway. Active tasks will not be interrupted.")
+        }
+    }
+
+    private var latestTag: String? {
+        guard let version = suite.availableVersion else { return nil }
+        return plugins.compactMap(\.releaseTag).first { InkBotReleaseFeed.bundleVersion($0) == version }
+    }
+
+    @ViewBuilder private var updateAction: some View {
+        if waiting {
+            if phase == "queued", manager?.available == true, profile == "default" {
+                Section {
+                    Button("Cancel scheduled update", role: .cancel) {
+                        guard let scope = currentScope else { return }
+                        Task { await submitUpdate(UpdateIntent(scope: scope, tag: nil, whenIdle: true)) }
+                    }.disabled(!writable)
+                }
+            }
+        } else if phase != "restart", let version = suite.availableVersion, let tag = latestTag {
+            Section {
+                if manager?.available == true, profile == "default", allowsWrites {
+                    Button("Update Now") { confirm(tag: tag, whenIdle: false) }
+                        .disabled(!writable || manager?.busy == true)
+                        .accessibilityIdentifier("inkbot.extensions.updateNow")
+                    Button("Update When Idle") { confirm(tag: tag, whenIdle: true) }
+                        .disabled(!writable)
+                        .accessibilityIdentifier("inkbot.extensions.updateWhenIdle")
+                } else if !busy && managementChecked {
+                    Text("Update the extension package on the host after tasks finish.")
+                        .font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                }
+                if let url = InkBotReleaseFeed.releaseURL(for: tag) {
+                    Link(destination: url) { Label("Release notes", systemImage: "arrow.up.right.square") }
+                }
+            } header: { Text(verbatim: "InkBot " + version).textCase(nil) }
+        }
+    }
+
+    private struct UpdateIntent {
+        let scope: InkBotDeploymentScope
+        let tag: String?
+        let whenIdle: Bool
+    }
+
+    private func confirm(tag: String, whenIdle: Bool) {
+        guard writable, let scope = currentScope, manager?.available == true else { return }
+        updateIntent = UpdateIntent(scope: scope, tag: tag, whenIdle: whenIdle)
+        confirmingUpdate = true
+    }
+
+    private func submitUpdate(_ intent: UpdateIntent) async {
+        guard writable, currentScope == intent.scope, profile == "default", let store,
+              manager?.available == true, transfer.scope == nil, !PluginInstallState.running else { return }
+        if let tag = intent.tag {
+            guard tag == latestTag, !waiting else { return }
+        } else if phase != "queued" { return }
+        PluginInstallState.running = true
+        transfer.scope = historyKey
+        ownsTransfer = true
+        transfer.operation = String(localized: "Software Update")
+        stage = String(localized: "Updating…")
+        transfer.step = stage
+        result = ""
+        defer {
+            stage = ""
+            PluginInstallState.running = false
+            transfer.end()
+            lastCompleted = transfer.completed
+            ownsTransfer = false
+        }
+        let api = InkBotSuiteManager(client: store.client, profile: profile)
+        do {
+            let status: InkBotSuiteManager.Status
+            if let tag = intent.tag {
+                status = try await api.install(tag: tag, whenIdle: intent.whenIdle)
+            } else {
+                guard let manager else { return }
+                status = try await api.cancel(manager)
+            }
+            guard currentScope == intent.scope else { clear(); return }
+            manager = status
+            result = status.message ?? ""
+            if status.phase == "current" {
+                stage = ""
+                await refresh(force: true)
+            }
+        } catch {
+            guard currentScope == intent.scope else { clear(); return }
+            result = (error as? InkBotSuiteManager.Failure)?.errorDescription
+                ?? String(localized: "Check update status before trying again.")
+            if let latest = try? await api.status(), currentScope == intent.scope {
+                manager = latest
+                if waiting { result = "" }
             }
         }
-        .sheet(isPresented: $showingMore, onDismiss: {
-            guard let market = directoryRequest else { return }
-            directoryRequest = nil
-            visitedCatalog = true
-            if market { openMarket(profile) } else { openPlugins(profile) }
-        }) {
-            NavigationStack {
-                moreList
-                    .navigationTitle("More").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showingMore = false } } }
+    }
+
+    private func readManager() async {
+        guard let scope = currentScope, profile == "default", let store else {
+            manager = nil
+            managementChecked = true
+            return
+        }
+        let status = try? await InkBotSuiteManager(client: store.client, profile: profile).status()
+        guard currentScope == scope, !Task.isCancelled, !ownsTransfer else { return }
+        managementChecked = true
+        if status != nil || !waiting { manager = status }
+    }
+
+    private func monitorUpdates() async {
+        await readManager()
+        while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(waiting ? 5 : 15)) } catch { return }
+            let monitor = waiting || phase == "restart"
+            guard !busy, monitor || (manager?.busy == true && suite.availableVersion != nil) else { continue }
+            await readManager()
+            if monitor && !waiting && phase != "restart" && manager != nil {
+                await refresh(force: true)
+                result = manager?.message ?? ""
             }
         }
+    }
+
+    private var retryRow: some View {
+        Button { Task { await recheck() } } label: {
+            HStack {
+                SettingsRowLabel(title: String(localized: "Check for updates"), systemImage: "arrow.clockwise")
+                if busy { ProgressView().controlSize(.small) }
+            }
+        }.disabled(busy || waiting).accessibilityIdentifier("inkbot.deployment.recheck")
     }
 
     private var skillsWithActions: some View {
@@ -463,18 +688,10 @@ private struct PluginPlan: Identifiable {
         }
     }
 
-    private var entrySection: some View {
-        Section {
-            NavRow(title: String(localized: "Skills & Templates"), systemImage: "wand.and.stars") {
-                showingSkills = true
-            }
-            .accessibilityIdentifier("inkbot.deployment.skills")
-            NavRow(title: String(localized: "More"), systemImage: "ellipsis") { showingMore = true }
-        }
-    }
-
     private var skillsList: some View {
         List { Group {
+            agentPicker
+            if !result.isEmpty { Section { Text(result).foregroundStyle(Color.inkBotLabel2) } }
             if !entries.isEmpty {
                 Section {
                     HStack {
@@ -526,10 +743,10 @@ private struct PluginPlan: Identifiable {
                         Text("Add or change a memory; it takes effect in new sessions.")
                     }
                 } else if availablePromptIDs.contains("MEMORY.md") == false && filter.isEmpty {
-                    Section { Text("Update Mobile Link to 0.1.0 to manage Hermes Native Memory.").font(Font.inkBot(.footnote)) }
+                    Section { Text("Update Mobile Link to manage memory.").font(Font.inkBot(.footnote)) }
                 }
             }
-            if entries.isEmpty {
+            if entries.isEmpty && !busy {
                 Section {
                     Text(kitNotice.isEmpty ? String(localized: "No skills yet. Check for updates first.") : kitNotice)
                         .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
@@ -539,26 +756,36 @@ private struct PluginPlan: Identifiable {
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
         .safeAreaInset(edge: .bottom) { actionBar() }
+        .refreshable { await recheck() }
     }
 
     private var moreList: some View {
         List { Group {
-            pluginSection
             Section {
-                Button { Task { await recheck() } } label: {
-                    Label(checked == nil && !result.isEmpty ? String(localized: "Check again") : String(localized: "Check for updates"), systemImage: "arrow.clockwise")
-                }.disabled(busy)
-            } footer: {
-                if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
+                LabeledContent("Gateway", value: services.account?.label ?? "—").privacySensitive()
+                if let checked { LabeledContent("Last checked", value: checked.formatted(date: .abbreviated, time: .shortened)) }
+                Link(destination: InkBotReleaseFeed.releaseURL) {
+                    Label("Release notes", systemImage: "arrow.up.right.square")
+                }
             }
+            if !pluginNotice.isEmpty || !issues.isEmpty {
+                Section("Diagnostics") {
+                    if !pluginNotice.isEmpty { Text(pluginNotice).textSelection(.enabled) }
+                    ForEach(plugins) { item in
+                        if let issue = issues[item.id] {
+                            DisclosureGroup(item.title) { Text(issue.detail).textSelection(.enabled) }
+                        }
+                    }
+                }.font(Font.inkBot(.footnote)).privacySensitive()
+            }
+            pluginSection
             if !history.isEmpty { historySection }
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .inkBotSettingsList(settingsPage: true)
-        .safeAreaInset(edge: .bottom) { actionBar() }
     }
 
-    @ViewBuilder private func actionBar(compact: Bool = false) -> some View {
+    @ViewBuilder private func actionBar() -> some View {
         if busy || !chosen.isEmpty {
             let controls = HStack(spacing: 12) {
                 if busy {
@@ -566,10 +793,6 @@ private struct PluginPlan: Identifiable {
                     VStack(alignment: .leading, spacing: 4) {
                         if transfer.scope == historyKey {
                             Text(transfer.operation).font(Font.inkBot(.subheadline, weight: .semibold))
-                        }
-                        if batchTotal > 1 {
-                            Text("\(batchVerified) of \(batchTotal) verified").font(Font.inkBot(.footnote))
-                                .foregroundStyle(Color.inkBotLabel2)
                         }
                         Text(verbatim: !stage.isEmpty ? stage : (transfer.scope == historyKey ? transfer.step : String(localized: "Another extension operation is in progress")))
                             .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).accessibilityAddTraits(.updatesFrequently)
@@ -582,199 +805,196 @@ private struct PluginPlan: Identifiable {
                         skillsScope = currentScope
                         reviewingSkills = true
                     }
-                        .inkBotProminentButtonStyle().disabled(!writable)
+                        .inkBotProminentButtonStyle().disabled(!writable || shouldRecheckSkills)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if compact {
-                controls.padding(.horizontal, dp(SettingsListMetrics.pageInset)).padding(.vertical, dp(6))
+            controls.padding().background(.regularMaterial)
+        }
+    }
+
+    @ViewBuilder private var agentPicker: some View {
+        if bots.count > 1 {
+            Section {
+                Picker(selection: Binding(get: { profile }, set: { next in
+                    guard !busy, !waiting, profile != next else { return }
+                    profile = next
+                    clear()
+                    history = readHistory()
+                    Task {
+                        await refresh()
+                        if page == .feature("inkbot-proactive") { await readReminders() }
+                        if page == .updates { await readManager() }
+                    }
+                })) {
+                    ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
+                    if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
+                } label: {
+                    SettingsRowLabel(title: String(localized: "Agent"), systemImage: "person.crop.circle")
+                }
+                .disabled(busy || waiting || plan != nil || review != nil)
+                .accessibilityIdentifier("inkbot.deployment.target")
+            }
+        }
+    }
+
+    private func featureStatus(_ item: InkBotPluginDeployment.Item?) -> String? {
+        guard let item else { return nil }
+        switch item.state {
+        case "missing": return String(localized: "Not installed")
+        case "disabled": return String(localized: "Not enabled")
+        default: return item.service.label
+        }
+    }
+
+    private func featureList(_ id: String) -> some View {
+        List { Group {
+            agentPicker
+            if let item = plugins.first(where: { $0.id == id }) {
+                if let issue = issues[id] {
+                    Section {
+                        Text(issue.description)
+                        Button("Check again") { Task { await recheck() } }.disabled(busy)
+                    }
+                } else if item.state == "missing" || item.state == "disabled" {
+                    Section {
+                        if let title = item.action {
+                            Button(title) { Task { await preparePlan(item) } }.disabled(!writable)
+                        } else {
+                            updateLink
+                        }
+                    } footer: { Text(item.purpose) }
+                } else if id == "inkbot-proactive" && (item.service == .ready || item.service == .off) {
+                    remindersControl
+                } else {
+                    Section {
+                        if id == "inkbot-screen" {
+                            LabeledContent("Screen Sharing", value: item.service == .ready ? String(localized: "On") :
+                                (item.service.label ?? String(localized: "Temporarily unavailable")))
+                        }
+                        if item.service == .incompatible || item.service == .pendingActivation || item.state == "update" {
+                            updateLink
+                        } else if id != "inkbot-screen" || item.service == .unavailable || item.service == .unknown {
+                            Button("Check again") { Task { await recheck() } }.disabled(busy)
+                        }
+                    } footer: {
+                        if id == "inkbot-screen", item.service == .off || item.service == .ready {
+                            Text("Manage screen sharing and control on your Mac.")
+                        } else if !item.service.detail.isEmpty {
+                            Text(item.service.detail)
+                        }
+                    }
+                }
+            } else if busy {
+                Section { ProgressView() }
             } else {
-                controls.padding().background(.regularMaterial)
+                Section {
+                    Button("Check again") { Task { await recheck() } }
+                } footer: { Text("Temporarily unavailable") }
             }
+            if !result.isEmpty { Section { Text(result).foregroundStyle(Color.inkBotLabel2) } }
+        }.inkBotMacSettingsRowInsets() }
+        .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
+        .refreshable { await recheck() }
+    }
+
+    private var updateLink: some View {
+        NavRow(title: String(localized: "Software Update"), systemImage: "arrow.triangle.2.circlepath", value: updateSummary) {
+            push(.updates, title: String(localized: "Software Update"))
         }
     }
 
-    private var overview: some View {
+    @ViewBuilder private var remindersControl: some View {
         Section {
-            VStack(alignment: .leading, spacing: dp(8)) {
-                Label {
-                    Text(overviewTitle).font(Font.inkBot(.title3, weight: .semibold)).foregroundStyle(Color.inkBotLabel)
-                } icon: {
-                    Image(systemName: overviewSymbol).foregroundStyle(overviewTint).accessibilityHidden(true)
-                }
-                if !result.isEmpty {
-                    Text(result).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
-                } else if let overviewDescription {
-                    Text(overviewDescription).font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                }
+            if let enabled = remindersEnabled {
+                Toggle(isOn: Binding(get: { enabled }, set: { value in
+                    Task { await saveReminders(value) }
+                })) {
+                    SettingsRowLabel(title: String(localized: "Proactive Reminders"), systemImage: "bell")
+                }.disabled(!writable || savingReminders)
+                .accessibilityIdentifier("inkbot.extensions.reminders")
+            } else if busy || loadingReminders {
+                ProgressView()
+            } else if reminderLookupFailed {
+                Button("Check again") { Task { await recheck() } }
+            } else {
+                updateLink
             }
-            .padding(.vertical, 6)
-            .accessibilityElement(children: .combine)
         } footer: {
-            if let checked { Text("Last check finished \(checked.formatted(date: .abbreviated, time: .shortened))") }
-        }
-    }
-
-    private var targetSection: some View {
-        Section {
-            Picker("Agent", selection: Binding(get: { profile }, set: { next in
-                guard !busy, profile != next else { return }
-                profile = next
-                clear()
-                history = readHistory()
-                Task { await refresh() }
-            })) {
-                ForEach(bots, id: \.id) { bot in Text(bot.name).tag(bot.id) }
-                if !bots.contains(where: { $0.id == profile }) { Text(profile).tag(profile) }
+            if remindersEnabled != nil {
+                Text("Your agent can send reminders and briefings.")
+            } else if !busy && !loadingReminders && !reminderLookupFailed {
+                Text("Update InkBot Extensions to manage reminders here.")
             }
-            .disabled(busy || plan != nil || review != nil)
-            .accessibilityIdentifier("inkbot.deployment.target")
-        } footer: {
-            if let label = services.account?.label { Text(label).privacySensitive() }
         }
     }
 
-    private var overviewTitle: String {
-        switch overviewState {
-        case .checking: transfer.scope == historyKey ? String(localized: "Updating extensions") : String(localized: "Checking…")
-        case .disconnected: String(localized: "Gateway not ready")
-        case .readOnly: String(localized: "Read-only gateway")
-        case .needsCheck(let hasKnownFeatures):
-            hasKnownFeatures ? String(localized: "Partly to verify") : String(localized: "Features not yet verified")
-        case .changes(let count): String(localized: "\(count) changes available")
-        case .ready: String(localized: "All features ready")
-        case .noChanges: String(localized: "No updates found")
-        }
-    }
-
-    private var overviewDescription: String? {
-        switch overviewState {
-        case .checking, .noChanges: nil
-        case .disconnected: String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
-        case .readOnly: String(localized: "The current connection or profile is not writable; check the gateway and admin permissions.")
-        case .needsCheck(let hasKnownFeatures):
-            hasKnownFeatures ? String(localized: "Some results are not yet verified. Check again before retrying a change.")
-                : String(localized: "No feature status has been verified yet. Check again before making changes.")
-        case .changes: String(localized: "Review the changes and target before continuing.")
-        case .ready: nil
-        }
-    }
-
-    private var overviewSymbol: String {
-        switch overviewState {
-        case .ready: "checkmark.circle"
-        case .needsCheck, .disconnected: "exclamationmark.circle"
-        case .readOnly: "lock"
-        default: "shippingbox"
-        }
-    }
-
-    private var overviewTint: Color {
-        switch overviewState {
-        case .ready: Color.inkBotGreen
-        case .needsCheck, .disconnected: Color.inkBotOrange
-        default: Color.inkBotTint
-        }
-    }
-
-    @ViewBuilder private var overviewActionBar: some View {
-        let action = overviewState.primaryAction(pluginChanges: actionablePlugins.count, hasSkills: !eligible.isEmpty)
-        if action == .progress {
-            actionBar(compact: true)
-        } else if action != .none {
-            Group {
-                switch action {
-                case .recheck:
-                    overviewButton("Check again", identifier: "inkbot.deployment.recheck") {
-                        Task { await recheck() }
-                    }
-                    .accessibilityHint(Text("Checks status without installing again."))
-                case .reviewPlugins(let count):
-                    overviewButton("Review \(count) plugin changes", identifier: "inkbot.deployment.installAll") {
-                        let items = actionablePlugins
-                        Task { await preparePlan(items) }
-                    }.disabled(!writable)
-                case .reviewSkills:
-                    overviewButton("Review skills", identifier: "inkbot.deployment.reviewSkills") {
-                        selected.formUnion(recommended)
-                        showingSkills = true
-                    }
-                case .checkUpdates:
-                    overviewButton("Check for updates", identifier: "inkbot.deployment.checkUpdates") {
-                        Task { await recheck() }
-                    }
-                case .progress, .none:
-                    EmptyView()
-                }
+    private func readReminders() async {
+        guard let scope = currentScope, let store, !loadingReminders,
+              plugins.contains(where: { $0.id == "inkbot-proactive" && $0.state != "disabled" && ($0.service == .ready || $0.service == .off) })
+        else { return }
+        reminderLookupFailed = false
+        loadingReminders = true
+        defer { loadingReminders = false }
+        let params = [URLQueryItem(name: "profile", value: scope.profileID), URLQueryItem(name: "health", value: "true")]
+        do {
+            let data = try await PagesREST.json(store.client, "GET", AppPagesPath.pluginEndpoint("inkbot-proactive", "status"),
+                                                 query: params, timeout: 8)
+            guard currentScope == scope else { return }
+            guard data["profile"]?.string == scope.profileID, data["plugin"]?.string == "inkbot-proactive",
+                  data["activation"]?.string == "current", data["ok"]?.bool == true else {
+                remindersEnabled = nil
+                return
             }
-            .padding(.horizontal, dp(SettingsListMetrics.pageInset))
-            .padding(.vertical, dp(6))
+            remindersEnabled = data["enabled"]?.bool
+        } catch {
+            guard currentScope == scope, !Task.isCancelled else { return }
+            reminderLookupFailed = true
+            remindersEnabled = nil
+            result = String(localized: "Reminders are temporarily unavailable.")
         }
     }
 
-    private func overviewButton(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+    private func saveReminders(_ enabled: Bool) async {
+        guard writable, !savingReminders, !loadingReminders, let store, let scope = currentScope,
+              let previous = remindersEnabled, enabled != previous else { return }
+        savingReminders = true
+        remindersEnabled = enabled
+        result = ""
+        defer {
+            savingReminders = false
+            transfer.completed = UUID()
+            lastCompleted = transfer.completed
         }
-        .inkBotProminentButtonStyle()
-        .accessibilityIdentifier(identifier)
+        do {
+            let data = try await PagesREST.json(store.client, "PATCH", AppPagesPath.pluginEndpoint("inkbot-proactive", "settings"),
+                query: [URLQueryItem(name: "profile", value: scope.profileID)],
+                json: ["enabled": .bool(enabled), "expected_profile": .string(scope.profileID)], timeout: 15)
+            guard currentScope == scope else { return }
+            guard data["profile"]?.string == scope.profileID, data["ok"]?.bool == true,
+                  data["status"]?["enabled"]?.bool == enabled else { throw URLError(.badServerResponse) }
+            remindersEnabled = enabled
+        } catch {
+            guard currentScope == scope else { return }
+            remindersEnabled = previous
+            await readReminders()
+            if remindersEnabled != enabled { result = String(localized: "Couldn’t confirm the change. Try again.") }
+        }
     }
 
-    private func preparePlan(_ items: [InkBotPluginDeployment.Item]) async {
-        guard writable, !shouldRecheck, let scope = currentScope, let origin = store, !items.isEmpty,
-              items.allSatisfy({ actionablePlugins.contains($0) }) else { return }
+    // Prepare exactly the reviewed version. A failure here precedes any write.
+    private func preparePlan(_ item: InkBotPluginDeployment.Item) async {
+        guard writable, let scope = currentScope, let origin = store, plugins.contains(item),
+              issues[item.id] == nil, item.action != nil, !item.requiresManualUpdate else { return }
         stage = String(localized: "Checking source and permissions")
         defer { stage = "" }
-        var proposed: [InkBotPluginDeployment.Item] = []
-        for item in items {
-            do {
-                let prepared = try await InkBotPluginDeployment(client: origin.client, profile: scope.profileID).prepare(item)
-                guard scope == currentScope else { clear(); return }
-                proposed.append(prepared)
-            } catch {
-                guard scope == currentScope else { clear(); return }
-                showFailure(item, error: error)
-                shouldRecheck = true
-                return
-            }
-        }
-        pluginFailure = nil
-        plan = PluginPlan(scope: scope, items: proposed)
-    }
-
-    private func run(_ proposal: PluginPlan) async {
-        guard currentScope == proposal.scope else {
-            result = String(localized: "The target or update state changed; check again first.")
-            shouldRecheck = true
-            return
-        }
-        batchTotal = proposal.items.count
-        batchVerified = 0
-        defer { batchTotal = 0; batchVerified = 0 }
-        for item in proposal.items {
-            let receipt = await apply(.plugin(item), expected: proposal.scope, notify: batchTotal == 1)
-            guard currentScope == proposal.scope else { return }
-            guard let receipt else {
-                // A gateway confirmation sheet may be pending. Never continue with other items behind it.
-                if review == nil { shouldRecheck = true }
-                return
-            }
-            guard receipt == .verified else {
-                if batchTotal > 1 {
-                    let summary = String(localized: "\(batchVerified) of \(batchTotal) plugin changes verified. Remaining changes were paused.")
-                    result += "\n" + summary
-                    InkBotExtensionNotice.send(summary, success: false)
-                }
-                return
-            }
-            batchVerified += 1
-        }
-        if batchTotal > 1 {
-            result = String(localized: "\(batchVerified) plugin changes verified.")
-            InkBotExtensionNotice.send(result, success: true)
+        do {
+            let prepared = try await InkBotPluginDeployment(client: origin.client, profile: scope.profileID).prepare(item)
+            guard scope == currentScope else { clear(); return }
+            plan = PluginPlan(scope: scope, item: prepared)
+        } catch {
+            guard scope == currentScope else { clear(); return }
+            issues[item.id] = PluginIssue(description: String(localized: "Check failed"), detail: failureDetail(error), requiresReadBack: false)
         }
     }
 
@@ -802,71 +1022,22 @@ private struct PluginPlan: Identifiable {
     private var pluginSection: some View {
         Group {
             Section {
+                if !DeviceWord.isMac, updateRouter != nil, CapabilitiesHubView.canUpdatePlugins(services as? AppModel) {
+                    NavRow(title: String(localized: "Check third-party plugins"), systemImage: "arrow.triangle.2.circlepath") {
+                        guard let app = services as? AppModel, let updateRouter, currentScope != nil else { return }
+                        PluginUpdateFlow.shared.run(model: app, from: updateRouter.presenter)
+                    }.disabled(busy || AddOnUpdate.shared.busy)
+                }
                 NavRow(title: String(localized: "Browse the plugin marketplace"), systemImage: "square.grid.2x2") {
-                    directoryRequest = true
-                    showingMore = false
+                    visitedCatalog = true
+                    openMarket(profile)
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.market")
                 NavRow(title: String(localized: "Manage all plugins"), systemImage: "puzzlepiece.extension") {
-                    directoryRequest = false
-                    showingMore = false
+                    visitedCatalog = true
+                    openPlugins(profile)
                 }.disabled(busy).accessibilityIdentifier("inkbot.deployment.installed")
             }
         }
-    }
-
-    private var firstParty: some View {
-        Section {
-            if !pluginNotice.isEmpty {
-                Text(pluginNotice).foregroundStyle(Color.inkBotLabel2)
-            }
-            ForEach(plugins) { item in
-                DisclosureGroup {
-                    Text(item.detail == item.purpose ? item.purpose : item.purpose + "\n" + item.detail)
-                        .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2).textSelection(.enabled)
-                    if let action = item.action {
-                        Button(action) { Task { await preparePlan([item]) } }
-                            .disabled(!writable || shouldRecheck).accessibilityLabel(action + " " + item.title)
-                            .accessibilityIdentifier("inkbot.extensions.action." + item.id)
-                    }
-                } label: {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 10) {
-                            featureLabel(item)
-                            Spacer(minLength: 4)
-                            featureStatus(item).fixedSize(horizontal: true, vertical: false)
-                        }
-                        VStack(alignment: .leading, spacing: 4) {
-                            featureLabel(item)
-                            featureStatus(item)
-                        }
-                    }
-                }
-            }
-        } header: {
-            Text("Features")
-        }
-    }
-
-    private func featureLabel(_ item: InkBotPluginDeployment.Item) -> some View {
-        SettingsRowLabel(title: item.title, systemImage: Self.symbol(item.id))
-    }
-
-    private func featureStatus(_ item: InkBotPluginDeployment.Item) -> some View {
-        let key: LocalizedStringKey
-        let color: Color
-        switch item.state {
-        case "current":
-            key = "Verified"; color = Color.inkBotGreen
-        case "missing":
-            key = "Not installed"; color = Color.inkBotLabel2
-        case "update":
-            key = "Update available"; color = Color.inkBotTint
-        case "disabled":
-            key = "Not enabled"; color = Color.inkBotLabel2
-        default:
-            key = "To verify"; color = Color.inkBotOrange
-        }
-        return Text(key).font(Font.inkBot(.caption, weight: .medium)).foregroundStyle(color)
     }
 
     private static func symbol(_ id: String) -> String {
@@ -992,14 +1163,15 @@ private struct PluginPlan: Identifiable {
                         pending = ScopedKitChange(change: .files([item], restore: true), scope: scope)
                     }
                 }
-            }.buttonStyle(.borderless).disabled(!writable || shouldRecheck)
+            }.buttonStyle(.borderless).disabled(!writable || shouldRecheckSkills)
         }.padding(.vertical, 4)
     }
 
     private func clear() {
         plugins = []; entries = []; selected = []; checked = nil; verifiedProfile = nil
         pluginNotice = ""; kitNotice = ""; result = ""; filter = ""
-        pluginFailure = nil; plan = nil; confirmedPlan = nil; shouldRecheck = false; riskScope = nil
+        manager = nil; managementChecked = false; remindersEnabled = nil
+        issues.removeAll(); plan = nil; confirmedPlan = nil; shouldRecheckSkills = false; riskScope = nil
         pending = nil; preview = nil; prompt = nil; review = nil; accepting = nil; promptIDs = []; packVersion = nil
     }
 
@@ -1008,19 +1180,27 @@ private struct PluginPlan: Identifiable {
             && origin.client.account.id == account && services.connection == .ready
     }
 
-    private func recheck() async {
-        guard !busy else { return }
-        await refresh()
-        // Only reads. Either successfully read domain can be reviewed again from
-        // its new state; failure to read the other domain never authorizes a write there.
-        if checked != nil, pluginInventoryOK || catalogOK {
-            shouldRecheck = false
-            pluginFailure = nil
+    private func markReviewed() {
+        let visible = updateRouter?.navigation?.visibleViewController is SettingsPageController<InkBotDeploymentView>
+        guard page == .updates, let account, currentScope != nil, !Task.isCancelled, visible || updateRouter == nil else { return }
+        let known = plugins.filter {
+            $0.releaseKnown && !["unavailable", "blocked"].contains($0.state) && issues[$0.id] == nil
         }
+        PluginUpdateReminder.shared.reviewed(account: account, profile: profile, items: known)
     }
 
-    private func refresh(keeping message: String = "") async {
-        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil, plan == nil else { return }
+    private func recheck() async {
+        guard !busy, !waiting else { return }
+        await refresh(force: true)
+        if page == .updates {
+            await readManager()
+            if !suite.releaseKnown { lastKnownRelease = await InkBotReleaseFeed.lastKnown()?.suiteVersion }
+        }
+        if page == .feature("inkbot-proactive") { await readReminders() }
+    }
+
+    private func refresh(keeping message: String = "", force: Bool = false) async {
+        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil, plan == nil, !confirmingUpdate else { return }
         guard let origin = store, same(origin) else {
             clear()
             result = String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
@@ -1030,16 +1210,36 @@ private struct PluginPlan: Identifiable {
         storeID = ObjectIdentifier(origin)
         stage = ownsTransfer ? String(localized: "Checking install state") : String(localized: "Checking plugins and updates")
         defer { stage = "" }
-        result = message
-        pluginNotice = ""; kitNotice = ""
-        plugins = []; entries = []; selected.removeAll(); verifiedProfile = nil; checked = nil
-        promptIDs = []; packVersion = nil
+        result = ownsTransfer ? "" : message
         let target = profile
         do {
-            plugins = try await InkBotPluginDeployment(client: origin.client, profile: target).check()
-        } catch { pluginNotice = String(localized: "Plugin check did not finish. \(error.localizedDescription)") }
-        guard same(origin), target == profile else { clear(); result = String(localized: "The connection changed; please check again."); return }
-        let bridge = plugins.first { $0.id == "inkbot-bridge" }
+            var checks = InkBotPluginDeployment(client: origin.client, profile: target)
+            // Opening the features list must never wait for an external release server.
+            if !force && (page == .home || page == .skills) {
+                checks.releaseFeed = { _ in await InkBotReleaseFeed.recent() }
+            }
+            let inventory = try await checks.check(force: force)
+            guard same(origin), target == profile else { clear(); return }
+            plugins = inventory
+            pluginNotice = ""
+            if force && !ownsTransfer {
+                for item in inventory where item.state != "unavailable" && item.releaseKnown {
+                    issues[item.id] = nil
+                }
+            }
+            markReviewed()
+        } catch {
+            guard same(origin), target == profile else { clear(); return }
+            if Task.isCancelled { return }
+            pluginNotice = failureDetail(error)
+            plugins = []
+        }
+        guard page == .skills || ownsTransfer else {
+            checked = Date()
+            return
+        }
+        entries = []; selected.removeAll(); verifiedProfile = nil
+        promptIDs = []; packVersion = nil
         stage = String(localized: "Reading skills and prompts")
         do {
             let data = try await PagesREST.send(origin.client, "GET", path, query: query)
@@ -1057,21 +1257,11 @@ private struct PluginPlan: Identifiable {
             selected = previousSelection.intersection(eligible.map(\.id))
             kitNotice = ""
         } catch let http as HTTPError where http.status == 404 {
-            kitNotice = Self.bridgeHelp(bridge)
-        } catch { kitNotice = String(localized: "Could not read the catalog. \(PagesREST.reason(error))") }
+            kitNotice = String(localized: "Update InkBot Extensions to manage skills here.")
+        } catch { kitNotice = String(localized: "Couldn’t load skills. Try again.") }
         guard same(origin), target == profile else { clear(); result = String(localized: "The connection changed; please check again."); return }
+        if force && catalogOK && !ownsTransfer { shouldRecheckSkills = false }
         checked = Date()
-    }
-
-    private static func bridgeHelp(_ bridge: InkBotPluginDeployment.Item?) -> String {
-        switch bridge?.state {
-        case "missing": String(localized: "Install and enable Mobile Link above to see skills and prompts.")
-        case "disabled": String(localized: "Mobile Link is installed. Tap Enable above, then check again.")
-        case "update": String(localized: "Mobile Link needs an update. Update to 0.1.0 or later, then restart the Hermes service and dashboard.")
-        case "blocked": bridge?.detail ?? String(localized: "Check whether an old plugin is still running.")
-        case nil: String(localized: "Could not verify Mobile Link. Check the connection and plugin admin permissions.")
-        default: String(localized: "Mobile Link is registered, but the dashboard is not serving skills and prompts yet. Check the main profile's Mobile Link version and enabled state, restart the Hermes gateway and dashboard, then check again.")
-        }
     }
 
     private func open(_ entry: KitEntry) async {
@@ -1086,16 +1276,10 @@ private struct PluginPlan: Identifiable {
         } catch { result = String(localized: "Preview failed. \(PagesREST.reason(error))") }
     }
 
-    private func showFailure(_ item: InkBotPluginDeployment.Item, error: Error) {
-        pluginFailure = PluginFailure(item: item, reason: PageStates.scrubbed(CapabilitiesStore.detail(error)),
-                                      detail: failureDetail(error))
-    }
-
     @discardableResult
-    private func apply(_ change: KitChange, expected: InkBotDeploymentScope, notify: Bool = true) async -> InkBotDeploymentReceipt? {
+    private func apply(_ change: KitChange, expected: InkBotDeploymentScope) async -> InkBotDeploymentReceipt? {
         guard currentScope == expected, writable, let origin = store, same(origin) else {
             result = String(localized: "The target or update state changed; check again first.")
-            shouldRecheck = true
             return nil
         }
         guard transfer.scope == nil, !PluginInstallState.running else {
@@ -1109,9 +1293,16 @@ private struct PluginPlan: Identifiable {
         if case .plugin(let item) = change { transfer.operation = item.title }
         else { transfer.operation = change.verb }
         transfer.step = String(localized: "Submitting")
-        defer { PluginInstallState.running = false; transfer.end(); ownsTransfer = false }
+        defer {
+            PluginInstallState.running = false
+            transfer.end()
+            lastCompleted = transfer.completed
+            ownsTransfer = false
+        }
         var message = ""
         var acknowledged = false
+        var rejected = false
+        var diagnostic = ""
         stage = String(localized: "Running \(change.verb)")
         do {
             switch change {
@@ -1139,14 +1330,15 @@ private struct PluginPlan: Identifiable {
         } catch let request as InkBotPluginDeployment.Review {
             stage = ""
             guard currentScope == expected else { clear(); return nil }
-            result = String(localized: "Hermes needs confirmation before installing this plugin. Other reviewed items are paused.")
+            result = ""
             riskScope = expected
             review = request
             return nil
         } catch {
             guard currentScope == expected else { stage = ""; return nil }
-            if case .plugin(let item) = change {
-                showFailure(item, error: error)
+            if case .plugin = change {
+                rejected = InkBotPluginDeployment.isDefiniteFailure(error)
+                diagnostic = failureDetail(error)
             } else {
                 let reason = PageStates.scrubbed(CapabilitiesStore.detail(error))
                 message = String(localized: "The result was not confirmed. \(reason) Check the latest state before deciding whether to retry.")
@@ -1156,13 +1348,11 @@ private struct PluginPlan: Identifiable {
         transfer.step = String(localized: "Reading back the result")
         guard currentScope == expected else {
             result = String(localized: "The connection changed; the result is to be verified.")
-            shouldRecheck = true
             return nil
         }
-        await refresh(keeping: message)
+        await refresh(keeping: message, force: true)
         guard currentScope == expected else {
             result = String(localized: "The connection changed; the result is to be verified.")
-            shouldRecheck = true
             return nil
         }
         let matches: Bool
@@ -1175,34 +1365,58 @@ private struct PluginPlan: Identifiable {
                 return file.verified(after: entry, restore: restoring)
             }
         }
-        let receipt = InkBotDeploymentReceipt(acknowledged: acknowledged, readBackMatches: matches)
+        let receipt = InkBotDeploymentReceipt(acknowledged: acknowledged, readBackMatches: matches, rejected: rejected)
         let outcome: String
         let summary: String
         switch receipt {
         case .verified:
-            pluginFailure = nil
             outcome = String(localized: "Verified")
             switch change {
             case .plugin(let item): summary = item.title + String(localized: " is ready")
             case .files(_, let restoring): summary = restoring ? String(localized: "Skills restored") : String(localized: "Skills deployed")
             }
+        case .failed:
+            if case .plugin(let item) = change {
+                switch item.state {
+                case "missing": outcome = String(localized: "Install failed")
+                case "update": outcome = String(localized: "Update failed")
+                default: outcome = String(localized: "Couldn’t enable")
+                }
+            } else { outcome = String(localized: "Change failed") }
+            summary = outcome
         case .written:
-            outcome = String(localized: "Receipt received; verification pending")
-            summary = String(localized: "The gateway recorded the change, but verification did not finish.")
+            outcome = String(localized: "Check running version")
+            summary = outcome
         case .unknown:
-            outcome = String(localized: "To verify")
-            summary = String(localized: "The gateway receipt could not be confirmed. Check again before retrying.")
+            outcome = String(localized: "Check results")
+            summary = outcome
         }
-        shouldRecheck = receipt != .verified
-        result = receipt == .verified || message.isEmpty ? summary : summary + "\n" + message
+        switch change {
+        case .plugin(let item):
+            result = ""
+            if receipt == .verified {
+                issues[item.id] = nil
+            } else {
+                let issue = PluginIssue(description: outcome, detail: diagnostic.isEmpty ? message : diagnostic, requiresReadBack: receipt != .failed)
+                issues[item.id] = issue
+                if plugins.isEmpty { result = item.title + " · " + outcome }
+            }
+        case .files:
+            shouldRecheckSkills = receipt != .verified
+            result = receipt == .verified || message.isEmpty ? summary : summary + "\n" + message
+        }
         record(change, acknowledged: acknowledged, outcome: outcome)
-        if notify { InkBotExtensionNotice.send(summary, success: receipt == .verified) }
+        if case .plugin = change, receipt != .verified {
+            InkBotExtensionNotice.reportElsewhere(summary, success: false, page: updateRouter?.navigation?.topViewController as? SettingsPageController<InkBotDeploymentView>)
+        } else {
+            InkBotExtensionNotice.send(summary, success: receipt == .verified)
+        }
         return receipt
     }
 }
 
 @MainActor private struct PluginPlanReview: View {
-    let plan: PluginPlan
+    let item: InkBotPluginDeployment.Item
     let destination: String
     let confirm: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -1210,38 +1424,37 @@ private struct PluginPlan: Identifiable {
     var body: some View {
         NavigationStack {
             List { Group {
-                Section("Install to") {
-                    Label(destination, systemImage: "person.crop.circle").privacySensitive()
+                Section {
+                    LabeledContent("Apply to", value: destination).privacySensitive()
+                } footer: {
+                    Text(item.purpose)
                 }
                 Section {
-                    ForEach(plan.items) { item in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label(item.title, systemImage: "puzzlepiece.extension")
-                                .font(Font.inkBot(.headline))
-                            if let action = item.action {
-                                Text(action).font(Font.inkBot(.subheadline)).foregroundStyle(Color.inkBotTint)
-                            }
-                            // Adapter supplies the checked version, source/commit, limitations and permission summary.
-                            Text(verbatim: item.summary)
-                                .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-                                .textSelection(.enabled).privacySensitive()
-                        }.padding(.vertical, 4)
+                    if item.state == "missing" {
+                        // Keep all capabilities and warnings visible before a new installation.
+                        Text(verbatim: item.summary).font(Font.inkBot(.footnote)).textSelection(.enabled).privacySensitive()
+                    } else if item.state == "disabled" {
+                        Text("This plugin will run on the gateway. A restart may be required.")
+                    } else {
+                        if let tag = item.releaseTag, let url = InkBotReleaseFeed.releaseURL(for: tag) {
+                            Link(destination: url) { Label("Release notes", systemImage: "arrow.up.right.square") }
+                        }
+                        Text("Wait for running tasks to finish before updating.")
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
                     }
-                } header: {
-                    Text("Changes")
-                } footer: {
-                    Text("Only these plugins are changed. The run pauses if Hermes needs a decision or a result cannot be verified. Skills and templates are reviewed separately.")
                 }
             }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()
-            .inkBotSettingsList(settingsPage: true)
-            .navigationTitle("Review changes").navigationBarTitleDisplayMode(.inline)
+            .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
+            .navigationTitle(item.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {
-                Button("Confirm \(plan.items.count) plugin changes", action: confirm)
-                    .frame(maxWidth: .infinity).inkBotProminentButtonStyle()
-                    .padding().background(.regularMaterial)
-                    .accessibilityIdentifier("inkbot.deployment.confirmPlan")
+                Button(action: confirm) {
+                    Text(item.action ?? String(localized: "Continue"))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .inkBotProminentButtonStyle()
+                .padding(.horizontal, dp(SettingsListMetrics.pageInset)).padding(.vertical, dp(8))
+                .accessibilityIdentifier("inkbot.deployment.confirmPlan")
             }
         }
     }

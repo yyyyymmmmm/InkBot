@@ -49,7 +49,7 @@ import UIKit
     }
 
     private static func agentEdit(app: AppModel, bot: Bot, onSaved: @escaping () -> Void) -> Edit? {
-        guard let account = app.account, !account.isOpenClaw, app.botEditing?.isReadOnly == false else { return nil }
+        guard let account = app.account, app.botEditing?.isReadOnly == false else { return nil }
         let accountID = account.id
         return Edit(current: bot.name, identifier: "inkbot.space.rename", isAgent: true) { [weak app] name in
             guard let app, app.account?.id == accountID, let current = app.botStore?.bot(named: bot.id),

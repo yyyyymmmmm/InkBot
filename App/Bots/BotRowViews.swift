@@ -1072,7 +1072,7 @@ struct BotSectionHeaderView: View {
     var gatewayTone: GatewayConnectionTone? = nil
     /// [all-gateways] Optional inline gateway status word ("Connecting…", "Offline", "Signed Out", "Sleeping").
     var gatewayStatus: String? = nil
-    /// [all-gateways] Optional SF Symbol identifying Cloud or OpenClaw gateways.
+    /// [all-gateways] Optional SF Symbol identifying Cloud gateways.
     var gatewaySymbol: String? = nil
     @Environment(\.dynamicTypeSize) private var typeSize   // [groups]
     @State private var headerHovered = false

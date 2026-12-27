@@ -147,14 +147,3 @@ private struct WorkSummaryExample: View {
         }
     }
 }
-
-/// Whether segment labels fit a row on this screen at the current text size (each segment equal width, 12 pt padding).
-enum SegmentFit {
-    @MainActor static func fits(_ labels: [String]) -> Bool {
-        let font = InkBotFont.preferred(.subheadline)
-        // [m9/ipad] In a pane or a resized window: the pane's width, not the screen's.
-        let width = (ChatViewController.openingSize?.width ?? UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.width }.first ?? 390) - 72
-        let segment = width / CGFloat(max(1, labels.count))
-        return labels.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width + dp(24) <= segment }
-    }
-}

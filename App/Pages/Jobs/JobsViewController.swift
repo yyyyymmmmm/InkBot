@@ -266,7 +266,6 @@ final class JobsViewController: UIViewController, UICollectionViewDelegate, UISe
                                         subtitle: JobWords.rowSchedule(job, now: now, running: running),
                                         failure: attention.failed && !running ? attention.failure : nil,
                                         running: running, paused: attention.section == .paused, overdue: attention.overdue != nil,
-                                        wrapsSchedule: services?.account?.isOpenClaw == true,
                                         edge: JobWords.rowEdge(job, now: now, running: running),
                                         owner: job.owner, head: head)
     }

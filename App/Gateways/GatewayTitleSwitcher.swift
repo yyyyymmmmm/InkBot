@@ -78,13 +78,7 @@ import UIKit
     private var linkWords: String? { HeaderLink.navigationWords(services.connection) }   // [offline] one reading for every header
 
     private func isAllGatewaysActive(in rows: [GatewayAccountRow]) -> Bool {
-        let accounts = rows.map(\.account)
-        let current = rows.first(where: \.isCurrent)?.account ?? services.account
-        return AllGatewaysMode.effective(accounts: accounts, activeAccount: current)
-    }
-
-    private func allGatewaysLabel(in rows: [GatewayAccountRow]) -> String {
-        rows.contains(where: { $0.account.isOpenClaw }) ? String(localized: "All Hermes Gateways") : String(localized: "All Gateways")
+        AllGatewaysMode.effective(accountCount: rows.count)
     }
 
     /// Keep the current destination stable during a network handoff.
@@ -94,7 +88,7 @@ import UIKit
             return String(localized: "Switching to \(row.title)…")
         }
         let title = isAllGatewaysActive(in: rows)
-            ? allGatewaysLabel(in: rows)
+            ? String(localized: "All Gateways")
             : (rows.first(where: \.isCurrent)?.title ?? "")
         return [linkWords, title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -185,7 +179,7 @@ import UIKit
 
     private var rowsCurrentTitle: String {
         let rows = gateways.accounts
-        if isAllGatewaysActive(in: rows) { return allGatewaysLabel(in: rows) }
+        if isAllGatewaysActive(in: rows) { return String(localized: "All Gateways") }
         return rows.first(where: \.isCurrent)?.title ?? ""
     }
 
@@ -217,18 +211,9 @@ import UIKit
             // [mac-audit] Two gateways with one name also include their address inline so every row stays one line.
             let twin = rows.contains { $0.id != row.id && $0.title == row.title }
             let base = twin ? "\(row.title) (\(GatewayNaming.host(row.account.baseURL, port: true)))" : row.title
-            let engineTag = row.account.isOpenClaw ? GatewayEngine.openclaw.displayName : ""
-            let tail = [engineTag, status ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-            let title = tail.isEmpty ? base : "\(base) · \(tail)"
+            let title = status.map { "\(base) · \($0)" } ?? base
             // [botslist] While a switch runs no other gateway can be picked (`gateway-title.tsx:73-75`).
-            // Hosted by Nous: a cloud beside its name; OpenClaw: a distinct symbol beside its name.
-            let rowImage: UIImage? = if CloudGatewayFlow.isCloud(row.account.baseURL) {
-                UIImage(systemName: "cloud")
-            } else if row.account.isOpenClaw {
-                UIImage(systemName: "bolt.horizontal.circle")
-            } else {
-                nil
-            }
+            let rowImage = CloudGatewayFlow.isCloud(row.account.baseURL) ? UIImage(systemName: "cloud") : nil
             let action = UIAction(title: title,
                                   image: rowImage,
                                   attributes: gateways.switchingTo == nil ? [] : .disabled,
@@ -244,21 +229,12 @@ import UIKit
         let rows = gateways.accounts
         guard AllGatewaysMode.canEnable(accounts: rows.map(\.account)) else { return nil }
         let active = isAllGatewaysActive(in: rows)
-        let action = UIAction(title: allGatewaysLabel(in: rows),
+        let action = UIAction(title: String(localized: "All Gateways"),
                               image: UIImage(systemName: "square.stack.3d.up"),
                               attributes: gateways.switchingTo == nil ? [] : .disabled,
-                              state: active ? .on : .off) { [weak self] _ in
-            guard let self else { return }
+                              state: active ? .on : .off) { _ in
             Haptics.play(.selection)
             AllGatewaysMode.isOn = true
-            // If currently on an OpenClaw gateway, switch back to the first signed-in Hermes gateway so the unified view opens.
-            if self.services.account?.isOpenClaw == true,
-               let target = self.gateways.accounts.first(where: { !$0.account.isOpenClaw && $0.hasSession })
-                   ?? self.gateways.accounts.first(where: { !$0.account.isOpenClaw }) {
-                GatewaySwitchGuard.confirm(switchingTo: target.title, from: self.host) { [weak self] in
-                    self?.switchNow(target)
-                }
-            }
         }
         action.accessibilityIdentifier = "gateway-all"
         return action
@@ -314,14 +290,14 @@ import UIKit
 
     private func pickGateway(_ row: GatewayAccountRow) {
         if row.isCurrent {
-            if !row.account.isOpenClaw, AllGatewaysMode.isOn {
+            if AllGatewaysMode.isOn {
                 Haptics.play(.selection)
                 AllGatewaysMode.isOn = false
             }
             return
         }
         GatewaySwitchGuard.confirm(switchingTo: row.title, from: host) { [weak self] in
-            if !row.account.isOpenClaw, AllGatewaysMode.isOn { AllGatewaysMode.isOn = false }
+            if AllGatewaysMode.isOn { AllGatewaysMode.isOn = false }
             self?.switchNow(row)
         }
     }

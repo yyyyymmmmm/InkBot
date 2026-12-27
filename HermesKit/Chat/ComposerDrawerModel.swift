@@ -14,7 +14,7 @@ nonisolated struct CommandRevision: Equatable {
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         let a = lhs.value, b = rhs.value
-        return a.sessionAuthority == b.sessionAuthority && a.openClaw == b.openClaw
+        return a.sessionAuthority == b.sessionAuthority
             && a.commands == b.commands && a.canon == b.canon && a.skills == b.skills
             && a.retired == b.retired && a.pluginBusyCommands == b.pluginBusyCommands && a.warning == b.warning
             && (a.pairs ?? []).elementsEqual(b.pairs ?? [], by: { $0 == $1 })
@@ -250,13 +250,13 @@ nonisolated enum ComposerDrawerModel {
         let afterSlash = String(text.dropFirst())
         if let space = afterSlash.firstIndex(where: { $0.isWhitespace }) {
             let name = afterSlash[..<space].lowercased()
-            if catalog?.openClaw == nil, chatCommands.contains(name) {
+            if chatCommands.contains(name) {
                 let query = afterSlash[space...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 let rows = recent().lazy.filter { query.isEmpty || $0.title.lowercased().contains(query) }.prefix(8)
                     .map { Row(id: "chat.\($0.id)", title: $0.title, detail: "", action: .openChat($0.id)) }
                 return rows.isEmpty ? nil : [Section(title: String(localized: "Chats"), rows: Array(rows))]
             }
-            var allowed = catalog?.openClaw?.options(for: text) ?? remote
+            var allowed = remote
             if let catalog, catalog.sessionAuthority, let remote {
                 let prefix = optionPrefix(text: text, replaceFrom: remote.replaceFrom)
                 allowed = Answer(items: remote.items.filter {

@@ -101,13 +101,11 @@ final class OnboardingEndToEndTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["onboarding.welcome"].label, "InkBot")
         let start = app.buttons["onboarding.welcome.start"]
         XCTAssertEqual(start.label, "Connect Hermes")
-        XCTAssertTrue(app.buttons["onboarding.partner.hermes"].isSelected)
-        XCTAssertTrue(app.buttons["onboarding.partner.openclaw"].isHittable)
         XCTAssertFalse(app.textFields["sign-in-address"].exists)
         shot("01-welcome")
         tap("onboarding.welcome.guide")
         XCTAssertTrue(heading("onboarding.start").waitForExistence(timeout: 5))
-        for topic in ["hermes", "openclaw", "repair", "setup"] {
+        for topic in ["hermes", "repair", "setup"] {
             XCTAssertTrue(app.descendants(matching: .any)["guide." + topic].firstMatch.exists)
         }
         shot("01-start")
@@ -1590,7 +1588,7 @@ final class OnboardingEndToEndTests: XCTestCase {
 }
 
 #if targetEnvironment(simulator)
-/// Isolated first-run tour. Never enter an address, fetch a pairing code, or request camera access.
+/// Isolated first-run tour. Never enter an address or request camera access.
 final class PartnerIntroTests: XCTestCase {
     @MainActor private func launch(appearance: String, firstRun: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
@@ -1613,7 +1611,7 @@ final class PartnerIntroTests: XCTestCase {
         add(shot)
     }
 
-    @MainActor func testFirstRunAndPartnerForms() {
+    @MainActor func testFirstRunAndHermesForm() {
         let app = launch(appearance: "light")
         let start = app.buttons["onboarding.welcome.start"].firstMatch
         let skip = app.buttons["onboarding.intro.skip"].firstMatch
@@ -1622,7 +1620,6 @@ final class PartnerIntroTests: XCTestCase {
         XCTAssertTrue(start.waitForExistence(timeout: 8))
         XCTAssertFalse(skip.exists)
         XCTAssertEqual(start.label, "连接 Hermes")
-        XCTAssertTrue(app.buttons["onboarding.partner.hermes"].exists)
         capture(app, "hermes")
         start.tap()
 
@@ -1643,19 +1640,6 @@ final class PartnerIntroTests: XCTestCase {
         app.buttons["sign-in-advanced-close"].firstMatch.tap()
         XCTAssertTrue(app.buttons["sign-in-access-open"].waitForNonExistence(timeout: 5))
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(start.waitForExistence(timeout: 6))
-        XCTAssertFalse(skip.exists)
-        app.buttons["onboarding.partner.openclaw"].firstMatch.tap()
-        XCTAssertTrue(start.wait(for: \.label, toEqual: "连接 OpenClaw", timeout: 4))
-        capture(app, "openclaw")
-        start.tap()
-        XCTAssertTrue(app.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
-        XCTAssertFalse(address.exists)
-        capture(app, "pair")
-        app.buttons["sign-in-openclaw-paste-toggle"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["sign-in-openclaw-setup-code"].firstMatch.waitForExistence(timeout: 6))
-        capture(app, "code")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(start.waitForExistence(timeout: 6))
         XCTAssertFalse(skip.exists)
@@ -1696,12 +1680,6 @@ final class PartnerIntroTests: XCTestCase {
         XCTAssertFalse(skipAgain.exists)
         XCTAssertTrue(ready.waitForExistence(timeout: 6))
         XCTAssertFalse(skipAgain.exists)
-        reopened.buttons["onboarding.partner.openclaw"].firstMatch.tap()
-        XCTAssertTrue(ready.wait(for: \.label, toEqual: "连接 OpenClaw", timeout: 4))
-        capture(reopened, "openclaw-dark")
-        ready.tap()
-        XCTAssertTrue(reopened.buttons["sign-in-openclaw-scan-qr"].waitForExistence(timeout: 6))
-        capture(reopened, "pair-dark")
     }
 }
 #endif

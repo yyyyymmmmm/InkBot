@@ -194,10 +194,9 @@ final class GatewaySwitcherModel {
                 continue
             }
             var count: Int?
-            if !stored.hasSession || stored.isOpenClaw {
+            if !stored.hasSession {
                 count = 0
                 unreachable.remove(account.id)
-                if stored.isOpenClaw { expired.remove(account.id) }
             } else {
                 let chats = parkedChats(account)
                 AppLog.trace("gateways", "parked chats \(chats.count) for \(AppLog.tag(Self.host(account)))")

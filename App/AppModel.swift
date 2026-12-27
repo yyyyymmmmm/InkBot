@@ -16,18 +16,6 @@ final class AppModel: AppServices {
         didSet {
             DefaultProjectFolder.activeAccount = account?.id   // [settings]
             HostWord.gatewayName = account.map { UpdateHermesScreen.name(url: $0.baseURL, label: $0.label) }   // [update-flow]
-            // [openclaw-themes] The themes follow the account's side. A switch clears the account and sets the next in
-            // one go, so no account is acted on a turn later: OpenClaw to OpenClaw doesn't flash Hermes's theme.
-            // [all-gateways] In a mixed Hermes + OpenClaw fleet with All Gateways Together on, keep the current theme
-            // side stable instead of flashing the whole window on every cross-gateway bot click.
-            if account != nil {
-                syncThemeSide()
-            } else {
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.account == nil else { return }
-                    Theme.shared.follow(openClaw: false)
-                }
-            }
         }
     }
     private(set) var client: (any GatewayClient)?
@@ -253,23 +241,10 @@ final class AppModel: AppServices {
         if let allGatewaysObserver { NotificationCenter.default.removeObserver(allGatewaysObserver) }
     }
 
-    /// [all-gateways] Syncs secondary gateway sockets, theme side, and app badge with saved accounts and `AllGatewaysMode`.
+    /// [all-gateways] Syncs secondary gateway sockets and app badge with saved accounts and `AllGatewaysMode`.
     func reconcileGatewayPool() {
         gatewayPool.reconcile(primaryId: account?.id, enabled: AllGatewaysMode.isOn)
-        syncThemeSide()
         refreshBadge()
-    }
-
-    private func syncThemeSide() {
-        guard let account else { return }
-        let flags = signIn.store.accounts.map(\.isOpenClaw)
-        if let openClaw = AllGatewaysThemePolicy.targetOpenClawSide(
-            focusedIsOpenClaw: account.isOpenClaw,
-            allGatewaysActive: isAllGatewaysActive,
-            savedOpenClawFlags: flags
-        ) {
-            Theme.shared.follow(openClaw: openClaw)
-        }
     }
 
     #if targetEnvironment(macCatalyst)
@@ -396,13 +371,6 @@ final class AppModel: AppServices {
     func chat(for session: SessionSummary) -> ChatSessionModel {
         let owner = botStore?.bot(named: session.profile)
         guard let client, let account else { return UnavailableChat(title: session.title, profile: session.profile, head: owner?.head) }
-        // [openclaw-main] OpenClaw's Main chat is the agent's own chat: it opens the way a Bot Chat does (the agent's
-        // name as the title, Bot Info on a tap, no Rename), through the same path the Bots tab used.
-        if account.isOpenClaw, session.isMainChat, let owner,
-           owner.canonicalSessionId == nil || owner.canonicalSessionId == session.id {
-            sessionStore?.markOpened(session)
-            return chat(for: owner)
-        }
         if let away = awayChats.first(where: {
             $0.storedSessionId == session.id && SessionStripRules.sameBot($0.profile, session.profile)
         }) {
@@ -421,14 +389,6 @@ final class AppModel: AppServices {
         chat.modelName = botStore?.profile(named: session.profile)?.model
         if let cwd = session.cwd?.trimmingCharacters(in: .whitespacesAndNewlines), !cwd.isEmpty {
             chat.menus.cwd = cwd
-        }
-        if account.isOpenClaw, !session.isMainChat {
-            // [openclaw-from] A side chat says so under its title, and where it came from when known.
-            let agent = chat.botName.trimmingCharacters(in: .whitespaces)
-            let from = session.openClawParentTitle.map { "↳ \($0)" } ?? "Side chat"
-            chat.headerSubtitle = agent.isEmpty ? from : "\(from) · \(agent)"
-            chat.openClawParentId = session.openClawParentId
-            chat.openClawParentTitle = session.openClawParentTitle
         }
         if threadStore.isThreadSession(storedId: session.id, profile: session.profile) {
             chat.menus.isThread = true
@@ -511,9 +471,6 @@ final class AppModel: AppServices {
             // keeps the composer draft when returning to a new session with this bot.
             let cleanFolder = folder?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             chat.pendingScope = cleanFolder.isEmpty ? "new" : "new|\(cleanFolder)"
-            if account.isOpenClaw, let group = RosterText.trimmed(extra["category"]) {
-                chat.pendingScope = "new|group|\(group.utf8.count)|\(group)|\(cleanFolder)"
-            }
         }
         if allowsThreads, chat.listsWhenStarted { wireThreads(on: chat) }
         chat.activityLink.store = activityStore       // [activity]
@@ -723,7 +680,6 @@ final class AppModel: AppServices {
             PhoneCallController.signOut(accountID: leaving.id)       // samplehost key, call transcripts, and active pollers
             OnePasswordAllowModel.reset(accountId: leaving.id)
             LinkWalletModel.reset(accountId: leaving.id)
-            ChatExecApprovals.forget(accountId: leaving.id)
         }
     }
 
@@ -736,7 +692,7 @@ final class AppModel: AppServices {
         if promoted == nil, self.account?.id == account.id, let existing = client, signIn.isActiveClient(existing, for: account) { return }
         if promoted == nil { tearDown(shutdownClient: true) }
         self.account = account
-        launchNeedsSessions = account.isOpenClaw
+        launchNeedsSessions = false
         holdingIntentCatalog = snapshot != nil && MainTabController.launchRestorePending
         OnePasswordAllowModel.setActiveAccount(account.id)
         LinkWalletModel.setActiveAccount(account.id)
@@ -1168,6 +1124,7 @@ final class AppModel: AppServices {
             warmer?.appActive = true
             activityStore?.setAppActive(true)        // [activity]
             settingsHub.appActive(true)               // settings stream
+            PluginUpdateFlow.shared.afterLaunch(model: self)
             ledgerAppActive = true                    // [working-ledger]
             updateLaunchMetadata()
             liveStatus?.setWanted(true)               // [live-status]
@@ -1192,6 +1149,7 @@ final class AppModel: AppServices {
 
     func appDidEnterBackground() {
         releaseIntentCatalog()
+        PluginUpdateFlow.shared.cancelLaunchCheck()
         PluginUpdateReminder.shared.flushPending()
         // [diagnostics] §14: only claim a background task when performance logging is enabled and actually has bytes
         // waiting to upload — avoids holding the app awake for up to 20 s on every switch away when nothing is queued.
@@ -1385,7 +1343,10 @@ final class AppModel: AppServices {
         if state != .ready { connectionDropGeneration &+= 1 }
         connection = state
         updateLaunchMetadata()
-        if state == .ready { refreshInkBotCards() } else { cardDeclaration?.cancel() }
+        if state == .ready {
+            refreshInkBotCards()
+            if ledgerAppActive { PluginUpdateFlow.shared.afterLaunch(model: self) }
+        } else { cardDeclaration?.cancel() }
         groupsHub.connectionChanged(state)            // [groups]
         offlineHub.connectionChanged(state)
         onConnectionChange?()
@@ -1397,8 +1358,7 @@ final class AppModel: AppServices {
             // The saved session was refused for good: back to sign-in with the address (and username) filled in. The
             // Keychain entry stays; a new sign-in replaces its session.
             let prefill = SignInService.Prefill(address: account.baseURL.absoluteString,
-                                                username: account.kind == .password ? account.username : nil,
-                                                engine: account.engine)
+                                                username: account.kind == .password ? account.username : nil)
             // [offline] §5.2: with the app on screen the user is told first (drafts are kept) and chooses when.
             if offlineHub.holdSessionEnd(prefill) { return }
             tearDown(shutdownClient: true)
@@ -1755,7 +1715,7 @@ final class AppModel: AppServices {
         #endif
         chat.lostSends = LostSends.shared               // [sessions-m9] a send that may not have arrived names itself on its row
         chat.notesTypedSend = { [weak chat] typed in   // [phone-calls] item 13a: the agent learns it can propose a call
-            guard let chat, !chat.client.account.isOpenClaw else { return nil }
+            guard let chat else { return nil }
             return PhoneChatNote.note(for: typed, ready: PhoneCallController.shared(for: chat.client.account.id).ready)
         }
         chat.onObservingChange = { [weak self, weak chat] observing in
@@ -2055,13 +2015,11 @@ final class AppModel: AppServices {
         screen.onSignInAgain = { [weak self] in self?.offlineHub.signInAgain() }   // UX study #121
         openChatScreens.removeAll { $0.screen.value == nil }
         openChatScreens.append((WeakBox(screen), WeakBox(head)))
-        // A new chat may gain its session key after Info opens. Follow its own progress store as that happens.
-        let progress = { [weak screen] in screen?.taskProgressStore }
         screen.makeInfoContent = { [weak self, weak model] in   // [mac-layout] the same rows, in the Mac's inspector
             guard let self, let model else { return nil }
             return ChatInfoSheet.makeContent(model: model, account: self.account,
                                              modelName: self.botStore?.profile(named: model.profile)?.model,
-                                             store: self.sessionStore, progress: progress,
+                                             store: self.sessionStore,
                                              profileName: { [weak self] id in
                                                  self?.botStore?.bot(named: id)?.name ?? SessionsViewController.readableProfileName(id)
                                              })
@@ -2073,7 +2031,7 @@ final class AppModel: AppServices {
             PanePopover.hangNext(on: screen.navigationItem.titleView, arrow: .up, from: screen, size: CGSize(width: dp(340), height: dp(680)), bar: false)   // [ipad-polish] under the title in two panes
             screen.present(ChatInfoSheet.make(model: model, account: self.account,
                                               modelName: self.botStore?.profile(named: model.profile)?.model,
-                                              store: self.sessionStore, progress: progress,
+                                              store: self.sessionStore,
                                               menus: screen.menus,
                                               profileName: { [weak self] id in
                                                   self?.botStore?.bot(named: id)?.name ?? SessionsViewController.readableProfileName(id)
@@ -2094,10 +2052,8 @@ final class AppModel: AppServices {
         // MENUS (spec 1x §4): the ⋯ menu (Share, Info, Model ▸, Rename…), ☰, the dispatcher's hooks, hold menus.
         let menus = ChatMenus.install(on: screen, account: account, info: info)
         menus.host = self                           // MENUS: Pin, unread, Archive, Delete, Branch (AppModel+ChatMenus.swift)
-        if account?.isOpenClaw != true {
-            installBrowser(on: screen, menus: menus)   // [browser] the shelf's browser card and ⋯ › Watch Browser
-            installScreen(on: screen, menus: menus)
-        }
+        installBrowser(on: screen, menus: menus)   // [browser] the shelf's browser card and ⋯ › Watch Browser
+        installScreen(on: screen, menus: menus)
         if let live = model as? LiveChatSession {
             // A refused send hands its words back (04 §2.4.1): into the field when it is empty, never lost. Its reason is
             // already on the error card in the transcript; only a send Stop withdrew (no card) says so in a notice.

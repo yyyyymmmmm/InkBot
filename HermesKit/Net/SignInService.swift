@@ -30,7 +30,6 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
     struct Prefill: Equatable, Sendable {
         var address: String
         var username: String?
-        var engine: GatewayEngine = .hermes
     }
 
     let store: AccountStore
@@ -58,21 +57,20 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
 
     // MARK: Probe
 
-    /// Which sign-in buttons to show for the typed address (spec 01 §4.1). Never sends credentials.
-    /// [cf-access] `access`: the address's Cloudflare Access token, when the form holds one.
+    /// Choose sign-in buttons without sending Hermes credentials. A Cloudflare Access
+    /// token belongs only to the typed address, never to an alternate route.
     func probe(_ address: String, access: CloudflareAccess? = nil) async -> ProbeResult {
-        if let base = try? GatewayAddress.validated(GatewayAddress.normalizeOpenClawTyped(address)) {
-            let choices = savedRoutes(at: base)
-            if let routes = choices.first {
-                guard choices.count == 1 else { return .unknown }
-                let routing = GatewayRouting()
-                routing.configure(base: base, routes: routes)
-                await routing.resolve()
-                guard let target = routing.active else { return .unknown }
-                return await SignInFlows.probe(validatedBase: target, access: target == base ? access : nil)
-            }
+        guard let base = try? GatewayAddress.validated(GatewayAddress.normalizeGatewayInput(address)) else { return .unknown }
+        let choices = savedRoutes(at: base)
+        guard let routes = choices.first else {
+            return await SignInFlows.probe(validatedBase: base, access: access)
         }
-        return await SignInFlows.probe(address, access: access)
+        guard choices.count == 1 else { return .unknown }
+        let routing = GatewayRouting()
+        routing.configure(base: base, routes: routes)
+        await routing.resolve()
+        guard let target = routing.active else { return .unknown }
+        return await SignInFlows.probe(validatedBase: target, access: target == base ? access : nil)
     }
 
     private func savedRoutes(at base: URL) -> Set<GatewayRoutes> {
@@ -108,7 +106,7 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
         await vault.flush()
         try Task.checkCancellation()
         guard let stored = try vault.load()?.active, stored.gatewayAccount?.id == account.id,
-              stored.hasSession, !stored.isOpenClaw, stored.ssh == nil,
+              stored.hasSession, stored.ssh == nil,
               stored.routes == store.stored(account)?.routes else { throw GatewayFailure.connectionChanged }
         let candidates: [GatewayRoutes?]
         var next = stored
@@ -447,90 +445,10 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
         signingIn = true
     }
 
-    /// OpenClaw gateway sign-in: verifies WebSocket `connect.challenge` + signed `connect` handshake once before
-    /// persisting credentials to Keychain. Reuses any existing device keypair for the same URL (or `existingKey`)
-    /// so retrying after approving device pairing keeps the same device id.
-    func signInWithOpenClaw(address: String, token: String?, bootstrapToken: String? = nil, password: String?,
-                            label: String? = nil, access: CloudflareAccess? = nil, existingKey: Data? = nil,
-                            limitedAccess: Bool = false) async throws -> GatewayAccount {
-        let trimmedAddress = address.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedAddress.isEmpty else { throw GatewayFailure.missingFields }
-        let base = try GatewayAddress.validated(GatewayAddress.normalizeOpenClawTyped(trimmedAddress))
-        guard GatewayAddress.reachable(base) else { throw GatewayFailure.tailscaleOff }
-        try beginSignIn()
-        defer { signingIn = false }
-
-        var credentials = openClawSignInCredentials(base: base, token: token, bootstrapToken: bootstrapToken,
-                                                    password: password, pendingKey: existingKey, limitedAccess: limitedAccess)
-        do {
-            let hello = try await OpenClawConnection.verifyHandshake(
-                base: base,
-                credentials: credentials,
-                headers: access?.headers ?? [:]
-            )
-            if let deviceToken = hello.deviceToken, !deviceToken.isEmpty {
-                credentials.deviceToken = deviceToken
-                let granted = hello.info.grantedScopes
-                if !granted.isEmpty {
-                    let requested = credentials.operatorScopes ?? OpenClawFrame.defaultScopes
-                    credentials.operatorScopes = requested.filter { OpenClawHandshakeInfo.operatorScopeSatisfied($0, granted: granted) }
-                }
-                // Single-use bootstrap token has been redeemed for a permanent device token.
-                credentials.bootstrapToken = nil
-            }
-            let stored = StoredAccount(
-                url: base.absoluteString,
-                username: StoredAccount.openClawUsername,
-                label: Self.accountLabel(label),
-                access: access,
-                engine: .openclaw,
-                openclaw: credentials
-            )
-            try await store.saveOffMain(stored)
-            return adoptOpenClaw(store.storedCurrent ?? stored)
-        } catch {
-            throw GatewayFailure.from(error)
-        }
-    }
-
-    /// The form generates a provisional key for a new pairing. Returning to a saved gateway should use
-    /// its approved identity instead. A fresh code or password must never be shadowed by a saved token.
-    func openClawSignInCredentials(base: URL, token: String?, bootstrapToken: String?,
-                                   password: String?, pendingKey: Data?, limitedAccess: Bool = false) -> OpenClawCredentials {
-        func cleaned(_ value: String?) -> String? {
-            guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
-            return trimmed
-        }
-        let saved = store.accounts.first { $0.isOpenClaw && $0.baseURL.absoluteString == base.absoluteString }
-            .flatMap { store.stored($0)?.openclaw }
-        var credentials = OpenClawCredentials(
-            token: cleaned(token), bootstrapToken: cleaned(bootstrapToken), password: cleaned(password),
-            devicePrivateKey: saved?.devicePrivateKey ?? pendingKey ?? OpenClawDeviceIdentity.generatePrivateKey(),
-            clientId: saved?.clientId ?? OpenClawDeviceIdentity.defaultClientId()
-        )
-        let host = base.host() ?? ""
-        let secureOrLocal = base.scheme == "https" || host.lowercased() == "localhost" || GatewayAddress.loopbackAddress(host)
-        if credentials.bootstrapToken != nil, limitedAccess || !secureOrLocal {
-            credentials.operatorScopes = OpenClawFrame.limitedScopes
-        } else if !credentials.hasSecret, secureOrLocal {
-            credentials.deviceToken = cleaned(saved?.deviceToken)
-            credentials.operatorScopes = saved?.operatorScopes
-        }
-        return credentials
-    }
-
     /// The new account's client replaces the previous one (whose session stays saved).
     private func adopt(_ stored: StoredAccount, transport: HTTPTransport, verified: Bool) -> GatewayAccount {
         activeClient?.shutdown()
         let client = LiveGatewayClient(stored: stored, transport: transport, vault: store.vault, verified: verified)
-        pooledClients.removeValue(forKey: client.account.id)?.shutdown()
-        activeClient = client
-        return client.account
-    }
-
-    private func adoptOpenClaw(_ stored: StoredAccount) -> GatewayAccount {
-        activeClient?.shutdown()
-        let client = OpenClawGatewayClient(stored: stored, vault: store.vault)
         pooledClients.removeValue(forKey: client.account.id)?.shutdown()
         activeClient = client
         return client.account
@@ -573,7 +491,7 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
 
     private func currentRestoreState() -> RestoreState {
         guard let stored = store.storedCurrent, stored.hasSession, let account = stored.gatewayAccount else {
-            return .signedOut(prefill: store.prefill().map { Prefill(address: $0.address, username: $0.username, engine: $0.engine) })
+            return .signedOut(prefill: store.prefill().map { Prefill(address: $0.address, username: $0.username) })
         }
         return .signedIn(account)
     }
@@ -628,11 +546,7 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
         if let custom = debugClientFactory?(account) { return custom }
         #endif
         let stored = store.stored(account)
-            ?? StoredAccount(url: account.baseURL.absoluteString, username: account.username ?? "", label: account.label,
-                             engine: account.engine)
-        if stored.isOpenClaw || account.isOpenClaw {
-            return OpenClawGatewayClient(stored: stored, vault: store.vault)
-        }
+            ?? StoredAccount(url: account.baseURL.absoluteString, username: account.username ?? "", label: account.label)
         let sshRoute = stored.ssh.map { SSHTunnelRoute(tunnels: tunnels, savedLocalPort: $0.localPort) }
         return LiveGatewayClient(stored: stored, transport: HTTPTransport(cookies: !stored.isNous, headers: stored.accessHeaders, sshRoute: sshRoute),
                                  vault: store.vault, verified: false)
@@ -744,10 +658,6 @@ nonisolated enum GatewayRouteIssue: Error, Equatable {
     /// to the Mac app's executable). Never arguments or files.
     func debugSignInFromEnvironment() async throws -> GatewayAccount? {
         let env = ProcessInfo.processInfo.environment
-        // [openclaw] `HQN_SIGNIN_URL` + `HQN_SIGNIN_OPENCLAW_TOKEN`: an OpenClaw gateway (screenshots, the stand-in).
-        if let url = env["HQN_SIGNIN_URL"], let token = env["HQN_SIGNIN_OPENCLAW_TOKEN"], !token.isEmpty {
-            return try await signInWithOpenClaw(address: url, token: token, password: nil, label: env["HQN_SIGNIN_LABEL"])
-        }
         guard let url = env["HQN_SIGNIN_URL"], let user = env["HQN_SIGNIN_USERNAME"], let password = env["HQN_SIGNIN_PASSWORD"] else { return nil }
         return try await signInWithPassword(address: url, username: user, password: password)
     }

@@ -113,13 +113,13 @@ nonisolated enum AppPagesPath {
     static let dashboardPlugins = "/api/dashboard/plugins"
     static let dashboardPluginsRescan = "/api/dashboard/plugins/rescan"
     static func plugin(_ id: String) -> String {
-        "/api/plugins/\\(id)"
+        "/api/plugins/\(id)"
     }
     static func pluginEndpoint(_ id: String, _ endpoint: String) -> String {
-        "/api/plugins/\\(id)/\\(endpoint)"
+        "/api/plugins/\(id)/\(endpoint)"
     }
     static func pluginMessageContent(route: String, encodedSession: String, row: Int) -> String {
-        "/api/plugins/\\(route)/sessions/\\(encodedSession)/messages/\\(row)/content"
+        "/api/plugins/\(route)/sessions/\(encodedSession)/messages/\(row)/content"
     }
 }
 

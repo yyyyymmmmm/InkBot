@@ -268,7 +268,7 @@ final class ComposerUITests: IPadTestCase {
         let (account, app) = try start()
         try account.control("/__composer/mode", ["models": "fail_once"])
         openModels(app)
-        XCTAssertTrue(app.navigationBars["Models"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["All Models"].waitForExistence(timeout: 8))
         XCTAssertTrue(IPad.waitUntil(timeout: 10) { self.modelCalls(account) == 2 })
         XCTAssertTrue(app.cells["models.row.anthropic::claude-sonnet-5"].waitForExistence(timeout: 10), "the list shows")
         XCTAssertFalse(app.staticTexts["Couldn’t Load Models"].exists, "the failure state never showed")
@@ -287,7 +287,7 @@ final class ComposerUITests: IPadTestCase {
         let (account, app) = try start(arguments: ["-HQNModelTimeout", "3"])
         try account.control("/__composer/mode", ["models": "error_text"])
         openModels(app)
-        XCTAssertTrue(app.navigationBars["Models"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars["All Models"].waitForExistence(timeout: 8))
         let title = app.staticTexts["Couldn’t Load Models"]
         XCTAssertTrue(title.waitForExistence(timeout: 10), "the failure shows after the second failure")
         let beforeRetry = modelCalls(account)

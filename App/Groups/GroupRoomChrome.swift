@@ -164,7 +164,10 @@ import UIKit
             } else {
                 let inline = ComposerInlineReplyView(title: header, excerpt: excerpt,
                                                      cancelLabel: String(localized: "Cancel thread reply"), identifier: "room.reply")
-                inline.onCancel = { [weak self] in self?.room.replyTarget = nil }
+                inline.onCancel = { [weak self] in
+                    self?.chat?.replyQuote = nil
+                    self?.room.replyTarget = nil
+                }
                 chat.composer.replyBanner = inline
                 changed = true
             }
@@ -443,18 +446,22 @@ import UIKit
 
     // MARK: Hold menu
 
-    private func reply(to entry: GroupMessage) {
-        room.replyTarget = entry
+    private func reply(to entry: GroupMessage, selection: String? = nil) {
+        // The room routes by thread. Use a local preview copy, never modify its log.
+        var preview = entry
+        chat?.replyQuote = selection.map(SelectionQuotes.markdown)
+        if let selection { preview.text = selection }
+        room.replyTarget = preview
         chat?.focusComposer()
     }
 
     /// Swipe to Reply on a member's bubble: the same thread reply as the hold menu's Reply.
     @discardableResult
-    func reply(rowId: String) -> Bool {
+    func reply(rowId: String, selection: String? = nil) -> Bool {
         guard let chat else { return false }
         let messageId = chat.roomRow(id: rowId)?.messageId ?? String(rowId.prefix { $0 != "|" })
         guard let entry = room.entry(for: messageId) else { return false }
-        reply(to: entry)
+        reply(to: entry, selection: selection)
         return true
     }
 
@@ -484,7 +491,8 @@ import UIKit
             children.append(item(String(localized: "Share…"), "square.and.arrow.up", id: "share") { [weak menus, weak source] in
                 menus?.shareMessage(text, from: source)
             })
-            children.append(item(String(localized: "Select Text"), "text.cursor", id: "select") { [weak chat] in
+            children.append(item(String(localized: "Select Text"), "text.cursor", id: "select") { [weak chat, weak source] in
+                if chat?.selectMessageText(messageId: messageId, source: source) == true { return }
                 guard let chat, let top = MenusSheet.top(chat) else { return }
                 top.present(SelectTextViewController.make(text: ChatTranscript.readableText(text)), animated: true)
             })
@@ -539,61 +547,6 @@ private func roomButtonFont(_ style: UIFont.TextStyle, bold: Bool = false) -> UI
     let held = size > .accessibilityLarge ? UIContentSizeCategory.accessibilityLarge : size
     let font = InkBotFont.preferred(style, compatibleWith: UITraitCollection(preferredContentSizeCategory: held))
     return bold ? font.bold() : font
-}
-
-/// `Replying in thread · Ivy` over one line of the message, with a close button (D4).
-final class RoomReplyChip: UIView {
-    var onClose: (() -> Void)?
-    private let glass = roomGlass(radius: 18)
-    private let header = roomLabel(.footnote, weight: .semibold, color: ChatPalette.tintText)
-    private let line = roomLabel(.footnote, color: ChatPalette.label2)
-    private let close = UIButton(type: .system).inkBotPad()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        addSubview(glass)
-        let texts = UIStackView(arrangedSubviews: [header, line])
-        texts.axis = .vertical
-        texts.spacing = 1
-        texts.translatesAutoresizingMaskIntoConstraints = false
-        texts.isAccessibilityElement = true
-        texts.accessibilityIdentifier = "room.reply"
-        glass.contentView.addSubview(texts)
-        close.setImage(UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(13), weight: .semibold)), for: .normal)
-        close.tintColor = ChatPalette.label2
-        close.accessibilityLabel = String(localized: "Cancel thread reply")
-        close.accessibilityIdentifier = "room.reply.cancel"
-        close.translatesAutoresizingMaskIntoConstraints = false
-        close.addAction(UIAction { [weak self] _ in self?.onClose?() }, for: .touchUpInside)
-        glass.contentView.addSubview(close)
-        NSLayoutConstraint.activate([
-            glass.topAnchor.constraint(equalTo: topAnchor), glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor), glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            texts.leadingAnchor.constraint(equalTo: glass.contentView.leadingAnchor, constant: dp(16)),
-            texts.topAnchor.constraint(equalTo: glass.contentView.topAnchor, constant: dp(10)),
-            texts.bottomAnchor.constraint(equalTo: glass.contentView.bottomAnchor, constant: -dp(10)),
-            texts.trailingAnchor.constraint(equalTo: close.leadingAnchor, constant: -dp(4)),
-            close.trailingAnchor.constraint(equalTo: glass.contentView.trailingAnchor, constant: -dp(4)),
-            close.centerYAnchor.constraint(equalTo: glass.contentView.centerYAnchor),
-            close.widthAnchor.constraint(equalToConstant: dp(44)), close.heightAnchor.constraint(equalToConstant: dp(44)),
-            glass.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(48)),
-        ])
-        texts.accessibilityLabel = ""
-        self.texts = texts
-    }
-
-    private weak var texts: UIStackView?
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    /// true when the words changed.
-    func set(header: String, text: String) -> Bool {
-        guard self.header.text != header || line.text != text else { return false }
-        self.header.text = header
-        line.text = text
-        texts?.accessibilityLabel = "\(header). \(text)"
-        return true
-    }
 }
 
 /// `Ivy is paused` / `2 bots paused` and Resume.

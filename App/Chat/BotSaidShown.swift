@@ -79,11 +79,27 @@ nonisolated extension BotSaidRules {
             if let ia, let ib, ia != ib { return ia < ib }
             return a.offset < b.offset
         }.map(\.element)
-        let timed = ordered.compactMap { row -> (id: Int?, at: Double)? in
+        // Keep all rows for delivery folding below, but a worker receipt by itself is not
+        // a reason to light an unread dot, even in a short tail with no timestamps.
+        let signals = ordered.filter { row in
+            let kind = row["display_kind"]?.string
+            if kind == "hidden" { return false }
+            guard let role = row["role"]?.string, role == "user" || role == "assistant" else { return true }
+            let body = row["display_content"]?.string ?? row["content"]?.string ?? ""
+            if kind == "internal_notification" || kind == "process_complete" {
+                // A job report or a bot delivery can ride either kind. Let the chat recognize it.
+                return Hydration.normalizeRows([row]).contains { $0["display_kind"]?.string == nil }
+            }
+            if role == "user", body.first == "[" {
+                return !MessagePresentation.userText(body, metadata: row["display_metadata"]).isEmpty
+            }
+            return true
+        }
+        let timed = signals.compactMap { row -> (id: Int?, at: Double)? in
             guard let at = row["timestamp"]?.double, at.isFinite, at > 0 else { return nil }
             return (HistoryPage.rowId(row), at)
         }
-        guard !timed.isEmpty else { return !ordered.isEmpty }
+        guard !timed.isEmpty else { return !signals.isEmpty }
         guard timed.contains(where: { $0.at > since }) else { return false }
         // Every row is new: older new ones may sit behind this tail, unless it is the whole chat.
         if !whole, !timed.contains(where: { $0.at <= since }) { return true }
@@ -126,8 +142,7 @@ nonisolated extension BotSaidRules {
         case .error, .prompt, .slashOutput:
             return true
         case .toolRun, .thought, .day, .notice, .modelFallback, .caption, .stoppedEarly, .waiting, .sendState, .actions,
-             .activity, .reactions, .thread,   // [threads] a thread speaks for itself (its own chat's row)
-             .contextLine:
+             .activity, .reactions, .thread:   // [threads] a thread speaks for itself (its own chat's row)
             return false
         }
     }

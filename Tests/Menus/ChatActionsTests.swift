@@ -93,9 +93,6 @@ struct ChatMenuModelTests {
         #expect(ids(demo.tiles) == [.share])
         #expect(demo.actions.isEmpty)
         #expect(demo.details.isEmpty && demo.management.isEmpty)
-        let openClaw = ChatMenuModel.compact(ChatMenuState(openClaw: true))
-        #expect(ids(openClaw.details) == [.unread, .export])
-        #expect(ids(openClaw.management) == [.delete])
     }
 
     @Test func agentSpaceMenuKeepsOnlyRelevantConversationActions() {
@@ -109,9 +106,6 @@ struct ChatMenuModelTests {
         let ownChat = ChatMenuModel.agentSpace(ChatMenuState(botChat: true), listActions: true, hasFolder: true, hasEdits: true)
         #expect(ids(ownChat.actions) == [.files, .changes])
         #expect(ownChat.management.isEmpty)
-        let openClaw = ChatMenuModel.agentSpace(ChatMenuState(openClaw: true), listActions: true, hasFolder: true, hasEdits: true)
-        #expect(ids(openClaw.actions) == [.rename])
-        #expect(ids(openClaw.management) == [.delete])
         let offline = ChatMenuModel.agentSpace(ChatMenuState(offline: true), listActions: true, hasFolder: true, hasEdits: true)
         #expect(ids(offline.actions.filter(\.disabled)) == [.rename])
         let managementUnavailable = offline.management.allSatisfy { $0.disabled }
@@ -120,7 +114,7 @@ struct ChatMenuModelTests {
 
     @Test func compactKeepsOnlyMobileActions() {
         for s in [ChatMenuState(), ChatMenuState(botChat: true), ChatMenuState(taskChat: true), ChatMenuState(empty: true),
-                  ChatMenuState(unread: true, empty: true), ChatMenuState(offline: true), ChatMenuState(openClaw: true)] {
+                  ChatMenuState(unread: true, empty: true), ChatMenuState(offline: true)] {
             let m = ChatMenuModel.compact(s)
             let placed = m.tiles + m.actions + m.details + m.management
             let expected = ChatMenuModel.all(s).filter { $0.id != .info && $0.id != .pin }
@@ -135,6 +129,55 @@ struct ChatMenuModelTests {
 @Suite("Chat menus · hold menu")
 struct MessageMenuModelTests {
     private func ids(_ rows: [MessageMenuRow]) -> [MessageMenuItemID] { rows.map(\.id) }
+
+    @Test func phoneKeepsQuoteBesideCopyAndMovesShareAndRewind() {
+        let ctx = MessageMenuContext(canEdit: true, canRewind: true)
+        let menu = MessageMenuModel.phone(.you, ctx, canReply: true, hasText: true)
+        #expect(ids(menu.primary) == [.copy, .reply, .edit])
+        #expect(ids(menu.rows) == [.selectText])
+        #expect(ids(menu.more) == [.share, .rewind])
+        #expect(menu.more.last?.destructive == true)
+    }
+
+    @Test func phoneShowsRegenerateOnLatestOnlyAndOmitsSteps() {
+        var ctx = MessageMenuContext(latest: true, steps: .show, reading: false)
+        let menu = MessageMenuModel.phone(.reply, ctx, canReply: true, hasText: true)
+        #expect(ids(menu.primary) == [.copy, .reply, .readAloud])
+        #expect(ids(menu.rows) == [.selectText, .regenerate])
+        #expect(ids(menu.more) == [.share, .branch])
+        ctx.latest = false
+        ctx.canBranch = false
+        ctx.reading = nil
+        let older = MessageMenuModel.phone(.reply, ctx, canReply: false, hasText: true)
+        #expect(ids(older.primary) == [.copy])
+        #expect(ids(older.rows) == [.selectText])
+        #expect(ids(older.more) == [.share])
+    }
+
+    @Test func phoneTransientAndFailedMenusHaveNoOverflow() {
+        var ctx = MessageMenuContext(latest: true, streaming: true, reading: true)
+        let partial = MessageMenuModel.phone(.reply, ctx, canReply: true, hasText: true)
+        #expect(partial.primary.isEmpty && partial.more.isEmpty)
+        #expect(ids(partial.rows) == [.copy, .selectText])
+        ctx = MessageMenuContext(undelivered: true)
+        let failed = MessageMenuModel.phone(.you, ctx, canReply: true, hasText: true)
+        #expect(failed.primary.isEmpty && failed.more.isEmpty)
+        #expect(ids(failed.rows) == [.retry, .copy, .delete])
+        #expect(failed.rows.last?.destructive == true)
+        ctx.offline = true
+        let offline = MessageMenuModel.phone(.you, ctx, canReply: true, hasText: false)
+        #expect(ids(offline.rows) == [.delete])
+    }
+
+    @Test func phoneNeverOffersAnInterruptingWriteDuringATurn() {
+        let ctx = MessageMenuContext(latest: true, running: true, canEdit: true, canRewind: true)
+        for kind in [MessageMenuKind.you, .reply] {
+            let menu = MessageMenuModel.phone(kind, ctx, canReply: true, hasText: true)
+            #expect(ids(menu.primary) == [.copy, .reply])
+            #expect(ids(menu.rows) == [.selectText])
+            #expect(ids(menu.more) == [.share])
+        }
+    }
 
     @Test func latestReply() {
         let ctx = MessageMenuContext(latest: true)

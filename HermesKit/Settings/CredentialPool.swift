@@ -70,6 +70,8 @@ nonisolated struct CredentialPoolEntry: Sendable, Hashable, Identifiable {
     /// 1-based index used by `DELETE /api/credentials/pool/{provider}/{index}`.
     var index: Int
     var id: String
+    /// An explicit link to usage.accounts[].id. The pool id, order and label cannot identify a usage window.
+    var usageAccountID: String?
     var label: String
     /// `"oauth"` or `"api_key"`.
     var authType: String
@@ -83,9 +85,10 @@ nonisolated struct CredentialPoolEntry: Sendable, Hashable, Identifiable {
 
     init(index: Int, id: String, label: String, authType: String, source: String = "",
          priority: Int = 0, lastStatus: String? = nil, requestCount: Int = 0,
-         tokenPreview: String = "", hasRefresh: Bool = false) {
+         tokenPreview: String = "", hasRefresh: Bool = false, usageAccountID: String? = nil) {
         self.index = index
         self.id = id
+        self.usageAccountID = usageAccountID
         self.label = label
         self.authType = authType
         self.source = source
@@ -110,7 +113,8 @@ nonisolated struct CredentialPoolEntry: Sendable, Hashable, Identifiable {
             lastStatus: RosterText.trimmed(value["last_status"])?.lowercased(),
             requestCount: value["request_count"]?.int ?? 0,
             tokenPreview: RosterText.trimmed(value["token_preview"]) ?? "",
-            hasRefresh: value["has_refresh"]?.bool ?? false
+            hasRefresh: value["has_refresh"]?.bool ?? false,
+            usageAccountID: value["usage_account_id"]?.string
         )
     }
 
@@ -186,8 +190,6 @@ nonisolated struct CredentialPoolAccountView: Sendable, Hashable, Identifiable {
     var tone: Tone
     /// Tightest usage window fraction left (`0...1`), when live usage is reported for this account.
     var leftFraction: Double?
-    /// True for the primary (first healthy) account Hermes is currently sending requests to under fill-first.
-    var isPrimary: Bool
 
     var id: String { entry.id }
 }
@@ -230,18 +232,6 @@ nonisolated enum CredentialPoolSupport {
         case "minimax-oauth": String(localized: "MiniMax Account")
         case "openrouter": String(localized: "OpenRouter Browser Sign-In")
         default: String(localized: "Provider Account")
-        }
-    }
-
-    /// Friendly explanation shown in the OAuth sign-in step.
-    static func oauthSignInDetail(for providerId: String) -> String {
-        switch poolKey(for: providerId) {
-        case "anthropic":
-            String(localized: "Signs in to another Claude Pro or Max subscription via Hermes’s built-in OAuth flow. When one account hits its 5-hour or weekly limit, Hermes jumps straight to the next.")
-        case "openai-codex":
-            String(localized: "Signs in to another ChatGPT or Codex subscription. Hermes automatically switches when one hits a usage cap.")
-        default:
-            String(localized: "Signs in to another account in Hermes’s Terminal so it joins this provider’s automatic rotation.")
         }
     }
 
@@ -326,50 +316,46 @@ nonisolated enum CredentialPoolSupport {
                              now: Date = Date()) -> [CredentialPoolAccountView] {
         let key = poolKey(for: providerId)
         let ordered = entries.sorted { ($0.priority, $0.index) < ($1.priority, $1.index) }
-        var matchedPrimary = false
+        let links = Dictionary(grouping: entries.compactMap(\.usageAccountID), by: { $0 })
+        let usageByID = Dictionary(grouping: usageAccounts, by: \.id)
 
         return ordered.enumerated().map { offset, entry in
-            let usage = usageAccounts.first(where: { $0.id == entry.id })
-                ?? usageAccounts.first(where: {
-                    !$0.label.isEmpty && $0.label.caseInsensitiveCompare(entry.label) == .orderedSame
-                })
+            let usage = entry.usageAccountID.flatMap { id -> UsageAccount? in
+                guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                      links[id]?.count == 1, let matches = usageByID[id], matches.count == 1 else { return nil }
+                return matches.first
+            }
 
             let name = displayName(for: entry, providerId: key, index: offset + 1)
             let kindBadge = entry.isOAuth
                 ? (key == "anthropic" ? "Claude" : String(localized: "Account"))
                 : String(localized: "API Key")
 
+            let isExpired = entry.lastStatus == "dead" || usage?.state == .unavailable
             let tightestWindow = usage?.windows
-                .map { w -> (window: UsageWindow, left: Double) in
-                    if let reset = w.resetsAt, reset <= now { return (w, 1.0) }
-                    return (w, max(0, min(1, 1 - w.usedPercent / 100)))
+                .compactMap { w -> (window: UsageWindow, left: Double)? in
+                    guard !isExpired, !w.modelScoped, (0...100).contains(w.usedPercent),
+                          w.resetsAt.map({ $0 > now }) ?? true else { return nil }
+                    return (w, (100 - w.usedPercent) / 100)
                 }
                 .min(by: { $0.left < $1.left })
 
-            let isExpired = entry.lastStatus == "dead" || usage?.state == .unavailable
             let isLimited = !isExpired && (
                 entry.lastStatus == "exhausted"
                     || (usage?.state == .limited && (usage?.resetsAt.map { $0 > now } ?? true))
-                    || (tightestWindow?.left ?? 1) <= 0.005
+                    || tightestWindow?.left == 0
             )
             let isWarning = !isExpired && !isLimited && (tightestWindow?.left ?? 1) < 0.25
 
             let tone: CredentialPoolAccountView.Tone
-            let isPrimary: Bool
             if isExpired {
                 tone = .expired
-                isPrimary = false
             } else if isLimited {
                 tone = .limited
-                isPrimary = false
             } else if isWarning {
                 tone = .warning
-                isPrimary = !matchedPrimary
-                if isPrimary { matchedPrimary = true }
             } else {
                 tone = .ready
-                isPrimary = !matchedPrimary
-                if isPrimary { matchedPrimary = true }
             }
 
             var parts: [String] = []
@@ -392,7 +378,7 @@ nonisolated enum CredentialPoolSupport {
                 }
                 parts.append(text)
             } else {
-                parts.append(isPrimary && ordered.count > 1 ? String(localized: "Active") : String(localized: "Ready"))
+                parts.append(String(localized: "Ready"))
             }
 
             if !entry.tokenPreview.isEmpty {
@@ -407,8 +393,7 @@ nonisolated enum CredentialPoolSupport {
                 kindBadge: kindBadge,
                 detailLine: parts.joined(separator: " · "),
                 tone: tone,
-                leftFraction: tightestWindow?.left,
-                isPrimary: isPrimary
+                leftFraction: tightestWindow?.left
             )
         }
     }

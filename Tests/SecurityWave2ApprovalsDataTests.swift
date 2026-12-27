@@ -2,7 +2,7 @@
 // and Backup/Temp File Protection findings:
 // - SEC-M08 / AAD-04: Approval prompt TOCTOU mutation rejection & fail-closed scope defaults
 // - SEC-M09 / AAD-05: Strict Shopping approve_url host+path allowlist & visible approval destination
-// - SEC-M10 / AAD-06: Cross-account isolation of OnePasswordAllowModel, LinkWalletModel, and ChatExecApprovals
+// - SEC-M10 / AAD-06: Cross-account isolation of OnePasswordAllowModel and LinkWalletModel
 // - SEC-M11 / AAD-08: Backup exclusions & file protection on persistence stores and memo staging sweep
 
 import Foundation
@@ -293,36 +293,6 @@ struct SecurityWave2ApprovalsDataTests {
         }
         #expect(!linkResult.authenticated && linkResult.cards.isEmpty)
         #expect(!LinkWalletModel.known.authenticated && LinkWalletModel.known.cards.isEmpty)
-    }
-
-    private nonisolated final class OpenClawStubClient: GatewayClient, Sendable {
-        let account: GatewayAccount
-        init(account: GatewayAccount) { self.account = account }
-        func rest(_ method: String, _ path: String, query: [URLQueryItem], body: Data?) async throws -> Data { Data("{}".utf8) }
-        func call(_ method: String, _ params: JSONValue, timeout: Duration) async throws -> JSONValue { .object([:]) }
-        func events() -> AsyncStream<GatewayEvent> { AsyncStream { $0.finish() } }
-        func connectionStates() -> AsyncStream<ConnectionState> { AsyncStream { $0.yield(.ready); $0.finish() } }
-        var latestReady: JSONValue? { nil }
-        func appDidBecomeActive() {}
-        func appDidEnterBackground() {}
-        func shutdown() {}
-    }
-
-    @Test func chatExecApprovalsForgetEvictsAccountStore() throws {
-        let openClawAccount = GatewayAccount(
-            id: "oc-sec-acct",
-            baseURL: URL(string: "https://example.com")!,
-            kind: .openclaw,
-            username: nil,
-            label: "OpenClaw"
-        )
-        let client = OpenClawStubClient(account: openClawAccount)
-        let store = ChatExecApprovals.shared(for: client)
-        #expect(store != nil)
-        #expect(ChatExecApprovals.hasCachedStore(for: openClawAccount.id))
-
-        ChatExecApprovals.forget(accountId: openClawAccount.id)
-        #expect(!ChatExecApprovals.hasCachedStore(for: openClawAccount.id))
     }
 
     // MARK: - SEC-M11 / AAD-08: Backup exclusions & file protection

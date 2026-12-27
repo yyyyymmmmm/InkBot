@@ -462,28 +462,23 @@ import Testing
     @Test func sessionMenuPrioritizesTheCurrentTask() {
         let ordinary: [SessionsOrganizer.PhoneAction] = [.pin, .rename, .read, .archive, .delete]
         for count in [0, 1] {
-            let actions = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: count, snoozed: false)
+            let actions = SessionsOrganizer.phoneActions(writable: true, projectCount: count)
             #expect(actions == ordinary)
         }
-        let projects = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: 2, snoozed: false)
+        let projects = SessionsOrganizer.phoneActions(writable: true, projectCount: 2)
         #expect(projects == [.pin, .rename, .read, .move, .archive, .delete])
-        let snoozed = SessionsOrganizer.phoneActions(writable: true, main: false, projectCount: 0, snoozed: true)
-        #expect(snoozed.contains(.unsnooze))
-        let protected = SessionsOrganizer.phoneActions(writable: true, main: true, projectCount: 2, snoozed: true)
-        #expect(protected == [.read, .tools])
-        let readOnly = SessionsOrganizer.phoneActions(writable: false, main: false, projectCount: 2, snoozed: true)
+        let readOnly = SessionsOrganizer.phoneActions(writable: false, projectCount: 2)
         #expect(readOnly == [.read])
     }
 
     @Test func agentMenuFollowsPermissionsAndVoiceAvailability() {
-        func actions(writable: Bool = true, openClaw: Bool = false, hidden: Bool = false,
+        func actions(writable: Bool = true, hidden: Bool = false,
                      voice: Bool = true) -> [BotsOrganizer.PhoneAction] {
-            BotsOrganizer.phoneActions(writable: writable, openClaw: openClaw, hidden: hidden,
+            BotsOrganizer.phoneActions(writable: writable, hidden: hidden,
                                        canCreate: true, canTalk: voice)
         }
         #expect(actions() == [.newChat, .voice, .pin, .mute, .space])
         #expect(actions(voice: false) == [.newChat, .pin, .mute, .space])
-        #expect(actions(openClaw: true) == [.newChat, .mute, .space])
         #expect(actions(hidden: true) == [.show, .mute, .space])
         #expect(actions(writable: false) == [.mute, .space])
     }

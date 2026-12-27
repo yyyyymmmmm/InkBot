@@ -27,6 +27,18 @@ struct QuickThinkingTests {
         )
     }
 
+    @MainActor @Test func sheetAndQuickThinkingOpenAtTheSameSnowStop() throws {
+        let state = Self.makeState()
+        let panel = ModelPanelView.debugSheet(state, width: 390).panel
+        let bar = try #require(panel.debugPieces.first(where: { $0.name == "thinking" })?.view as? ThinkingBar)
+        let overlay = Self.slider(QuickThinkingSaves()) { _ in true }
+        for control in [bar, overlay.thinking] {
+            #expect(control.drive == .snow)
+            #expect(control.stops == state.efforts)
+            #expect(control.level == state.effort)
+        }
+    }
+
     @MainActor @Test func externalScrubMovesStopAndCommits() {
         let bar = ThinkingBar(frame: CGRect(x: 0, y: 0, width: 320, height: 80))
         bar.stops = ["none", "low", "medium", "high", "ultra"]

@@ -48,15 +48,10 @@ import UIKit
     func activated(_ account: GatewayAccount, label: String?) {
         // §3.5: the offline screen can name the gateway while the Keychain cannot be read. Nothing secret.
         LastGatewayHint(url: account.baseURL.absoluteString, accountName: GatewayNaming.accountName(account), label: label,
-                        username: account.kind == .password ? account.username : nil, engine: account.engine).save()
+                        username: account.kind == .password ? account.username : nil).save()
         endedSession = nil
         sessionNotice.reset()
-        if !account.isOpenClaw {
-            startPageWarm()
-        } else {
-            pageWarm?.stop(); pageWarm = nil
-            capabilitiesFlight?.cancel(); capabilitiesFlight = nil
-        }
+        startPageWarm()
         #if DEBUG
         // `-InkBotDebugProcessClaim <stored id>:<process id>`: a running background-process claim to check (§6.6); the
         // real claims come from the composer stream's capsule (L461).

@@ -8,8 +8,6 @@ Two rules:
    deliberate migration: `python3 scripts/gateway-lint.py --update-baseline`.
 2. Migrated domains (projects.*, session.workspace.move, project_membership) may not appear as raw strings outside
    HermesKit/Gateway/ at all — feature code calls ProjectsAPI / SessionsAPI / HermesCapabilities instead.
-
-OpenClaw's own native protocol (`App/OpenClaw`, `HermesKit/OpenClaw`) is a different gateway and is out of scope.
 """
 from __future__ import annotations
 import argparse, json, re, sys
@@ -17,7 +15,6 @@ from pathlib import Path
 
 SCAN_DIRS = ["App", "HermesKit", "Shared", "ShareKit", "ShareExtension", "NotificationService"]
 GATEWAY_DIR = "HermesKit/Gateway/"
-EXEMPT_PREFIXES = ("App/OpenClaw/", "HermesKit/OpenClaw/", GATEWAY_DIR)
 BASELINE = "scripts/gateway-lint-baseline.json"
 
 RE_CALL = re.compile(r'\.call\(\s*"([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+)"')
@@ -38,7 +35,7 @@ def swift_files(root: Path):
             continue
         for p in sorted(base.rglob("*.swift")):
             rel = p.relative_to(root).as_posix()
-            if rel.startswith(EXEMPT_PREFIXES):
+            if rel.startswith(GATEWAY_DIR):
                 continue
             yield p, rel
 

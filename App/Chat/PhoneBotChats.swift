@@ -5,11 +5,11 @@ import UIKit
     static func present(from screen: ChatViewController, app: AppModel) {
         guard !DeviceWord.isMac, screen.presentedViewController == nil else { return }
         #if !targetEnvironment(macCatalyst)
-        if UIDevice.current.userInterfaceIdiom == .phone, app.account?.isOpenClaw == false {
+        if UIDevice.current.userInterfaceIdiom == .phone, app.account != nil {
             present(from: screen, app: app, profile: screen.session.profile.isEmpty ? "default" : screen.session.profile)
             return
         }
-        if app.account?.isOpenClaw == false, let drawer = screen.botChatsDrawer {
+        if app.account != nil, let drawer = screen.botChatsDrawer {
             drawer.showChats(profile: screen.session.profile.isEmpty ? "default" : screen.session.profile)
             return
         }
@@ -190,7 +190,7 @@ private final class PhoneBotChatsController: UIViewController, UITableViewDataSo
 extension PhoneBotChats {
     /// Use one scoped history on iPhone. The tablet keeps its dedicated drawer.
     static func present(from host: UIViewController, app: AppModel, profile: String?) {
-        guard app.account?.isOpenClaw == false, host.presentedViewController == nil else { return }
+        guard app.account != nil, host.presentedViewController == nil else { return }
         if UIDevice.current.userInterfaceIdiom == .phone {
             if let profile, let bot = app.botStore?.bot(named: profile) {
                 if let chat = host as? ChatViewController, SessionStripRules.sameBot(chat.session.profile, profile) {

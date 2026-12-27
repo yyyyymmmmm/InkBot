@@ -99,52 +99,50 @@ import UIKit
     }
 
     /// Check the resolved colours on the surfaces where they appear, including selected rows and the attachment menu.
-    @Test func detailsAndGlyphsReadAcrossBothThemeCatalogs() {
-        for side in ThemeSide.allCases {
-            for skin in side.skins {
-                for (look, strong) in [(false, false), (true, false), (true, true)] {
-                    let state = ThemeState(skinID: skin.id, desktopLook: look, highContrast: strong, side: side)
-                    let set = ThemeResolver.resolve(state)
-                    for dark in [false, true] {
-                        let t = set.tokens(dark: dark)
-                        let tag = "\(skin.id) dark=\(dark) look=\(look) highContrast=\(strong)"
-                        let page = t.page.over(.white), grouped = t.grouped.over(.white)
-                        #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= 4.5, "\(tag) attachment details")
-                        #expect(!set.groupedPageIsSystem, Comment(rawValue: tag))
-                        let surfaces = [page, grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page),
-                                        t.botBubble.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
-                        func check(_ role: String, _ ink: RGBA, on grounds: [RGBA], minimum: Double = 4.5) {
-                            let weakest = grounds.map { Self.reads(ink, on: $0) }.min() ?? 0
-                            #expect(weakest >= minimum, "\(tag) \(role) at \(weakest)")
-                        }
-                        check("label", t.label, on: surfaces)
-                        let detailGrounds = [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page),
-                                             t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
-                        check("detail", t.label2, on: look ? [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page), t.sidebar.over(page)] : detailGrounds)
-                        if look {
-                            check("detail on desktop surfaces", t.label2,
-                                  on: [t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page)],
-                                  minimum: 3)
-                        }
-                        check("glyph", t.label3, on: surfaces, minimum: strong ? 4.0 : 3)
-                        if look {
-                            check("muted", t.muted, on: [page], minimum: 2)
-                        } else {
-                            check("muted", t.muted, on: detailGrounds)
-                        }
-                        check("link", t.tintText, on: surfaces.filter { $0 != t.cellPressed.over(page) })
-                        check("link on pressed", t.tintText, on: [t.cellPressed.over(page)], minimum: 4)
-                        let semanticGrounds = look ? [grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page),
-                                                      t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
-                                                   : detailGrounds
-                        check("red", t.red, on: semanticGrounds)
-                        check("orange", t.orange, on: semanticGrounds)
-                        check("green", t.green, on: semanticGrounds)
-                        if look {
-                            check("red on page and reply", t.red, on: [page, t.botBubble.over(page)], minimum: 4.3)
-                            check("orange on page and reply", t.orange, on: [page, t.botBubble.over(page)], minimum: 4.3)
-                            check("green on page and reply", t.green, on: [page, t.botBubble.over(page)], minimum: 4.3)
-                        }
+    @Test func detailsAndGlyphsReadInBothLayouts() {
+        for skin in SkinCatalog.all {
+            for (look, strong) in [(false, false), (true, false), (true, true)] {
+                let state = ThemeState(skinID: skin.id, desktopLook: look, highContrast: strong)
+                let set = ThemeResolver.resolve(state)
+                for dark in [false, true] {
+                    let t = set.tokens(dark: dark)
+                    let tag = "\(skin.id) dark=\(dark) look=\(look) highContrast=\(strong)"
+                    let page = t.page.over(.white), grouped = t.grouped.over(.white)
+                    #expect(Self.reads(t.meTime, on: t.meBubble.over(page)) >= 4.5, "\(tag) attachment details")
+                    #expect(!set.groupedPageIsSystem, Comment(rawValue: tag))
+                    let surfaces = [page, grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page),
+                                    t.botBubble.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
+                    func check(_ role: String, _ ink: RGBA, on grounds: [RGBA], minimum: Double = 4.5) {
+                        let weakest = grounds.map { Self.reads(ink, on: $0) }.min() ?? 0
+                        #expect(weakest >= minimum, "\(tag) \(role) at \(weakest)")
+                    }
+                    check("label", t.label, on: surfaces)
+                    let detailGrounds = [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page),
+                                         t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
+                    check("detail", t.label2, on: look ? [page, grouped, t.groupedCard.over(grouped), t.botBubble.over(page), t.sidebar.over(page)] : detailGrounds)
+                    if look {
+                        check("detail on desktop surfaces", t.label2,
+                              on: [t.cellPressed.over(page), t.elevated.over(page), t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page)],
+                              minimum: 3)
+                    }
+                    check("glyph", t.label3, on: surfaces, minimum: strong ? 4.0 : 3)
+                    if look {
+                        check("muted", t.muted, on: [page], minimum: 2)
+                    } else {
+                        check("muted", t.muted, on: detailGrounds)
+                    }
+                    check("link", t.tintText, on: surfaces.filter { $0 != t.cellPressed.over(page) })
+                    check("link on pressed", t.tintText, on: [t.cellPressed.over(page)], minimum: 4)
+                    let semanticGrounds = look ? [grouped, t.groupedCard.over(grouped), t.cellPressed.over(page), t.elevated.over(page),
+                                                  t.editor.over(page), t.promptCard.over(page), t.decisionCard.over(page), t.sidebar.over(page)]
+                                               : detailGrounds
+                    check("red", t.red, on: semanticGrounds)
+                    check("orange", t.orange, on: semanticGrounds)
+                    check("green", t.green, on: semanticGrounds)
+                    if look {
+                        check("red on page and reply", t.red, on: [page, t.botBubble.over(page)], minimum: 4.3)
+                        check("orange on page and reply", t.orange, on: [page, t.botBubble.over(page)], minimum: 4.3)
+                        check("green on page and reply", t.green, on: [page, t.botBubble.over(page)], minimum: 4.3)
                     }
                 }
             }

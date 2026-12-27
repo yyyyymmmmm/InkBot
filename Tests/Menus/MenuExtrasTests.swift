@@ -106,16 +106,62 @@ struct UsageLimitsTests {
         #expect(!UsageBalanceRow(provider: "nous", title: "Nous Portal", current: false, balance: .failed("x")).quiet)
     }
 
-    @Test func passedResetsRefill() throws {
+    @Test func passedResetsRequireAnotherReading() throws {
         // Three hours on, from the same cached catalog: Anthropic's Session (14:00) and OpenRouter's limit (13:30) are over.
         let later = now.addingTimeInterval(3 * 3600)
         let options = ModelOptions(json: catalog)
         let blocks = UsageLimitsModel.blocks(options, currentProvider: "anthropic", now: later)
         let anthropic = try #require(blocks.first { $0.provider == "anthropic" })
-        #expect(anthropic.gauges[0].leftText == "100% left" && anthropic.gauges[0].reset == "refilled")
-        #expect(anthropic.gauges[1].leftText == "5% left")
+        #expect(anthropic.gauges.map(\.leftText) == ["5% left"])
         #expect(!blocks.contains { $0.provider == "openrouter" })
         #expect(UsageLimitsModel.menuSubtitle(options, provider: "openrouter", now: later) == nil)
+    }
+
+    @Test func noProviderHeadlineUntilPoolLoginIsKnown() {
+        let options = ModelOptions(json: catalog)
+        let blocks = UsageLimitsModel.blocks(options, currentProvider: "openai-codex", now: now)
+        #expect(UsageLimitsModel.headline(blocks) == nil)
+        #expect(UsageLimitsModel.menuSubtitle(options, provider: "openai-codex", now: now) == nil)
+        #expect(blocks.first?.gauges.first?.leftText == "86% left")
+    }
+
+    @Test func modelRestrictionsStayInDetails() throws {
+        let options = ModelOptions(json: json("""
+        {"providers":[
+          {"slug":"anthropic","usage":{"windows":[
+            {"label":"Opus week","scope":"model","used_percent":100},
+            {"label":"Weekly","scope":"account","used_percent":36}]}},
+          {"slug":"nous","plan_usage":{"gauges":[
+            {"label":"top_tier","scope":"top_tier","left_fraction":0.02},
+            {"label":"week","scope":"all","left_fraction":0.5,"resets_at_ms":10}]}},
+          {"slug":"xai-oauth","authenticated":true,"models":["grok"]}
+        ]}
+        """))
+        let blocks = UsageLimitsModel.blocks(options, currentProvider: "anthropic", now: now)
+        let details = try #require(blocks.first)
+        #expect(details.gauges.map(\.modelScoped) == [true, false])
+        #expect(UsageLimitsModel.headline(blocks)?.gauge.title == "Weekly")
+        #expect(UsageLimitsModel.menuSubtitle(options, provider: "anthropic", now: now) == "Weekly · 64% left")
+        #expect(UsageLimitsModel.menuSubtitle(options, provider: "nous", now: now) == nil)
+        #expect(!UsageLimitsModel.worthAskingAgain(options))
+    }
+
+    @Test func poolOmitsStaleUnknownAndAmbiguousUsage() {
+        let options = ModelOptions(json: json("""
+        {"providers":[{"slug":"xai-oauth","usage":{"accounts":[
+          {"id":"alpha","state":"limited","label":"demo@example.com","resets_at":"2026-10-24T12:00:00Z","windows":[
+           {"label":"Weekly","used_percent":95,"resets_at":"2026-10-24T12:00:00Z"}]},
+          {"id":"bravo","label":"Work","state":"ready","windows":[{"label":"Weekly","used_percent":10}]},
+          {"id":"bravo","label":"work","state":"ready","windows":[{"label":"Weekly","used_percent":99}]},
+          {"id":"charlie","state":"unavailable","windows":[{"label":"Weekly","used_percent":40}]}
+        ]}}]}
+        """))
+        let blocks = UsageLimitsModel.blocks(options, currentProvider: "xai-oauth", now: now)
+        #expect(blocks.count == 4)
+        #expect(Set(blocks.map(\.id)).count == 4)
+        #expect(blocks.map(\.account) == ["Account 1", "Account 2", "Account 3", "Account 4"])
+        #expect(blocks.allSatisfy { $0.gauges.isEmpty })
+        #expect(blocks.first?.notes == [UsageLimitsModel.notReported])
     }
 
     // Owner 2026-10-30 redesign: window lengths from Hermes's names, the pace, the lead card, clock times, freshness.

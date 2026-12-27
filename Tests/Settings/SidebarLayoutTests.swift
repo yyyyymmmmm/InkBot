@@ -154,18 +154,17 @@ import UIKit
         #expect(SidebarLayout.anchors(in: defaults) == [])
     }
 
-    @Test func openClawKeepsNativeBotsCapabilitySlotsAndSeparatorsWhenEditing() {
+    @Test func editingKeepsTheListTabAndSeparators() {
         let defaults = defaults()
         let legacy: [SidebarEntry] = [files, .place(.main(.workspace)), .separator(0), .place(.main(.bots)), terminal]
         SidebarLayout.set(legacy, for: "demo-a", in: defaults)
-        let displayed = SidebarLayout.entries(for: "demo-a", openClaw: true, in: defaults)
+        let displayed = SidebarLayout.entries(for: "demo-a", in: defaults)
         #expect(displayed == legacy)
-        #expect(SidebarLayout.entries(for: "demo-a", in: defaults) == legacy)
         #expect(!TabOrder.canHide(.main(.bots), from: displayed.compactMap(\.place)))
         let bots = SidebarEntry.place(.main(.bots))
         let moved = SidebarLayout.moving(bots, before: files, in: displayed, shown: all)
         SidebarLayout.set(moved, for: "demo-a", in: defaults)
-        #expect(SidebarLayout.entries(for: "demo-a", openClaw: true, in: defaults)
+        #expect(SidebarLayout.entries(for: "demo-a", in: defaults)
                 == [bots, files, .place(.main(.workspace)), .separator(0), terminal])
         #expect(TabOrder.tabs(for: "demo-a", in: defaults)
                 == [.main(.bots), .page("files"), .main(.workspace), .page("terminal")])
@@ -182,8 +181,6 @@ import UIKit
         let targets = (0..<9).compactMap { TabShortcut.place(forShortcut: $0, keys: 9, tags: tags, numbersMore: false) }
         #expect(targets.map { tags[$0] } == [TabChoice.page("terminal").tag, InkBotTab.jobs.rawValue, InkBotTab.sessions.rawValue])
         #expect(SidebarLayout.entries(in: defaults) == layout)
-        let openClaw = SidebarLayout.displayed(TabOrder.defaultTabs.map(SidebarEntry.place), openClaw: true)
-        #expect(openClaw == TabOrder.defaultTabs.map(SidebarEntry.place))
     }
 
     #if targetEnvironment(macCatalyst)

@@ -39,23 +39,6 @@ nonisolated enum Hydration {
         return out
     }
 
-    // [openclaw-chat] The keys `OpenClawTranslation.historyPage` writes on a row for `MessageThreading`.
-    static let sourceKey = "oc_source", replyKey = "oc_reply", idsKey = "oc_ids"
-
-    static func messageSource(_ row: [String: JSONValue]) -> MessageSource? {
-        guard let channel = row[sourceKey]?["channel"]?.string, !channel.isEmpty else { return nil }
-        return MessageSource(name: row[sourceKey]?["name"]?.string, channel: channel)
-    }
-
-    static func replyRef(_ row: [String: JSONValue]) -> MessageReplyRef? {
-        guard let value = row[replyKey]?.string, !value.isEmpty else { return nil }
-        return value == "current" ? .current : .id(value.hasPrefix("id:") ? String(value.dropFirst(3)) : value)
-    }
-
-    static func externalIds(_ row: [String: JSONValue]) -> [String] {
-        row[idsKey]?.array?.compactMap(\.string) ?? []
-    }
-
     /// Strips a leading gateway message-origin routing header when present.
     static func strippingOrigin(_ text: String) -> String {
         guard text.hasPrefix("Gateway message origin ") else { return text }
@@ -223,6 +206,22 @@ nonisolated enum Hydration {
         }
     }
 
+    /// Legacy gateways lack display_kind on heartbeat rows. Require a complete gateway
+    /// shape rather than hiding a person's follow-up question after a pasted log line.
+    private static func isHeartbeat(_ text: String) -> Bool {
+        guard text.hasPrefix("[Background process proc_"), text.hasSuffix("]"),
+              text.range(of: #"^\[Background process proc_\S+ heartbeat #\d+ (?:— )?still running(?: after [^\]\r\n]+)?(?:\]$|\r?\n)"#,
+                         options: .regularExpression) != nil else { return false }
+        return !text.contains("\n") || (text.contains("\nCommand: ") && text.contains("\nOutput since last heartbeat:\n"))
+    }
+
+    fileprivate static func hasHumanInput(_ record: [String: JSONValue]) -> Bool {
+        guard record["role"]?.string == "user" else { return false }
+        let meta = record["display_metadata"]?.looseObject
+        return meta?["typed_ask"]?.nonEmptyString != nil || meta?["submission_id"]?.nonEmptyString != nil
+            || meta?["submission_ids"]?.array?.isEmpty == false
+    }
+
     private static func normalizeRow(_ row: JSONValue) -> [JSONValue] {
         guard var record = row.object else { return [row] }
         let text = record["content"]?.string ?? Hydration.text(from: record["content"])
@@ -241,7 +240,8 @@ nonisolated enum Hydration {
             return [.object(record)]
         }
         if record["role"]?.string == "user" || record["role"]?.string == "system",
-           TimelineNotes.isTaskSnapshot(Hydration.text(from: record["display_content"] ?? record["content"])) {
+           TimelineNotes.isTaskSnapshot(Hydration.text(from: record["display_content"] ?? record["content"])),
+           MessagePresentation.isInternal(kind) || !hasHumanInput(record) {
             // Classify before legacy internal_notification wording can replace it with "Background update".
             // Keep the raw row (and pagination offsets) intact; only its display kind changes.
             record["display_kind"] = "hidden"
@@ -290,6 +290,10 @@ nonisolated enum Hydration {
             }
             if kind == "internal_notification" {
                 var meta = record["display_metadata"]?.looseObject ?? [:]
+                if PluginCard.parse(meta["plugin_card"]) != nil {
+                    record["display_kind"] = "plugin_card"
+                    return [.object(record)]
+                }
                 if body.hasPrefix("[IMPORTANT: ") {
                     record["display_kind"] = "process_complete"
                     record["display_metadata"] = .object(meta)
@@ -304,7 +308,10 @@ nonisolated enum Hydration {
                             meta["display_text"] = .string(String(localized: "Helpers finished"))   // [updates] helpers, not subagents (owner, 2026-10-28)
                         }
                     } else {
-                        meta["display_text"] = .string(String(localized: "Background update"))
+                        // Deliveries, wakeups and typed cards were handled above. A bare
+                        // internal notification has no user-facing payload of its own.
+                        record["display_kind"] = "hidden"
+                        return [.object(record)]
                     }
                 }
                 record["display_kind"] = "async_delegation_complete"
@@ -312,7 +319,8 @@ nonisolated enum Hydration {
                 return [.object(record)]
             }
         }
-        guard record["role"]?.string == "user", kind != "hidden" else { return [row] }
+        guard record["role"]?.string == "user", !MessagePresentation.isInternal(kind),
+              !noticeKinds.contains(kind ?? "") else { return [row] }
         // A message that reached a busy chat carries the gateway's routing note in front of it.
         var stripped = false
         for key in ["content", "display_content"] {
@@ -335,8 +343,19 @@ nonisolated enum Hydration {
             if clean != content { record["content"] = clean; stripped = true }
         }
         if stripped { return normalizeRow(.object(record)) }
-        let shown = record["display_content"]?.string ?? text
-        guard let photo = describedPhoto(shown) else { return [row] }
+        // A busy gateway can persist one row containing both human input and worker receipts.
+        // Project only the displayed text after typed_ask/context cleanup. Keep the original
+        // multimodal parts for lifting attachments and the row ID for pagination/reconciliation.
+        let raw = record["display_content"].map { Hydration.text(from: $0) } ?? text
+        let shown = MessagePresentation.userText(raw, metadata: record["display_metadata"])
+        if shown != raw {
+            record["display_content"] = .string(shown)
+            record["_human_projection"] = .bool(!shown.isEmpty)
+        } else if isHeartbeat(ChatText.trimmed(shown)), !hasHumanInput(record) {
+            record["display_kind"] = "hidden"
+            return [.object(record)]
+        }
+        guard let photo = describedPhoto(shown) else { return [.object(record)] }
         let caption = photo.caption.isEmpty ? String(localized: "Photo") : photo.caption
         record["content"] = .string(caption)
         if record["display_content"]?.string != nil { record["display_content"] = .string(caption) }
@@ -599,7 +618,8 @@ nonisolated enum Hydration {
             }
             return metadata?["display_text"]?.nonEmptyString ?? String(localized: "background process finished")
         case "failed_turn":
-            return failedTurnWords(content, metadata: metadata)
+            // Provider diagnostics may contain private paths, commands or raw server errors.
+            return TimelineNotes.failedTurnLabel(content)
         case "scheduled_wake", "loop_wakeup":
             if let t = metadata?["display_text"]?.nonEmptyString ?? metadata?["title"]?.nonEmptyString { return t }
             if let wake = TimelineNotes.scheduledWake(content) { return wake.title }
@@ -614,24 +634,6 @@ nonisolated enum Hydration {
             if role == "assistant", kind != "hidden", isSilentRun(rawContent) { return silentRunText }
             return content
         }
-    }
-
-    /// A failed turn's note with its reason. The row's text is always Hermes's fixed sentence; why it failed rides
-    /// `display_metadata` (`error`, `error_surface`), which the live error card showed and a reopened chat lost: the
-    /// Mac's two sends at 1:47 PM read only "Your request was not processed" (log study 2026-10-28). The plain notice
-    /// keeps its first sentence (the reason replaces "send it again"); the partial one keeps its warning whole.
-    static func failedTurnWords(_ content: String, metadata: [String: JSONValue]?) -> String {
-        let surfaceObj = metadata?["error_surface"]?.looseObject
-        let parsedSurface = ChatErrorSurface.parse(metadata?["error_surface"],
-                                                   fallbackCode: metadata?["code"]?.nonEmptyString)
-        guard var reason = surfaceObj?["message"]?.nonEmptyString ?? metadata?["error"]?.nonEmptyString ?? parsedSurface?.recoveryNote else { return content }
-        reason = ChatText.trimmed(reason.replacingOccurrences(of: #"^HTTP \d{3}:\s*"#, with: "", options: .regularExpression))
-        if reason.count > 300 { reason = String(reason.prefix(299)) + "…" }
-        let who = surfaceObj?["provider_label"]?.nonEmptyString ?? surfaceObj?["provider"]?.nonEmptyString
-        let text = ChatText.trimmed(content)
-        let lead = text.hasPrefix("Your request was not processed.") ? String(localized: "Your request was not processed.") : text
-        if let who { return String(localized: "\(lead) \(who) said: \(reason)") }
-        return "\(lead) \(reason)"
     }
 
     /// `asyncResultBody` (hydration.ts:216-248).
@@ -798,6 +800,7 @@ nonisolated private struct HMessage {
     var serverRowSpan: Int?
     var durableComplete: Bool?
     var systemNotice = false
+    var authoredByUser = false
     var asyncResult: String?
     var helperReport: HelperReport?
     var job: String?
@@ -815,10 +818,6 @@ nonisolated private struct HMessage {
     var pluginCard: PluginCard?
     /// [v0.23.x] Safety-refusal notice for `content_refused` rows.
     var contentRefusedNotice: String?
-    /// [openclaw-chat] `MessageThreading`: the message's channel, the message a reply answers, its ids.
-    var source: MessageSource?
-    var replyTo: MessageReplyRef?
-    var externalIds: [String] = []
 }
 
 nonisolated private struct Folder {
@@ -1045,10 +1044,7 @@ nonisolated private struct Folder {
             let shown = Hydration.timelineContent(kind: kind, role: role,
                                                   content: Hydration.displayContent(role: role, content: content),
                                                   rawContent: content, metadata: metadata)
-            var rawDisplay: String? = shown
-            if kind == "hidden" { rawDisplay = nil }
-            else if role == "user", ChatText.trimmed(shown).range(of: #"^\[Background process \S+ heartbeat #\d+ "#,
-                                                                  options: .regularExpression) != nil { rawDisplay = nil }
+            let rawDisplay: String? = kind == "hidden" ? nil : shown
             let isNotice = kind.map { Hydration.noticeKinds.contains($0) } ?? false
             let displayRole: ChatMessage.Role
             if isNotice || (role == "assistant" && kind != "hidden" && Hydration.isSilentRun(content)) { displayRole = .system }
@@ -1080,7 +1076,7 @@ nonisolated private struct Folder {
                 return Hydration.readableReasoning(row["reasoning_details"])
             }()
             let reasoning = row["display_reasoning"].map { Hydration.text(from: $0) } ?? rawReasoning
-            if !reasoning.isEmpty, role == "assistant" { parts.append(HPart(kind: .reasoning(reasoning), timestamp: ts)) }
+            if !reasoning.isEmpty, role == "assistant", displayRole == .assistant, kind != "hidden" { parts.append(HPart(kind: .reasoning(reasoning), timestamp: ts)) }
 
             let reply: String? = row["display_content"] != nil ? displayText
                 : ((displayText?.isEmpty == false) ? displayText : (codex.reply.isEmpty ? displayText : codex.reply))
@@ -1129,19 +1125,13 @@ nonisolated private struct Folder {
                 if let ai = activeAssistantIndex, result.indices.contains(ai), result[ai].role == .assistant {
                     let currentHasTool = parts.contains(where: \.isTool)
                     let activeHasTool = result[ai].parts.contains(where: \.isTool)
-                    // [openclaw-chat] A reply that answers another message than the one before it is its own message,
-                    // so each gets its "Replying to" (two Telegram questions, one reply each).
-                    let rowReply = Hydration.replyRef(row)
-                    let answersAnother = rowReply != nil && result[ai].replyTo != nil && rowReply != result[ai].replyTo
-                    if (currentHasTool || activeHasTool) && !answersAnother {
+                    if currentHasTool || activeHasTool {
                         result[ai].parts += parts
                         let rowReactions = MessageReactions.fromRow(row)
                         result[ai].reactions = MessageReactions.merge(result[ai].reactions, rowReactions)
                         if let rowId, parts.contains(where: \.isText) { result[ai].reactionRow = rowId }
                         if let rowId, rowReactions.contains(where: \.isMine) { result[ai].mineReactionRow = rowId }
                         result[ai].durableComplete = durableComplete
-                        if result[ai].replyTo == nil { result[ai].replyTo = Hydration.replyRef(row) }   // [openclaw-chat]
-                        for id in Hydration.externalIds(row) where !result[ai].externalIds.contains(id) { result[ai].externalIds.append(id) }
                         result[ai].timestamp = Folder.earliest([result[ai].timestamp, ts] + parts.map(\.timestamp))
                         result[ai].serverRowSpan = (result[ai].serverRowSpan ?? 1) + 1
                         result[ai].firstRowId = Folder.minRow(Folder.minRow(result[ai].firstRowId, rowId), absorbedMinRow)
@@ -1182,10 +1172,9 @@ nonisolated private struct Folder {
                     ?? Hydration.contentRefusedDefaultNotice
             }
             if row["_synthetic"] == .bool(true) { message.serverRowSpan = 0 }
-            // [openclaw-chat] Only an OpenClaw gateway's rows carry these (`OpenClawTranslation.historyPage`).
-            if displayRole == .user { message.source = Hydration.messageSource(row) }
-            if displayRole == .assistant { message.replyTo = Hydration.replyRef(row) }
-            message.externalIds = Hydration.externalIds(row)
+            if displayRole == .user {
+                message.authoredByUser = row["_human_projection"]?.bool == true || Hydration.hasHumanInput(row)
+            }
             result.append(message)
             activeAssistantIndex = role == "assistant" ? result.count - 1 : nil
         }
@@ -1244,14 +1233,12 @@ nonisolated private struct Folder {
             if let latestTs, h.timestamp.map({ latestTs > $0 + 0.5 }) ?? false {
                 message.latestTimestamp = Date(timeIntervalSince1970: latestTs)
             }
+            message.authoredByUser = h.authoredByUser
             message.reactions = h.reactions
             message.helperReport = h.helperReport
             message.job = h.job
             message.pluginCard = h.pluginCard
             message.contentRefusedNotice = h.contentRefusedNotice
-            message.source = h.source              // [openclaw-chat]
-            message.replyTo = h.replyTo
-            message.externalIds = h.externalIds
             if let row = h.mineReactionRow ?? h.reactionRow, row != h.rowId { message.reactionRow = row }
             messages.append(message)
             if !meta.isDefault { metas[h.id] = meta }

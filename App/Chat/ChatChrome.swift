@@ -566,29 +566,7 @@ final class ChatTitleView: UIView {
             onSizeChange?()
         }
     }
-    /// [openclaw-chat] A small dot before the subtitle: the iPhone's "otto" over "• Main" (Main's blue, green while a
-    /// turn runs). Nil draws no dot.
-    var subtitleDot: UIColor? {
-        didSet {
-            guard subtitleDot != oldValue else { return }
-            updateSubtitle()
-            invalidateIntrinsicContentSize()
-            setNeedsLayout()
-        }
-    }
-    /// [openclaw-chat] The title is the bot over its chat ("otto" over "• Main" or a side chat's name): the tight pair
-    /// the model line uses, with or without the dot.
-    var crumbPair = false {
-        didSet {
-            guard crumbPair != oldValue else { return }
-            updateFont()
-            updateSubtitle()
-            invalidateIntrinsicContentSize()
-            setNeedsLayout()
-        }
-    }
-    /// [openclaw-chat] The breadcrumb is one line: it says the bot itself, and its dot says a turn runs.
-    private var hasSubtitle: Bool { crumb == nil && (subtitle != nil || subtitleProject != nil || subtitleModel != nil) }
+    private var hasSubtitle: Bool { subtitle != nil || subtitleProject != nil || subtitleModel != nil }
     /// The rendered subtitle text (tests).
     var shownSubtitleText: String? { subtitleLabel.isHidden ? nil : (subtitleLabel.attributedText?.string ?? subtitleLabel.text) }
     /// Whether the rendered subtitle carries an inline glyph attachment (tests).
@@ -604,26 +582,13 @@ final class ChatTitleView: UIView {
             subtitleLabel.text = nil
             return
         }
-        guard let font = subtitleLabel.font, subtitleProject != nil || subtitleModel != nil || subtitleDot != nil else {
+        guard let font = subtitleLabel.font, subtitleProject != nil || subtitleModel != nil else {
             subtitleLabel.attributedText = nil
             subtitleLabel.text = subtitle
             return
         }
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: ChatPalette.label2]
         let out = NSMutableAttributedString()
-        if let dot = subtitleDot {
-            // The mock-up's 6 pt dot beside 11 pt words: the dot keeps that ratio to the line's size.
-            let side = max(dp(5), (font.pointSize * 6 / 11).rounded())
-            let color = dot.resolvedColor(with: traitCollection)
-            let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
-                color.setFill()
-                UIBezierPath(ovalIn: CGRect(x: 0, y: 0, width: side, height: side)).fill()
-            }
-            let attachment = NSTextAttachment(image: image)
-            attachment.bounds = CGRect(x: 0, y: ((font.capHeight - side) / 2).rounded(), width: side, height: side)
-            out.append(NSAttributedString(attachment: attachment))
-            out.append(NSAttributedString(string: "\u{2005}", attributes: attrs))
-        }
         if let project = subtitleProject {
             if let emoji = project.emoji, !emoji.isEmpty {
                 out.append(NSAttributedString(string: emoji + "\u{2009}", attributes: attrs))
@@ -718,109 +683,12 @@ final class ChatTitleView: UIView {
         }
     }
 
-    // MARK: [openclaw-chat] The Mac's breadcrumb (App/Chat/ChatCrumb.swift)
-
-    /// "otto / Main" in place of the name and its line; nil draws the title as ever.
-    var crumb: ChatCrumb? {
-        didSet {
-            guard crumb != oldValue else { return }
-            who.words = crumb?.helpersWords
-            syncMenuButton()
-            if (crumb == nil) != (oldValue == nil) {
-                // The breadcrumb's first run (the bot, in grey) became the label's own colour: the plain title is
-                // strong ink again.
-                if crumb == nil { nameLabel.attributedText = nil; nameLabel.textColor = ChatPalette.label; nameLabel.text = title }
-                updateSubtitle()
-                updateFont()
-            }
-            setName()
-            // The Desktop Look draws the name in `applyLook`: drawn now, so the bar measures the breadcrumb, not the
-            // old title.
-            if Theme.isDesktop { applyLook() }
-            updateLabel()
-            invalidateIntrinsicContentSize()
-            setNeedsLayout()
-            onSizeChange?()
-        }
-    }
-    /// The chat's menu, hung from the chat's name in the breadcrumb (a `menu` set for the whole title comes first).
-    var crumbMenu: UIMenu? {
-        didSet {
-            syncMenuButton()
-            guard (crumbMenu == nil) != (oldValue == nil), crumb != nil else { return }
-            setName()
-            if Theme.isDesktop { applyLook() }   // the chevron comes or goes before the bar measures the title
-            invalidateIntrinsicContentSize()
-            setNeedsLayout()
-            onSizeChange?()
-        }
-    }
-    /// The bot's small face among who is in the chat.
-    var crumbFace: UIView? {
-        get { who.face }
-        set { who.face = newValue }
-    }
-    private let who = ChatCrumbWho()
-    /// Where the chat's name starts in the breadcrumb's line (the menu hangs from there on).
-    private var crumbLead: CGFloat = 0
-    /// The breadcrumb as drawn (tests).
-    var shownCrumbText: String? { crumb == nil ? nil : nameLabel.attributedText?.string }
-
-    private var whoWidth: CGFloat {
-        guard let crumb, crumb.helpers > 0 else { return 0 }
-        return ChatCrumbWho.gap + ceil(who.intrinsicContentSize.width)
-    }
-
     private func syncMenuButton() {
-        let shown = menu ?? (crumb != nil ? crumbMenu : nil)
-        menuButton.menu = shown
-        menuButton.isHidden = shown == nil
-    }
-
-    /// The breadcrumb's line: the bot in grey, the slash, the chat's dot, then the chat's name in strong ink with the
-    /// title's own marks (a pull request, the muted bell) and the chevron its menu hangs from.
-    private func crumbText(_ crumb: ChatCrumb, size: CGFloat, system: Bool) -> NSAttributedString {
-        let plain = system ? InkBotFont.system(ofSize: size, weight: .regular) : InkBotFont.face(ofSize: size, weight: .regular)
-        let strong = system ? InkBotFont.system(ofSize: size, weight: .semibold) : InkBotFont.face(ofSize: size, weight: .semibold)
-        let out = NSMutableAttributedString(attributedString: crumb.lead(font: plain, traits: traitCollection))
-        crumbLead = ceil(out.size().width)
-        out.append(nameText(crumb.chat, attributes: [.font: strong, .foregroundColor: ChatPalette.label]))
-        if menu == nil, crumbMenu != nil,
-           let mark = UIImage(systemName: "chevron.down", withConfiguration: UIImage.SymbolConfiguration(font: plain, scale: .small)) {
-            out.append(NSAttributedString(string: "\u{2004}", attributes: [.font: plain]))
-            out.append(NSAttributedString(attachment: NSTextAttachment(image: mark.withTintColor(ChatPalette.label2.resolvedColor(with: traitCollection), renderingMode: .alwaysOriginal))))
-        }
-        return out
-    }
-
-    /// The breadcrumb's line as wide as its words, who is in the chat after it, and the menu over the chat's name.
-    private func placeCrumb(from x: CGFloat, width: CGFloat) {
-        guard crumb != nil else {
-            who.isHidden = true
-            return
-        }
-        let whoW = whoWidth
-        let nameW = min(ceil(nameLabel.intrinsicContentSize.width), max(0, width - whoW))
-        nameLabel.textAlignment = .natural
-        nameLabel.frame = CGRect(x: x, y: 0, width: nameW, height: bounds.height)
-        who.isHidden = whoW == 0
-        if whoW > 0 {
-            let size = who.intrinsicContentSize
-            who.frame = CGRect(x: x + nameW + ChatCrumbWho.gap, y: ((bounds.height - size.height) / 2).rounded(),
-                               width: max(0, min(size.width, bounds.width - x - nameW - ChatCrumbWho.gap)), height: size.height)
-        }
-        if menu == nil, crumbMenu != nil {
-            let lead = min(crumbLead, nameW)
-            menuButton.frame = CGRect(x: x + lead - dp(4), y: 0, width: nameW - lead + dp(8), height: bounds.height)
-        }
+        menuButton.menu = menu
+        menuButton.isHidden = menu == nil
     }
 
     private func updateLabel() {
-        if let crumb {
-            accessibilityLabel = (crumb.spoken + [pullRequest.map { String(localized: "Pull request: \($0.summary)") }, muted ? String(localized: "Muted") : nil].compactMap { $0 })
-                .joined(separator: ", ")
-            return
-        }
         accessibilityLabel = [title, pullRequest.map { String(localized: "Pull request: \($0.summary)") }, muted ? String(localized: "Muted") : nil,
                               subtitleProject.map { "Project: \($0.name)" }, subtitle, subtitleModel?.name,
                               hasAgentFace ? identityActivity?.label : nil].compactMap { $0 }.joined(separator: ", ")
@@ -829,10 +697,6 @@ final class ChatTitleView: UIView {
     /// The name with the muted bell after it (Desktop Look draws its capitals in `applyLook`, on every layout).
     private func setName() {
         if Theme.isDesktop { setNeedsLayout(); return }
-        if let crumb, let font = nameLabel.font {   // [openclaw-chat]
-            nameLabel.attributedText = crumbText(crumb, size: font.pointSize, system: false)
-            return
-        }
         if muted || (menu != nil && showsMenuChevron) || pullRequest != nil, let font = nameLabel.font {
             nameLabel.attributedText = nameText(title, attributes: [.font: font, .foregroundColor: ChatPalette.label])
         } else if nameLabel.attributedText?.containsAttachments(in: NSRange(location: 0, length: nameLabel.attributedText?.length ?? 0)) == true
@@ -871,8 +735,6 @@ final class ChatTitleView: UIView {
         subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.isHidden = true
         glass.contentView.addSubview(subtitleLabel)
-        who.isHidden = true
-        glass.contentView.addSubview(who)   // [openclaw-chat]
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         glass.addGestureRecognizer(tap)
         addSubview(menuButton)   // over the glass: with a menu, the tap is the menu's
@@ -907,7 +769,7 @@ final class ChatTitleView: UIView {
             view.onSizeChange?()
         }
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: ChatTitleView, _) in
-            if view.subtitleProject != nil || view.subtitleModel != nil || view.subtitleDot != nil { view.updateSubtitle() }
+            if view.subtitleProject != nil || view.subtitleModel != nil { view.updateSubtitle() }
         }
     }
 
@@ -957,7 +819,7 @@ final class ChatTitleView: UIView {
         let inside = recognizer.state == .began || recognizer.state == .changed
         guard inside != islandHovered else { return }
         islandHovered = inside
-        let showChevron = inside && !Theme.isDesktop && menu == nil && crumb == nil
+        let showChevron = inside && !Theme.isDesktop && menu == nil
         let targetAlpha: CGFloat = showChevron ? 1 : 0
         let targetShift: CGAffineTransform = showChevron ? .identity : CGAffineTransform(translationX: -4, y: 0)
         if InkBotMotion.reduced {
@@ -980,24 +842,20 @@ final class ChatTitleView: UIView {
         // scaled for UI Scale a second time, and with the name over it the pair outgrew the 44 pt glass from about
         // 125 %: the bot's line hung under the pill. With a subtitle both shrink together until they fit; 17 + 13 at
         // 100 % already does.
-        // [openclaw-chat] The iPhone's "otto" over "• Main" takes the model line's tight pair too (the mock-up's 15 + 11).
-        let tight = subtitleModel != nil || crumbPair
+        let tight = subtitleModel != nil
         let subStyle: UIFont.TextStyle = tight ? .caption1 : .footnote
         var sub = min(InkBotFont.preferred(subStyle, compatibleWith: traitCollection).pointSize, (tight ? 16 : 18) * grow)
         if tight, !DeviceWord.isMac {
             size = min(size, 15 * grow)   // tight, airy 2-line hierarchy inside the 44 pt full capsule
         }
-        // [openclaw-chat] The chat's name is a clear step under the bot's, the mock-up's 11 to 15.
-        if crumbPair { sub = min(sub, size * 11 / 15) }
         if hasSubtitle {
             let room: CGFloat = Self.rowHeight - 4, lines = (size + sub) * 1.2
             if lines > room { size *= room / lines; sub *= room / lines }
         }
         nameLabel.font = InkBotFont.face(ofSize: size, weight: .medium)
         subtitleLabel.font = InkBotFont.face(ofSize: sub, weight: .regular)
-        if muted || pullRequest != nil || (menu != nil && showsMenuChevron) || crumb != nil { setName() }
-        if subtitleProject != nil || subtitleModel != nil || subtitleDot != nil { updateSubtitle() }
-        who.updateFont()
+        if muted || pullRequest != nil || (menu != nil && showsMenuChevron) { setName() }
+        if subtitleProject != nil || subtitleModel != nil { updateSubtitle() }
         invalidateIntrinsicContentSize()
     }
 
@@ -1024,7 +882,7 @@ final class ChatTitleView: UIView {
             let accessoryW: CGFloat = showsAccessory ? desktopFaceSide + dp(7) : 0
             var nameW = ceil(nameLabel.intrinsicContentSize.width)
             if hasSubtitle { nameW = max(nameW, ceil(subtitleLabel.intrinsicContentSize.width)) }
-            return CGSize(width: min(maxWidth, 10 + accessoryW + nameW + whoWidth + 10), height: Self.rowHeight)
+            return CGSize(width: min(maxWidth, 10 + accessoryW + nameW + 10), height: Self.rowHeight)
         }
         let accessoryW: CGFloat = showsAccessory ? faceSide + faceGap : 0
         let pad: CGFloat = showsAccessory ? faceInset : 16
@@ -1040,7 +898,7 @@ final class ChatTitleView: UIView {
             }
             nameW = max(nameW, subW)
         }
-        return CGSize(width: min(maxWidth, pad + accessoryW + nameW + whoWidth + trailingPad), height: Self.rowHeight)
+        return CGSize(width: min(maxWidth, pad + accessoryW + nameW + trailingPad), height: Self.rowHeight)
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize { intrinsicContentSize }
@@ -1081,11 +939,10 @@ final class ChatTitleView: UIView {
         } else {
             nameLabel.frame = CGRect(x: x, y: 0, width: width, height: bounds.height)
         }
-        placeCrumb(from: x, width: width)
         #if targetEnvironment(macCatalyst)
         let chevSize: CGFloat = 12
         islandChevron.frame = CGRect(x: bounds.width - chevSize - 4, y: (bounds.height - chevSize) / 2, width: chevSize, height: chevSize)
-        islandChevron.isHidden = Theme.isDesktop || menu != nil || crumb != nil
+        islandChevron.isHidden = Theme.isDesktop || menu != nil
         #endif
     }
 
@@ -1105,8 +962,7 @@ final class ChatTitleView: UIView {
             glass.layer.borderWidth = 0
             rule.backgroundColor = InkBotPalette.tintText.resolvedColor(with: traitCollection).cgColor
             let font = InkBotFont.system(ofSize: 13.5 * InkBotFont.dynamicRatio(traitCollection), weight: .semibold)
-            nameLabel.attributedText = crumb.map { crumbText($0, size: font.pointSize, system: true) }
-                ?? nameText(title, attributes: [.font: font, .foregroundColor: ChatPalette.label])
+            nameLabel.attributedText = nameText(title, attributes: [.font: font, .foregroundColor: ChatPalette.label])
             desktopDrawn = true
         } else if desktopDrawn {
             desktopDrawn = false
@@ -1118,7 +974,6 @@ final class ChatTitleView: UIView {
             nameLabel.text = title
             nameLabel.textColor = ChatPalette.label
             updateFont()
-            if crumb != nil { setName() }   // [openclaw-chat] the breadcrumb again, in this look's type
         }
         #if targetEnvironment(macCatalyst)
         // [mac] Stress test 2026-10-28 #50: a Mac toolbar's title is plain words, not a glass pill (Kanban's and
@@ -1146,7 +1001,6 @@ final class ChatTitleView: UIView {
         } else {
             nameLabel.frame = CGRect(x: x, y: 0, width: width, height: bounds.height)
         }
-        placeCrumb(from: x, width: width)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         rule.frame = CGRect(x: 0, y: bounds.height - dp(2), width: bounds.width, height: dp(2))
@@ -1156,8 +1010,6 @@ final class ChatTitleView: UIView {
     override func traitCollectionDidChange(_ previous: UITraitCollection?) {
         super.traitCollectionDidChange(previous)
         if Theme.isDesktop { applyLook() }
-        // [openclaw-chat] The breadcrumb's dot and chevron are pictures in Light's or Dark's colour: drawn again.
-        else if crumb != nil, previous?.hasDifferentColorAppearance(comparedTo: traitCollection) != false { setName() }
     }
 
     @objc private func tapped() {
@@ -1686,14 +1538,6 @@ final class ChatEdgeStandIn: UIView {
         didSet { if hard != oldValue { updateColors() } }
     }
 
-    /// [openclaw-look] The OpenClaw Look's chat top (the Main chat mockup, chat.html: the bar stands on the page's own
-    /// colour, the conversation and the contour lines start under it, "the top of the chat fades softly under the bar.
-    /// No hard band"): the page colour whole down to the bar's foot, then run out to nothing over the last `tail` points.
-    /// Zero: off (the iOS look's see-through fade).
-    var pageBarTail: CGFloat = 0 {
-        didSet { if pageBarTail != oldValue { updateColors(); setNeedsLayout() } }
-    }
-
     /// Draws a whisper bottom hairline at the foot of the hard translucent sheet (used in Native mode when the
     /// extra-chats banner owns the header edge).
     var showsHairline = false {
@@ -1725,7 +1569,7 @@ final class ChatEdgeStandIn: UIView {
             if solid {
                 veil = 1
             } else if nativeSheet {
-                veil = picture.showsOwnPicture ? 0.55 : 0.65
+                veil = picture.showsPicture ? 0.55 : 0.65
             } else if macGlass {
                 veil = keeps ? 0.45 : 0.42
             } else {
@@ -1755,17 +1599,6 @@ final class ChatEdgeStandIn: UIView {
         // point is … a blur that fades away". [glass-system] The iOS look no longer keeps this band (`keeps` is false
         // there; the system's soft top edge takes over), so what remains is the push stand-in: the blur alone on a
         // picture and a light veil of the page colour over it otherwise (the clock stays readable).
-        if pageBarTail > 0 {
-            // [openclaw-look] Whole under the clock and the bar (the mockup's nav is the page), soft under its foot.
-            // No blur: its material's own tint outlived the wash in the tail, a lighter strip under the bar's foot.
-            blur.isHidden = true
-            wash.colors = [page.cgColor, page.cgColor, page.withAlphaComponent(0).cgColor]
-            placeStops()
-            #if DEBUG
-            accessibilityValue = solid ? "opaque=1" : "opaque=0"
-            #endif
-            return
-        }
         wash.colors = solid
             ? [page.cgColor, page.cgColor, page.withAlphaComponent(0).cgColor]
             : [page.withAlphaComponent(0.92).cgColor, page.withAlphaComponent(0.56).cgColor, page.withAlphaComponent(0).cgColor]
@@ -1796,14 +1629,8 @@ final class ChatEdgeStandIn: UIView {
     private func placeStops() {
         guard !hard else { return }
         let solid = InkBotAccessibility.reduceTransparency
-        if pageBarTail > 0, bounds.height > 0 {
-            let foot = NSNumber(value: Double(max(0, (bounds.height - pageBarTail) / bounds.height)))
-            blurMask.locations = [0, foot, 1]
-            wash.locations = [0, foot, 1]
-        } else {
-            blurMask.locations = [0, 0.55, 1]
-            wash.locations = solid ? [0, 0.8, 1] : [0, 0.45, 1]
-        }
+        blurMask.locations = [0, 0.55, 1]
+        wash.locations = solid ? [0, 0.8, 1] : [0, 0.45, 1]
     }
 
     /// [edge-fade-height] Owner 2026-11-17: "Our fade … from the top of the screen goes down too far" (Grok's is

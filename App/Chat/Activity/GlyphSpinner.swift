@@ -1,4 +1,3 @@
-import SwiftUI
 import UIKit
 
 // One shared ticker drives every braille spinner on screen (docs/spec/1x-activity.md §7.4): frames of the vendor's
@@ -341,27 +340,6 @@ enum Shimmer {
         return UIGraphicsImageRenderer(bounds: view.bounds, format: format).image { ctx in
             view.layer.render(in: ctx.cgContext)
         }.cgImage
-    }
-}
-
-/// SwiftUI bridge to `Shimmer`: renders quiet secondary text with a GPU-clocked luminous sweep (`--sand-shimmer`)
-/// while active, pausing automatically when off-screen, in Reduce Motion, or when the app is inactive.
-struct SandShimmerText: UIViewRepresentable {
-    var text: String
-    var style: UIFont.TextStyle = .footnote
-    var active = true
-
-    func makeUIView(context: Context) -> SandShimmerLabel { SandShimmerLabel() }
-
-    func updateUIView(_ label: SandShimmerLabel, context: Context) {
-        let _ = Theme.touch()
-        label.configure(text: text, style: style, active: active)
-    }
-
-    func sizeThatFits(_ proposal: ProposedViewSize, uiView: SandShimmerLabel, context: Context) -> CGSize? {
-        let maxW = proposal.width ?? .greatestFiniteMagnitude
-        let fit = uiView.sizeThatFits(CGSize(width: maxW, height: .greatestFiniteMagnitude))
-        return CGSize(width: min(fit.width.rounded(.up), maxW), height: fit.height.rounded(.up))
     }
 }
 

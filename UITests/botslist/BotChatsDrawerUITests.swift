@@ -40,7 +40,7 @@ final class BotChatsDrawerUITests: XCTestCase {
             capsule.tap()
             let tabs = app.segmentedControls["inkbot.space.tabs"].firstMatch
             XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-            tabs.buttons.element(boundBy: 1).tap()
+            XCTAssertTrue(tabs.buttons.element(boundBy: 0).isSelected)
             XCTAssertTrue(app.descendants(matching: .any)["inkbot.space.chat.0"].firstMatch.waitForExistence(timeout: 6))
             shot(app, "phone-agent-history")
             app.buttons["inkbot.space.close"].tap()

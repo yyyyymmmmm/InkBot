@@ -334,11 +334,19 @@ nonisolated enum ActivityRows {
         input.activity.holdingActions.contains(reply.id)
     }
 
-    /// The message the action row belongs under: the newest one, past any model-fallback notices that came after the
-    /// reply (a notice doesn't take Copy away from the reply above it, §8.3).
+    /// Model notices and process receipts don't take the activity line from the
+    /// current assistant. A scheduled delivery or a separate side task still does.
     static func latestReplyIndex(_ messages: [ChatMessage]) -> Int? {
         var i = messages.count - 1
-        while i > 0, messages[i].role == .system, messages[i].id.hasPrefix(ProviderWait.noticeIdPrefix) { i -= 1 }
+        while i > 0, messages[i].role == .system {
+            let m = messages[i]
+            guard BackgroundResults.canBeReceipt(m) else { break }
+            let title = m.plainText
+            guard m.id.hasPrefix(ProviderWait.noticeIdPrefix) || title.isEmpty
+                || BackgroundResults.isProcess(title) || BackgroundResults.isGenericUpdate(title)
+                || title.hasPrefix(MessageEnvelope.notice) else { break }
+            i -= 1
+        }
         return i >= 0 ? i : nil
     }
 

@@ -510,7 +510,7 @@ struct BotExchangeFoldTests {
         for style in [ToolCallStyle.bottom, .line, .header] {
             let rows = ChatRowBuilder.build(input(Hydration.fold(stored).messages, style: style))
             let notes = rows.compactMap { if case .notice(let words) = $0.kind { return words } else { return nil } }
-            #expect(notes.count == 1 && notes[0].hasPrefix("Your request was not processed."), "\(style) \(rows.map(\.id))")
+            #expect(notes == [TimelineNotes.failedTurnLabel("Your request was not processed.")], "\(style) \(rows.map(\.id))")
             let found = lines(rows)
             #expect(found.count == 1 && found[0].row.title == "With Home" && found[0].row.group?.count == 4, "\(style) \(found.map(\.row.title))")
             let note = try #require(rows.firstIndex { if case .notice = $0.kind { return true } else { return false } })

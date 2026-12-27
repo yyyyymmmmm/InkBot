@@ -49,37 +49,4 @@ struct ResponsivenessTests {
         await wake.wait(for: .seconds(2))
         #expect(ContinuousClock.now - start < .seconds(1))
     }
-
-    @Test func slowHealthDoesNotGateDevicesOrReadHiddenPanels() async {
-        let client = FakeOpenClawNativeClient()
-        client.onAny { method, _, _ in
-            if method == "health" { try await Task.sleep(for: .seconds(5)) }
-            if method == "system-presence" { return .array([.object([:])]) }
-            return .object([:])
-        }
-        let model = OpenClawGatewayControlModel(client: client, account: client.account)
-        let load = Task { await model.loadAll() }
-        let deadline = ContinuousClock.now + .seconds(2)
-        while !client.recordedCalls.contains(where: { $0.method == "health" }) && ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(model.loading)
-        #expect(client.recordedCalls.contains { $0.method == "health" })
-        #expect(!client.recordedCalls.contains { $0.method == "system-presence" })
-
-        // Leave the slow status read in flight, even though normal navigation cancels it.
-        // Selecting Devices must be enough to get live connections within the same deadline.
-        model.tab = .devices
-        let devices = Task { await model.loadAll() }
-        while (model.presenceCount == 0 || model.loading) && ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(model.presenceCount == 1)
-        #expect(!model.loading)
-        #expect(client.recordedCalls.filter { $0.method == "system-presence" }.count == 1)
-        load.cancel()
-        await load.value
-        await devices.value
-        #expect(!client.recordedCalls.contains { $0.method.hasPrefix("update.") || $0.method == "logs.tail" })
-    }
 }

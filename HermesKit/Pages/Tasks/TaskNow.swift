@@ -29,8 +29,7 @@ nonisolated struct TaskNow: Equatable, Sendable {
     var tinted: Bool
     var secondary: Action?
 
-    /// What the visible messages say.
-    static let updateQuestion = "Where does this stand?"
+    /// The start action’s outgoing message.
     static let startRequest = "Please start on this now."
 
     /// The move for `task`; nil when it was deleted elsewhere (nothing to do but close). `phone`: a number found in the

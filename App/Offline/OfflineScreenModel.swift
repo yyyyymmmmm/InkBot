@@ -20,8 +20,6 @@ final class OfflineScreenModel {
     var label: String?
     /// The username, or "Nous account".
     var accountName: String?
-    /// Which gateway engine the offline screen is trying to reach.
-    var engine: GatewayEngine = .hermes
     /// Keychain reads that have failed in a row while the saved sign-in can't be opened.
     var keychainReads = 0
     /// The other saved gateways, offered under the buttons as "Switch to <name>" (UX study #125).
@@ -41,7 +39,7 @@ final class OfflineScreenModel {
     @ObservationIgnored private(set) var announced: [String] = []
 
     var screen: OfflineCopy.Screen {
-        OfflineCopy.screen(reason: reason, hasAddress: url != nil, nous: OfflineCopy.nousHosted(url), engine: engine)
+        OfflineCopy.screen(reason: reason, hasAddress: url != nil, nous: OfflineCopy.nousHosted(url))
     }
     /// No network on this phone: nothing dials, so the line says what it waits for instead of standing empty.
     private var waitsForNetwork: Bool { reason == GatewayFailure.offline.code && due == nil && !connecting }

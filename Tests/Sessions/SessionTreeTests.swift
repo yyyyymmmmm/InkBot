@@ -5,7 +5,7 @@ import Testing
 @Suite struct SessionTreeTests {
     private func chat(_ id: String, parent: String? = nil, profile: String = "a") -> SessionSummary {
         SessionSummary(id: id, profile: profile, title: id, preview: nil, lastActive: nil,
-                       source: "desktop", unread: false, isRunning: false, openClawParentId: parent)
+                       source: "desktop", unread: false, isRunning: false, parentSessionId: parent)
     }
 
     @Test func displayModeDefaultsAndRestoresOnlyRecognizedValues() throws {

@@ -22,7 +22,7 @@ final class JobActions {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "InkBotPagesReadOnly") { return false }
         #endif
-        return !store.readOnlyGateway && services?.readOnlyGateway != true && (!store.client.account.isOpenClaw || store.client.openClawHandshakeInfo?.isAdmin == true)
+        return !store.readOnlyGateway && services?.readOnlyGateway != true
     }
     var currentScope: (() -> String)?
     var onCreated: ((String?) -> Void)?
@@ -244,7 +244,7 @@ final class JobActions {
         guard canEdit else { refusedNotice(controller); return }
         guard UIDevice.current.userInterfaceIdiom == .phone,
               let app = services as? AppModel, app.connection == .ready,
-              app.account?.id == store.account.id, !store.account.isOpenClaw,
+              app.account?.id == store.account.id,
               let navigation = controller.navigationController, makeChat != nil else {
             newJob(from: controller, blueprint: blueprint)
             return

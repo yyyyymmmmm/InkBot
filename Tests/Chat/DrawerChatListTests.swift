@@ -188,21 +188,6 @@ struct DrawerChatListTests {
         #expect(secondClient.restCalls.count == 1)
     }
 
-    @Test func openClawRetainsTheOriginalChatListWithoutHermesReads() {
-        var account = GatewayAccount.botsTestAccount
-        account.engine = .openclaw
-        let client = BotsFakeGatewayClient(account: account)
-        let store = makeStore(client)
-        defer { store.stop() }
-        store.recents = [row("other", "otto"), row("active"), row("hidden")]
-        store.rebuild()
-        let list = DrawerChatList()
-        let result = list.load(store: store, profile: "ivy", query: "unrelated", hidden: ["hidden"])
-        #expect(!result.searching)
-        #expect(result.rows.map(\.id) == ["active"])
-        #expect(client.restCalls.isEmpty)
-    }
-
     @Test func retryDoesNotLoopAndChangingSearchCancelsTheOldRequest() async {
         let client = BotsFakeGatewayClient()
         let store = makeStore(client)

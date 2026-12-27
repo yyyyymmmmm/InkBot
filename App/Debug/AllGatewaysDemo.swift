@@ -1,6 +1,6 @@
 // [all-gateways] DEBUG demo harness (`-InkBotDemoAllGateways`): runs the REAL `AppModel`, `MultiGatewayPool`,
 // `BotsViewController`, `MacSidebar`, `MacWorkspaceBar`, `GatewayTitleSwitcher`, `MacOpenQuickly`, and
-// `NotificationHub` against 3 in-memory stand-in gateways (Mac Studio, sleeping Cloud, OpenClaw Lab) without
+// `NotificationHub` against 3 in-memory stand-in gateways (Mac Studio, sleeping Cloud, Home Server) without
 // touching Keychain or real accounts. Optional `-InkBotDemoAllGatewaysSnap <dir>` saves live window PNGs and exits.
 
 #if DEBUG
@@ -24,47 +24,31 @@ import UIKit
             url: "https://studio.example.com",
             username: "demo",
             cookies: [SavedCookie(name: "session", value: "demo-studio", domain: "studio.example.com", secure: true)],
-            label: "Mac Studio",
-            engine: .hermes
+            label: "Mac Studio"
         )
         let homeStored = StoredAccount(
             url: "https://home.example.com",
             username: "demo",
             cookies: [SavedCookie(name: "session", value: "demo-home", domain: "home.example.com", secure: true)],
-            label: "Home Server",
-            engine: .hermes
+            label: "Home Server"
         )
         let cloudStored = StoredAccount(
             url: "https://demo.agents.nousresearch.com",
             username: "demo",
             cookies: [SavedCookie(name: "session", value: "demo-cloud", domain: "demo.agents.nousresearch.com", secure: true)],
-            label: "Cloud",
-            engine: .hermes
-        )
-        var openClawStored = StoredAccount(
-            url: "https://lab.example.com",
-            username: "demo",
-            cookies: nil,
-            label: "OpenClaw Lab",
-            engine: .openclaw
-        )
-        openClawStored.openclaw = OpenClawCredentials(
-            token: "demo-openclaw",
-            devicePrivateKey: Data(repeating: 1, count: 32),
-            clientId: "openclaw-demo"
+            label: "Cloud"
         )
 
         try? store.save(studioStored)
         try? store.save(homeStored)
         try? store.save(cloudStored)
-        try? store.save(openClawStored)
 
         let studioAccount = studioStored.gatewayAccount!
         let homeAccount = homeStored.gatewayAccount!
         let cloudAccount = cloudStored.gatewayAccount!
         _ = try? store.select(studioAccount)
 
-        // Reset clean demo ordering & fold state and turn All Gateways Together ON (Hermes gateways only).
+        // Reset clean demo ordering & fold state and turn All Gateways Together ON.
         GatewayGroupPrefs.order = [studioAccount.id, cloudAccount.id, homeAccount.id]
         for id in [studioAccount.id, cloudAccount.id, homeAccount.id] {
             GatewayGroupPrefs.setCollapsed(id, false)
@@ -103,7 +87,7 @@ import UIKit
                 transcripts: [
                     "studio-default-s1": [
                         ("user", "Show me how All Gateways Together works."),
-                        ("assistant", "Mac Studio is focused as Primary. Cloud stays sleeping until you tap Wake or open one of its bots, and OpenClaw Lab stays live in MultiGatewayPool."),
+                        ("assistant", "Mac Studio is focused as Primary. Cloud stays sleeping until you tap Wake or open one of its bots, and Home Server stays connected."),
                     ],
                     "studio-otto-s1": [
                         ("user", "Run the multi-gateway unit test suite."),

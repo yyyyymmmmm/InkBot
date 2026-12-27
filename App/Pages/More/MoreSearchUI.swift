@@ -418,10 +418,6 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate
 
     // Recent chats need neither the settings schema nor the visible page/menu factories.
     private func authorizedRows(_ context: MorePages.Context) -> (pages: [MoreSearch.Item], settings: [SettingsSearchEntry], actions: [MoreSearch.Item]) {
-        let isOpenClaw = context.account.isOpenClaw
-        func pageKeywords(_ id: String) -> [String] {
-            MorePages.keywords(for: id) + (isOpenClaw ? SettingsSearch.openClawMoreKeywords[id] ?? [] : [])
-        }
         let phoneSearch = globalTabs != nil
         let shown = sections().flatMap { $0.rows() }.filter {
             $0.card == nil && (!phoneSearch || SearchWorkspace.includesPage($0.id))
@@ -442,32 +438,31 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate
                 placedPageIDs.insert(pageID)
             }
             let symbol = Self.tabSymbols[tag] ?? pageID.flatMap { pageRows[$0]?.symbol }.map(PagesTabs.outlineSymbol)
-            var keywords = pageID.map { pageKeywords($0) + (MoreSearch.pageKeywords[$0] ?? []) } ?? []
-            if tag == "tab-artifacts", !isOpenClaw { keywords += pageKeywords("artifacts") + ["artifacts", "产物"] }
+            var keywords = pageID.map { MorePages.keywords(for: $0) + (MoreSearch.pageKeywords[$0] ?? []) } ?? []
+            if tag == "tab-artifacts" { keywords += MorePages.keywords(for: "artifacts") + ["artifacts", "产物"] }
             // On the Mac a place is a sidebar row, not a tab (Mac polish: no iPhone words on the Mac).
             return MoreSearch.Item(id: Self.tabID(tab), title: title, detail: DeviceWord.isMac ? String(localized: "Sidebar") : String(localized: "Tab"),
                                    keywords: keywords, symbol: symbol, tabPageID: pageID)
         }
         if tabs.contains(where: { Self.tabID($0) == "tab-jobs" }), rows["jobs"] == nil {
             pages.append(MoreSearch.Item(id: "jobs", title: String(localized: "Jobs"),
-                                         keywords: pageKeywords("jobs") + ["scheduled jobs", "定时任务"],
+                                         keywords: MorePages.keywords(for: "jobs") + ["scheduled jobs", "定时任务"],
                                          symbol: "calendar.badge.clock"))
         }
         if let root = MainTabController.current, root.canOpenInkBotGoals, rows["goals"] == nil {
             pages.append(MoreSearch.Item(id: "goals", title: String(localized: "Goals"),
-                                         keywords: pageKeywords("goals"), symbol: "target"))
+                                         keywords: MorePages.keywords(for: "goals"), symbol: "target"))
         }
         // Audit 863 (08d-4): each page's own search words ("telegram" finds Messaging, "memory" Star Map).
         pages += shown.filter { !placedPageIDs.contains($0.id) }.map {
-            MoreSearch.Item(id: $0.id, title: $0.title, keywords: pageKeywords($0.id))
+            MoreSearch.Item(id: $0.id, title: $0.title, keywords: MorePages.keywords(for: $0.id))
         }
         let hasKanban = MainTabController.current?.canOpenInkBotBoard == true
-        let facts = MoreSearch.ActionFacts(writable: !context.readOnly, kanban: !isOpenClaw && hasKanban,
+        let facts = MoreSearch.ActionFacts(writable: !context.readOnly, kanban: hasKanban,
                                            // [macpass r4 tools] On the Mac Status & Maintenance is a sidebar Tool, not a
                                            // More row: Restart Gateway and Update Hermes went missing from Open Quickly.
                                            commandCenter: rows["command-center"] != nil || placedPageIDs.contains("command-center"),
-                                           version: (context.services as? SettingsServices)?.gatewayVersion,
-                                           openClaw: isOpenClaw)
+                                           version: (context.services as? SettingsServices)?.gatewayVersion)
         return (pages, Self.settingsEntries(for: context), MoreSearch.actions(facts))
     }
 

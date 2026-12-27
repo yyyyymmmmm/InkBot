@@ -178,17 +178,3 @@ struct ProjectFolderPickerView: View {
         .listRowInsets(Self.rowInsets)
     }
 }
-
-/// The sheet's page: tells its presenter when it went away without a folder (✕, a swipe down), so New Project comes
-/// back with what was typed.
-final class ProjectFolderPickerHost: UIHostingController<ProjectFolderPickerView> {
-    var closed: (() -> Void)?
-
-    override func viewDidDisappear(_ animated: Bool) {
-        super.viewDidDisappear(animated)
-        guard navigationController?.isBeingDismissed ?? isBeingDismissed else { return }
-        let done = closed
-        closed = nil
-        done?()
-    }
-}

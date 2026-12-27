@@ -236,11 +236,18 @@ final class InkSpaceSessions {
         store?.setBotChatsDrawer(self, shown: visible)
     }
 
-    func rows(tab: Int, filter: String) -> [InkSpaceItem] {
+    func rows(filter: String) -> [InkSpaceItem] {
         guard let app = owner else { return [] }
-        if tab == 0 { return updates(entries(app)) }
-        guard tab == 1 else { return [] }
-        return chats(entries(app), app: app, filter: filter.trimmingCharacters(in: .whitespacesAndNewlines))
+        return chats(entries(app), filter: filter.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    var canCreate: Bool {
+        guard let app = owner, !app.readOnlyGateway, app.botStore?.bot(named: profile) != nil else { return false }
+        return screen.map { app.newChatEnabled(for: $0.session) == true } ?? true
+    }
+
+    func create() {
+        if canCreate { newChat(profile) }
     }
 
     private func dateLabel(_ date: Date?) -> String {
@@ -257,60 +264,22 @@ final class InkSpaceSessions {
         }
     }
 
-    private func updates(_ entries: [Entry]) -> [InkSpaceItem] {
-        let history = screen?.activity.turnHistory(endingAt: nil)
-        let steps = history?.steps.count ?? 0
-        let recent = entries.filter {
-            $0.work != nil || ($0.current && history?.isEmpty == false) || ($0.result != nil && $0.date != nil)
+    private func chats(_ entries: [Entry], filter: String) -> [InkSpaceItem] {
+        var items: [InkSpaceItem] = []
+        let matches = entries.filter { entry in
+            filter.isEmpty || entry.title.localizedCaseInsensitiveContains(filter)
+                || entry.preview?.localizedCaseInsensitiveContains(filter) == true
         }.sorted { a, b in
             if a.priority != b.priority { return a.priority < b.priority }
             return (a.date ?? .distantPast) > (b.date ?? .distantPast)
         }
-        return recent.prefix(50).enumerated().map { index, entry in
-            let section = entry.work == nil ? dateLabel(entry.date) : entry.priority < 2
-                ? String(localized: "Needs You") : String(localized: "In Progress")
-            var detail = entry.status ?? entry.result
-            let topic = self.topic(for: entry, index: index)
-            var icon = topic.icon
-            if entry.priority < 2 {
-                let waiting = entry.work != .failure
-                icon = waiting ? "questionmark.bubble" : "exclamationmark.triangle"
-            } else if entry.work != nil {
-                if topic == .conversation { icon = "waveform" }
-            } else if entry.current, let history, !history.isEmpty {
-                let label = String(localized: "Work process")
-                if steps > 0 {
-                    let count = steps == 1 ? String(localized: "1 step") : String(localized: "\(steps) steps")
-                    detail = label + " · " + count
-                } else { detail = label }
-            }
-            let meta: String? = if let date = entry.date, Calendar.current.isDateInToday(date) || Calendar.current.isDateInYesterday(date) {
-                ListTime.formatter("h:mm a", calendar: .current).string(from: date)
-            } else { ListTime.string(entry.date) }
-            return InkSpaceItem(section: section, title: entry.title, detail: detail == entry.title ? nil : detail,
-                                meta: meta, icon: icon, topic: topic, artKey: entry.artKey,
-                                id: "inkbot.space.work.\(index)") {
-                self.open(entry, process: true)
-            }
-        }
-    }
-
-    private func chats(_ entries: [Entry], app: AppModel, filter: String) -> [InkSpaceItem] {
-        var items: [InkSpaceItem] = []
-        if filter.isEmpty, let bot = app.botStore?.bot(named: profile), !app.readOnlyGateway,
-           screen.map({ app.newChatEnabled(for: $0.session) == true }) ?? true {
-            items.append(InkSpaceItem(section: "", title: String(localized: "inkbot.space.newChat", defaultValue: "New Chat"), icon: "plus",
-                                      id: "inkbot.space.new") { self.newChat(bot.id) })
-        }
-        let matches = entries.filter { entry in
-            filter.isEmpty || entry.title.localizedCaseInsensitiveContains(filter)
-                || entry.preview?.localizedCaseInsensitiveContains(filter) == true
-        }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
         for (index, entry) in matches.enumerated() {
             let meta = entry.current ? String(localized: "Current") : ListTime.string(entry.date)
             let detail = entry.status ?? entry.preview
             let topic = self.topic(for: entry, index: index)
-            items.append(InkSpaceItem(section: dateLabel(entry.date), title: entry.title,
+            let section = entry.work == nil ? dateLabel(entry.date) :
+                entry.priority < 2 ? String(localized: "Needs You") : String(localized: "In Progress")
+            items.append(InkSpaceItem(section: section, title: entry.title,
                                       detail: detail == entry.title ? nil : detail, meta: meta,
                                       icon: entry.current ? "checkmark" : topic.icon,
                                       topic: topic, artKey: entry.artKey, id: "inkbot.space.chat.\(index)") { self.open(entry, process: false) })

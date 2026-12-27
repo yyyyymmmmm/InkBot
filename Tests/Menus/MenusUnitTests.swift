@@ -772,6 +772,71 @@ struct ReplyQuoteTests {
         #expect(quote.excerpt == "Which option?")
     }
 
+    @MainActor @Test func historicalSelfReplyShowsOnlyTheQuoteAndReply() {
+        let visible = "> 之前的提问？\n> 哪个更好？\n\n请展开。"
+        let raw = "> My earlier message:\n" + visible
+        let message = ChatMessage(id: "stored", role: .user, parts: [.text(raw)], timestamp: nil, rowId: 1)
+        let rows = ChatRowBuilder.build(ChatRowBuilder.Input(messages: [message], isRunning: false, botName: "Hermes", expanded: []))
+        let texts = rows.compactMap { row -> String? in
+            if case .bubble(let bubble) = row.kind { return bubble.text }
+            return nil
+        }
+        #expect(texts == [visible])
+        #expect(ChatMenus.copyText(message) == visible)
+        #expect(ChatFind.units([message]).map(\.text) == [visible])
+        #expect(ChatTranscript.text(title: nil, botName: "Bot", messages: [message]).contains(visible))
+        #expect(ChatTranscript.messageText(message) == raw)
+        #expect(ChatTranscript.blocks(message) == raw)
+        #expect(ChatTranscript.editedUserQuote(visible + "谢谢！", original: raw) == raw + "谢谢！")
+        #expect(ChatTranscript.editedUserQuote("> 其他内容\n\n改写", original: raw) == "> 其他内容\n\n改写")
+        let assistant = ChatMessage(id: "a", role: .assistant, parts: [.text(raw)], timestamp: nil)
+        #expect(ChatMenus.copyText(assistant) == raw)
+        #expect(ChatTranscript.text(title: nil, botName: "Bot", messages: [assistant]).contains(raw))
+    }
+
+    @Test func generatedLongAndCaptionOnlyQuotes() throws {
+        for original in [String(repeating: "🚲", count: 170), "Option A\nOption B\nOption C", String(repeating: "问", count: 160) + "\n补充"] {
+            let user = ChatMessage(id: "u", role: .user, parts: [.text(original)], timestamp: nil)
+            let reply = try #require(ChatMenus.replyQuote(message: user))
+            let shown = ChatTranscript.visibleUserQuote(reply.markdown)
+            #expect(shown.hasPrefix("> "))
+            #expect(!shown.contains("My earlier message:"))
+            #expect(ChatTranscript.visibleUserQuote(reply.markdown + "\n\nOK") == shown + "\n\nOK")
+        }
+    }
+
+    @Test func selectionPreservesLongTextAndParagraphsOnlyShorteningTheBanner() throws {
+        let selected = "正在核对 🧭\n\n" + String(repeating: "二", count: 210) + "\n    let n = 3"
+        let body = "> 正在核对 🧭\n>\n> " + String(repeating: "二", count: 210) + "\n>     let n = 3"
+        let message = ChatMessage(id: "a", role: .assistant, parts: [.text("Intro\n" + selected + "\nOutro")], timestamp: nil)
+        let reply = try #require(ChatMenus.replyQuote(message: message, selection: selected))
+        #expect(reply.excerpt.count <= ChatTranscript.replyExcerptLimit + 2)
+        #expect(reply.markdown == body)
+        #expect(ChatMenus.replyQuote(message: message, selection: "  \n") == nil)
+        let own = ChatMessage(id: "u", role: .user, parts: message.parts, timestamp: nil)
+        let ownQuote = try #require(ChatMenus.replyQuote(message: own, selection: selected))
+        let visible = body + "\n\nNext"
+        let raw = ownQuote.markdown + "\n\nNext"
+        #expect(raw.hasPrefix(ChatTranscript.ownSelectionHeader))
+        #expect(ChatTranscript.visibleUserQuote(raw) == visible)
+        #expect(ChatTranscript.editedUserQuote(visible + "!", original: raw) == raw + "!")
+        #expect(ChatTranscript.editedUserQuote("> Other", original: raw) == "> Other")
+        for other in ["Example\n" + raw, ChatTranscript.ownSelectionHeader + "plain", ChatTranscript.ownSelectionHeader + "> a\nb"] {
+            #expect(ChatTranscript.visibleUserQuote(other) == other)
+        }
+    }
+
+    @Test func authorTextAndLookalikesSurvive() {
+        let header = "> My earlier message:\n"
+        let example = header + "> test\n\nbody"
+        for original in ["My earlier message: hello", "Explanation\n" + example, "~~~\n" + example + "\n~~~",
+                         header + "ordinary text", header + "> test\nbody", header + "> a\n> b\n> c\n\nbody",
+                         header + "> " + String(repeating: "x", count: 161) + "\n\nbody", "> normal\n\nbody"] {
+            #expect(ChatTranscript.visibleUserQuote(original) == original)
+        }
+        #expect(ChatTranscript.visibleUserQuote(header + "> 晚安\n\n" + example) == "> 晚安\n\n" + example)
+    }
+
     @Test func assistantQuoteKeepsExistingPayload() throws {
         let message = ChatMessage(id: "a", role: .assistant, parts: [.text("<think>Private reasoning</think>Done.")], timestamp: nil)
         #expect(try #require(ChatMenus.replyQuote(message: message)).markdown == "> Done.")

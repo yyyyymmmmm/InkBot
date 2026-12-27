@@ -135,7 +135,7 @@ struct SteerHandle {
 extension LiveChatSession {
     func isConversationText(_ text: String, display: String?, attachments: [DraftAttachment]) -> Bool {
         let trimmed = ChatText.trimmed(text)
-        return !client.account.isOpenClaw && display == nil && attachments.isEmpty && !trimmed.isEmpty
+        return display == nil && attachments.isEmpty && !trimmed.isEmpty
             && !SteerRule.isSlashCommand(trimmed) && !CardWire.isAnswer(text) && !VoiceChatRecord.isRecord(text)
     }
 

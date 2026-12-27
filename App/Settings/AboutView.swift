@@ -141,7 +141,6 @@ struct InkBotHelpView: View {
                 answer("clock", "Why didn’t my scheduled task run?",
                        "Check whether the task is enabled and confirm the next run time. Review its run history. If it finished but no message arrived, check where the result was sent.")
             } header: { InkBotSectionLabel { Text("Frequently Asked Questions") } }
-            let isOpenClaw = services.account?.isOpenClaw == true
             Section {
                 NavRow(title: String(localized: "Manage Connections"), systemImage: "network") {
                     SettingsNavigator.openRoot("gateway", router: router)
@@ -156,23 +155,21 @@ struct InkBotHelpView: View {
                 }
                 .accessibilityIdentifier("help.logs")
                 if logsExpanded {
-                    if !isOpenClaw {
-                        Toggle(isOn: Binding(get: { perfLog }, set: { on in
-                            Haptics.play(.selection)
-                            perfLog = on
-                            LogUploader.shared.setEnabled(on)
-                            AppLog.note("settings", "performance logs \(on ? "on" : "off")")
-                        })) {
-                            Text("Send Performance Logs to Hermes").foregroundStyle(Color.inkBotLabel)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        // [mac] Stress test 2026-10-28 round 8: the form's one row height (this one-line switch row was 67 pt
-                        // against Diagnostics' 53).
-                        .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
-                        .inkBotMacFormRowHeight()
-                        .accessibilityIdentifier("about.perf-log")
-                        .revealRow("about.perf-log", revealed)
+                    Toggle(isOn: Binding(get: { perfLog }, set: { on in
+                        Haptics.play(.selection)
+                        perfLog = on
+                        LogUploader.shared.setEnabled(on)
+                        AppLog.note("settings", "performance logs \(on ? "on" : "off")")
+                    })) {
+                        Text("Send Performance Logs to Hermes").foregroundStyle(Color.inkBotLabel)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    // [mac] Stress test 2026-10-28 round 8: the form's one row height (this one-line switch row was 67 pt
+                    // against Diagnostics' 53).
+                    .padding(.vertical, DeviceWord.isMac ? 0 : dp(4))
+                    .inkBotMacFormRowHeight()
+                    .accessibilityIdentifier("about.perf-log")
+                    .revealRow("about.perf-log", revealed)
                     // Detailed Logging writes this device's own log (Diagnostics' Share Logs), whether or not anything is sent,
                     // so it is always here (it was hidden, and still on, while Send Performance Logs was off).
                     // Uniform 1-line rows in Troubleshooting: explanations live in the section footer and Mac tooltips.

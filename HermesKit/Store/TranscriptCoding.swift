@@ -175,7 +175,13 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
         w.optionalInt(m.rowId)
         let reacted = !m.reactions.isEmpty || m.reactionRow != nil
         let scheduledWake = m.role == .system && m.job != nil
-        w.byte((m.interrupted ? 1 : 0) | (reacted ? 2 : 0) | (m.helperReport != nil ? 4 : 0) | (scheduledWake ? 8 : 0) | (m.latestTimestamp != nil ? 16 : 0))
+        var flags: UInt8 = m.interrupted ? 1 : 0
+        if reacted { flags |= 2 }
+        if m.helperReport != nil { flags |= 4 }
+        if scheduledWake { flags |= 8 }
+        if m.latestTimestamp != nil { flags |= 16 }
+        if m.authoredByUser { flags |= 32 }
+        w.byte(flags)
         w.optionalString(m.error)
         if let report = m.helperReport { w.json(report.json) }
         if let latest = m.latestTimestamp { w.double(latest.timeIntervalSince1970) }
@@ -278,6 +284,7 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
         }
         var message = ChatMessage(id: id, role: role, parts: parts, timestamp: ts.map { Date(timeIntervalSince1970: $0) }, rowId: rowId)
         message.interrupted = flags & 1 != 0
+        message.authoredByUser = flags & 32 != 0
         message.error = error
         message.helperReport = helperReport
         message.latestTimestamp = latestTimestamp

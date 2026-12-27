@@ -312,12 +312,12 @@ final class JobModelPickerViewController: JobPickerController {
         observe()
     }
 
-    /// Search only when there is something to search (more than 20 models).
+    /// The mobile selector searches all available providers, even in a small catalog.
     private func observe() {
         let count = withObservationTracking { model.providers.reduce(0) { $0 + $1.models.count } } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
-        setSearch(count > 20, placeholder: String(localized: "Search Models"))
+        setSearch(count > (DeviceWord.isMac ? 20 : 0), placeholder: String(localized: "Search Models"))
     }
 }
 
@@ -365,6 +365,40 @@ struct JobCheckRow: View {
     }
 }
 
+/// Projects and scheduled jobs share the gateway's signed-in, explicit-only directory.
+/// Their pick closures remain separate so a project preference cannot change a job.
+struct ScopedModelRows: View {
+    let providers: [JobModelProvider]
+    let query: String
+    let current: JobModelChoice?
+    let prefix: String
+    let choose: (JobModelChoice) -> Void
+    @State private var provider = ""
+
+    var body: some View {
+        let groups = providers.map { source in
+            ModelSourceGroup(id: source.slug,
+                             name: ProviderPrefs.active.providerName(source.slug) ?? ModelNames.plainProviderName(source.name),
+                             models: source.models)
+        }
+        let names = providers.flatMap { source in source.models.map { ModelNames.displayModelName($0, provider: source.slug) } }
+        let repeated = Set(Dictionary(grouping: names, by: { $0 }).filter { $0.value.count > 1 }.keys)
+        ModelSourceGroups(groups: groups, query: query, provider: $provider,
+                          displayName: { ModelNames.displayModelName($1, provider: $0) }) { slug, id in
+            let name = ModelNames.displayModelName(id, provider: slug)
+            let choice = JobModelChoice(provider: slug, model: id)
+            return JobCheckRow(title: name, note: repeated.contains(name) ? id : nil, checked: current == choice,
+                               icon: DeviceWord.isMac ? nil : AnyView(ModelSettingsIcon(provider: slug)),
+                               identifier: "\(prefix).\(slug).\(id)") { choose(choice) }
+        }
+        .onChange(of: providers.map(\.slug), initial: true) { _, slugs in
+            guard !slugs.contains(provider) else { return }
+            let initial = current?.provider ?? ""
+            provider = slugs.contains(initial) ? initial : slugs.first ?? ""
+        }
+    }
+}
+
 struct JobModelPickerView: View {
     var model: JobEditorModel
     var query: JobPickerQuery
@@ -378,8 +412,6 @@ struct JobModelPickerView: View {
     var body: some View {
         let words = query.text.pgTrim.lowercased()
         let providers = model.providers
-        let names = providers.flatMap { provider in provider.models.map { ModelNames.displayModelName($0, provider: provider.slug) } }
-        let repeated = Set(Dictionary(grouping: names, by: { $0 }).filter { $0.value.count > 1 }.keys)
         List {
             if words.isEmpty {
                 Section {
@@ -404,22 +436,7 @@ struct JobModelPickerView: View {
                         .accessibilityIdentifier("job.editor.models.retry")
                 }
             case .loaded:
-                ForEach(providers) { provider in
-                    let shown = provider.models.filter { id in
-                        words.isEmpty || id.lowercased().contains(words) || ModelNames.displayModelName(id, provider: provider.slug).lowercased().contains(words)
-                            || provider.name.lowercased().contains(words)
-                    }
-                    if !shown.isEmpty {
-                        Section {
-                            ForEach(shown, id: \.self) { id in
-                                let name = ModelNames.displayModelName(id, provider: provider.slug)   // [provider-manager]
-                                let choice = JobModelChoice(provider: provider.slug, model: id)
-                                JobCheckRow(title: name, note: repeated.contains(name) ? id : nil, checked: model.form.model == choice,
-                                            identifier: "job.editor.model.\(provider.slug).\(id)") { choose(choice) }
-                            }
-                        } header: { InkBotSectionLabel { Text(ProviderPrefs.active.providerName(provider.slug) ?? ModelNames.plainProviderName(provider.name)) } }
-                    }
-                }
+                ScopedModelRows(providers: providers, query: query.text, current: model.form.model, prefix: "job.editor.model") { choose($0) }
             }
         }
         .listStyle(.insetGrouped)

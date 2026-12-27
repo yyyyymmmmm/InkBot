@@ -22,7 +22,8 @@ private final class AgentSpaceTable: UITableView {
     var onTab: ((Int) -> Void)?
     var onPhoto: (() -> Void)?
     var onName: (() -> Void)?
-    var onMore: (() -> Void)?
+    var menuItems: (() -> [UIMenuElement])?
+    var onModel: (() -> Void)?
     var onActivity: (() -> Void)?
     var onClose: (() -> Void)?
     var onAppear: (() -> Void)?
@@ -40,13 +41,13 @@ private final class AgentSpaceTable: UITableView {
     private let namePlate = InkBotIdentityButton.makePlate()
     private let nameLabel = UILabel()
     private let activityButton = UIButton(type: .custom)
-    private let activityLabel = UILabel()
+    private let modelButton = UIButton(type: .system)
+    private let dotPlate = UIView()
     private let wave = WorkingDotsLayerView(dot: 5, gap: 3, ink: InkBotPalette.tint)
     private let titles = [
-        String(localized: "inkbot.space.activity", defaultValue: "Activity"),
         String(localized: "inkbot.space.chats", defaultValue: "Chats"),
         String(localized: "inkbot.space.files", defaultValue: "Files"),
-        String(localized: "inkbot.space.profile", defaultValue: "Profile")
+        String(localized: "inkbot.space.capabilities", defaultValue: "Capabilities")
     ]
     private lazy var tabs = InkBotSegmentedControl(items: titles)
     private let tabMenu = UIButton(type: .system)
@@ -72,7 +73,6 @@ private final class AgentSpaceTable: UITableView {
     private var tabHeight: CGFloat = 44
     private var nameHeight: CGFloat = 44
     private var nameWidth: CGFloat = 0
-    private var statusWidth: CGFloat = 0
     private var lastVisible: CGFloat?
 
     func show(from screen: UIViewController, source: UIView? = nil) {
@@ -150,13 +150,27 @@ private final class AgentSpaceTable: UITableView {
         nameButton.accessibilityLabel = name
         nameButton.largeContentTitle = name
         photoButton.accessibilityValue = name
-        activityLabel.text = next
         activityButton.accessibilityLabel = next
         activityButton.isHidden = next?.isEmpty != false
         // Detach the animated dots completely when idle, including while editing the profile.
         if activityButton.isHidden { wave.removeFromSuperview() }
-        else if wave.superview == nil { activityButton.addSubview(wave) }
+        else if wave.superview == nil { dotPlate.addSubview(wave) }
         viewIfLoaded?.setNeedsLayout()
+    }
+
+    var collapsedModelTitle: String? {
+        guard !modelButton.isHidden, modelButton.accessibilityElementsHidden else { return nil }
+        return modelButton.accessibilityLabel
+    }
+
+    func setModel(_ name: String?, inChat: Bool) {
+        defer { viewIfLoaded?.setNeedsLayout() }
+        modelButton.isHidden = name == nil
+        guard let name else { return }
+        let scope = inChat ? String(localized: "inkbot.space.sessionModel", defaultValue: "Chat model") : String(localized: "Default Model")
+        let title = scope + "  " + name + " "
+        modelButton.accessibilityLabel = title
+        modelButton.setTitle(title, for: .normal)
     }
 
     func selectTab(_ index: Int) {
@@ -192,7 +206,7 @@ private final class AgentSpaceTable: UITableView {
         view.addSubview(banner)
         rule.backgroundColor = InkBotPalette.separator
         banner.addSubview(rule)
-        for button in [closeButton, moreButton, nameButton, photoButton, activityButton, tabMenu] {
+        for button in [closeButton, moreButton, nameButton, photoButton, modelButton, activityButton, tabMenu] {
             banner.addSubview(button)
             button.isAccessibilityElement = true
             button.tintColor = InkBotPalette.label
@@ -202,7 +216,20 @@ private final class AgentSpaceTable: UITableView {
         closeButton.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .primaryActionTriggered)
         moreButton.accessibilityIdentifier = "inkbot.space.more"
         moreButton.accessibilityLabel = String(localized: "More")
-        moreButton.addAction(UIAction { [weak self] _ in self?.onMore?() }, for: .primaryActionTriggered)
+        moreButton.showsMenuAsPrimaryAction = true
+        moreButton.menu = UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self] completion in
+                completion(self?.menuItems?() ?? [])
+            }
+        ])
+        modelButton.accessibilityIdentifier = "inkbot.space.model"
+        modelButton.isHidden = true
+        modelButton.tintColor = InkBotPalette.label2
+        modelButton.setTitleColor(InkBotPalette.label2, for: .normal)
+        modelButton.setImage(UIImage(systemName: "chevron.up.chevron.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)), for: .normal)
+        modelButton.semanticContentAttribute = .forceRightToLeft
+        modelButton.titleLabel?.lineBreakMode = .byTruncatingMiddle
+        modelButton.addAction(UIAction { [weak self] _ in self?.onModel?() }, for: .primaryActionTriggered)
 
         photoButton.accessibilityIdentifier = "inkbot.space.photo"
         photoButton.accessibilityLabel = String(localized: "Edit Head")
@@ -225,11 +252,11 @@ private final class AgentSpaceTable: UITableView {
         namePlate.contentView.addSubview(nameLabel)
         activityButton.accessibilityIdentifier = "inkbot.space.activity"
         activityButton.addAction(UIAction { [weak self] _ in self?.onActivity?() }, for: .primaryActionTriggered)
-        activityLabel.textColor = InkBotPalette.label2
-        activityLabel.lineBreakMode = .byTruncatingTail
-        activityLabel.isAccessibilityElement = false
-        activityButton.addSubview(activityLabel)
-        activityButton.isHidden = activityLabel.text?.isEmpty != false
+        dotPlate.isUserInteractionEnabled = false
+        dotPlate.backgroundColor = InkBotPalette.page
+        dotPlate.layer.cornerRadius = 11
+        activityButton.addSubview(dotPlate)
+        activityButton.isHidden = activityButton.accessibilityLabel?.isEmpty != false
 
         tabs.accessibilityIdentifier = "inkbot.space.tabs"
         tabs.selectedSegmentIndex = selectedTab
@@ -251,7 +278,7 @@ private final class AgentSpaceTable: UITableView {
     private func refreshStyle() {
         let category = traitCollection.preferredContentSizeCategory
         nameLabel.font = InkBotFont.scaled(18, weight: .semibold, like: .headline, cap: 26, category: category)
-        activityLabel.font = InkBotFont.scaled(14, like: .subheadline, cap: 22, category: category)
+        modelButton.titleLabel?.font = InkBotFont.scaled(14, like: .subheadline, cap: 22, category: category)
         for (button, symbol) in [(closeButton, "xmark"), (moreButton, "ellipsis")] {
             var config = UIButton.Configuration.inkBot(.icon, glass: true)
             config.contentInsets = .zero
@@ -300,11 +327,10 @@ private final class AgentSpaceTable: UITableView {
         tabHeight = max(44, ceil(tabs.drawnFont.lineHeight) + 20)
         nameHeight = max(44, ceil(nameLabel.font.lineHeight) + 8)
         nameWidth = ceil(nameLabel.intrinsicContentSize.width)
-        statusWidth = ceil(activityLabel.intrinsicContentSize.width)
         compactHeight = area.minY + 76 + tabHeight
         // Landscape keeps the navigation row accessible and leaves the list enough space to read.
         let short = area.height < 440
-        let extra: CGFloat = activityButton.isHidden ? 0 : 44
+        let extra: CGFloat = modelButton.isHidden ? 0 : 44
         expandedHeight = short ? compactHeight : area.minY + 132 + nameHeight + extra + tabHeight
         let top = expandedHeight - compactHeight
         let keyboardY = view.keyboardLayoutGuide.layoutFrame.minY
@@ -384,11 +410,16 @@ private final class AgentSpaceTable: UITableView {
         face.center = CGPoint(x: hit / 2, y: hit / 2)
         face.transform = CGAffineTransform(scaleX: side / 104, y: side / 104)
 
-        let w = max(44, min(area.width - 2 * inset, statusWidth + 30))
-        activityButton.frame = CGRect(x: middle - w / 2, y: nameButton.frame.maxY, width: w, height: 44)
-        activityButton.alpha = max(0, 1 - 3 * p)
+        let w = max(44, min(area.width - 2 * inset, modelButton.intrinsicContentSize.width + 20))
+        modelButton.frame = CGRect(x: middle - w / 2, y: nameButton.frame.maxY, width: w, height: 44)
+        modelButton.alpha = max(0, 1 - 3 * p)
+        modelButton.accessibilityElementsHidden = p > 0.25
+        activityButton.bounds.size = CGSize(width: 44, height: 44)
+        activityButton.center = CGPoint(x: photoButton.center.x + (rtl ? -1 : 1) * side * 0.31,
+                                        y: photoButton.center.y + side * 0.31)
+        activityButton.alpha = modelButton.alpha
         activityButton.accessibilityElementsHidden = p > 0.25
-        wave.frame = CGRect(x: rtl ? w - 22 : 0, y: 12, width: 22, height: 20)
-        activityLabel.frame = CGRect(x: rtl ? 0 : 30, y: 0, width: w - 30, height: 44)
+        dotPlate.frame = CGRect(x: 4, y: 11, width: 36, height: 22)
+        wave.frame = CGRect(x: 7, y: 1, width: 22, height: 20)
     }
 }

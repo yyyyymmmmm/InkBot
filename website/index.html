@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>InkBot · 把 AI 智能体装进口袋</title>
-  <meta name="description" content="InkBot 是连接 Hermes Agent 和 OpenClaw 的原生客户端。在 iPhone、iPad 和 Mac 上跟进会话、安排定时任务、查找文件与链接。">
+  <meta name="description" content="InkBot 是 Hermes Agent 的原生客户端。在 iPhone、iPad 和 Mac 上跟进会话、安排定时任务、查找文件与链接。">
   <meta name="theme-color" content="#d8f8ee">
   <link rel="icon" href="assets/chat-wing.png">
   <link rel="apple-touch-icon" href="assets/chat-wing.png">
@@ -52,7 +52,7 @@
       <div class="sky" aria-hidden="true"></div>
       <div class="intro">
         <h1 id="headline">把 <span>AI</span> 智能体<em>装进口袋</em></h1>
-        <p>用 InkBot 连接 Hermes Agent 和 OpenClaw，<br>随时跟进对话、管理任务、查收文件。</p>
+        <p>用 InkBot 连接 Hermes Agent，<br>随时跟进对话、管理任务、查收文件。</p>
         <div class="actions">
           <button class="btn" data-open="demo"><svg><use href="#play"/></svg>立即体验</button>
           <a class="btn outline" href="#features">探索功能<svg><use href="#arrow"/></svg></a>
@@ -169,20 +169,11 @@
     <section id="connect" class="guide section" tabindex="-1">
       <div class="wrap">
         <p class="kicker">连接指南</p>
-        <h2>接入你的智能体</h2>
-        <div class="choice" role="group" aria-label="选择网关">
-          <button aria-pressed="true" aria-controls="hermes">Hermes Agent</button>
-          <button aria-pressed="false" aria-controls="claw">OpenClaw</button>
-        </div>
+        <h2>连接 Hermes Agent</h2>
         <ol id="hermes">
           <li><h3>准备网关地址</h3><p>确认 Hermes 服务已运行，并准备好当前设备能访问的网关地址。</p></li>
-          <li><h3>连接 Hermes</h3><p>在登录页选择 Hermes 并填写地址。如果看到欢迎页，先点「连接我的助手」。</p></li>
+          <li><h3>连接 Hermes</h3><p>在登录页扫描连接二维码，或手动填写网关地址。</p></li>
           <li><h3>登录并开始会话</h3><p>按网关提供的方式登录。进入「智能体」，选择助手，发起第一段对话。</p></li>
-        </ol>
-        <ol id="claw" hidden>
-          <li><h3>准备配对信息</h3><p>在 OpenClaw 获取配对二维码或设置码。也可以准备网关地址和相应的令牌或密码。</p></li>
-          <li><h3>连接 OpenClaw</h3><p>在登录页选择 OpenClaw。扫描二维码、粘贴设置码，或选择手动连接。</p></li>
-          <li><h3>确认设备</h3><p>如需审批，在 OpenClaw 的设备设置里核对并批准本次请求，返回 InkBot 等待连接完成。</p></li>
         </ol>
         <button class="link" data-open="demo">还没有网关？先体验离线示例<svg><use href="#arrow"/></svg></button>
       </div>
@@ -190,7 +181,7 @@
     <section id="faq" class="section wrap" tabindex="-1">
       <div><p class="kicker">常见问题</p><h2>使用前，你可能想知道</h2></div>
       <div class="questions">
-        <details><summary>InkBot 自带 AI 服务吗？</summary><p>InkBot 是原生客户端。真实对话和任务需要连接你有权访问的 Hermes Agent 或 OpenClaw 网关，模型和工具由所连接的服务提供。</p></details>
+        <details><summary>InkBot 自带 AI 服务吗？</summary><p>InkBot 是原生客户端。真实对话和任务需要连接你有权访问的 Hermes Agent 网关，模型和工具由所连接的服务提供。</p></details>
         <details><summary>可以在哪些设备上使用？</summary><p>Apple 版本面向 iOS 26 或 iPadOS 26 及以上设备，以及使用 Apple 芯片的 Mac（Mac Catalyst）。仓库另有独立的 Windows 工程。</p></details>
         <details><summary>没有网关，可以先试用吗？</summary><p>可以。点击<button class="link" data-open="demo">体验示例</button>，把一段示例会议记录整理为待办清单。示例在本地运行，不会向网关提交任务，关闭后清空。</p></details>
         <details><summary>为什么有些任务只能查看，不能编辑？</summary><p>只读连接不会显示新建任务入口。定时任务、待办和看板等功能的可用范围取决于网关能力、已安装插件和账号权限。</p></details>

@@ -384,6 +384,8 @@ import UIKit
     @discardableResult
     func post(kind: String, session: String, id: String = UUID().uuidString, title: String? = nil, text: String? = nil,
               about: String? = nil, request: String = "", entry: Entry? = nil, epoch: Int? = nil) async -> Bool {
+        if kind == "message.complete" || kind == "turnDone", let text, !text.isEmpty,
+           MessageEnvelope.preview(text, role: "assistant") != text { return false }
         let observed = epoch ?? self.epoch
         let center = UNUserNotificationCenter.current()
         let settings = await center.notificationSettings()
@@ -585,6 +587,7 @@ import UIKit
         } else {
             kind = info["kind"] as? String ?? ""
         }
+        guard !NotificationOpener.suppressed(content), !NotificationOpener.isReceipt(content, kind: kind) else { return [] }
         let prefs = NotificationPrefs.load()
         guard prefs.allowsPresentation(of: kind) else { return [] }
         // UIKit can stay active behind another Mac app. Only the frontmost window gets in-app feedback.
@@ -693,6 +696,9 @@ import UIKit
         let info = PushSeal.opened(delivered, keys: PushSealKeys.all())
         let action = response.actionIdentifier
         let remote = info["dispatch"] as? [String: Any]
+        let deliveredKind = remote?["kind"] as? String ?? info["kind"] as? String ?? ""
+        let content = response.notification.request.content
+        guard !NotificationOpener.suppressed(content), !NotificationOpener.isReceipt(content, kind: deliveredKind) else { return }
         let actionSession = (remote?["session"] as? String) ?? (info["kind"] != nil ? NotificationRules.target(info)?.session : nil)
         AppLog.note("notify", "response \(action == UNNotificationDefaultActionIdentifier ? "open" : action) \(AppLog.tag(actionSession))")
         if action == "approve" || action == "deny", let remote {

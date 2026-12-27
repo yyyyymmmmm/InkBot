@@ -8,6 +8,16 @@ import UIKit
 @Suite("Talk entries", .serialized)
 @MainActor
 struct TalkWiringTests {
+    // Each retry runs on the main queue, which can also be busy rendering the other UI suites.
+    private func waitForAnswer(_ answered: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !answered() && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        // Keep observing after the first callback to catch duplicate answers.
+        try await Task.sleep(for: .milliseconds(400))
+    }
+
     /// A list on screen in a window of its own (the app in the test host keeps its own window).
     private func onScreen() throws -> (UIWindow, UINavigationController, UIViewController) {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
@@ -26,7 +36,7 @@ struct TalkWiringTests {
         defer { window.isHidden = true }
         var answers: [Bool] = []
         TalkWiring.settle(on: navigation, attempts: 3, seen: false) { answers.append($0 != nil) }
-        try await Task.sleep(for: .milliseconds(900))
+        try await waitForAnswer { !answers.isEmpty }
         #expect(answers == [false], "one answer, and it is \"no chat\"")
 
         TalkWiring.showStartFailed(name: "Ivy", over: list, animated: false)
@@ -48,7 +58,7 @@ struct TalkWiringTests {
         navigation.pushViewController(UIViewController(), animated: false)
         var chats = 0, nothing = 0
         TalkWiring.settle(on: navigation, attempts: 2, seen: false) { if $0 != nil { chats += 1 } else { nothing += 1 } }
-        try await Task.sleep(for: .milliseconds(700))
+        try await waitForAnswer { chats + nothing > 0 }
         #expect(chats == 0 && nothing == 1)
     }
 

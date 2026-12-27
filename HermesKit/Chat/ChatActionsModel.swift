@@ -24,8 +24,6 @@ nonisolated struct ChatMenuState: Hashable, Sendable {
     var offline = false
     /// The sign-in Hermes stamped on the chat (`SidebarSessionRow.userId`), for a refused write's words.
     var owner: String? = nil
-    /// Stock OpenClaw gateway: hides Hermes-only workspace/session actions (Pin, Files, Changes, Branch, Export, Archive).
-    var openClaw = false
 }
 
 /// [mac-audit K] Owner 2026-11-02: one name per action across the menus, with "…" where a panel follows. On the Mac a
@@ -66,7 +64,7 @@ nonisolated enum ChatMenuModel {
     /// Pin, Mark as Read/Unread, Rename… (under Model ▸).
     static func rows(_ s: ChatMenuState) -> [ChatMenuRow] {
         guard !s.taskChat else { return [] }
-        var out: [ChatMenuRow] = s.openClaw ? [] : [row(.pin, s.pinned ? String(localized: "Unpin") : String(localized: "Pin"), s.pinned ? "pin.slash" : "pin", writing: true, s)]
+        var out: [ChatMenuRow] = [row(.pin, s.pinned ? String(localized: "Unpin") : String(localized: "Pin"), s.pinned ? "pin.slash" : "pin", writing: true, s)]
         if !s.empty || s.unread {
             out.append(row(.unread, s.unread ? String(localized: "Mark as Read") : String(localized: "Mark as Unread"), s.unread ? "envelope.open" : "envelope.badge", writing: true, s))
         }
@@ -76,10 +74,6 @@ nonisolated enum ChatMenuModel {
 
     /// Files, Changes, then Branch in New Chat and Export Chat (UX study #73; a .json file) when there are messages.
     static func more(_ s: ChatMenuState) -> [ChatMenuRow] {
-        if s.openClaw {
-            guard !s.empty else { return [] }
-            return [row(.export, String(localized: "Export Chat…"), "square.and.arrow.down", writing: true, s)]
-        }
         var out = [row(.files, String(localized: "Files"), "folder", s), row(.changes, String(localized: "Changes"), "plus.forwardslash.minus", s)]
         if !s.empty, s.taskChat {
             out.append(row(.export, String(localized: "Export Chat…"), "square.and.arrow.down", writing: true, s))
@@ -95,7 +89,6 @@ nonisolated enum ChatMenuModel {
         guard !s.botChat, !s.taskChat else { return [] }
         var delete = row(.delete, String(localized: "Delete Chat"), "trash", writing: true, s)
         delete.destructive = true
-        if s.openClaw { return [delete] }
         return [row(.archive, s.archived ? String(localized: "Unarchive") : String(localized: "Archive"), "archivebox", writing: true, s), delete]
     }
 
@@ -164,7 +157,7 @@ nonisolated struct MessageMenuContext: Hashable, Sendable {
 }
 
 nonisolated enum MessageMenuItemID: String, Hashable, Sendable {
-    case copy, share, edit, selectText, regenerate, branch, steps, rewind, retry, delete
+    case copy, reply, share, edit, selectText, regenerate, branch, steps, rewind, retry, delete
     /// [talk] Read Aloud / Stop Reading on a reply (docs/spec/3x-talk.md §7.2).
     case readAloud
 }
@@ -190,7 +183,6 @@ nonisolated enum MessageMenuModel {
             out.disabled = true
         } else if writes && ctx.offline {
             out.disabled = true
-            out.subtitle = String(localized: "Offline")
         }
         return out
     }
@@ -228,6 +220,40 @@ nonisolated enum MessageMenuModel {
             }
         }
         return out
+    }
+
+    /// Arrange the shared actions without duplicating their eligibility checks or localized copy.
+    /// Pending messages use the same restricted layout as streaming replies.
+    nonisolated struct PhoneLayout: Sendable {
+        var primary: [MessageMenuRow] = []
+        var rows: [MessageMenuRow] = []
+        var more: [MessageMenuRow] = []
+    }
+
+    static func phone(_ kind: MessageMenuKind, _ ctx: MessageMenuContext, canReply: Bool, hasText: Bool) -> PhoneLayout {
+        let items = (tiles(kind, ctx) + rows(kind, ctx)).filter { !$0.disabled }
+        func actions(_ ids: MessageMenuItemID...) -> [MessageMenuRow] {
+            ids.compactMap { id in
+                if !hasText && [MessageMenuItemID.copy, .selectText, .share, .readAloud].contains(id) { return nil }
+                return items.first { $0.id == id }
+            }
+        }
+        if ctx.streaming { return PhoneLayout(rows: actions(.copy, .selectText)) }
+        if kind == .you && ctx.undelivered {
+            return PhoneLayout(rows: actions(.retry, .copy, .delete))
+        }
+        var layout = PhoneLayout(primary: actions(.copy), rows: actions(.selectText, .regenerate),
+                                 more: actions(.share, .branch))
+        if hasText && canReply {
+            layout.primary.append(row(.reply, String(localized: "Quote"), "text.quote", ctx))
+        }
+        // Editing or rewinding an earlier prompt can stop the active run.
+        if !ctx.running {
+            layout.primary += actions(.edit)
+            layout.more += actions(.rewind)
+        }
+        layout.primary += actions(.readAloud)
+        return layout
     }
 
     /// The hold menu's title: "<sender> · <model> · <when>" — the model only when it isn't the chat's current one.

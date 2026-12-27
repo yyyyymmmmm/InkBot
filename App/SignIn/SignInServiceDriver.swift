@@ -21,7 +21,7 @@ final class SignInServiceDriver: SignInDriving {
         // `.unknown` (unreachable, not Hermes, odd answer) shows both ways in; the attempt itself says what is wrong.
         return SignInOptions(reachable: result.known, offersNous: result.nous, offersPassword: result.password,
                              ownLoginTitle: result.ownLogin?.buttonTitle, behindAccess: result.behindAccess,
-                             answered: result.answeredWithoutWays, isOpenClaw: result.openClaw)
+                             answered: result.answeredWithoutWays)
     }
 
     func signInWithPassword(address: String, username: String, password: String) async throws {
@@ -43,21 +43,6 @@ final class SignInServiceDriver: SignInDriving {
     func signInWithNous(address: String, label: String?) async throws {
         do {
             signedIn = try await service.signInWithNous(address: address, anchor: Self.keyWindow, label: label, access: access)
-        } catch {
-            throw Self.signInError(error)
-        }
-    }
-
-    func signInWithOpenClaw(address: String, token: String?, password: String?, label: String?, existingKey: Data?) async throws {
-        try await signInWithOpenClaw(address: address, token: token, bootstrapToken: nil, password: password, label: label, existingKey: existingKey)
-    }
-
-    func signInWithOpenClaw(address: String, token: String?, bootstrapToken: String?, password: String?,
-                            label: String?, existingKey: Data?, limitedAccess: Bool = false) async throws {
-        do {
-            signedIn = try await service.signInWithOpenClaw(address: address, token: token, bootstrapToken: bootstrapToken,
-                                                            password: password, label: label, access: access, existingKey: existingKey,
-                                                            limitedAccess: limitedAccess)
         } catch {
             throw Self.signInError(error)
         }
@@ -92,9 +77,7 @@ final class SignInServiceDriver: SignInDriving {
 
     static func signInError(_ error: any Error) -> SignInError {
         let failure = GatewayFailure.from(error)
-        let pairingId: String? = if case .pairingRequired(let id) = failure { id } else { nil }
-        let retry = (error as? RetryLater)?.after ?? OpenClawErrors.retryAfterMs(for: error).map { Double($0) / 1000 }
-        return SignInError(failure.code, detail: failure.message, pairingRequestId: pairingId, retryAfter: retry)
+        return SignInError(failure.code, detail: failure.message)
     }
 
     /// The system sign-in sheet is presented over the key window.

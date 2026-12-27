@@ -190,8 +190,54 @@ struct HydrationTests {
         #expect(!(image?.plainText.contains("base64") ?? true))
     }
 
-    /// Log study 2026-10-28: the Mac's 1:47 PM sends. The stored row says only "not processed"; its metadata says why.
-    @Test func aFailedTurnNoteCarriesItsReason() {
+    @Test func mixedHistoryKeepsHumanInputAndMediaWithoutChangingStoredContent() {
+        let receipt = MessageEnvelope.notice + "[IMPORTANT: Background process proc_demo exited (exit code 1).\nCommand: demo]\n\n" + MessageEnvelope.footer
+        let question = "请看图，解释一下。"
+        let mixed = receipt + "\n\n" + MessageEnvelope.human + question
+        let meta: JSONValue = ["submission_ids": ["demo"], "gateway_input_owner": "sample"]
+        let rows: [JSONValue] = [
+            ["id": 1, "role": "user", "display_metadata": meta,
+             "content": [["type": "text", "text": .string(mixed)], ["type": "image_url", "image_url": ["url": "https://example.org/sample.png"]]]],
+            ["id": 2, "role": "user", "content": "opaque", "display_metadata": meta,
+             "display_content": .string(MessageEnvelope.human + question + "\n\n" + receipt)],
+            ["id": 3, "role": "user", "content": .string(receipt)],
+        ]
+        let page = Hydration.fold(rows)
+        #expect(page.messages.map(\.id) == ["stored-row-1-user", "stored-row-2-user"])
+        #expect(page.messages.map(\.plainText) == [question, question])
+        #expect(page.meta["stored-row-1-user"]?.attachments.count == 1)
+        #expect(rows[0]["content"]?.array?.first?["text"]?.string == mixed)
+        #expect(Hydration.fold(rows).messages.map(\.plainText) == [question, question])
+    }
+
+    @Test func pastedReceiptAndQuotedHeartbeatStayWithTheirAuthors() {
+        let receipt = MessageEnvelope.notice + "[IMPORTANT: Background process proc_demo exited (exit code 1).]\n\n" + MessageEnvelope.footer
+        let heartbeat = "[Background process proc_demo heartbeat #3 still running]"
+        let quote = heartbeat + "\n请解释这段日志"
+        let page = Hydration.fold([
+            ["id": 1, "role": "user", "content": .string(receipt), "display_metadata": ["typed_ask": .string(receipt)]],
+            ["id": 2, "role": "user", "content": .string(heartbeat), "display_metadata": ["typed_ask": .string(heartbeat)]],
+            ["id": 3, "role": "user", "content": .string(quote)],
+            ["id": 4, "role": "assistant", "content": .string(receipt)],
+        ])
+        #expect(page.messages.map(\.plainText) == [receipt, heartbeat, quote, receipt])
+        #expect(page.messages.map(\.role) == [.user, .user, .user, .assistant])
+        #expect(page.messages.prefix(2).map(\.authoredByUser) == [true, true])
+        #expect(TimelineNotes.resolve(page.messages).first?.plainText == receipt)
+    }
+
+    @Test func unlabelledWorkerReceiptsStayHiddenWhilePluginCardsAreDelivered() {
+        let page = Hydration.fold([
+            ["id": 1, "role": "user", "content": "housekeeping", "display_kind": "internal_notification"],
+            ["id": 2, "role": "user", "content": "[Background process proc_demo heartbeat #1 — still running after 1m\nCommand: demo\nOutput since last heartbeat:\nsample]"],
+            ["id": 3, "role": "user", "content": "opaque card input", "display_kind": "internal_notification",
+             "display_metadata": ["plugin_card": ["plugin_id": "example", "card_id": "sample"], "display_text": "Review changes"]],
+        ])
+        #expect(page.messages.map(\.plainText) == ["Review changes"])
+        #expect(page.messages.first?.pluginCard?.cardId == "sample")
+    }
+
+    @Test func failedTurnDoesNotDisplayProviderDiagnosticsOrResendInstructions() {
         let notice = "Your request was not processed. Send it again if you still want me to carry it out."
         let surface: JSONValue = ["layer": "provider", "code": "model_entitlement", "retryable": false, "provider": "openai-codex",
                                   "model": "claude-opus-5-5[1m]", "provider_label": "ChatGPT or Codex Subscription"]
@@ -205,13 +251,17 @@ struct HydrationTests {
         ]
         let folded = Hydration.fold(rows, pageSeq: 1)
         let note = folded.messages.first { $0.id == "stored-row-34294-system" }
-        #expect(note?.plainText == "Your request was not processed. ChatGPT or Codex Subscription said: The 'claude-opus-5-5[1m]' model is not supported when using Codex with a ChatGPT account.")
-        #expect(folded.messages.first { $0.id == "stored-row-34296-system" }?.plainText == notice)   // no metadata: as stored
+        #expect(note?.plainText == TimelineNotes.failedTurnLabel(notice))
+        #expect(note?.plainText.contains("ChatGPT") == false)
+        #expect(folded.messages.first { $0.id == "stored-row-34296-system" }?.plainText == TimelineNotes.failedTurnLabel(notice))
         // Beside the live error card it still gives way to the card.
         #expect(TimelineNotes.note(note?.plainText ?? "", errorNearby: true) == .hidden)
         // The partial notice keeps its warning.
         let partial = "This turn did not complete. Some actions may already have run; verify their effects before resending."
-        #expect(Hydration.failedTurnWords(partial, metadata: ["error": "Connection reset"]) == partial + " Connection reset")
+        let interrupted = Hydration.fold([["role": "assistant", "content": .string(partial), "display_kind": "failed_turn",
+                                           "display_metadata": ["error": "Connection reset"]]])
+        #expect(interrupted.messages.first?.plainText == TimelineNotes.failedTurnLabel(partial))
+        #expect(interrupted.messages.first?.plainText != note?.plainText)
     }
 
     @Test func toolTitleWording() {

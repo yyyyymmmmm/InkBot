@@ -263,7 +263,7 @@ extension SessionStore {
     func setUnread(_ session: SessionSummary, _ unread: Bool, resolved: SidebarSessionRow? = nil, settled: (() -> Void)? = nil) {
         // A scoped search may have resolved an older chat outside the loaded lists.
         guard let row = listedRow(id: session.id, profile: session.profile) ?? resolved,
-              account.isOpenClaw || (row.profile == session.profile && row.id == session.id) else { return }
+              (row.profile == session.profile && row.id == session.id) else { return }
         let sends = unread ? !readOnlyGateway : sharesRead(row)
         if unread {
             var bucket = device.unread.markers[row.profile] ?? []
@@ -985,9 +985,6 @@ extension SessionStore {
     /// Every stored row, oldest first, unfolded (`getAllSessionMessages`), with the same 32 M-character cap.
     @concurrent
     nonisolated static func fetchAllRows(client: any GatewayClient, storedSessionId: String, profile: String) async throws -> [JSONValue] {
-        if client.account.isOpenClaw {
-            return try await ChatTranscript.fetchAllRows(client: client, storedSessionId: storedSessionId, profile: profile)
-        }
         var rows: [JSONValue] = []
         var offset = 0
         var characters = 0
@@ -1162,67 +1159,5 @@ extension SessionStore {
         }
         if publish == nil, known == nil, !Task.isCancelled { batch.hits = await Self.rankedSearch(lists, query: query) }
         return batch
-    }
-
-    // MARK: - OpenClaw native session actions
-
-    /// Snooze (or unsnooze when `wakeDate == nil`) an OpenClaw session via `sessions.patch`.
-    func setSnoozed(_ session: SessionSummary, until wakeDate: Date?) async throws {
-        try refuseWhenReadOnly()
-        let previous = storedRow(session)
-        let before = previous?.openClawSnoozedUntil
-        let wasPinned = previous?.pinned ?? session.pinned
-        let next = wakeDate?.timeIntervalSince1970
-        update(session) {
-            $0.openClawSnoozedUntil = next
-            if next != nil { $0.pinned = false }
-        }
-        do {
-            let value: JSONValue = next.map { .number($0) } ?? .null
-            _ = try await patch(session, ["snoozed_until": value])
-        } catch {
-            update(session) {
-                guard $0.openClawSnoozedUntil == next else { return }
-                $0.openClawSnoozedUntil = before
-                if next != nil { $0.pinned = wasPinned }
-            }
-            throw error
-        }
-    }
-
-    /// Move an OpenClaw session into (or out of) a custom group (`category`) via `sessions.patch`.
-    func setOpenClawGroup(_ session: SessionSummary, groupId: String?) async throws {
-        try refuseWhenReadOnly()
-        let before = storedRow(session)?.openClawGroupId
-        update(session) { $0.openClawGroupId = groupId }
-        do {
-            let value: JSONValue = groupId.map(JSONValue.string) ?? .null
-            _ = try await patch(session, ["category": value])
-        } catch {
-            update(session) { $0.openClawGroupId = before }
-            throw error
-        }
-    }
-
-    /// Whole-session fork on OpenClaw 2026.10.2 via `sessions.create({ parentSessionKey, fork: true, forkFrom: "last-completed" })`.
-    func forkOpenClawSession(_ session: SessionSummary) async throws -> String {
-        try refuseWhenReadOnly()
-        let res = try await client.openClawNativeRequest("sessions.create", params: .object([
-            "parentSessionKey": .string(session.id),
-            "fork": .bool(true),
-            "forkFrom": .string("last-completed"),
-            "idempotencyKey": .string(UUID().uuidString),
-        ]), timeout: .seconds(20))
-        guard let newKey = RosterText.trimmed(res["key"] ?? res["sessionKey"]), !newKey.isEmpty else {
-            throw BotWriteError(title: String(localized: "Couldn’t Fork Chat"), reason: String(localized: "The gateway did not return a new session key."))
-        }
-        device.openClawForkParents[newKey] = session.id
-        if device.openClawForkParents.count > 200 {
-            let live = Set(rowsById.keys)
-            device.openClawForkParents = device.openClawForkParents.filter { live.contains($0.key) || $0.key == newKey }
-        }
-        persistState()
-        readInFull()
-        return newKey
     }
 }

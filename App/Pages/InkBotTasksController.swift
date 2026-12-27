@@ -657,13 +657,13 @@ final class InkBotTasksController: UIViewController, UITableViewDataSource, UITa
     }
 
     fileprivate var todoContext: MorePages.Context? {
-        guard let context, !context.account.isOpenClaw, !TasksHub.isOff(context.account),
+        guard let context, !TasksHub.isOff(context.account),
               !MoreAvailability.unavailable(context.account).contains("tasks") else { return nil }
         return context
     }
 
     fileprivate var supportsBoard: Bool {
-        guard let pages, let context, !context.account.isOpenClaw else { return false }
+        guard let pages, context != nil else { return false }
         return pages.availability != .absent
     }
 
@@ -1973,7 +1973,7 @@ extension MainTabController {
                 #endif
             }
         case "artifacts":
-            guard pages?.account?.isOpenClaw == false else { return nil }
+            guard pages?.account != nil else { return nil }
             guard let stack = controller(for: .workspace) as? UINavigationController,
                   let library = stack.viewControllers.first as? ArtifactsViewController else { return nil }
             select(stack)
@@ -1991,7 +1991,7 @@ extension MainTabController {
     }
 
     var canOpenInkBotBoard: Bool {
-        guard let pages, pages.account?.isOpenClaw == false, pages.availability != .absent else { return false }
+        guard let pages, pages.account != nil, pages.availability != .absent else { return false }
         if let stack = placedTab(tagged: TabChoice.page("kanban").tag) as? UINavigationController,
            stack.viewControllers.first is KanbanViewController { return true }
         if let stack = controller(for: .jobs) as? UINavigationController,

@@ -56,15 +56,6 @@ nonisolated struct DraftAttachment: Identifiable, Hashable, Sendable, Codable {
     var defersUpload: Bool { kind == .file && MediaKinds.kind(ofName: name) == .audio }
 }
 
-/// A chat's draft: what is typed and what is attached (spec §6.6 drafts store).
-nonisolated struct ChatDraft: Hashable, Sendable, Codable {
-    var text: String = ""
-    var attachments: [DraftAttachment] = []
-    var updatedAt: Double = 0
-
-    var isEmpty: Bool { text.isEmpty && attachments.isEmpty }
-}
-
 // MARK: - Messages (bubbles)
 
 /// A photo or file shown in a message (spec §7.2).

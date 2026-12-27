@@ -65,48 +65,17 @@ nonisolated struct Skin: Sendable, Hashable, Identifiable {
 nonisolated enum SkinCatalog {
     static let iosID = "ios"
     static let defaultID = "featherBlue"
-    static let openClawDefaultID = defaultID
     static let desktopDefaultID = defaultID
     static let oldDefaultID = "nous"
 
     static func usesNativeBase(_ id: String) -> Bool { skin(id)?.id == iosID }
 
-    // Both gateway families render the same day/night pair.
     static let all = inkBotThemes
-    static func list(for side: ThemeSide) -> [Skin] { all }
+    static let lookShortName = "Hermes"
+    static var lookName: String { String(localized: "\(lookShortName) Look") }
     static func offered(in state: ThemeState) -> [Skin] { all }
-    static func defaultID(for side: ThemeSide) -> String { defaultID }
     static func skin(_ id: String) -> Skin? { all.first { $0.id == id } }
-    static func skin(_ id: String, on side: ThemeSide) -> Skin? { skin(id) }
-    static func side(of id: String) -> ThemeSide? { skin(id) == nil ? nil : .hermes }
 
-    // Legacy identifiers are accepted only on read. No implicit write-back to
-    // shared preferences, so another device can keep using its installed version.
-    static func resolved(_ id: String?, side: ThemeSide = .hermes) -> Skin {
-        resolved(stored: id, on: side)
-    }
-    static func resolved(stored id: String?, on side: ThemeSide) -> Skin {
-        all[0]
-    }
-
-    // The server can keep its own theme names, but both clients share the same choices.
-    static let openClaw = inkBotThemes
-}
-
-/// [openclaw-themes] Which app the themes and the look's name follow: Hermes, or OpenClaw while the active account is
-/// an OpenClaw gateway (owner 2026-12-07: "even, like, the toggle between the native and the other type of theming is
-/// gonna need different names"). The Desktop Look keeps its internal name on both.
-nonisolated enum ThemeSide: String, Sendable, Hashable, CaseIterable {
-    case hermes, openClaw
-
-    init(openClaw: Bool) { self = openClaw ? .openClaw : .hermes }
-
-    /// The look's short name: the Look switch's card and the Text Box segment.
-    var lookShortName: String { self == .openClaw ? "OpenClaw" : "Hermes" }
-    /// The look's name in sentences, search and labels.
-    var lookName: String { String(localized: "\(lookShortName) Look") }
-    var skins: [Skin] { SkinCatalog.list(for: self) }
-
-    /// The side saved last (the active account's), for code off the main actor. Views read `Theme.shared.state.side`.
-    static var current: ThemeSide { ThemeStore().side }
+    // Read retired identifiers as the current palette without overwriting stored preferences.
+    static func resolved(_ id: String?) -> Skin { id.flatMap { skin($0) } ?? all[0] }
 }

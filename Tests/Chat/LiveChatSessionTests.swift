@@ -850,8 +850,7 @@ struct LiveChatSessionTests {
         #expect(await waitUntil(timeout: .seconds(3)) { !h.drafts.isEmpty })
         #expect(h.drafts.first?.0 == "hi")
         #expect(s.ownerWaitNotice == nil)
-        #expect(s.sendFailure?.body == "Your message is still in the box below. Hermes is still running a reply in this chat. "
-                + "Send it again when that reply is done.")
+        #expect(s.sendFailure?.body == "Wait for the current reply to finish.")
         #expect(!s.isRunning)
     }
 

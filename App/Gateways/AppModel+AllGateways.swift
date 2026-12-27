@@ -4,10 +4,9 @@
 import UIKit
 
 extension AppModel {
-    /// True when the optional All Gateways Together toggle is on, at least two Hermes gateways are saved,
-    /// and the currently focused gateway is a Hermes gateway (OpenClaw stays separate).
+    /// The optional combined view needs at least two saved gateways.
     var isAllGatewaysActive: Bool {
-        AllGatewaysMode.effective(accounts: signIn.store.accounts, activeAccount: account)
+        AllGatewaysMode.effective(accountCount: signIn.store.accounts.count)
     }
 
     /// Assembles the unified roster across the primary gateway and every secondary gateway in `gatewayPool`.
@@ -17,7 +16,7 @@ extension AppModel {
                        showHiddenInSearch: Bool = false) -> UnifiedGatewayRoster {
         let rows = settingsHub.accounts
         let rowsById = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let saved = AllGatewaysMode.eligibleAccounts(signIn.store.accounts)
+        let saved = signIn.store.accounts
         let primaryId = account?.id
 
         var sources: [GatewayRosterBuilder.Source] = []
@@ -27,13 +26,7 @@ extension AppModel {
             let row = rowsById[acc.id]
             let title = row?.title ?? GatewayNaming.title(url: acc.baseURL, label: acc.label)
             let hostAndPort = row?.hostAndPort ?? GatewayNaming.host(acc.baseURL, port: true)
-            let gatewayKind: GatewayKind = if CloudGatewayFlow.isCloud(acc.baseURL) {
-                .cloud
-            } else if acc.isOpenClaw {
-                .openclaw
-            } else {
-                .standard
-            }
+            let gatewayKind: GatewayKind = CloudGatewayFlow.isCloud(acc.baseURL) ? .cloud : .standard
 
             if acc.id == primaryId {
                 let tone: GatewayConnectionTone = switch connection.forDisplay {

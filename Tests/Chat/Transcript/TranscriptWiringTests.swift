@@ -95,17 +95,8 @@ import UIKit
             ChatMessage(id: "p", role: .user, parts: [.text("[IMPORTANT: Background process 4412 finished with exit code 0]")]),
         ])
         let rows = ChatRowBuilder.build(input)
-        // [updates] the two fold into one group; each is a member of its sheet (UpdatesSheet.swift)
-        let line = rows.first { $0.id == "m|grp" }
-        #expect(line != nil)
-        let members = line.flatMap { UpdateGroups.opened(line: $0.id, messageId: $0.messageId, input: input) }?.members ?? []
-        // The id is shown under the name the model picker gives it (`ModelNames.displayModelName`).
-        #expect(members.filter(\.notice).map(\.title) == ["Model changed to \(ModelNames.displayModelName("zz-unknown-9"))"])
-        // The process note is a row that opens on the gateway's line (its id and exit code).
-        let process = members.compactMap(\.result)
-        #expect(process.map(\.title) == ["Background task finished"])
-        #expect(process.first?.result == "Background process 4412 finished with exit code 0")
-        #expect(process.first?.process == true)
+        #expect(Self.notices(rows) == ["Model changed to \(ModelNames.displayModelName("zz-unknown-9"))"])
+        #expect(!rows.contains { $0.messageId == "p" })
         #expect(Self.bubbles(rows).isEmpty)
     }
 

@@ -28,14 +28,6 @@ struct JobEditorView: View {
         ScrollViewReader { proxy in
             Form {
                 if let failure = model.failure { failureSection(failure) }
-                if model.isOpenClawReadOnly {
-                    Section {
-                        Label("Admin scope (`operator.admin`) is required to save OpenClaw cron changes.", systemImage: "lock.shield")
-                            .font(Font.inkBot(.footnote))
-                            .foregroundStyle(Color.inkBotOrange)
-                    }
-                    .jobCard(cardGutter)
-                }
                 if let blueprint = model.blueprint {
                     Section {
                         Text(blueprint.displayTitle).font(Font.inkBot(.headline))
@@ -77,7 +69,6 @@ struct JobEditorView: View {
                     advancedSection
                     if advanced {
                         if model.showsModelRow { modelSection }
-                        if model.isOpenClaw { openClawOptionsSection }
                         if !model.isEdit { runNowSection.id("job.editor.end") }
                     }
                     if let results { historySection(results) }
@@ -111,46 +102,6 @@ struct JobEditorView: View {
             }
             #endif
         }
-    }
-
-    @ViewBuilder private var openClawOptionsSection: some View {
-        Section {
-            Picker("Session Target", selection: $model.form.ocSessionTarget) {
-                Text("Isolated").tag("isolated")
-                Text("Main Session").tag("main")
-                Text("Current").tag("current")
-            }
-            Picker("Wake Mode", selection: $model.form.ocWakeMode) {
-                Text("Now").tag("now")
-                Text("Next Heartbeat").tag("next-heartbeat")
-            }
-            TextField("Timezone (IANA, e.g. America/Chicago)", text: $model.form.ocScheduleTz)
-                .font(Font.inkBot(.body))
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            if model.form.ocSessionTarget != "main" {
-                Picker("Thinking", selection: $model.form.ocThinking) {
-                    Text("Default").tag("")
-                    Text("Off").tag("off")
-                    Text("Low").tag("low")
-                    Text("Medium").tag("medium")
-                    Text("High").tag("high")
-                }
-                TextField("Timeout seconds (optional)", text: $model.form.ocTimeoutSeconds)
-                    .keyboardType(.numberPad)
-            }
-            TextField("Delivery Target / Peer (optional)", text: $model.form.ocDeliveryTo)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            TextField("Delivery Thread ID (optional)", text: $model.form.ocDeliveryThreadId)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Toggle("Best-effort delivery", isOn: $model.form.ocDeliveryBestEffort)
-            Toggle("Delete job after run", isOn: $model.form.ocDeleteAfterRun)
-        } header: {
-            InkBotSectionLabel { Text("OpenClaw Options") }
-        }
-        .jobCard(cardGutter)
     }
 
     private var gutter: CGFloat {
@@ -572,16 +523,12 @@ struct JobEditorView: View {
                 if model.targetsState == .failed {
                     placesFailed.accessibilityIdentifier("job.editor.deliver.failed")
                 } else if model.targetsState == .loaded {
-                    if model.isOpenClaw {
-                        Text("OpenClaw doesn’t support Inbox or bot chat delivery.")
-                    } else {
-                        if !model.canDeliverToInbox {
-                            Text("This gateway doesn’t offer Inbox delivery for this bot.")
-                                .accessibilityIdentifier("job.editor.deliver.no-inbox")
-                        }
-                        if !model.offersBotChats {
-                            Text("This gateway lists no bot chats for delivery.")
-                        }
+                    if !model.canDeliverToInbox {
+                        Text("This gateway doesn’t offer Inbox delivery for this bot.")
+                            .accessibilityIdentifier("job.editor.deliver.no-inbox")
+                    }
+                    if !model.offersBotChats {
+                        Text("This gateway lists no bot chats for delivery.")
                     }
                 }
                 if let note = JobDelivery.needsHomeNote(groups.needsHome) {

@@ -259,13 +259,6 @@ import Testing
         #expect(await BotsTest.waitUntil { client.calls("subagent.roster").count == 4 })
     }
 
-    @Test func retryOnlyOnSchemaRejection() {
-        #expect(OpenClawGatewayClient.shouldRetryList(RPCError(code: -32602, message: "invalid params", data: nil)))
-        for code in [401, 403, 429, 500, -32601] {
-            #expect(!OpenClawGatewayClient.shouldRetryList(RPCError(code: code, message: "unavailable", data: nil)))
-        }
-    }
-
     @Test func sidebarFastDecodeMatchesTypedMapAcrossScalars() async throws {
         let data = Data(#"{"recents":{"sessions":[{"id":"s","title":"🌱","profile":"ivy","message_count":7,"unread":true,"pinned":false,"last_active":10.5,"preview":null}]},"messaging":{"sessions":[]},"cron":{"sessions":[]}}"#.utf8)
         let before = try SidebarPayload.decode(JSONValue.parse(data))

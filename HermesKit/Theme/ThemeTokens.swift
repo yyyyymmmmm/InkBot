@@ -750,23 +750,6 @@ nonisolated enum ThemeResolver {
         return result
     }
 
-    /// [theme-refine] Idle tab icon/label colour: legible (>= 3.0:1) yet quiet (capped around ~4.6:1 when possible)
-    /// so the active tab always reads clearly ahead of inactive tabs.
-    static func resolveTabIdle(seed: RGBA, label: RGBA, on ground: RGBA) -> RGBA {
-        let readable = ThemeMath.readable(seed, text: label, on: [ground], ratio: 3.1)
-        let solid = readable.over(ground)
-        if solid.contrast(with: ground) <= 5.2 { return solid }
-        // Pull overly bright idle seeds gently toward the background without dropping below 3.5:1.
-        var current = solid
-        for keep in stride(from: 95.0, through: 40.0, by: -5.0) {
-            let softer = solid.mixOklab(keep, ground)
-            if softer.contrast(with: ground) < 3.6 { break }
-            current = softer
-            if current.contrast(with: ground) <= 4.6 { break }
-        }
-        return current
-    }
-
     /// [theme-refine] Active tab icon/label colour: starts from the skin's vivid brand accent at 3.2:1 non-text
     /// contrast (preserving hue instead of desaturating to 4.5:1 body-text rules), and guarantees perceptual
     /// separation from `idle` (promoting to strong ink on achromatic/ink skins like Paper and Mono).

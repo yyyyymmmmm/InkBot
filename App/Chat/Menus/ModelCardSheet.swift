@@ -126,22 +126,9 @@ import UIKit
     }
 }
 
-/// [model-sheet] Thinking's card on the sheet, where the Add context sheet has its recent photos: the bar sits on it,
-/// and behind the bar a few small stars twinkle, faint at Off and brighter the harder the bot is set to think (the
-/// drive's own sky pours out behind the sheet while the bar is held). Still under Reduce Motion and in Low Power Mode.
+/// The bar owns its decoration so the idle card has no ambient animation.
 final class ThinkingCard: UIView {
     static let inset = UIEdgeInsets(top: dp(14), left: dp(16), bottom: dp(16), right: dp(16))
-
-    private let sky = UIView()
-    private var stars: [CALayer] = []
-    private var strength: CGFloat = 0
-    /// Where each star sits (0…1 across and down) and how large it is: the same sky every time.
-    private static let places: [(x: CGFloat, y: CGFloat, size: CGFloat)] = (0..<26).map { (i: Int) -> (x: CGFloat, y: CGFloat, size: CGFloat) in
-        let x: Int = (i * 37 + 11) % 100
-        let y: Int = (i * 53 + 7) % 62
-        let size: CGFloat = i % 5 == 0 ? 2.5 : (i % 2 == 0 ? 2 : 1.5)
-        return (CGFloat(x) / 100, CGFloat(y) / 100, size)
-    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -150,67 +137,9 @@ final class ThinkingCard: UIView {
         backgroundColor = ModelCardSheet.cardFill
         layer.cornerRadius = ModelCardSheet.cardRadius
         layer.cornerCurve = .continuous
-        inkBotGlassEdge()   // [popup-consistency] the cards' thin edge, as Commands' rows
+        inkBotGlassEdge()
         clipsToBounds = true
-        sky.alpha = 0
-        addSubview(sky)
-        for _ in Self.places {
-            let star = CALayer()
-            sky.layer.addSublayer(star)
-            stars.append(star)
-        }
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (card: ThinkingCard, _) in card.recolor() }
-        recolor()
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    private func recolor() {
-        // The tint, lifted toward white in Dark so a star reads as light, not as a blue dot.
-        let dark = traitCollection.userInterfaceStyle == .dark
-        let tint = ChatPalette.tint.resolvedColor(with: traitCollection)
-        let ink = dark ? DriveInk.mix(tint, .white, 0.6) : tint
-        for star in stars { star.backgroundColor = ink.cgColor }
-    }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        sky.frame = bounds
-        CATransaction.begin(); CATransaction.setDisableActions(true)
-        for (star, place) in zip(stars, Self.places) {
-            star.bounds = CGRect(x: 0, y: 0, width: place.size, height: place.size)
-            star.cornerRadius = place.size / 2
-            star.position = CGPoint(x: (bounds.width * place.x).rounded(), y: (6 + bounds.height * place.y).rounded())
-        }
-        CATransaction.commit()
-    }
-
-    override func didMoveToWindow() {
-        super.didMoveToWindow()
-        guard window != nil, !InkBotMotion.decorativeStill, AppVisibility.shared.isVisible else {
-            for star in stars { star.removeAnimation(forKey: "twinkle") }
-            return
-        }
-        for (i, star) in stars.enumerated() where star.animation(forKey: "twinkle") == nil {
-            let twinkle = CABasicAnimation(keyPath: "opacity")   // motion-ok: decoration, guarded by decorativeStill above
-            twinkle.fromValue = 1
-            twinkle.toValue = 0.2
-            twinkle.duration = 1.1 + Double(i % 5) * 0.27
-            twinkle.timeOffset = Double(i % 7) * 0.31
-            twinkle.autoreverses = true
-            twinkle.repeatCount = .infinity
-            twinkle.isRemovedOnCompletion = false
-            twinkle.preferredFrameRateRange = InkBotMotion.pulseFrameRate
-            star.add(twinkle, forKey: "twinkle")
-        }
-    }
-
-    /// `level` ("none" for Off) and where it sits among the thinking levels (0 the least … 1 the most).
-    func show(level: String, fraction: CGFloat) {
-        let next: CGFloat = level == "none" ? 0.12 : 0.3 + 0.7 * fraction
-        guard abs(next - strength) > 0.001 else { return }
-        strength = next
-        guard window != nil, !InkBotMotion.reduced else { sky.alpha = next; return }
-        InkBotMotion.animate(InkBotMotion.quick) { self.sky.alpha = next }
-    }
 }

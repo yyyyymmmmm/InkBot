@@ -183,7 +183,7 @@ final class OnboardingNavigationController: UINavigationController {
         // Not under a locked screen either: the form is hidden there, and a link must not rewrite it unseen.
         guard !isBusy, navigationController.topViewController is OnboardingStepController else { return false }
         navigationController.presentedViewController?.dismiss(animated: false)   // a share sheet or browser over the guide
-        // A link or a guide can change the destination even while the picker is on screen.
+        // A connect link can open the form directly from the welcome screen.
         formModel.fromPartnerPicker = false
         go(.connect)
         formModel.fill(address: address)
@@ -253,8 +253,7 @@ final class OnboardingNavigationController: UINavigationController {
             return OnboardingStepController(step: step) { WelcomeView(go: go) }
             #else
             let model = formModel
-            let choice = InkBotPartnerPicker(
-                engine: Binding(get: { model.engine }, set: { model.choosePartner($0) }),
+            let welcome = HermesWelcomeView(
                 connect: {
                     model.fromPartnerPicker = true
                     go(.connect)
@@ -262,22 +261,15 @@ final class OnboardingNavigationController: UINavigationController {
                 guide: { go(.start) }
             )
             if startsAtWelcome {
-                return OnboardingStepController(step: step) { WarmTypewriterWelcome { choice } }
+                return OnboardingStepController(step: step) { WarmTypewriterWelcome { welcome } }
             }
-            // Returning to the picker from a prefilled form must never start the intro.
-            return OnboardingStepController(step: step) { choice }
+            // Returning from a prefilled form must never restart the intro.
+            return OnboardingStepController(step: step) { welcome }
             #endif
         case .start:
             let fill: (String) -> Void = { [weak self] address in self?.showForm(address: address) }
             let access: () -> Void = { go(.access) }
-            let openClaw: () -> Void = { [weak self] in
-                guard let self, !self.isBusy else { return }
-                if case .root = self.mode, !DeviceWord.isMac { self.formModel.fromPartnerPicker = true }
-                self.formModel.choosePartner(.openclaw)
-                self.formModel.selectOpenClawEntry(.setupCode)
-                self.go(.connect)
-            }
-            return OnboardingStepController(step: step) { StartView(go: go, fill: fill, cloud: cloud, access: access, openClaw: openClaw) }
+            return OnboardingStepController(step: step) { StartView(go: go, fill: fill, cloud: cloud, access: access) }
         case .getHermes:
             return OnboardingStepController(step: step) { GetHermesView(actions: actions, go: go, cloud: cloud) }
         case .hermes:
@@ -332,7 +324,7 @@ final class OnboardingNavigationController: UINavigationController {
         if case .root = mode {
             controller.onRemoval = { [weak model] in
                 // A cancelled interactive pop does not detach the controller.
-                model?.leftForGuide()
+                model?.closeAccess()
                 model?.fromPartnerPicker = false
             }
             let help = UIBarButtonItem(title: String(localized: "Connection guide"), primaryAction: UIAction { [weak self] _ in
@@ -424,13 +416,11 @@ final class FeatherTransition: NSObject, UIViewControllerAnimatedTransitioning {
         // Only the mark travels. Both the fields and the native back gesture stay live.
         if !InkBotMotion.reduced,
            let source = from.onboardingAnchor(PartnerArtwork.self),
-           let target = to.onboardingAnchor(PartnerArtwork.self),
-           let engine = source.engine, engine == target.engine {
+           let target = to.onboardingAnchor(PartnerArtwork.self) {
             let start = source.convert(source.bounds, to: container)
             let end = target.convert(target.bounds, to: container)
             if container.bounds.contains(start.centerPoint), container.bounds.contains(end.centerPoint) {
                 let copy = PartnerArtwork(frame: start)
-                copy.render(engine)
                 container.addSubview(copy)
                 copy.layoutIfNeeded()
                 source.isHidden = true
@@ -472,34 +462,23 @@ extension UIView {
 
 /// The same vector drawing is hosted at both ends of the navigation transition.
 final class PartnerArtwork: UIView {
-    private(set) var engine: GatewayEngine?
-
-    func render(_ value: GatewayEngine) {
-        guard value != engine else { return }
-        let changing = engine != nil && window != nil && !InkBotMotion.reduced
-        engine = value
+    override init(frame: CGRect) {
+        super.init(frame: frame)
         isUserInteractionEnabled = false
         accessibilityElementsHidden = true
-        subviews.forEach { $0.removeFromSuperview() }
-        let artwork = UIHostingConfiguration { InkBotPartnerMark(engine: value) }
+        let artwork = UIHostingConfiguration { InkBotPartnerMark() }
             .margins(.all, 0).makeContentView()
         artwork.frame = bounds
         artwork.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(artwork)
-        guard changing else { return }
-        artwork.alpha = 0
-        artwork.transform = CGAffineTransform(scaleX: 0.86, y: 0.86)
-        UIView.animate(withDuration: InkBotMotion.move, delay: 0, options: [.curveEaseOut, .beginFromCurrentState]) { // motion-ok: changing excludes reduced motion
-            artwork.alpha = 1
-            artwork.transform = .identity
-        }
     }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a storyboard") }
 }
 
 struct InkBotPartnerAnchor: UIViewRepresentable {
-    let engine: GatewayEngine
-    func makeUIView(context: Context) -> PartnerArtwork { PartnerArtwork() }
-    func updateUIView(_ view: PartnerArtwork, context: Context) { view.render(engine) }
+    func makeUIView(context: Context) -> PartnerArtwork { PartnerArtwork(frame: .zero) }
+    func updateUIView(_ view: PartnerArtwork, context: Context) {}
 }
 
 final class WaitingCursorPosition: UIView {}

@@ -500,22 +500,6 @@ struct PageSkeletonRow: View {
     }
 }
 
-/// The trailing ⋯ of a row: horizontal `ellipsis` in a 44 pt button (owner decision 4).
-struct RowMoreButton<Items: View>: View {
-    var label: String
-    @ViewBuilder var items: () -> Items
-    var body: some View {
-        Menu(content: items) {
-            InkActionIcon("ellipsis", size: InkBotFont.symbolSize(20, cap: 28))
-                .inkBotSymbolFont(20, weight: .semibold, cap: 28)
-                .frame(width: InkBotButtonMetrics.touchHeight, height: InkBotButtonMetrics.touchHeight)
-                .contentShape(Rectangle())
-        }
-        .foregroundStyle(Color.inkBotLabel2)
-        .accessibilityLabel(label)
-    }
-}
-
 /// [header-menus] A header's ⋯: its hold menu one tap away (owner 2026-11-03, menu review "Actions you can only reach by
 /// long-press": renaming or deleting a section or project was only a hold on its header away). Smaller than a row's ⋯,
 /// in label-2, so a list of headers stays quiet; the touch is 44 pt across and `height` down, reaching `above` into the

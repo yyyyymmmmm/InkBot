@@ -20,10 +20,7 @@ import UIKit
     private var lastStrokeColor: CGColor?
     private var lastRadius: CGFloat?
 
-    // More and Settings use UIKit lists. On the OpenClaw side their outlines and
-    // pressed rows follow the same card corners and neutral hairline as OCPage.
-    private static var openClaw: Bool { !DeviceWord.isMac && Theme.shared.state.side == .openClaw }
-    static var cardRadius: CGFloat { openClaw ? OCLook.radius(.card) : DesktopRows.groupRadius }
+    static var cardRadius: CGFloat { DesktopRows.groupRadius }
     /// SwiftUI's cells: their rows are drawn by SwiftUI, only their background is ours to clear.
     private let foreign: Bool
     /// Which sections are boxed (a page mixing a chip strip with grouped rows boxes only the rows).
@@ -116,7 +113,7 @@ import UIKit
         }
         let contentSize = list.contentSize
         let radius = Self.cardRadius
-        let ink = Self.openClaw ? InkBotPalette.label.withAlphaComponent(InkBotAlpha.border) : InkBotPalette.groupStroke
+        let ink = InkBotPalette.groupStroke
         let color = ink.resolvedColor(with: list.traitCollection).cgColor
         if strokeBoxes != lastStrokeBoxes || contentSize != lastStrokeContentSize || radius != lastRadius {
             lastRadius = radius

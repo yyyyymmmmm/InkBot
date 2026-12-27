@@ -158,6 +158,27 @@ struct AIInboxTests {
         #expect(client.calls("inbox.read").last?.params["profile"]?.string == "north")
     }
 
+    @Test func internalDeliveryDoesNotCountOrEndTheScheduledResult() async throws {
+        let client = FakeGatewayClient()
+        client.onCall { _, _ in
+            ["items": [
+                ["session_id": "receipt", "display_kind": "process_complete", "unread": true],
+                ["session_id": "run", "preview": "[SILENT]", "unread": true]
+            ], "unread_count": 2]
+        }
+        client.onRest { _, _ in
+            Data(#"{"messages":[{"role":"user","content":"task"},{"role":"user","display_kind":"process_complete","content":"log"},{"role":"assistant","content":"Result"},{"role":"assistant","display_kind":"failed_turn","content":"diagnostic"}]}"#.utf8)
+        }
+        let inbox = AIInbox(client: client, defaults: nil)
+        await inbox.refresh(profile: "north")
+        #expect(inbox.unreadCount == 1)
+        let item = try #require(inbox.items.first)
+        #expect(item.preview.isEmpty)
+        let run = try #require(item.run)
+        let result = try await inbox.result(for: run)
+        #expect(result == "Result")
+    }
+
     @Test func resultExcludesToolsHiddenTextAndFollowUps() async throws {
         let client = FakeGatewayClient()
         let run = CronInboxItem(sessionId: "run", jobId: "job", jobName: "Report", deliveredAt: 5,

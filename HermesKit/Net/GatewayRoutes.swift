@@ -15,7 +15,7 @@ nonisolated struct GatewayRoutes: Codable, Hashable, Sendable {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ["http://", "https://", "ws://", "wss://"].contains(where: { trimmed.lowercased().hasPrefix($0) }),
               !trimmed.contains("\\"), !trimmed.contains(where: { $0.isWhitespace }),
-              let url = try? GatewayAddress.validatedRoute(GatewayAddress.normalizeOpenClawTyped(trimmed)),
+              let url = try? GatewayAddress.validatedRoute(GatewayAddress.normalizeGatewayInput(trimmed)),
               url.standardized == url, (1...65535).contains(url.port ?? (url.scheme == "https" ? 443 : 80)),
               !url.path(percentEncoded: false).split(separator: "/").contains("..") else { return nil }
         return url

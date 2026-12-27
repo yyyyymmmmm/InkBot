@@ -103,7 +103,7 @@ struct CapabilitiesHubView: View {
 
     /// Also gates both search results so they never lead to a missing control.
     static func canUpdatePlugins(_ app: AppModel?) -> Bool {
-        guard let app, let account = app.account, !account.isOpenClaw, !app.isReadOnlyGateway else { return false }
+        guard let app, app.account != nil, !app.isReadOnlyGateway else { return false }
         return app.settingsHub.capabilitiesStore?.readOnlyGateway != true
     }
 
@@ -118,7 +118,7 @@ struct CapabilitiesHubView: View {
         ScrollViewReader { proxy in
             List { Group {
                 if unified {
-                    deploymentSection(value: updatesInCenter ? updateCount : nil)
+                    deploymentSection(value: PluginUpdateReminder.shared.deploymentValue)
                 }
                 Section {
                     ForEach(CapabilitiesTab.allCases) { tab in
@@ -195,17 +195,21 @@ struct PluginUpdateControls: View {
     let app: AppModel
     let router: SettingsRouter
     let revealed: String?
+    var recheck: (() -> Void)? = nil
+    var checkStatus: String? = nil
+    var checking = false
     @State private var checkAutomatically = true
 
     var body: some View {
         let update = AddOnUpdate.shared
-        let busy = update.busy && update.pluginRun
+        let busy = recheck == nil ? (update.busy && update.pluginRun) : checking
         Section {
             Toggle(isOn: Binding(get: { checkAutomatically }, set: { on in
                 guard let account = app.account?.id else { return }
                 checkAutomatically = on
                 PluginUpdateReminder.setAutomatic(on, account: account)
-                if !on { PluginUpdateFlow.shared.cancelLaunchCheck() }
+                if on { PluginUpdateFlow.shared.afterLaunch(model: app) }
+                else { PluginUpdateFlow.shared.cancelLaunchCheck() }
                 AppLog.note("settings", "automatic plugin update checks \(on ? "on" : "off")")
             })) {
                 SettingsRowLabel(title: String(localized: "Check Automatically"), systemImage: "arrow.triangle.2.circlepath")
@@ -219,23 +223,28 @@ struct PluginUpdateControls: View {
             .accessibilityIdentifier("settings.plugin-update-checks")
             .revealRow("row:plugin-update-checks", revealed)
             Button {
-                PluginUpdateFlow.shared.run(model: app, from: router.presenter)
+                if let recheck { recheck() }
+                else { PluginUpdateFlow.shared.run(model: app, from: router.presenter) }
             } label: {
                 HStack(spacing: dp(12)) {
-                    SettingsRowLabel(title: busy ? update.rowLabel : SettingsSearch.checkPluginUpdatesLabel,
-                                     systemImage: "arrow.down.circle", value: busy ? nil : PluginUpdateReminder.shared.hubValue)
+                    SettingsRowLabel(title: recheck != nil ? String(localized: "Check for Updates")
+                                     : (busy ? update.rowLabel : SettingsSearch.checkPluginUpdatesLabel),
+                                     systemImage: "arrow.down.circle",
+                                     value: busy ? nil : (recheck == nil ? PluginUpdateReminder.shared.hubValue : checkStatus))
                     Spacer(minLength: 16)
-                    if busy { ProgressView().controlSize(.small) } else { SettingsChevron() }
+                    if busy { ProgressView().controlSize(.small) }
+                    else if recheck == nil { SettingsChevron() }
                 }
                 .contentShape(Rectangle())
             }
             .inkBotMacFormRowHeight()
             .inkBotMacRowHover()
             .accessibilityAddTraits(.isButton)
+            .disabled(recheck != nil && checking)
             .accessibilityIdentifier("settings.check-plugin-updates")
             .revealRow("row:check-plugin-updates", revealed)
-        } header: { InkBotSectionLabel {
-            Text("Plugin Updates")
-        } }
+        } header: {
+            if recheck == nil { InkBotSectionLabel { Text("Plugin Updates") } }
+        }
     }
 }

@@ -140,10 +140,11 @@ import UIKit
         #expect(SessionFilterWords.picked([]) == "Any")
         #expect(SessionFilterWords.picked(["Working", "Unread"]) == "Working, Unread")
         #expect(SessionFilterWords.picked(["a", "b", "c"]) == "3 Selected")
-        #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.rowDetail = [] }) == "None")
+        #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.recentPreview = false; $0.prefs.rowDetail = [] }) == "None")
         #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.groupBy = .status; $0.prefs.rowDetail = [.time, .preview, .tokens] }) == "3 Selected")
         #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.groupBy = .status; $0.prefs.rowDetail = Set(SessionRowDetail.allCases) }) == "4 Selected")
-        #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.rowDetail = [.cost, .time] }) == "Time, Cost")     // menu order
+        #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.recentPreview = false; $0.prefs.rowDetail = [.cost, .time] }) == "Time, Cost")     // menu order
+        #expect(SessionFilterWords.detailSubtitle(state { $0.prefs.recentPreview = true; $0.prefs.rowDetail = [] }) == "Preview")
         #expect(SessionFilterWords.statusSubtitle(state { $0.prefs.statusFilter = [.unread, .working] }) == "Working, Unread")
         #expect(SessionFilterWords.projectSubtitle(state { $0.prefs.projectFilter = ["/s"] }) == "Site")
         #expect(SessionFilterWords.groupSubtitle(state { $0.prefs.sortBy = .tokens }) == "None")
@@ -401,15 +402,5 @@ import UIKit
         #expect(submenus.count == 6)
         #expect(submenus.allSatisfy { $0.subtitle == nil }, "filter submenus render single-line alongside All Bots")
         #expect(submenus.first { $0.identifier.rawValue == "sessions.filter.sort" }?.accessibilityValue == "Updated")
-        var openClaw = state()
-        openClaw.openClaw = true
-        openClaw.manageSessions = true
-        let ocElements = SessionFilterMenu.elements(SessionFilterMenuModel.nodes(openClaw)) { _, _ in }
-        let ocActions = ocElements.compactMap { $0 as? UIMenu }.flatMap(\.children).compactMap { $0 as? UIAction }
-            + ocElements.compactMap { $0 as? UIAction }
-        let manage = ocActions.first { $0.identifier.rawValue == "sessions.filter.manage" }
-        #expect(manage != nil)
-        #expect(manage?.subtitle == nil, "Manage Sessions… stays single-line with the rest of the filter menu")
-        #expect(manage?.accessibilityHint == SessionFilterMenuModel.manageSessionsSubtitle)
     }
 }

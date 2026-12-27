@@ -54,6 +54,79 @@ import Testing
         }
     }
 
+    @Test func fourComponentsAreOneUpdate() throws {
+        let suite = "suite-release-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let reminder = PluginUpdateReminder(defaults: defaults)
+        let ids = InkBotPluginDeployment.ids
+        reminder.report(account: "A", profile: "default", list: ids.map {
+            Self.plugin($0, version: "1.0.0", update: false, to: nil)
+        })
+        reminder.record(account: "A", versions: Dictionary(uniqueKeysWithValues: ids.map { ($0, "1.0.1") }))
+        #expect(reminder.deploymentCount == 1)
+        #expect(reminder.unreadCount(account: "A") == 1)
+    }
+
+    @Test func officialReleasesAreScopedReadOnceAndNeverBulkUpdated() throws {
+        let suite = "plugin-release-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let reminder = PluginUpdateReminder(defaults: defaults)
+        let name = "inkbot-bridge", old = "0.1.0", target = "0.1.1"
+        let copies = [name: old]
+        let live = [Self.plugin(name, version: old, update: false, to: nil)]
+        reminder.report(account: "A", profile: "otto", list: live)
+        reminder.report(account: "A", profile: "ivy", list: live)
+        #expect(reminder.unreadCount(account: "A") == 0)
+        reminder.record(account: "A", versions: [name: target])
+        #expect(reminder.count == 0 && reminder.saved.items.isEmpty)
+        #expect(reminder.unreadCount(account: "A") == 1)
+        #expect(reminder.unreadCount(account: "B") == 0)
+        #expect(reminder.deploymentValue == String(localized: "1 Update"))
+        reminder.record(account: "A", versions: [name: target], review: ("otto", copies))
+        #expect(reminder.unreadProfile(account: "A", profiles: ["otto", "ivy"]) == "ivy")
+        reminder.record(account: "A", versions: [:], review: ("ivy", copies))
+        #expect(reminder.unreadCount(account: "A") == 1, "an offline check does not acknowledge a release")
+        reminder.record(account: "A", versions: [name: target], review: ("ivy", copies))
+        let restored = PluginUpdateReminder(defaults: defaults)
+        restored.use(account: "A")
+        restored.record(account: "A", versions: [name: target])
+        #expect(restored.unreadCount(account: "A") == 0 && restored.deploymentCount == 1)
+        restored.record(account: "A", versions: [name: "0.1.2"])
+        #expect(restored.unreadCount(account: "A") == 1)
+        restored.keep(account: "A", profiles: ["otto"])
+        restored.report(account: "A", profile: "otto", list: [Self.plugin(name, version: "0.1.3")])
+        #expect(restored.unreadCount(account: "A") == 0 && restored.deploymentValue == nil)
+        restored.use(account: "B")
+        restored.record(account: "A", versions: [name: "0.1.4"])
+        #expect(restored.saved.releases == nil, "a late response for another account cannot change this one")
+    }
+
+    @Test func releaseReadHonoursTTLAndTheLegacyInventoryIsReadOnce() throws {
+        let suite = "plugin-release-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        let legacy = PluginUpdateReminder.Saved(read: ["otto": clock.timeIntervalSince1970])
+        defaults.set(try JSONEncoder().encode(legacy), forKey: "plugins.updateReminder.A")
+        let reminder = PluginUpdateReminder(defaults: defaults)
+        reminder.now = { clock }
+        reminder.use(account: "A")
+        #expect(reminder.needsInventory("otto"))
+        reminder.report(account: "A", profile: "otto", list: [])
+        #expect(!reminder.needsInventory("otto") && !reminder.needsReleaseCheck)
+        reminder.report(account: "A", profile: "otto", list: [Self.plugin("inkbot-browser", version: "0.1.0")])
+        #expect(reminder.needsReleaseCheck)
+        let versions = Dictionary(uniqueKeysWithValues: PluginUpdateReminder.ownAddOns.map { ($0, "0.1.1") })
+        reminder.record(account: "A", versions: versions)
+        #expect(!reminder.needsReleaseCheck && reminder.deploymentCount == 1)
+        clock = clock.addingTimeInterval(PluginUpdateReminder.keep)
+        #expect(reminder.needsReleaseCheck && reminder.needsInventory("otto"))
+        reminder.report(account: "A", profile: "otto", list: [])
+        #expect(reminder.deploymentCount == 0 && !reminder.needsReleaseCheck)
+    }
+
     @Test func countsEachPluginOnceAcrossBots() throws {
         let defaults = try #require(UserDefaults(suiteName: "plugin-updates-\(UUID().uuidString)"))
         let reminder = PluginUpdateReminder(defaults: defaults)

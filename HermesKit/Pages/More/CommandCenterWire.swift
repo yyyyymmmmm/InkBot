@@ -246,8 +246,7 @@ nonisolated struct UsageReport: Sendable, Equatable {
         outputTokens = output
         let cacheRead = totals?["cache_read_tokens"]?.int
         let cacheWrite = totals?["cache_write_tokens"]?.int
-        // OpenClaw's usage translator emits `total_tokens` (including cache read/write); Hermes `analytics.py` omits it
-        // and continues using `total_input + total_output` unchanged.
+        // Some reports include a total with cache traffic. Otherwise sum the input and output fields.
         let totalAll = totals?["total_tokens"]?.int
         cacheReadTokens = cacheRead
         cacheWriteTokens = cacheWrite

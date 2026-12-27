@@ -72,7 +72,7 @@ extension LiveChatSession {
     /// Apply only at prompt admission, including an Auto send which missed the live turn.
     func applyAutoGuidance(to params: inout [String: JSONValue], text: String) -> ConversationGuidance? {
         guard params["api_text"] == nil, params["surface"] == nil, queueHoldSupported,
-              ModelMutation.isAuthority(client), !account.isOpenClaw, let storedSessionId else { return nil }
+              ModelMutation.isAuthority(client), let storedSessionId else { return nil }
         let scope = ConversationGuidance(account: account.id, profile: profile, session: storedSessionId)
         guard let modelText = scope.modelText(text) else { return nil }
         params["api_text"] = .string(modelText)

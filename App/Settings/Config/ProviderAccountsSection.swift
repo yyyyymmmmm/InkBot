@@ -54,8 +54,6 @@ struct ProviderAccountsSection: View {
     let model: ProvidersModel
     let router: SettingsRouter
 
-    @State private var strategySaving = false
-
     private var poolKey: String { CredentialPoolSupport.poolKey(for: row.id) }
     private var entries: [CredentialPoolEntry] { model.poolEntries(for: row.id) }
     private var usageAccounts: [UsageAccount] { model.usageAccounts(for: row.id) }
@@ -101,7 +99,6 @@ struct ProviderAccountsSection: View {
                 ForEach(views) { item in
                     ProviderAccountRow(
                         item: item,
-                        showActiveBadge: pooled,
                         removing: model.removingPoolEntryId == item.entry.id,
                         readOnly: model.readOnly
                     ) {
@@ -355,7 +352,6 @@ struct ProviderAccountsSection: View {
 
 private struct ProviderAccountRow: View {
     let item: CredentialPoolAccountView
-    let showActiveBadge: Bool
     let removing: Bool
     let readOnly: Bool
     let onRemove: () -> Void
@@ -377,29 +373,19 @@ private struct ProviderAccountRow: View {
         }
     }
 
-    private var badges: some View {
-        HStack(spacing: dp(InkBotSpacing.controlGap)) {
-            Text(item.kindBadge)
-                .font(Font.inkBot(.caption, weight: .medium))
-                .foregroundStyle(Color.inkBotLabel2)
-                .padding(.horizontal, dp(6))
-                .padding(.vertical, dp(2))
-                .background(Capsule().fill(Color.inkBotFill3))
-            if showActiveBadge && item.isPrimary {
-                Text("Active")
-                    .font(Font.inkBot(.caption, weight: .semibold))
-                    .foregroundStyle(Color.inkBotGreen)
-                    .padding(.horizontal, dp(6))
-                    .padding(.vertical, dp(2))
-                    .background(Capsule().fill(Color.inkBotGreen.opacity(0.12)))
-            }
-        }
-        .fixedSize(horizontal: false, vertical: true)
+    // The first healthy pool entry need not be the one chosen in a conversation.
+    private var kindBadge: some View {
+        Text(item.kindBadge)
+            .font(Font.inkBot(.caption, weight: .medium))
+            .foregroundStyle(Color.inkBotLabel2)
+            .padding(.horizontal, dp(6))
+            .padding(.vertical, dp(2))
+            .background(Capsule().fill(Color.inkBotFill3))
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var spokenLabel: String {
         var words = [item.displayName, item.kindBadge]
-        if showActiveBadge && item.isPrimary { words.append(String(localized: "Active")) }
         words.append(removing ? String(localized: "Removing…") : item.detailLine)
         return words.joined(separator: ", ")
     }
@@ -408,11 +394,11 @@ private struct ProviderAccountRow: View {
         HStack(alignment: .center, spacing: dp(InkBotSpacing.itemGap)) {
             VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: dp(InkBotSpacing.controlGap)) { accountTitle; badges }
+                    HStack(spacing: dp(InkBotSpacing.controlGap)) { accountTitle; kindBadge }
                         .fixedSize(horizontal: true, vertical: false)
                     VStack(alignment: .leading, spacing: dp(InkBotSpacing.titleGap)) {
                         accountTitle
-                        badges.padding(.leading, dp(InkBotSpace.s16))
+                        kindBadge.padding(.leading, dp(InkBotSpace.s16))
                     }
                 }
 

@@ -499,3 +499,24 @@ struct JobSectionsTests {
         #expect(CronJob(json: demo)?.owner == "inbox")
     }
 }
+
+@Suite struct LegacyCronJobTests {
+    @Test
+    func cronJobOldCacheCodableBackwardsCompat() throws {
+        let legacyJSON = """
+        {
+          "id": "job-legacy-1",
+          "name": "Morning Digest",
+          "prompt": "Summarize overnight updates",
+          "noAgent": false,
+          "enabled": true,
+          "state": "active",
+          "deliver": "local",
+          "profile": "default"
+        }
+        """
+        let decoded = try JSONDecoder().decode(CronJob.self, from: Data(legacyJSON.utf8))
+        #expect(decoded.id == "job-legacy-1")
+        #expect(decoded.name == "Morning Digest")
+    }
+}

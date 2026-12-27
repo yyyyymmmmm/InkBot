@@ -17,7 +17,7 @@
 //   Context used, Included over Price, "62% left" over Plan), in equal columns (owner 2026-10-31: "visually balanced").
 //   Price and Plan end in a small chevron and open Model Prices and Usage & Limits.
 // - Thinking on one slim row (owner 2026-11-01: "something that took up a lot less room"): the level and what it means
-//   over a bar lit up to its knob, lights running up the lit part while it moves.
+//   over a bar lit up to its knob, snow appearing only during adjustment.
 // - Fast, Approval Mode and YOLO as rows of one solid card, like a Settings group (owner 2026-10-31: "your approval
 //   settings on it and fast mode"). Fast is a switch; on a model with no fast mode the row dims and says so.
 //   Everything in the panel is this chat's except Approval Mode, the bot's rule (Manual, Smart or Off), so that row
@@ -51,9 +51,8 @@ struct ModelPanelActions {
     /// The bot's name and its Bot Info (its default, fallback and auxiliary models), opened by a tap on its face; nil
     /// where there is no Bot Info to open.
     var bot: (name: String, open: () -> Void)? = nil
-    /// [openclaw-look] An OpenClaw gateway's exec-approval policy (Ask: Off / On miss / Always); nil on a Hermes
-    /// gateway, whose Approval Mode rows are the ones above.
-    var execApprovals: ChatExecApprovals? = nil
+    /// Keep the model panel alive underneath the catalog, including when embedded.
+    var openCatalog: ((UIViewController) -> Void)? = nil
 }
 
 final class ModelPanelView: UIView {
@@ -82,7 +81,7 @@ final class ModelPanelView: UIView {
     private var toldNoSky = false
     /// [popup-consistency] The sheets' one ✕ (`SheetCloseDisc`): the bar's glyph and place, as Add context has it.
     private let closeButton = SheetCloseButton(.close, action: nil)
-    /// Thinking's own card on the sheet, with its stars.
+    /// Thinking's own card on the sheet, with the live level.
     private let thinkingCard = ThinkingCard()
 
     private let actions: ModelPanelActions
@@ -118,17 +117,6 @@ final class ModelPanelView: UIView {
     private let approvalsTile = PanelRow(symbol: "checkmark.shield.fill", name: String(localized: "Approval Mode"), end: .menu)
     private let skipTile = PanelRow(symbol: "shield.slash.fill", name: "YOLO", end: .toggle)
     private lazy var settings = PanelGroup(rows: [fastTile, approvalsTile, skipTile])
-    /// [openclaw-look] On an OpenClaw gateway: its own Approvals row, alone on the card (Fast, Approval Mode and YOLO
-    /// are Hermes'). Why a read or a save failed shows under the card.
-    private let execTile = PanelRow(symbol: "checkmark.shield.fill", name: String(localized: "Approvals"), end: .menu)
-    private lazy var execSettings = PanelGroup(rows: [execTile])
-    private let execError = UILabel()
-    private var execWatch: NSObjectProtocol?
-    private var exec: ChatExecApprovals? { state.showsSettings ? nil : actions.execApprovals }
-
-    isolated deinit {
-        if let execWatch { NotificationCenter.default.removeObserver(execWatch) }
-    }
     /// Each block, for the staggered entrance.
     private var blocks: [[UIView]] = []
 
@@ -345,7 +333,6 @@ final class ModelPanelView: UIView {
             makerLabel.textAlignment = .center
             factStrip.tiles = true
             settings.onSheet()
-            execSettings.onSheet()
             closeButton.accessibilityIdentifier = "model.panel.close"
             closeButton.addAction(UIAction { [weak self] _ in self?.close() }, for: .primaryActionTriggered)
             content.addSubview(closeButton)
@@ -353,27 +340,6 @@ final class ModelPanelView: UIView {
         }
         for view in [nameLabel, tagPill, makerLabel, switchChevrons, switchButton, offlineLabel, face, contextCard, factStrip, thinking, settings] as [UIView] {
             content.addSubview(view)
-        }
-        // [openclaw-look] The gateway's Approvals row.
-        execTile.accessibilityIdentifier = "model.panel.exec"
-        execTile.note = String(localized: "This gateway")
-        execTile.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] completion in
-            completion(self?.exec?.menuItems { saved in if !saved { Haptics.play(.error) } } ?? [])
-        }])
-        execSettings.isHidden = true
-        execError.numberOfLines = 0
-        execError.font = InkBotFont.preferred(.footnote)
-        execError.adjustsFontForContentSizeCategory = true
-        execError.textColor = ChatPalette.red
-        execError.isHidden = true
-        execError.accessibilityIdentifier = "model.panel.exec.error"
-        content.addSubview(execSettings)
-        content.addSubview(execError)
-        if let store = actions.execApprovals {
-            execWatch = NotificationCenter.default.addObserver(forName: ChatExecApprovals.didChange, object: store, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.showExec(); self?.setNeedsLayout() }
-            }
-            Task { @MainActor in await store.load() }
         }
         restyle()
     }
@@ -442,46 +408,15 @@ final class ModelPanelView: UIView {
         showApprovals(mode: next.approvalMode, yolo: next.yolo)
         approvalsTile.isEnabled = !next.offline
         skipTile.isEnabled = !next.offline
-        settings.isHidden = !next.showsSettings
-        showExec()
         switchButton.isEnabled = !next.offline
         switchChevrons.alpha = next.offline ? 0.45 : 1
         // Usage & Limits and Model Prices read the gateway: offline their facts open nothing.
         factStrip.isEnabled = !next.offline
         contextCard.isEnabled = !next.offline
         blocks = style == .sheet
-            ? [[closeButton, nameLabel, makerLabel, switchChevrons, offlineLabel, face], [thinkingCard, thinking], [contextCard], [factStrip], [settings, execSettings, execError]]
-            : [[nameLabel, tagPill, makerLabel, switchChevrons, offlineLabel, face], [contextCard], [factStrip], [thinking], [settings, execSettings, execError]]
+            ? [[closeButton, nameLabel, makerLabel, switchChevrons, offlineLabel, face], [thinkingCard, thinking], [contextCard], [factStrip], [settings]]
+            : [[nameLabel, tagPill, makerLabel, switchChevrons, offlineLabel, face], [contextCard], [factStrip], [thinking], [settings]]
         setNeedsLayout()
-    }
-
-    /// [openclaw-look] The gateway's Approvals row: "Ask: On miss", its shield orange while nothing asks first or the
-    /// policy could not be read; the reason for a failed read or save under the card.
-    private func showExec() {
-        guard let exec else {
-            execSettings.isHidden = true
-            execError.isHidden = true
-            return
-        }
-        execSettings.isHidden = false
-        let shield = exec.shield
-        execTile.setSymbol(shield.symbol + ".fill", warning: shield.warning)
-        execTile.value = exec.saving ? String(localized: "Saving…") : exec.summary
-        execTile.note = exec.canEdit ? String(localized: "This gateway") : String(localized: "This gateway · admin only")
-        execTile.isEnabled = !state.offline && !exec.saving
-        execError.text = exec.error
-        execError.isHidden = exec.error == nil
-    }
-
-    /// The Approvals card and the reason under it, laid out from `y`; returns the height they took (0 when away).
-    private func layoutExec(x: CGFloat, y: CGFloat, width: CGFloat) -> CGFloat {
-        guard !execSettings.isHidden else { return 0 }
-        let h = execSettings.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
-        execSettings.frame = CGRect(x: x, y: y, width: width, height: h)
-        guard !execError.isHidden else { return h }
-        let words = execError.sizeThatFits(CGSize(width: width - dp(28), height: .greatestFiniteMagnitude)).height
-        execError.frame = CGRect(x: x + dp(14), y: y + h + dp(6), width: width - dp(28), height: ceil(words))
-        return h + dp(6) + ceil(words)
     }
 
     // MARK: Fast and Approvals
@@ -645,15 +580,10 @@ final class ModelPanelView: UIView {
         thinking.frame = CGRect(x: pad, y: y, width: inner, height: thinkingH)
         y += thinkingH + Self.blockGap
 
-        // Fast and Approvals on one card, a row each (hidden on OpenClaw).
-        if !settings.isHidden {
-            let settingsH = settings.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude)).height
-            settings.frame = CGRect(x: pad, y: y, width: inner, height: settingsH)
-            y += settingsH + pad
-        } else {
-            y += layoutExec(x: pad, y: y, width: inner)   // [openclaw-look] the gateway's Approvals row
-            y += pad
-        }
+        // Fast, Approval Mode and YOLO share one card.
+        let settingsH = settings.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude)).height
+        settings.frame = CGRect(x: pad, y: y, width: inner, height: settingsH)
+        y += settingsH + pad
         content.frame = CGRect(x: 0, y: 0, width: width, height: y)
         return y
     }
@@ -720,14 +650,9 @@ final class ModelPanelView: UIView {
             y += h + Self.blockGap
         }
 
-        if !settings.isHidden {
-            let settingsH = settings.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude)).height
-            settings.frame = CGRect(x: pad, y: y, width: inner, height: settingsH)
-            y += settingsH + 8   // the sheet adds the home indicator's room under it
-        } else {
-            y += layoutExec(x: pad, y: y, width: inner)   // [openclaw-look] the gateway's Approvals row
-            y += 8
-        }
+        let settingsH = settings.sizeThatFits(CGSize(width: inner, height: .greatestFiniteMagnitude)).height
+        settings.frame = CGRect(x: pad, y: y, width: inner, height: settingsH)
+        y += settingsH + 8   // the sheet adds the home indicator's room under it
         content.frame = CGRect(x: 0, y: 0, width: width, height: y)
         return y
     }
@@ -838,7 +763,7 @@ final class ModelPanelView: UIView {
 
     /// An older Hermes leaves the approval mode out of the chat's info: read it, and the tile fills in.
     private func loadApprovalsIfUnknown() {
-        guard state.showsSettings, state.approvalMode.isEmpty, !state.offline else { return }
+        guard state.approvalMode.isEmpty, !state.offline else { return }
         Task { @MainActor [weak self] in
             guard let self else { return }
             await actions.loadApprovals()
@@ -1007,7 +932,6 @@ final class ModelPanelView: UIView {
     /// The face acts out the level under the knob as it moves.
     @objc private func levelMoved() {
         face.show(level: thinking.level ?? "none", fraction: thinking.levelFraction)
-        thinkingCard.show(level: thinking.level ?? "none", fraction: thinking.levelFraction)
     }
 
     @objc private func effortChosen() {
@@ -1037,8 +961,12 @@ final class ModelPanelView: UIView {
 
     @objc private func allTapped() {
         Haptics.play(.selection)
-        let open = actions.openAll
-        close(then: open)
+        if let host = sheetHost, let openCatalog = actions.openCatalog {
+            guard host.presentedViewController == nil, !closing else { return }
+            openCatalog(host)
+            return
+        }
+        close(then: actions.openAll)
     }
 
     // MARK: The drive
@@ -1083,7 +1011,7 @@ extension ModelPanelView {
                                         setApprovalMode: { _ in }, setYolo: { _ in }, loadApprovals: {}, openAll: {},
                                         closed: { _ in })
         adjust(&actions)
-        let panel = ModelPanelView(actions: actions, chip: ModelChip(), state: state, floor: floor, face: (nil, "default"))
+        let panel = ModelPanelView(actions: actions, chip: nil, state: state, floor: floor, face: (nil, "default"))
         panel.frame = CGRect(x: 0, y: 0, width: hostWidth, height: dp(4000))
         panel.layoutContent(width: min(hostWidth - dp(24), 440))
         for view in panel.content.subviews { view.layoutIfNeeded() }
@@ -1097,7 +1025,7 @@ extension ModelPanelView {
                                         setApprovalMode: { _ in }, setYolo: { _ in }, loadApprovals: {}, openAll: {},
                                         closed: { _ in })
         adjust(&actions)
-        let panel = ModelPanelView(actions: actions, chip: ModelChip(), state: state, floor: 0, face: (nil, "default"), style: .sheet)
+        let panel = ModelPanelView(actions: actions, chip: nil, state: state, floor: 0, face: (nil, "default"), style: .sheet)
         panel.frame = CGRect(x: 0, y: 0, width: width, height: dp(900))
         let height = panel.layoutContent(width: width)
         for view in panel.content.subviews { view.layoutIfNeeded() }
@@ -1322,13 +1250,7 @@ final class PanelFace: UIControl {
     }
 }
 
-/// How hard the bot thinks, on one slim row (owner 2026-11-01: "made the effort selector something that took up a lot
-/// less room"; it was the bot's face inside a 270° ring, about 250 pt tall). "Thinking" with the level and what it means
-/// across the top ("High · Thinks hard"), and under them the ring's parts laid straight: a 22 pt bar lit in the tint up
-/// to a tint knob ringed in white, a dot at each level, and lights with soft tails running up the lit part into the knob
-/// while it moves, more and faster as it climbs. A finger on the bar puts the knob under it and drags it; on the words
-/// a sideways drag slides it. A tick at each level crossed; let go and it settles on the nearest. VoiceOver swipes up
-/// and down. `.valueChanged` fires on each level crossed, `.primaryActionTriggered` once it settles.
+/// A continuous finger position previews discrete levels. Commit only on release.
 final class ThinkingBar: UIControl {
     /// The accessibility sizes, as of the words' fonts (layout passes can read the view's own traits instead).
     private var largeText = false
@@ -1351,7 +1273,6 @@ final class ThinkingBar: UIControl {
     private let litStops = CAShapeLayer()
     private let darkStops = CAShapeLayer()
     private let knob = UIView()
-    private let comets = CometView()
 
     /// 0…1 along the bar: under the finger while dragging, else easing to `target`.
     private var position: CGFloat = 0
@@ -1360,7 +1281,6 @@ final class ThinkingBar: UIControl {
     private var dragging = false
     /// How lively the lights are (0 still … 1.6), up while dragging and with each level crossed, then fading.
     private var energy: CGFloat = 0
-    private var phase: CGFloat = 0
     private var link: CADisplayLink?
     #if DEBUG
     private var sweep: (from: CGFloat, elapsed: Double, legs: [(to: CGFloat, seconds: Double)])?
@@ -1370,7 +1290,7 @@ final class ThinkingBar: UIControl {
 
     // [thinking-drive] The drive (ThinkingDrive.swift): what the fill draws, how it feels, and its beat.
     let drive = ThinkingDrive.chosen
-    /// Nil in the Desktop Look and for Calm (the comets draw instead).
+    /// Nil in the Desktop Look and for Calm.
     private let fill: ThinkingFill?
     private let rev: Haptics.Rev?
     /// Lightspeed's timeline: it runs under the calm cases too (the haptics follow it); only the drawing stops.
@@ -1388,11 +1308,10 @@ final class ThinkingBar: UIControl {
     /// The fill draws (not under Reduce Motion or while the phone saves power).
     private var drawsDrive: Bool { fill != nil && !InkBotMotion.decorativeStill }
 
-    /// The bar 22 pt thick (owner 2026-10-31: "I also want the effort selector bar to be wider"), the knob 34 and the
-    /// level dots 6, as on the ring before it.
-    private static let lineWidth: CGFloat = MacIdiom.pt(22)
-    private static let knobSide: CGFloat = MacIdiom.pt(34)
-    private static let dotSide: CGFloat = MacIdiom.pt(6)
+    // Match the prototype without shrinking the gesture target.
+    private static let lineWidth: CGFloat = MacIdiom.pt(13)
+    private static let knobSide: CGFloat = MacIdiom.pt(31)
+    private static let dotSide: CGFloat = MacIdiom.pt(5)
 
     override init(frame: CGRect) {
         fill = Theme.isDesktop ? nil : drive.makeFill()
@@ -1411,18 +1330,16 @@ final class ThinkingBar: UIControl {
             dots.actions = ["path": NSNull()]
             layer.addSublayer(dots)
         }
-        comets.isUserInteractionEnabled = false
-        addSubview(comets)
         knob.isUserInteractionEnabled = false
-        knob.layer.borderWidth = 3
-        knob.layer.shadowOffset = .zero
+        knob.layer.borderWidth = 2.6
+        knob.layer.shadowOffset = CGSize(width: 0, height: 2)
         addSubview(knob)
-        titleLabel.text = String(localized: "Thinking")
+        titleLabel.text = String(localized: "Thinking intensity")
         valueLabel.maxLines = 2
         addSubview(titleLabel)
         addSubview(valueLabel)
         isAccessibilityElement = true
-        accessibilityLabel = String(localized: "Thinking")
+        accessibilityLabel = String(localized: "Thinking intensity")
         accessibilityTraits = .adjustable
         accessibilityIdentifier = "model.panel.thinking"
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self]) { (bar: ThinkingBar, _) in
@@ -1447,7 +1364,6 @@ final class ThinkingBar: UIControl {
             let strength: Float = isEnabled ? 1 : 0.4
             for part in [track, lit, litStops, darkStops] { part.opacity = strength }
             knob.alpha = CGFloat(strength)
-            comets.alpha = CGFloat(strength)
             valueLabel.alpha = isEnabled ? 1 : 0.6
         }
     }
@@ -1461,7 +1377,6 @@ final class ThinkingBar: UIControl {
         knob.backgroundColor = ChatPalette.tintFill
         knob.layer.borderColor = ChatPalette.onTintFill.resolvedColor(with: t).cgColor
         knob.layer.shadowColor = ChatPalette.tint.resolvedColor(with: t).cgColor
-        comets.ink = ChatPalette.onTintFill.resolvedColor(with: t)
         titleLabel.font = ModelPanelView.font(.subheadline, .semibold)
         titleLabel.textColor = ChatPalette.label
         relabel(animated: false, force: true)
@@ -1507,10 +1422,10 @@ final class ThinkingBar: UIControl {
             m.height = words
             return m
         }
-        m.barY = ceil(words + 8 + Self.knobSide / 2)
+        m.barY = ceil(words + 14 + Self.knobSide / 2)
         m.from = Self.knobSide / 2
         m.to = width - Self.knobSide / 2
-        m.height = m.barY + Self.knobSide / 2
+        m.height = m.barY + Self.knobSide / 2 + 3
         return m
     }
 
@@ -1530,9 +1445,8 @@ final class ThinkingBar: UIControl {
         let empty = stops.count < 2
         for part in [track, lit, litStops, darkStops] { part.isHidden = empty }
         knob.isHidden = empty
-        comets.isHidden = empty
+        fill?.layer.isHidden = empty
         accessibilityTraits = empty ? .staticText : .adjustable
-        comets.frame = bounds
         fill?.layer.frame = bounds
         guard !empty else { return }
         let line = UIBezierPath()
@@ -1544,12 +1458,10 @@ final class ThinkingBar: UIControl {
         knob.bounds = CGRect(x: 0, y: 0, width: Self.knobSide, height: Self.knobSide)
         knob.layer.cornerRadius = Self.knobSide / 2
         knob.layer.shadowPath = UIBezierPath(ovalIn: knob.bounds).cgPath
-        comets.origin = CGPoint(x: shape.from, y: shape.barY)
-        comets.lineWidth = Self.lineWidth
         draw()
     }
 
-    /// Puts the lit part, the stops and the knob at `position`, and the lights' state on the comets.
+    /// Puts the lit part, the stops and the knob at `position`, in the current theme.
     private func draw() {
         guard stops.count > 1, shape.to > shape.from else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -1565,15 +1477,11 @@ final class ThinkingBar: UIControl {
         darkStops.path = off.cgPath
         let glow = min(1, energy)
         knob.center = CGPoint(x: x(at: position), y: shape.barY)
-        knob.transform = dragging ? CGAffineTransform(scaleX: 1.15, y: 1.15) : .identity
-        knob.layer.shadowOpacity = Float(0.35 + 0.45 * glow)
-        knob.layer.shadowRadius = 5 + 7 * glow
+        let scale = drawsDrive ? 1 + 0.09 * engaged : 1
+        knob.transform = CGAffineTransform(scaleX: scale, y: scale)
+        knob.layer.shadowOpacity = Float(0.20 + 0.13 * glow)
+        knob.layer.shadowRadius = 4 + 3 * glow
         CATransaction.commit()
-        comets.lit = x(at: position) - shape.from
-        comets.energy = drawsDrive || InkBotMotion.reduced ? 0 : energy   // the clock runs under Reduce Motion only for the beat
-        comets.phase = phase
-        comets.level = levelFraction
-        comets.setNeedsDisplay()
     }
 
     /// Where the level sits among the thinking levels (0 the least … 1 the most; Off is 0).
@@ -1619,9 +1527,9 @@ final class ThinkingBar: UIControl {
         accessibilityValue = [name, line].compactMap { $0 }.joined(separator: ", ")
         let text = NSMutableAttributedString()
         if let name {
-            text.append(NSAttributedString(string: name + " · ", attributes: [.font: ModelPanelView.font(.subheadline, .semibold), .foregroundColor: ChatPalette.label]))
+            text.append(NSAttributedString(string: name + " · ", attributes: [.font: ModelPanelView.font(.subheadline, .semibold), .foregroundColor: ChatPalette.tintText]))
         }
-        text.append(NSAttributedString(string: line, attributes: [.font: ModelPanelView.font(.subheadline, .regular), .foregroundColor: ChatPalette.label]))
+        text.append(NSAttributedString(string: line, attributes: [.font: ModelPanelView.font(.subheadline, .regular), .foregroundColor: ChatPalette.tintText]))
         guard force || valueLabel.attributedText?.string != text.string else { return }
         // Only the words cross-fade.
         guard animated, !InkBotMotion.reduced else {
@@ -1674,6 +1582,7 @@ final class ThinkingBar: UIControl {
         travel = .zero
         velocity = 0
         AppLog.trace("thinking", "bar: touch down at level \(stop), drive \(drive.rawValue), draws \(drawsDrive)")
+        prepareDetents()
         engage()
         if p.y >= shape.barY - Self.knobSide / 2 - 6 {
             grip = .bar
@@ -1757,6 +1666,7 @@ final class ThinkingBar: UIControl {
         externalScrubbing = true
         rawScrubPosition = position
         AppLog.trace("thinking", "bar: external scrub began at level \(stop), drive \(drive.rawValue), draws \(drawsDrive)")
+        prepareDetents()
         engage()
         startLink()
     }
@@ -1823,8 +1733,20 @@ final class ThinkingBar: UIControl {
         min(1, max(0, (x - shape.from) / max(1, shape.to - shape.from)))
     }
 
+    /// Prepare only during a real gesture. Holding still, snapping and rolling back are silent.
+    private func prepareDetents() {
+        guard drive == .snow else { return }
+        Haptics.prepare(.selection)
+        if stop == stops.count - 2 { Haptics.prepare(.light) }
+    }
+
+    private func playDetent() {
+        guard isEnabled, stops.count > 1 else { return }
+        Haptics.play(drive == .snow && stop == stops.count - 1 ? .light : .selection)
+    }
+
     /// The knob at `next` (0…1): a tick, the words and the face as it crosses a level.
-    private func setPosition(_ next: CGFloat) {
+    private func setPosition(_ next: CGFloat, feedback: Bool = true) {
         position = next
         let nearest = Int((next * CGFloat(stops.count - 1)).rounded())
         if nearest != stop {
@@ -1840,8 +1762,9 @@ final class ThinkingBar: UIControl {
                 } else {
                     rev.click(drive: Double(stopPosition(stop)))
                 }
-            } else {
-                Haptics.play(.selection)
+            } else if feedback {
+                playDetent()
+                prepareDetents()
             }
             relabel(animated: true)
             energy = min(1.6, energy + 0.45)
@@ -1858,6 +1781,7 @@ final class ThinkingBar: UIControl {
         let next = max(0, min(stops.count - 1, stop + by))
         guard next != stop else { return }
         setStop(next, animated: true)
+        playDetent()
         sendActions(for: .valueChanged)
         sendActions(for: .primaryActionTriggered)
     }
@@ -1866,7 +1790,7 @@ final class ThinkingBar: UIControl {
     func debugHold(at position: CGFloat) {
         layoutIfNeeded()
         engage()
-        setPosition(position)
+        setPosition(position, feedback: false)
         energy = 1.2
         startLink()
     }
@@ -1936,7 +1860,7 @@ final class ThinkingBar: UIControl {
             left -= leg.seconds
             start = leg.to
         }
-        setPosition(p)
+        setPosition(p, feedback: false)
     }
     #endif
 
@@ -1944,7 +1868,7 @@ final class ThinkingBar: UIControl {
 
     /// As the panel opens, the bar fills from empty up to the level, the lights running with it.
     func fillUp(after delay: TimeInterval) {
-        guard !InkBotMotion.reduced, stops.count > 1, target > 0 else { return }
+        guard drive != .snow, !InkBotMotion.reduced, stops.count > 1, target > 0 else { return }
         position = 0
         velocity = 0
         setNeedsLayout()
@@ -1979,11 +1903,24 @@ final class ThinkingBar: UIControl {
         self.link = link
     }
 
+    private func stopClock() {
+        link?.invalidate()
+        link = nil
+        lastTickTimestamp = nil
+        rev?.end()
+        guard drive == .snow else { return }
+        engaged = 0
+        heat = 0
+        energy = 0
+        position = target
+        velocity = 0
+        renderDrive(0)
+        setNeedsLayout()
+    }
+
     fileprivate func tick(_ link: CADisplayLink) {
         if AppVisibility.shared.isOccludedOrAway {
-            link.invalidate()
-            self.link = nil
-            lastTickTimestamp = nil
+            stopClock()
             return
         }
         let rawDt = lastTickTimestamp.map { link.timestamp - $0 } ?? (link.targetTimestamp - link.timestamp)
@@ -1995,7 +1932,6 @@ final class ThinkingBar: UIControl {
             dt = 1.0 / 120
         }
         #endif
-        phase += dt
         #if DEBUG
         debugSweepStep(Double(dt))
         #endif
@@ -2015,7 +1951,7 @@ final class ThinkingBar: UIControl {
                 position = target
                 velocity = 0
             }
-            energy = max(0, energy - dt * 1.2)
+            energy = max(0, energy - dt * 4)
         }
         draw()
         renderDrive(dt)
@@ -2025,7 +1961,6 @@ final class ThinkingBar: UIControl {
         if !dragging, position == target, energy <= 0, engaged < 0.005 {
             link.invalidate()
             self.link = nil
-            comets.setNeedsDisplay()
             if filling { filling = false }
             engaged = 0
             heat = 0
@@ -2039,10 +1974,10 @@ final class ThinkingBar: UIControl {
     private func runDrive(_ dt: CGFloat) {
         time += dt
         if filling, position >= target - 0.002 { filling = false }
-        let want: CGFloat = dragging ? 1 : filling ? 0.6 : 0
-        engaged += (want - engaged) * min(1, dt * (want > engaged ? 10 : 1.8))
+        let want: CGFloat = dragging ? 1 : (filling && drive != .snow ? 0.6 : 0)
+        engaged += (want - engaged) * min(1, dt * (want > engaged ? 14 : 5.7))
         let hot: CGFloat = dragging || filling ? position : 0
-        heat += (hot - heat) * min(1, dt * (hot > heat ? 9 : 1.6))
+        heat += (hot - heat) * min(1, dt * (hot > heat ? 10 : 13))
         let speed = abs(position - lastPosition) / max(dt, 0.001)
         lastPosition = position
         motion += (min(1, speed / 1.2) - motion) * min(1, dt * 8)
@@ -2072,7 +2007,7 @@ final class ThinkingBar: UIControl {
     private func driveFrame(_ dt: CGFloat) -> ThinkingFrame {
         ThinkingFrame(drive: position, heat: heat, engaged: engaged, time: time, dt: dt,
                       start: CGPoint(x: shape.from, y: shape.barY), knob: knob.center, lineWidth: Self.lineWidth,
-                      tint: ChatPalette.tint.resolvedColor(with: traitCollection), lightspeed: script?.state)
+                      tint: ChatPalette.tintFill.resolvedColor(with: traitCollection), lightspeed: script?.state)
     }
 
     private func renderDrive(_ dt: CGFloat) {
@@ -2093,7 +2028,7 @@ final class ThinkingBar: UIControl {
             lit.strokeColor = (drawn ? fill.litColor(f) : f.tint).cgColor
             knob.backgroundColor = drawn ? fill.knobColor(f) : f.tint
             knob.layer.shadowColor = (drawn ? fill.knobColor(f) : f.tint).cgColor
-            if drawn { knob.layer.shadowRadius = 5 + 7 * min(1, energy) + 14 * f.heat * f.engaged }
+            if drawn, drive != .snow { knob.layer.shadowRadius = 5 + 7 * min(1, energy) + 14 * f.heat * f.engaged }
             CATransaction.commit()
         }
         // Drawn calmly, the page behind the card stays as it is too.
@@ -2114,11 +2049,7 @@ final class ThinkingBar: UIControl {
 
     override func willMove(toWindow newWindow: UIWindow?) {
         super.willMove(toWindow: newWindow)
-        if newWindow == nil {
-            link?.invalidate()
-            link = nil
-            rev?.end()
-        }
+        if newWindow == nil { stopClock() }
     }
 }
 
@@ -2129,66 +2060,6 @@ private final class BarLinkProxy: NSObject {
     @objc func tick(_ link: CADisplayLink) {
         guard let bar else { link.invalidate(); return }
         bar.tick(link)
-    }
-}
-
-/// The lights that run up the bar's lit part while it moves: each a bright head with a tail, rising from the bar's
-/// start and pouring into the knob. One at the least thinking, up to three at the most, faster as the level climbs.
-final class CometView: UIView {
-    /// The bar's start, on its centre line.
-    var origin: CGPoint = .zero
-    var lineWidth: CGFloat = 22
-    /// The lit part's length (points).
-    var lit: CGFloat = 0
-    var energy: CGFloat = 0
-    var phase: CGFloat = 0
-    var level: CGFloat = 0
-    var ink: UIColor = .white
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isOpaque = false
-        backgroundColor = .clear
-        contentMode = .redraw
-    }
-
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func draw(_ rect: CGRect) {
-        let strength = min(1, energy)
-        guard strength > 0.01, lit > 16, let ctx = UIGraphicsGetCurrentContext() else { return }
-        let count = 1 + min(2, Int(level * 2.5))
-        let speed = 230 + 340 * level
-        let tail = min(lit * 0.55, 105)
-        let travel = lit + tail
-        // Square-cut slices, so the tail is one smooth fade (round caps overlapped into beads).
-        ctx.setLineCap(.butt)
-        for i in 0..<count {
-            let along = ((phase * speed / travel) + CGFloat(i) / CGFloat(count)).truncatingRemainder(dividingBy: 1) * travel
-            // In at the start, out into the knob: the head fades over its first stretch, the tail drains at the end.
-            let rise = min(1, along / 32)
-            let segments = 40
-            for k in 0..<segments {
-                let a0 = along - tail + tail * CGFloat(k) / CGFloat(segments)
-                let a1 = along - tail + tail * CGFloat(k + 1) / CGFloat(segments)
-                let from = max(0, a0), to = min(lit, a1)
-                guard to > from else { continue }
-                let f = CGFloat(k + 1) / CGFloat(segments)
-                ctx.setStrokeColor(ink.withAlphaComponent(strength * rise * pow(f, 1.8) * 0.95).cgColor)
-                ctx.setLineWidth(lineWidth * (0.22 + 0.4 * f))
-                ctx.move(to: CGPoint(x: origin.x + from, y: origin.y))
-                ctx.addLine(to: CGPoint(x: origin.x + to, y: origin.y))
-                ctx.strokePath()
-            }
-            guard along <= lit else { continue }
-            let head = CGPoint(x: origin.x + along, y: origin.y)
-            let r = lineWidth * 0.3
-            ctx.saveGState()
-            ctx.setShadow(offset: .zero, blur: 8, color: ink.withAlphaComponent(0.9 * strength * rise).cgColor)
-            ctx.setFillColor(ink.withAlphaComponent(strength * rise).cgColor)
-            ctx.fillEllipse(in: CGRect(x: head.x - r, y: head.y - r, width: 2 * r, height: 2 * r))
-            ctx.restoreGState()
-        }
     }
 }
 

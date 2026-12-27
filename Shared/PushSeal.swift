@@ -59,12 +59,28 @@ nonisolated enum PushSeal {
         }
     }
 
-    /// A push as the app reads it: an opened seal's `aps` and `dispatch` in place of the seal, else as it came.
+    /// An already-delivered notification passes through. A sealed one cannot supply an outer route.
     static func opened(_ userInfo: [AnyHashable: Any], keys: [Data]) -> [AnyHashable: Any] {
-        guard let inner = open(userInfo, keys: keys) else { return userInfo }
-        var info = userInfo
-        info["seal"] = nil
+        guard userInfo["seal"] != nil else { return userInfo }
+        guard let inner = open(userInfo, keys: keys) else {
+            var unopened = userInfo
+            unopened["dispatch"] = nil
+            unopened["inkbot"] = nil
+            unopened[openedProofKey] = nil
+            return unopened
+        }
+        return deliveryInfo(userInfo, verifiedInner: inner)
+    }
+
+    /// Current bridge payloads call the authenticated route "inkbot"; older clients and the
+    /// app's notification actions call it "dispatch". Only translate an already-opened payload.
+    static func deliveryInfo(_ outer: [AnyHashable: Any], verifiedInner inner: [String: Any]) -> [AnyHashable: Any] {
+        var info = outer
         for (key, value) in inner { info[key] = value }
+        info["seal"] = nil
+        info[openedProofKey] = nil
+        info["inkbot"] = nil
+        info["dispatch"] = (inner["inkbot"] ?? inner["dispatch"]) as? [String: Any]
         return info
     }
 

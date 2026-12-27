@@ -11,7 +11,20 @@ nonisolated enum BackgroundResults {
     /// "Background Process Finished: npm test", "2 Background Processes Finished", "background process finished",
     /// and the timeline's own "Background task finished: npm test" (TimelineNotes.processHeadline).
     static func isProcess(_ title: String) -> Bool {
-        title.range(of: "background process", options: .caseInsensitive) != nil || title.hasPrefix("Background task ")
+        gatewayTitle.test(title) || title.hasPrefix("Background process proc_")
+            || title.hasPrefix("Background task finished") || title.hasPrefix("Background task failed")
+            || title == String(localized: "background process finished")
+            || title.hasPrefix(String(localized: "Background task finished"))
+            || title.hasPrefix(String(localized: "Background task failed"))
+    }
+
+    static func isGenericUpdate(_ title: String) -> Bool {
+        title == String(localized: "Background update") || title.caseInsensitiveCompare("Background update") == .orderedSame
+    }
+
+    static func canBeReceipt(_ message: ChatMessage) -> Bool {
+        message.role == .system && message.sender == nil && message.job == nil && message.pluginCard == nil
+            && message.helperReport == nil && message.contentRefusedNotice == nil && !SideTaskRow.isSideRow(message)
     }
 
     /// The gateway's own titles ("Background Process Finished: npm test", "2 Background Processes Finished", "background

@@ -18,14 +18,14 @@ struct SessionsNewChipTests {
         #expect(model.showsInlineNew == (count > 0))
     }
 
-    @Test func hidesEmptySelectionAndArchivedSide() {
+    @Test func hidesEmptySelectionAndClearedResults() {
         let model = SessionsHeaderModel()
         model.status = .new
         #expect(!model.showsInlineNew)
         model.statusChips = [.new: 128]
         #expect(model.showsInlineNew)
-        model.archiveSwitch = true
-        model.status = .done
+        model.statusChips = [:]
+        model.status = nil
         #expect(!model.showsInlineNew)
     }
 
@@ -88,7 +88,6 @@ struct SessionsNewChipTests {
         let display = SessionsViewController.phoneListPreferences(saved)
         #expect(display.sortBy == .updated)
         #expect(display.groupBy == .date)
-        #expect(display.openClawGrouping == .recent)
         #expect(display.shownDetail.contains(.preview))
         #expect(!saved.recentPreview && saved.rowDetail.isEmpty)
         #expect(!SessionsViewController.phoneListPreferences(saved, isProjectPage: true).shownDetail.contains(.preview))
@@ -149,8 +148,8 @@ struct SessionsNewChipTests {
         let statuses = group.children.compactMap { $0 as? UIAction }
         #expect(statuses.count == 3)
         #expect(statuses.last?.state == .on)
-        model.archiveSwitch = true
-        model.status = .done
+        model.statusChips = [:]
+        model.status = nil
         #expect(model.phoneFilterElements(dark: false, scale: 2).isEmpty)
         model.botPicked = true
         #expect(model.phoneFilterElements(dark: false, scale: 2).count == 1)

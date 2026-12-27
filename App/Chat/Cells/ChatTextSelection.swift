@@ -483,3 +483,274 @@ extension ChatTableView {
 }
 
 #endif
+
+#if !targetEnvironment(macCatalyst)
+/// The existing TextKit pieces keep drawing, including formulas and inline code. A
+/// single read-only text view contributes UIKit's highlight, handles and magnifier
+/// only while a piece is selected. Never add a text view to every scrolling row.
+nonisolated private final class SelectionLayoutManager: NSLayoutManager, @unchecked Sendable {
+    override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {}
+    override func drawGlyphs(forGlyphRange glyphsToShow: NSRange, at origin: CGPoint) {}
+}
+
+@MainActor
+final class PhoneBubbleSelection: NSObject, UIGestureRecognizerDelegate, UITextViewDelegate, UIEditMenuInteractionDelegate {
+    struct Target {
+        let block: BlockView
+        let piece: Int
+        let frame: CGRect
+        let text: NSAttributedString
+        let word: NSRange?
+    }
+
+    private weak var cell: ChatBubbleCell?
+    private weak var bubble: UIView?
+    private weak var outside: UITapGestureRecognizer?
+    private var target: Target?
+    private var field: UITextView?
+    private var owner: (row: String, scope: String)?
+    private var accessibility: (wasElement: Bool, elements: [Any]?)?
+    private var updating = false
+    private var scope = ""
+    var menuLocation: CGPoint?
+    var isSelecting: Bool { field != nil }
+    private lazy var menu = UIEditMenuInteraction(delegate: self)
+    private static weak var active: PhoneBubbleSelection?
+
+    init(cell: ChatBubbleCell, bubble: UIView, tap: UITapGestureRecognizer) {
+        self.cell = cell
+        self.bubble = bubble
+        super.init()
+        let twice = UITapGestureRecognizer(target: self, action: #selector(doubleTapped(_:)))
+        twice.numberOfTapsRequired = 2
+        twice.delegate = self
+        bubble.addGestureRecognizer(twice)
+        tap.require(toFail: twice)
+    }
+
+    static func word(in layout: TextKitLayout, at point: CGPoint) -> NSRange? {
+        guard layout.text.length > 0 else { return nil }
+        let i = layout.manager.characterIndex(for: point, in: layout.container, fractionOfDistanceBetweenInsertionPoints: nil)
+        guard i < layout.text.length,
+              layout.text.attribute(.chatCopy, at: i, effectiveRange: nil) == nil,
+              layout.text.attribute(.chatLink, at: i, effectiveRange: nil) == nil else { return nil }
+        let ns = layout.text.string as NSString
+        let glyph = ns.rangeOfComposedCharacterSequence(at: i)
+        guard !ns.substring(with: glyph).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              layout.rects(for: glyph).contains(where: { $0.insetBy(dx: -1, dy: -1).contains(point) }) else { return nil }
+        if let word = MessageSelection.word(in: layout.text.string, at: i), NSLocationInRange(i, word) { return word }
+        return glyph
+    }
+
+    private func hit(_ point: CGPoint) -> Target? {
+        guard let bubble, let cell else { return nil }
+        for block in cell.blockViewsOnShow where block.frame.contains(point) {
+            if let location = block.phoneSelection(at: bubble.convert(point, to: block)) { return location }
+        }
+        return nil
+    }
+
+    func contains(_ point: CGPoint) -> Bool {
+        guard let field, let bubble, let block = target?.block else { return false }
+        return block.frame.contains(point) && field.bounds.contains(bubble.convert(point, to: field))
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === outside {
+            guard let field else { return false }
+            return touch.view?.isDescendant(of: field) != true
+        }
+        guard !isSelecting, let bubble else { return false }
+        var view = touch.view
+        while let current = view, current !== bubble {
+            if current is UIControl || current is UITextView { return false }
+            if let block = current as? BlockView { return block.acceptsTextTap(at: touch.location(in: block)) }
+            view = current.superview
+        }
+        return false
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+        gestureRecognizer === outside
+    }
+
+    @objc private func doubleTapped(_ tap: UITapGestureRecognizer) {
+        guard let bubble, let target = hit(tap.location(in: bubble)) else { return }
+        _ = begin(target)
+    }
+
+    func selectFromMenu() -> Bool {
+        if let menuLocation, let target = hit(menuLocation) { return begin(target) }
+        guard let cell else { return false }
+        for block in cell.blockViewsOnShow {
+            if let target = block.phoneSelection() { return begin(target) }
+        }
+        return false
+    }
+
+    private func begin(_ target: Target) -> Bool {
+        guard let cell, let window = cell.window, target.block.window === window else { return false }
+        let range = target.word ?? NSRange(location: 0, length: target.text.length)
+        guard range.length > 0, NSMaxRange(range) <= target.text.length else { return false }
+        Self.active?.reset()
+        let storage = NSTextStorage(attributedString: target.text)
+        let manager = SelectionLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: target.frame.width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        storage.addLayoutManager(manager)
+        manager.addTextContainer(container)
+        let field = UITextView(frame: target.frame, textContainer: container)
+        field.backgroundColor = .clear
+        field.tintColor = ChatPalette.tint
+        field.isEditable = false
+        field.isSelectable = true
+        field.isScrollEnabled = false
+        field.scrollsToTop = false
+        field.contentInsetAdjustmentBehavior = .never
+        field.textContainerInset = .zero
+        field.dataDetectorTypes = []
+        field.accessibilityIdentifier = "message.inline-selection"
+        field.addInteraction(menu)
+        target.block.addSubview(field)
+        self.field = field
+        self.target = target
+        owner = (cell.rowId, scope)
+        Self.active = self
+        guard field.becomeFirstResponder() else { reset(); return false }
+        field.selectedRange = range
+        field.delegate = self
+        expose(field)
+        if UIAccessibility.isVoiceOverRunning { UIAccessibility.post(notification: .layoutChanged, argument: field) }
+        let dismiss = UITapGestureRecognizer(target: self, action: #selector(tappedOutside))
+        dismiss.cancelsTouchesInView = false
+        dismiss.delegate = self
+        window.addGestureRecognizer(dismiss)
+        outside = dismiss
+        Haptics.play(.selection)
+        presentMenu(field)
+        return true
+    }
+
+    private func presentMenu(_ view: UITextView) {
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self, let view, self.field === view, view.isFirstResponder,
+                  let selection = view.selectedTextRange, !selection.isEmpty else { return }
+            view.layoutIfNeeded()
+            let box = view.firstRect(for: selection)
+            guard !box.isNull, !box.isInfinite else { return }
+            self.menu.presentEditMenu(with: UIEditMenuConfiguration(identifier: nil, sourcePoint: CGPoint(x: box.midX, y: box.minY)))
+        }
+    }
+
+    @objc private func tappedOutside() { reset() }
+
+    private func expose(_ field: UITextView) {
+        guard let bubble else { return }
+        accessibility = (bubble.isAccessibilityElement, bubble.accessibilityElements)
+        bubble.isAccessibilityElement = false
+        bubble.accessibilityElements = [field]
+    }
+
+    func restoreAccessibility() {
+        guard let accessibility else { return }
+        bubble?.isAccessibilityElement = accessibility.wasElement
+        bubble?.accessibilityElements = accessibility.elements
+        self.accessibility = nil
+    }
+
+    func reset() {
+        restoreAccessibility()
+        menuLocation = nil
+        guard let field else { return }
+        self.field = nil
+        owner = nil
+        target = nil
+        if Self.active === self { Self.active = nil }
+        if let outside { outside.view?.removeGestureRecognizer(outside) }
+        field.delegate = nil
+        menu.dismissMenu()
+        field.removeInteraction(menu)
+        field.resignFirstResponder()
+        field.removeFromSuperview()
+    }
+
+    /// A delta may extend the piece while its handles are being dragged. Retain the
+    /// UTF-16 range only when it still points at the very same words in the same row.
+    func refresh(scope: String) {
+        self.scope = scope
+        guard let field, let target else { return }
+        guard owner?.row == cell?.rowId, owner?.scope == scope,
+              let next = target.block.phoneSelection(keeping: target.piece) else { reset(); return }
+        let selection = field.selectedRange
+        guard Self.retains(selection, from: target.text, to: next.text) else { reset(); return }
+        expose(field)
+        updating = true
+        defer { updating = false }
+        self.target = next
+        if field.frame != next.frame { field.frame = next.frame }
+        if target.text !== next.text, !target.text.isEqual(to: next.text) {
+            field.textStorage.setAttributedString(next.text)
+            field.selectedRange = selection
+        }
+    }
+
+    static func retains(_ range: NSRange, from old: NSAttributedString, to new: NSAttributedString) -> Bool {
+        guard range.location != NSNotFound, range.length > 0,
+              NSMaxRange(range) <= min(old.length, new.length) else { return false }
+        return old === new || (Range(range, in: new.string) != nil &&
+            SelectionText.plain(old, range: range) == SelectionText.plain(new, range: range))
+    }
+
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        guard field === textView, !updating else { return }
+        menu.dismissMenu()
+        if textView.selectedRange.length == 0 {
+            DispatchQueue.main.async { [weak self, weak textView] in
+                if let textView, self?.field === textView, textView.selectedRange.length == 0 { self?.reset() }
+            }
+        }
+    }
+
+    func textView(_ textView: UITextView, editMenuForTextInRanges ranges: [NSValue], suggestedActions: [UIMenuElement]) -> UIMenu? {
+        field === textView ? actions() : nil
+    }
+
+    func editMenuInteraction(_ interaction: UIEditMenuInteraction, menuFor configuration: UIEditMenuConfiguration,
+                             suggestedActions: [UIMenuElement]) -> UIMenu? { actions() }
+
+    private func actions() -> UIMenu? {
+        guard let cell, let field, let owner, cell.rowId == owner.row, field.selectedRange.length > 0 else { return nil }
+        var items = [UIAction(title: String(localized: "Copy")) { [weak self, weak field] _ in
+            self?.finish(field, quote: false)
+        }]
+        if cell.delegate?.chatCellCanReply(rowId: owner.row) == true {
+            items.append(UIAction(title: String(localized: "Quote")) { [weak self, weak field] _ in
+                self?.finish(field, quote: true)
+            })
+        }
+        if field.selectedRange.length != field.textStorage.length {
+            items.append(UIAction(title: String(localized: "Select All")) { [weak self, weak field] _ in
+                guard let self, let field, self.field === field else { return }
+                field.selectedRange = NSRange(location: 0, length: field.textStorage.length)
+                self.presentMenu(field)
+            })
+        }
+        return UIMenu(children: items)
+    }
+
+    private func finish(_ source: UITextView?, quote: Bool) {
+        guard let field, field === source, let cell, let owner, owner.row == cell.rowId,
+              owner.scope == scope, let target else { return }
+        let words = SelectionText.plain(target.text, range: field.selectedRange)
+        reset()
+        guard !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        if quote {
+            guard cell.delegate?.chatCellCanReply(rowId: owner.row) == true else { return }
+            cell.delegate?.chatCellQuote(rowId: owner.row, text: words)
+        } else {
+            UIPasteboard.general.string = words
+            Haptics.play(.success)
+        }
+    }
+}
+#endif

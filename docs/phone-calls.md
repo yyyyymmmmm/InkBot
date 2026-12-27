@@ -41,7 +41,7 @@ InkBot 0.1.0 的电话功能按模拟流程验收。先用合成数据检查凭�
 
 ## How to verify changes
 
-- The Apple `PhoneCallsTests` suite includes intercepted HTTP and chat delivery tests in `Tests/PhoneCallsReliabilityTests.swift`. Run the other phone suites, `SettingsOrganizationTests`, `MoreSearchTests`, `OpenClawSearchTests`, `SentTitlesTests` and `ThreadBusySendTests` alongside it.
+- The Apple `PhoneCallsTests` suite includes intercepted HTTP and chat delivery tests in `Tests/PhoneCallsReliabilityTests.swift`. Run the other phone suites, `SettingsOrganizationTests`, `MoreSearchTests`, `SentTitlesTests` and `ThreadBusySendTests` alongside it.
 - On a **disposable simulator**, run `zsh scripts/e2e-phone-simulation.sh <simulator-udid>`. The script installs a temporary test trust root on that simulator and uses synthetic accounts, a local TLS gateway and a fake samplehost service. Delete the disposable device after testing. Include light, dark and accessibility text sizes.
 - Run the Windows core tests with `dotnet test windows/tests/Hermes.Core.Tests --filter "FullyQualifiedName~Phone|FullyQualifiedName~samplehost|FullyQualifiedName~WindowsWave3SecurityTests|FullyQualifiedName~MoreSearchSettingsTests|FullyQualifiedName~SidebarGroupingTests"`. On Windows, also build the packaged app, exercise keyboard navigation and Narrator, then check credential replacement and protected-history reload under a normal user account.
 - A simulated call cannot establish carrier audio quality, accurate voicemail detection or real billing. A live acceptance test requires an authorized account, a dedicated number and a consenting recipient expecting an AI call. Verify caller ID, greeting, interruption, end-of-call status, recording choice and the final charge. Do not use customer calls as test fixtures.

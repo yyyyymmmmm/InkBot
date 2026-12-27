@@ -37,14 +37,5 @@ import UIKit
         #expect(MacTool.matching(tools, query: "folder agent").map(\.id) == ["files"])
         #expect(tools.first?.dimmed == true)
     }
-
-    @Test func openClawTermsFollowTheGateway() {
-        let files = row("files", title: "Agent Files")
-        for openClaw in [false, true] {
-            let tools = MacTool.tools(ids: ["files"], sections: [MoreSection(id: "files") { [files] }],
-                                      details: [:], movable: [], current: nil, openClaw: openClaw)
-            #expect(MacTool.matching(tools, query: "bootstrap").count == (openClaw ? 1 : 0))
-        }
-    }
 }
 #endif

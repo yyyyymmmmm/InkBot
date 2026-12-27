@@ -22,8 +22,6 @@ nonisolated enum ManagedVerb: String, Sendable {
     }
 }
 
-nonisolated enum ManagedOffBy: Sendable { case me, org }
-
 nonisolated struct ManagedApp: Sendable, Equatable, Identifiable {
     var slug: String
     var name: String
@@ -43,8 +41,6 @@ nonisolated struct ManagedApp: Sendable, Equatable, Identifiable {
     var accounts: [ConnectorAccountRow] = []
     var retired: [ConnectorAccountRow] = []
     var id: String { slug }
-
-    var offBy: ManagedOffBy? { orgLocked ? .org : (!enabled ? .me : nil) }
 
     var state: ManagedState {
         if orgLocked || !enabled { return .off }
@@ -196,15 +192,6 @@ nonisolated enum ManagedToolWords {
         case "write": String(localized: "Write")
         case "destructive": String(localized: "Destructive")
         default: String(localized: "Unknown effect")
-        }
-    }
-
-    static func facetLong(_ facet: String) -> String {
-        switch facet {
-        case "read": String(localized: "Reads data out of this app. It changes nothing.")
-        case "write": String(localized: "Creates or changes something in this app.")
-        case "destructive": String(localized: "Can remove something in this app for good.")
-        default: String(localized: "The app never said what this tool does.")
         }
     }
 

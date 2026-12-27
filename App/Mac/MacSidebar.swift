@@ -471,7 +471,6 @@ final class MacSidebar: UIView {
     private var settingsSize: [NSLayoutConstraint] = []
     private var settingsBesideAdd: [NSLayoutConstraint] = []
     private var settingsAboveToggle: [NSLayoutConstraint] = []
-    private var footAboveToggle: NSLayoutConstraint!
     private var footAboveSettings: NSLayoutConstraint!
     /// [mac-sidebar] Where a dragged row would land.
     private let dropLine = UIView()
@@ -1063,7 +1062,7 @@ final class MacSidebar: UIView {
             }
         }
         separators = []
-        for entry in SidebarLayout.entries(for: tabs.services.account?.id, openClaw: tabs.services.account?.isOpenClaw == true) {
+        for entry in SidebarLayout.entries(for: tabs.services.account?.id) {
             if entry.isSeparator {
                 let separator = SeparatorRow(entry: entry, folded: folded)
                 separator.addInteraction(UIContextMenuInteraction(delegate: self))
@@ -1154,8 +1153,7 @@ final class MacSidebar: UIView {
         let movable = MainTabController.current === tabs
             ? SidebarEditing.addable().filter(\.fromTools).compactMap { SidebarEditing.toolID($0.choice) } : []
         let items = MacTool.tools(ids: ids, sections: pages.moreSections(), details: MoreTileDetails.snapshot(pages: pages),
-                                  movable: Set(movable), current: tools.first(where: \.isMarked)?.item.tag,
-                                  openClaw: pages.account?.isOpenClaw == true)
+                                  movable: Set(movable), current: tools.first(where: \.isMarked)?.item.tag)
         MacToolsPanel.present(tools: items, from: host) { [weak self, weak pages] action in
             // The gateway, its available tools and the user's Places can change while filtering.
             guard let self, let pages, let tabs = self.tabs, tabs.pages === pages,
@@ -1909,8 +1907,8 @@ final class MacSidebar: UIView {
         let current = rows.first(where: \.isCurrent)?.title ?? tabs.services.account?.label ?? tabs.services.account?.baseURL.host() ?? ""
         let switcher = switcherActive
         let switching = switcher ? gateways?.switchingTo.flatMap { id in rows.first { $0.id == id }?.title } : nil
-        let allMode = switcher && AllGatewaysMode.effective(accounts: rows.map(\.account), activeAccount: tabs.services.account)
-        let allLabel = rows.contains(where: { $0.account.isOpenClaw }) ? "All Hermes" : "All Gateways"
+        let allMode = switcher && AllGatewaysMode.effective(accountCount: rows.count)
+        let allLabel = String(localized: "All Gateways")
         let news = switcher && switching == nil && (gateways?.otherNews ?? 0) > 0
         let title = switching.map { "Switching to \($0)…" } ?? (allMode ? allLabel : current)
         let state = tabs.services.connection.forDisplay
@@ -2325,8 +2323,7 @@ final class MacSidebar: UIView {
     /// Keep the sidebar steady from the directory through its project pages. Coming from a
     /// sidebar shortcut instead keeps the shortcuts in place. A saved disclosure choice wins.
     @objc private func syncProjectShortcuts() {
-        guard let tabs, !Self.isCollapsed, !sessionsProjectRows.isEmpty,
-              tabs.services.account?.isOpenClaw != true else { return }
+        guard let tabs, !Self.isCollapsed, !sessionsProjectRows.isEmpty else { return }
         let list = tabs.sessionsViewController
         let selected = tabs.selectedViewController === tabs.controller(for: .sessions)
         if !selected || (!list.isProjectDirectory && !list.isProjectPage) {
@@ -2633,7 +2630,7 @@ final class MacSidebar: UIView {
     /// each active project with its status-safe tinted folder icon + live amber/working/blue count, and `+ New Project`).
     func sessionsProjectsChanged(force: Bool = false) {
         let folded = Self.isCollapsed
-        guard !folded, let tabs, let store = tabs.sessionsViewController.store, tabs.services.account?.isOpenClaw != true else {
+        guard !folded, let tabs, let store = tabs.sessionsViewController.store else {
             sessionsProjectsStack.isHidden = true
             return
         }
@@ -2955,7 +2952,7 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
     /// orders, and the separators. Bots' row is built but never shown here and the Tools keep their own order, so
     /// neither counts (with Bots first in the list, its missing superview cancelled every drop).
     private var dropRows: [(view: UIView, entry: SidebarEntry)] {
-        let order = TabOrder.displayed(TabOrder.tabs(for: tabs?.services.account?.id), openClaw: tabs?.services.account?.isOpenClaw == true)
+        let order = TabOrder.tabs(for: tabs?.services.account?.id)
         let places: [(view: UIView, entry: SidebarEntry)] = rows.compactMap { row in
             guard row.superview != nil, !row.isTool, let choice = row.controller.flatMap({ TabChoice(tag: $0.tabBarItem.tag) }),
                   order.contains(choice) else { return nil }

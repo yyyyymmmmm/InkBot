@@ -112,27 +112,30 @@ import Testing
         #expect(TabOrder.tabs(for: "two", in: defaults) == TabOrder.defaultTabs)
     }
 
-    @Test func bothGatewayTypesKeepTheSameStableDestinations() {
-        for openClaw in [true, false] {
-            let defaults = TabOrder.displayed(TabOrder.defaultTabs, openClaw: openClaw)
-            #expect(defaults.map(\.tag) == [1, 0, 2, 3])
-            #expect(TabOrder.normalized(defaults, limit: TabOrder.barLimit) == defaults)
-            let legacy: [TabChoice] = [files, .main(.workspace), .main(.bots), settings]
-            #expect(TabOrder.displayed(legacy, openClaw: openClaw) == legacy)
-            #expect(TabOrder.replacing(.main(.bots), with: .page("openclaw-skills"), in: legacy) == nil)
-        }
+    @Test func stableDestinationsRejectUnknownPages() {
+        let defaults = TabOrder.defaultTabs
+        #expect(defaults.map(\.tag) == [1, 0, 2, 3])
+        #expect(TabOrder.normalized(defaults, limit: TabOrder.barLimit) == defaults)
+        let legacy: [TabChoice] = [files, .main(.workspace), .main(.bots), settings]
+        #expect(TabOrder.normalized(legacy, limit: TabOrder.barLimit) == legacy)
+        #expect(TabOrder.replacing(files, with: .page("retired-page"), in: legacy) == nil)
     }
 
     @MainActor @Test func allRegisteredPageChoicesHaveStableTags() {
-        for id in ["shopping", "openclaw-questions", "openclaw-memory-import"] {
+        for id in TabChoice.pageIDs {
             let tab = TabChoice.page(id)
-            #expect(tab.tag > TabChoice.page("openclaw-labs").tag)
+            #expect(tab.tag >= 100)
             #expect(TabChoice(tag: tab.tag) == tab)
             #expect(TabChoice(key: tab.key) == tab)
-            #expect(TabOrderPage.fallback(id).symbol != "square.dashed")
+            #expect(!id.isEmpty)
+        }
+        #expect(TabChoice.page("shopping").tag == 145)
+        #expect(TabOrderPage.fallback("shopping").symbol != "square.dashed")
+        for tag in Array(123...144) + [146, 147] {
+            #expect(TabChoice(tag: tag) == nil)
         }
         let brain = TabChoice.page(PluginCatalogEntry.gbrainRowID)
-        #expect(brain.tag == TabChoice.page("openclaw-memory-import").tag + 1)
+        #expect(brain.tag == 148)
         #expect(!TabOrder.defaultTabs.contains(brain))
         let saved = defaults()
         #expect(TabChoice(tag: brain.tag) == nil)

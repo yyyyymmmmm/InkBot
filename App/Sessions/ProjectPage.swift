@@ -768,7 +768,7 @@ private struct ProjectFolderDetails: View {
     /// The same per-account route check as More → Files. Resolve the profile only among visible choices
     /// that hold this folder, keeping the selected bot when possible. Never use a global last-visited folder.
     static func filesProfile(store: SessionStore, key: String, preferred: String?, choices: [String]) -> String? {
-        guard !store.account.isOpenClaw, store.client.capabilities.contains(.workspaceFiles),
+        guard store.client.capabilities.contains(.workspaceFiles),
               !MoreAvailability.unavailable(store.account).contains("files"),
               ProjectPageHeader.workingFolder(key) != nil else { return nil }
         let holders = Set(store.projectHolders(key: key).map(\.profile))
@@ -812,6 +812,24 @@ private struct ProjectFolderDetails: View {
             guide.title = String(localized: "Icon Guide")
             guide.navigationItem.largeTitleDisplayMode = .never
             sheet?.pushViewController(guide, animated: true)
+        }, onModel: { [weak store] providers in
+            guard let store, let sheet else { return }
+            let picker = JobPickerController(title: String(localized: "Model"), root: AnyView(EmptyView()))
+            let list = ProjectModelPicker(providers: providers, current: store.projectNewChat(key), query: picker.query) {
+                [weak store, weak picker] choice in
+                guard let store, let picker, picker.navigationController?.topViewController === picker else { return }
+                var next = store.projectNewChat(key)
+                next.provider = choice?.provider
+                if next.provider?.isEmpty == true { next.provider = nil }
+                next.model = choice?.model
+                store.setProjectNewChat(key, next)
+                refresh.tick += 1
+                onChange()
+                picker.picked()
+            }
+            picker.rootView = InkBotScaledRoot(AnyView(list))
+            picker.setSearch(!providers.isEmpty, placeholder: String(localized: "Search Models"))
+            sheet.pushViewController(picker, animated: true)
         }, refresh: refresh)
         let wrapped = ChatSheet.wrap(UIHostingController(rootView: page), title: name, detents: [.large()])
         sheet = wrapped

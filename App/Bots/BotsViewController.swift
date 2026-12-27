@@ -277,7 +277,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
 
     private var appModel: AppModel? { services as? AppModel }
     private var unifiedPhone: Bool {
-        isAllGatewaysActive && UIDevice.current.userInterfaceIdiom == .phone && services.account?.isOpenClaw != true
+        isAllGatewaysActive && UIDevice.current.userInterfaceIdiom == .phone
     }
     private var isAllGatewaysActive: Bool { appModel?.isAllGatewaysActive ?? false }
     /// Settings stream (1x-settings §5): menus, swipes, sections, drag and drop, the + and Settings buttons.
@@ -2046,8 +2046,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         empty.image = traitCollection.preferredContentSizeCategory.isAccessibilityCategory ? nil : UIImage(systemName: "person.2")
         empty.text = String(localized: "No Group Chats")
         empty.secondaryText = String(localized: "A group chat lets 2 to 6 bots talk together.")
-        if services.account?.isOpenClaw != true,
-           let make = BotMenuHooks.newGroupChat, BotMenuHooks.newGroupChatDisabledReason?() == nil {
+        if let make = BotMenuHooks.newGroupChat, BotMenuHooks.newGroupChatDisabledReason?() == nil {
             var button = UIButton.Configuration.inkBotPush()
             button.title = String(localized: "New Group Chat")
             empty.button = button
@@ -2076,15 +2075,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         var empty = UIContentUnavailableConfiguration.empty().inkBotScaled()
         empty.image = UIImage(systemName: "person.crop.circle.badge.plus")
         empty.text = String(localized: "No Bots Yet")
-        if services.account?.isOpenClaw == true {
-            empty.secondaryText = String(localized: "Agents you create in OpenClaw appear here.")
-            if let organizer, organizer.editing?.isReadOnly == false {
-                var make = UIButton.Configuration.inkBotPush()
-                make.title = String(localized: "New Agent")
-                empty.button = make
-                empty.buttonProperties.primaryAction = UIAction { [weak organizer] _ in organizer?.newBot() }
-            }
-        } else if let organizer, organizer.editing?.isReadOnly == false {
+        if let organizer, organizer.editing?.isReadOnly == false {
             // A bot can be made right here (the bar's + › New Bot); the button is that same flow.
             empty.secondaryText = String(localized: "Give your first agent a role, then start a chat or add skills.")
             var make = UIButton.Configuration.inkBotPush()
@@ -2577,24 +2568,18 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// [soft-card-type] The page's kind segments (All / Bots / Group Chats) are the only classification entry: the
     /// old filtering items (Activity, Show, Clear Filters) and their token chip are gone.
     private func filterMenu() -> [UIMenuElement] {
-        let isOpenClaw = services.account?.isOpenClaw == true
-        var items: [UIMenuElement] = []
-        if !isOpenClaw {
-            if UIDevice.current.userInterfaceIdiom != .phone {
-                items += arrangeMenus()
-                items.append(chatsUnderMenu())
-            }
-        }
         if UIDevice.current.userInterfaceIdiom == .phone {
             var menu: [UIMenuElement] = []
-            if !isOpenClaw, let manage = managementMenu() { menu.append(manage) }
+            if let manage = managementMenu() { menu.append(manage) }
             menu += InkBotToolLink.actions(["spawn-tree"], account: services.account?.id, from: self)
-            if !isOpenClaw, let hidden = showHiddenAction(phoneMenu: true) {
+            if let hidden = showHiddenAction(phoneMenu: true) {
                 hidden.accessibilityIdentifier = "bots.showHidden"
                 menu.append(hidden)
             }
             return menu
         }
+        var items = arrangeMenus()
+        items.append(chatsUnderMenu())
         var tail: [UIMenuElement] = InkBotToolLink.actions(["profiles", "spawn-tree"], account: services.account?.id, from: self)
         if usesChatDrawer, inkHeader?.isHidden == false {
             let chats = UIAction(title: String(localized: "All Chats"), image: UIImage(systemName: "bubble.left.and.bubble.right")) { [weak self] _ in
@@ -2603,7 +2588,7 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
             chats.accessibilityIdentifier = "bots.all-chats"
             tail.append(chats)
         }
-        if !isOpenClaw, let hidden = showHiddenAction() { tail.append(hidden) }
+        if let hidden = showHiddenAction() { tail.append(hidden) }
         if !tail.isEmpty { items.append(UIMenu(options: .displayInline, children: tail)) }
         return items
     }
@@ -2664,7 +2649,6 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
     /// The Filter menu's Sort By › and Group By ›. `changed` runs after a pick. [mac] Mac polish #30: the Mac's sidebar
     /// offers them on its right click: its bots follow both, and the Filter button is never on show there.
     func arrangeMenus(changed: @escaping () -> Void = {}) -> [UIMenuElement] {
-        guard services.account?.isOpenClaw != true else { return [] }
         var items: [UIMenuElement] = []
         if organizer?.editing != nil {   // [manualorder] Sort By › Recent Activity, Manual
             let sorts = BotSortOrder.allCases.map { choice in
@@ -2749,9 +2733,9 @@ final class BotsViewController: UIViewController, UICollectionViewDelegate, UISe
         reload(animated: true)
     }
 
-    /// The phone and tablet drawer belongs to the current Hermes gateway. Other clients keep the Sessions route.
+    /// The phone and tablet drawer belongs to the current gateway. The Mac keeps the Sessions route.
     static func drawerApp(_ services: any AppServices) -> AppModel? {
-        guard !DeviceWord.isMac, services.account?.isOpenClaw == false else { return nil }
+        guard !DeviceWord.isMac, services.account != nil else { return nil }
         return services as? AppModel
     }
 
