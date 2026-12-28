@@ -339,7 +339,10 @@ struct LiveChatSessionTests {
         #expect(!s.messages.contains { $0.error != nil })
         #expect(h.notices.isEmpty)
         #expect(!s.turn.stopTerminalPending)
-        #expect(s.messages.last?.interrupted == true)       // the "Stopped" row for the prompt
+        #expect(s.messages.last?.interrupted == true) // internal merge anchor, not a visible row
+        await h.emit([h.event("error", ["message": "late transport detail"])])
+        #expect(h.notices.isEmpty)
+        #expect(!s.messages.contains { $0.error != nil })
     }
 
     // MARK: Errors and non-streaming providers

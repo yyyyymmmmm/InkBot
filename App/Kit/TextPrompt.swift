@@ -4,7 +4,7 @@
 //
 // On Mac Catalyst, `UIAlertController` with a text field draws oversized stacked pills off-axis from the chat; Mac uses
 // `TextPromptDialogController` instead — a compact, centred dialog with a slim field and side-by-side Cancel / action
-// buttons, Escape to cancel and Return to submit. iOS keeps the native alert.
+// buttons, Escape to request dismissal and Return to submit. iOS keeps the native alert.
 
 import UIKit
 
@@ -89,7 +89,7 @@ enum TextPrompt {
 // MARK: - Compact Mac one-field dialog
 
 /// Compact modal dialog used by `TextPrompt.present` on Mac Catalyst (also directly unit-testable on iOS).
-@MainActor final class TextPromptDialogController: UIViewController, UITextFieldDelegate {
+@MainActor final class TextPromptDialogController: UIViewController, UITextFieldDelegate, UIAdaptivePresentationControllerDelegate {
     private let promptTitle: String
     private let baseMessage: String?
     private let initialText: String
@@ -116,7 +116,7 @@ enum TextPrompt {
     private let secondaryButton = UIButton(type: .system)
     let cancelButton = UIButton(type: .system)
     let confirmButton = UIButton(type: .system)
-    private var didSubmit = false
+    private var didFinish = false
 
     init(title: String, message: String? = nil, text: String = "", placeholder: String? = nil,
          action: String, maxLength: Int? = nil, allowBlank: Bool = false, requireChange: Bool = false,
@@ -143,12 +143,14 @@ enum TextPrompt {
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .overFullScreen
         modalTransitionStyle = .crossDissolve
+        isModalInPresentation = true
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override var keyCommands: [UIKeyCommand]? {
-        let esc = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(cancelTapped))
+        guard field.markedTextRange == nil else { return [] }
+        let esc = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(requestDismissal))
         esc.wantsPriorityOverSystemBehavior = true
         return [esc]
     }
@@ -159,7 +161,7 @@ enum TextPrompt {
         view.accessibilityViewIsModal = true
 
         scrim.translatesAutoresizingMaskIntoConstraints = false
-        scrim.addAction(UIAction { [weak self] _ in self?.cancelTapped() }, for: .touchUpInside)
+        scrim.addAction(UIAction { [weak self] _ in self?.requestDismissal() }, for: .touchUpInside)
         view.addSubview(scrim)
 
         card.translatesAutoresizingMaskIntoConstraints = false
@@ -224,7 +226,9 @@ enum TextPrompt {
         if let secondary {
             secondaryButton.accessibilityLabel = secondary.title
             secondaryButton.addAction(UIAction { [weak self] _ in
-                self?.dismiss(animated: true) { secondary.action() }
+                guard let self, self.canFinish else { return }
+                self.didFinish = true
+                self.dismiss(animated: true) { secondary.action() }
             }, for: .touchUpInside)
             actions.addArrangedSubview(secondaryButton)
         }
@@ -275,6 +279,8 @@ enum TextPrompt {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        // The app's Escape / Command-period fallback uses the presentation delegate.
+        presentationController?.delegate = self
         field.becomeFirstResponder()
         if selectText {
             field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
@@ -321,6 +327,8 @@ enum TextPrompt {
     }
 
     private func textDidChange() {
+        // Enforcing the character limit on phonetic input destroys the IME's marked range.
+        guard field.markedTextRange == nil else { return }
         if let maxLength, (field.text ?? "").count > maxLength {
             field.text = String((field.text ?? "").prefix(maxLength))
         }
@@ -342,14 +350,54 @@ enum TextPrompt {
         }
     }
 
+    private var canFinish: Bool {
+        !didFinish && !isBeingDismissed && presentedViewController == nil
+    }
+
+    enum DismissalDecision { case composing, close, ask }
+
+    var dismissalDecision: DismissalDecision {
+        guard field.markedTextRange == nil else { return .composing }
+        // Even invalid or whitespace-only edits are drafts, independent of Save validation.
+        return (field.text ?? "") == initialText ? .close : .ask
+    }
+
+    func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
+        requestDismissal()
+    }
+
+    @objc func requestDismissal() {
+        guard canFinish else { return }
+        switch dismissalDecision {
+        case .composing: return
+        case .close: cancelTapped()
+        case .ask: present(discardAlert(), animated: true)
+        }
+    }
+
+    func discardAlert() -> UIAlertController {
+        let alert = UIAlertController(title: String(localized: "Discard Changes?"), message: nil, preferredStyle: .alert)
+        let keep = UIAlertAction(title: String(localized: "Keep Editing"), style: .cancel) { [weak self] _ in
+            self?.field.becomeFirstResponder()
+        }
+        alert.addAction(keep)
+        alert.addAction(UIAlertAction(title: String(localized: "Discard Changes"), style: .destructive) { [weak self] _ in
+            self?.cancelTapped()
+        })
+        alert.preferredAction = keep
+        return alert
+    }
+
     @objc func cancelTapped() {
+        guard canFinish else { return }
+        didFinish = true
         field.resignFirstResponder()
         dismiss(animated: true)
     }
 
     @objc func confirmTapped() {
-        guard confirmButton.isEnabled, !didSubmit else { return }
-        didSubmit = true
+        guard canFinish, field.markedTextRange == nil, confirmButton.isEnabled else { return }
+        didFinish = true
         var value = field.text ?? ""
         if let maxLength { value = String(value.prefix(maxLength)) }
         field.resignFirstResponder()

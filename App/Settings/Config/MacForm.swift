@@ -67,21 +67,17 @@ import UIKit
     /// `rowHeight`; a row with help under it grows by its lines and keeps about the room it had.
     static let rowPad: CGFloat = MacIdiom.pt(6)
     static let multilineRowPad: CGFloat = MacIdiom.pt(10)
-    /// [mac] Stress test 2026-10-28 round 9: the one height of every one-line row on the Settings root and its pages,
-    /// whatever its control (a chevron, a value, a switch, a pop-up, a field, an Add row). Round 8 took the list's row
-    /// insets off some kinds (chevron and value rows went to 44 pt) and left them on the others (switch and pop-up rows
-    /// stayed at 61). Now no Settings row loses its insets: each keeps the list's own room above and under it, so a
-    /// two-line row is its lines plus that one room whatever its control, and a one-line row is at least this tall:
-    /// a pop-up or field (`controlHeight`, the tallest one-line control) with even room above and under it (about
-    /// 61 pt on the screen at 100 %, a pop-up 33 of it with 14 above and under, the list's own room; the 61 pt the
-    /// switch rows already were).
-    /// [mac-ui-issues] Owner 2026-11-09 (Settings "way too iOS-like"): a Mac settings row, not an iPhone's. The list's
-    /// own room above and under a row (11 pt each, the iPhone's) is `settingsRowInset` on every Settings row instead, set
-    /// once on the list, so the rows are still one height whatever their control: about 36 pt on the screen at 100 %.
-    static var settingsRowHeight: CGFloat { controlHeight + 2 * settingsRowInset }
-    /// [mac-idiom] 6.5 on the screen under the Mac idiom (measured): at 6 the rows came out a point shorter than the iPad
-    /// idiom's, whose controls and lines are a little taller at 77 %.
-    static var settingsRowInset: CGFloat { MacIdiom.on ? 6.5 : 8 }
+    /// Native Mac points, not design points. A minimum leaves wrapping labels and help free to grow.
+    /// At 100% the 24 pt content slot fits the icon, compact switch and field without raising the row.
+    static var settingsRowHeight: CGFloat {
+        MacIdiom.on ? 36 : controlHeight + 2 * settingsRowInset
+    }
+    static var settingsRowInset: CGFloat { MacIdiom.on ? 6 : 8 }
+    /// The list adds the header line and bottom inset. Non-desktop headers also supply their own top gap.
+    static var settingsSectionGap: CGFloat {
+        guard MacIdiom.on else { return sectionGap }
+        return Theme.isDesktop ? MacInset.headerGap : 0
+    }
     /// One gap between cards, whether or not the card above has a footer (#102).
     static let sectionGap: CGFloat = MacIdiom.pt(22)
     /// [mac] Stress test 2026-10-28 round 8: a size in window points that is the same in both looks: `value` at the
@@ -254,8 +250,8 @@ private struct MacFormPage: ViewModifier {
             .contentMargins(.top, MacInset.top, for: .scrollContent)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .environment(\.macFormLabelWidth, max(dp(120), column))
-            .listSectionSpacing(MacForm.sectionGap)
-            .toggleStyle(MacSwitchStyle())
+            .listSectionSpacing(settings ? MacForm.settingsSectionGap : MacForm.sectionGap)
+            .toggleStyle(MacSwitchStyle(settings: settings))
     }
 }
 #endif
@@ -266,17 +262,18 @@ private struct MacFormPage: ViewModifier {
 /// Desktop Look dark (iOS's off switch there was a near-white pill, brighter than an on one). The title leads, the
 /// switch trails, as a Toggle's row does.
 struct MacSwitchStyle: ToggleStyle {
+    var settings = false
+
     func makeBody(configuration: Configuration) -> some View {
         // [mac] Stress test 2026-10-28 round 8: the switch sits on the title's line, as a form row's switch does (Detailed
         // Logging's was centred on its title and note, between the two lines). On a one-line row it is centred as before.
         let line = InkBotFont.preferred(.body).lineHeight
         HStack(alignment: .top, spacing: dp(12)) {
             MacSwitchLabel { configuration.label }
-            // [mac] Stress test 2026-10-28 round 9: centred on the title's line and no taller than it, so a switch row
-            // with a note under its title is its lines and the list's room, as a row that opens a page with the same
-            // lines is (Detailed Logging 78 pt against 75 for Keys' ByteRover). The switch stands 2 pt over the line.
+            // In Settings the switch and the leading icon share a 22 pt slot at 100%.
+            // Other forms keep the text line as their alignment reference.
             MacSwitch(isOn: configuration.$isOn)
-                .frame(height: line)
+                .frame(height: settings ? max(line, MacForm.switchHeight) : line)
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)

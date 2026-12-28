@@ -270,7 +270,7 @@ final class InkSpaceSessions {
                                         artKey: "task:" + task.id, id: "activity.task") { [weak self, id = task.id] in
                     guard let self, let app = self.owner, let host = self.host, let space = self.space,
                           let root = AppRoot.tabs(host.viewIfLoaded?.window), root.services === app else { return }
-                    space.dismiss(animated: !InkBotMotion.reduced) { [weak root, weak app, profile = self.profile] in
+                    space.leaveSpace(animated: !InkBotMotion.reduced) { [weak root, weak app, profile = self.profile] in
                         guard let root, let app, root.services === app, let current = MorePages.context,
                               current.account.id == app.account?.id, current.client === app.client,
                               TasksHub.loadedTasks(in: current)?.contains(where: { $0.id == id && $0.bot == profile }) == true else { return }
@@ -354,7 +354,7 @@ final class InkSpaceSessions {
                !screen.activity.turnHistory(endingAt: nil).isEmpty {
                 screen.activity.openStepsSheet(forMessage: nil, from: space)
             } else {
-                space?.dismiss(animated: !InkBotMotion.reduced)
+                space?.leaveSpace(animated: !InkBotMotion.reduced)
             }
             return
         }

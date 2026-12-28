@@ -580,7 +580,7 @@ final class RootSplitController: UIViewController {
     /// The room the inspector takes beside a chat in panes this big: none when taking it would leave one pane, so the
     /// layout never depends on itself (Mac polish #1).
     private func inspectorRoom(besideChatIn panes: CGSize) -> CGFloat {
-        guard MacInspector.isShown, PaneLayout.inspectorFits(panes: panes, inspector: MacInspector.narrowest, listFolded: listFolded)
+        guard inspector.wantsRoom, PaneLayout.inspectorFits(panes: panes, inspector: MacInspector.narrowest, listFolded: listFolded)
         else { return 0 }
         // [mac-ui-issues] As wide as it was dragged, or what this window has room for beside the panes.
         // [preview-tab] When the list is folded beside a docked In-App Browser and the user hasn't dragged a custom
@@ -831,7 +831,9 @@ final class RootSplitController: UIViewController {
         grip.frame = CGRect(x: lineFrame.midX - halfGrip, y: lineFrame.minY, width: MacPaneDivider.grabWidth, height: lineFrame.height)
         grip.isHidden = !double || folded || wide || policy.usesOverlayList
         // [mac-layout] The inspector beside the chat inside the floating canvas card: off its trailing edge while hidden.
-        let room = inspectorRoom
+        // Keep the same stack over the trailing edge when a split no longer fits.
+        let room = inspector.hasAgentPage && inspectorRoom == 0
+            ? min(inspector.activeChosenWidth, canvasBounds.width) : inspectorRoom
         let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let panel = room > 0 ? room : max(MacInspector.narrowest, inspector.view.frame.width)
         let inspectorFrame = CGRect(x: rightToLeft ? (room > 0 ? 0 : -panel)
@@ -1389,7 +1391,7 @@ final class RootSplitController: UIViewController {
     /// slides over them. It used to pop out of sight (hidden in the same layout pass) where it had slid in.
     private func slideInspector() {
         let from = inspector.view.layer.presentation()?.frame ?? inspector.view.frame
-        if !MacInspector.isShown, !inspector.view.isHidden { inspector.slidingOut = true }
+        if !inspector.wantsRoom, !inspector.view.isHidden { inspector.slidingOut = true }
         fadePanes()
         UIView.performWithoutAnimation { view.layoutIfNeeded() }
         let to = inspector.view.frame

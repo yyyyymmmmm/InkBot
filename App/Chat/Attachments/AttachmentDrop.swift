@@ -35,17 +35,45 @@ nonisolated enum AttachmentDrop {
     /// A file to attach rather than text or a picture for the message field: a file URL, or a file's own type that is
     /// not a picture (`fileType`).
     static func isFile(_ types: [String]) -> Bool {
-        if types.contains(UTType.fileURL.identifier) { return true }
+        if types.contains(UTType.fileURL.identifier) || isFolder(types) { return true }
         guard let type = fileType(types).flatMap({ UTType($0) }) else { return false }
         return !type.conforms(to: .image)
     }
 
-    static func attachable(_ types: [String]) -> Bool { fileType(types) != nil }
+    static func attachable(_ types: [String]) -> Bool { isFolder(types) || fileType(types) != nil }
+
+    // Route directories to the attachment UI for feedback, never to an icon or text fallback.
+    static func isFolder(_ types: [String]) -> Bool {
+        types.contains { identifier in
+            guard let type = UTType(identifier) else { return false }
+            return type.conforms(to: .directory) && !type.conforms(to: .package)
+        }
+    }
+
+    /// Decide once for the entire batch, before starting asynchronous reads. Only actual files consume slots.
+    static func selection(_ types: [[String]], remaining: Int) -> (accepted: [Int], folders: Int, overflow: Int) {
+        var accepted: [Int] = []
+        var folders = 0, overflow = 0
+        for (index, list) in types.enumerated() {
+            if isFolder(list) { folders += 1 }
+            else if accepted.count < remaining { accepted.append(index) }
+            else { overflow += 1 }
+        }
+        return (accepted, folders, overflow)
+    }
+
+    enum Rejection: Error, LocalizedError {
+        case folder
+
+        var errorDescription: String? {
+            String(localized: "Compress folders into ZIP files before attaching them.")
+        }
+    }
 
     /// The pasteboard holds files to attach: a file URL (a Finder copy also carries the name as text and the icon as a
     /// picture), or files with no text at all (a copy in Files).
     static func pastesFiles(types: [[String]], hasStrings: Bool) -> Bool {
-        if types.contains(where: { $0.contains(UTType.fileURL.identifier) }) { return true }
+        if types.contains(where: { $0.contains(UTType.fileURL.identifier) || isFolder($0) }) { return true }
         return !hasStrings && types.contains { list in
             attachable(list) && !list.contains { UTType($0)?.conforms(to: .image) == true }
         }
@@ -53,15 +81,31 @@ nonisolated enum AttachmentDrop {
 
     /// A copy of the provider's file in a folder of its own under the temporary directory; the caller removes the folder.
     static func copyOut(_ provider: NSItemProvider) async throws -> URL {
+        try Task.checkCancellation()
+        guard !isFolder(provider.registeredTypeIdentifiers) else { throw Rejection.folder }
         guard let type = fileType(provider.registeredTypeIdentifiers) else { throw AttachmentPrepareError.unreadableFile }
         let folder = FileManager.default.temporaryDirectory.appending(path: "HQNDrop-" + UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         do {
             if type == UTType.fileURL.identifier {
-                if let url = try? await loadURL(provider), let copy = try? copy(url, into: folder, name: url.lastPathComponent) { return copy }
+                do {
+                    let url = try await loadURL(provider)
+                    try Task.checkCancellation()
+                    return try await Task.detached(priority: .userInitiated) {
+                        try copy(url, into: folder, name: url.lastPathComponent)
+                    }.value
+                } catch let rejection as Rejection {
+                    throw rejection
+                } catch let issue as AttachmentPrepareError where issue != .unreadableFile {
+                    throw issue
+                } catch {
+                    try Task.checkCancellation()
+                }
                 // No access to the file itself: its contents, when the provider has them as a type of their own.
                 let others = provider.registeredTypeIdentifiers.filter { $0 != UTType.fileURL.identifier }
-                guard let content = fileType(others) else { throw AttachmentPrepareError.unreadableFile }
+                // Finder also advertises the filename and icon. Neither is a replacement for the file.
+                let candidates = isSnippet(others) ? others.filter { UTType($0)?.conforms(to: .image) != true } : others
+                guard let content = fileType(candidates) else { throw AttachmentPrepareError.unreadableFile }
                 return try await loadFile(provider, type: content, into: folder)
             }
             return try await loadFile(provider, type: type, into: folder)
@@ -72,23 +116,30 @@ nonisolated enum AttachmentDrop {
     }
 
     private static func loadURL(_ provider: NSItemProvider) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadObject(ofClass: URL.self) { url, error in
-                if let url, url.isFileURL { continuation.resume(returning: url) }
-                else { continuation.resume(throwing: error ?? AttachmentPrepareError.unreadableFile) }
+        let box = LibraryImport.ProgressBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                box.set(provider.loadObject(ofClass: URL.self) { url, error in
+                    if let url, url.isFileURL { continuation.resume(returning: url) }
+                    else { continuation.resume(throwing: error ?? AttachmentPrepareError.unreadableFile) }
+                })
             }
-        }
+        } onCancel: { box.cancel() }
     }
 
     private static func loadFile(_ provider: NSItemProvider, type: String, into folder: URL) async throws -> URL {
         let suggested = provider.suggestedName
-        return try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
-                guard let url else { continuation.resume(throwing: error ?? AttachmentPrepareError.unreadableFile); return }
-                // The provider's file lasts only for this callback.
-                continuation.resume(with: Result { try copy(url, into: folder, name: name(suggested, file: url, type: type)) })
+        let box = LibraryImport.ProgressBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                box.set(provider.loadFileRepresentation(forTypeIdentifier: type) { url, error in
+                    guard !box.isCancelled else { continuation.resume(throwing: CancellationError()); return }
+                    guard let url else { continuation.resume(throwing: error ?? AttachmentPrepareError.unreadableFile); return }
+                    // The provider's file lasts only for this callback.
+                    continuation.resume(with: Result { try copy(url, into: folder, name: name(suggested, file: url, type: type)) })
+                })
             }
-        }
+        } onCancel: { box.cancel() }
     }
 
     /// The suggested name with the type's extension when it has none ("Screenshot" → "Screenshot.png").
@@ -102,9 +153,11 @@ nonisolated enum AttachmentDrop {
     private static func copy(_ url: URL, into folder: URL, name: String) throws -> URL {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        var isFolder: ObjCBool = false
-        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue {
-            throw AttachmentPrepareError.unreadableFile   // a folder is not a file to attach
+        let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .fileSizeKey])
+        if values.isDirectory == true { throw Rejection.folder }
+        guard values.isRegularFile == true else { throw AttachmentPrepareError.unreadableFile }
+        guard Int64(values.fileSize ?? 0) <= AttachmentStaging.maxItemBytes else {
+            throw AttachmentPrepareError.tooLarge(name: AttachmentStaging.safeName(name))
         }
         let target = folder.appending(path: AttachmentStaging.safeName(name.isEmpty ? "file" : name))
         try FileManager.default.copyItem(at: url, to: target)

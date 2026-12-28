@@ -31,23 +31,14 @@ nonisolated struct AttachmentUploadError: Error, Equatable, Sendable, LocalizedE
     static func connection(_ name: String) -> AttachmentUploadError {
         AttachmentUploadError(kind: .retryable, reason: String(localized: "Couldn’t upload “\(name)”. Check your connection and try again."))
     }
-    static func status(_ name: String, _ status: Int) -> AttachmentUploadError {
-        AttachmentUploadError(kind: .retryable, reason: String(localized: "Couldn’t upload “\(name)” (gateway error \(status))."))
-    }
     static let noFolder = AttachmentUploadError(kind: .final, reason: String(localized: "Your gateway has no folder for uploads."))
     static func tooBig(_ name: String) -> AttachmentUploadError {
         AttachmentUploadError(kind: .final, reason: String(localized: "“\(name)” is too big for your gateway."))
     }
     /// A name with a quote, backslash or line break: the phone stops before sending a byte.
     static let badName = AttachmentUploadError(kind: .final, reason: String(localized: "This file’s name has characters your gateway can’t take."))
-    /// A 400 from the upload: the gateway's own reason (`detail`), which is rarely the name ("Invalid Host header…").
-    static func refused(_ name: String, body: String?) -> AttachmentUploadError {
-        let detail = body.flatMap { try? JSONValue.parse(Data($0.utf8)) }?["detail"]?.string?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let detail, !detail.isEmpty else {
-            return AttachmentUploadError(kind: .final, reason: String(localized: "Your gateway refused “\(name)” (HTTP 400)."))
-        }
-        return AttachmentUploadError(kind: .final, reason: String(localized: "Your gateway refused “\(name)”: \(detail)"))
+    static func refused(_ name: String) -> AttachmentUploadError {
+        AttachmentUploadError(kind: .final, reason: String(localized: "Your gateway didn’t accept “\(name)”."))
     }
     /// A send's wait that Stop interrupted (never shown: the pipeline withdraws the send).
     static let stopped = AttachmentUploadError(kind: .final, reason: String(localized: "Stopped before sending"))
@@ -176,16 +167,15 @@ actor AttachmentStager {
                 switch http.status {
                 case 400, 403, 404: return AttachmentUploadError.noFolder
                 case 401: return AttachmentUploadError(kind: .sessionEnded, reason: String(localized: "Your session ended. Sign in again to send this."))
-                default: return AttachmentUploadError(kind: .retryable, reason: String(localized: "Couldn’t reach your gateway’s upload folder (gateway error \(http.status)). Try again."))
+                default: return AttachmentUploadError(kind: .retryable, reason: String(localized: "Couldn’t reach your gateway. Try again."))
                 }
             }
             switch http.status {
-            case 400: return AttachmentUploadError.refused(name, body: http.body)
+            case 400: return AttachmentUploadError.refused(name)
             case 401: return AttachmentUploadError(kind: .sessionEnded, reason: String(localized: "Your session ended. Sign in again to send this."))
             case 403, 404: return AttachmentUploadError.noFolder
             case 413: return AttachmentUploadError.tooBig(name)
-            case 500...599: return AttachmentUploadError.status(name, http.status)
-            default: return AttachmentUploadError.status(name, http.status)
+            default: return AttachmentUploadError.connection(name)
             }
         }
         if let failure = error as? GatewayFailure {

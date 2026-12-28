@@ -161,14 +161,14 @@ extension EditingPage {
         // [macpass-popups r3] On the Mac the action sheet had no button to hang from (Cancel is the app's own button) and
         // stood untitled in the middle of the form, two loose buttons over its rows. There it is the Mac's alert, titled
         // as the Prompts editor's is ("Discard Changes?"), Keep Editing its default for Return and Escape.
-        let sheet = UIAlertController(title: DeviceWord.isMac ? "Discard Changes?" : nil, message: nil,
+        let sheet = UIAlertController(title: DeviceWord.isMac ? String(localized: "Discard Changes?") : nil, message: nil,
                                       preferredStyle: DeviceWord.isMac ? .alert : .actionSheet)
-        sheet.addAction(UIAlertAction(title: "Discard Changes", style: .destructive) { [weak page] _ in
+        sheet.addAction(UIAlertAction(title: String(localized: "Discard Changes"), style: .destructive) { [weak page] _ in
             // Never out from under a Save that started while the question was up.
             if let navigation = page?.navigationController, isSaving(in: navigation) { return }
             leave()
         })
-        sheet.addAction(UIAlertAction(title: "Keep Editing", style: .cancel))
+        sheet.addAction(UIAlertAction(title: String(localized: "Keep Editing"), style: .cancel))
         if let popover = sheet.popoverPresentationController {
             // From the Cancel button, as system editors do; the page's top edge when there is none.
             if let cancel = page.navigationItem.leftBarButtonItem {
@@ -193,6 +193,7 @@ final class SheetEditGuard: NSObject, UIAdaptivePresentationControllerDelegate {
     /// throws its typing away (New Task), as the Job editor does. The page calls
     /// `EditingGuard.refreshLock` as its form changes.
     @MainActor static func install(on navigation: UINavigationController) {
+        if navigation.presentationController?.delegate is SheetEditGuard { return }
         let guardian = SheetEditGuard(navigation: navigation)
         navigation.presentationController?.delegate = guardian
         objc_setAssociatedObject(navigation, &key, guardian, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
@@ -202,6 +203,12 @@ final class SheetEditGuard: NSObject, UIAdaptivePresentationControllerDelegate {
     /// While a page is saving the swipe does nothing at all: the page holds until the gateway answers.
     func presentationControllerDidAttemptToDismiss(_ presentationController: UIPresentationController) {
         guard let navigation, !EditingGuard.isSaving(in: navigation) else { return }
+        #if targetEnvironment(macCatalyst)
+        guard !navigation.isBeingDismissed, navigation.presentedViewController == nil,
+              navigation.topViewController?.presentedViewController == nil else { return }
+        // Use the visible editor's own exit policy. Never pop the underlying sheet too.
+        if let editor = navigation.topViewController as? EscapeCancelling, editor.escapeCancel() { return }
+        #endif
         guard EditingGuard.dirtyPage(in: navigation) != nil, let top = navigation.topViewController else { return }
         EditingGuard.askToDiscard(from: top) { [weak navigation] in navigation?.dismiss(animated: true) }
     }

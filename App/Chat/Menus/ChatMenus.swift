@@ -104,7 +104,8 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                     let thinks = !input.offline && !input.reasoningLevels.isEmpty
                     let bare = ModelNames.modelDisplayParts(input.current.id.isEmpty ? name : input.current.id).name
                     return ModelChip.Title(name: name, effort: thinks ? ModelNames.effortLabel(input.reasoningCurrent) : nil,
-                                           bareName: bare == name ? nil : bare)
+                                           bareName: bare == name ? nil : bare,
+                                           provider: input.current.provider, modelID: input.current.id)
                 }
                 screen.composer.modelChip.onTap = { [weak menus] in menus?.presentModelPanel() }
                 if !DeviceWord.isMac {
@@ -183,14 +184,14 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                     back.accessibilityIdentifier = ChatViewController.backToBotChatID
                     out.append(back)
                 }
-                if let workspace = screen?.macChatSplit?.macWorkspaceBar.workspaceMenu() {
-                    out.append(workspace)
-                }
             case .tools: out += toolRows()
             case .pin: if actions != nil, let row = rows.first(where: { $0.id == .pin }) { out.append(menuAction(row)) }
             case .unread: if actions != nil, let row = rows.first(where: { $0.id == .unread }) { out.append(menuAction(row)) }
             case .rename: if session is ChatSessionActions, let row = rows.first(where: { $0.id == .rename }) { out.append(menuAction(row)) }
             case .more:
+                if let workspace = screen?.macChatSplit?.macWorkspaceBar.workspaceMenu() {
+                    out.append(workspace)
+                }
                 if let screen, let inspector = MacInspector.beside(screen) {
                     let item = UIAction(title: String(localized: "Inspector"), image: UIImage(systemName: "sidebar.trailing"),
                                         state: inspector.isVisible ? .on : .off) { [weak inspector] _ in inspector?.toggle() }
@@ -1174,7 +1175,6 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         #else
         if let presenter {
             guard presenter.presentedViewController == nil else { return }
-            sheet.sheetPresentationController?.detents = [.large()]
             sheet.sheetPresentationController?.selectedDetentIdentifier = .large
             presenter.present(sheet, animated: !InkBotMotion.reduced)
         } else {

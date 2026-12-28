@@ -616,6 +616,9 @@ struct BotVoicePage: View {
 
     var body: some View {
         InkBotSettingsList {
+            if let saveError {
+                SaveFailureSection(text: saveError, detail: nil, retry: nil, dismiss: { self.saveError = nil }, anchor: "bot-voice.failure")
+            }
             ConfigFailureSection(store: store)
             if store.config == nil {
                 LoadingSection(text: String(localized: "Loading settings…"))
@@ -649,11 +652,7 @@ struct BotVoicePage: View {
                 }
             }
         }
-        .alert(String(localized: "Couldn’t Save Settings"), isPresented: Binding(
-            get: { saveError != nil }, set: { if !$0 { saveError = nil } }
-        )) {
-            Button(String(localized: "OK")) { saveError = nil }
-        } message: { Text(saveError ?? "") }
+        .saveFailureFeedback(saveError, anchor: "bot-voice.failure")
         .saveFailureFeedback(store.failure?.text)
         .task { await store.load() }
         .onDisappear { samples.stop() }
@@ -663,6 +662,7 @@ struct BotVoicePage: View {
     private func save(_ voice: LiveVoice?) {
         guard !saving, !store.readOnly, voice != nil || canFollow else { return }
         samples.stop()
+        saveError = nil
         saving = true
         restored = false
         let client = store.api.client, profile = store.api.profile
@@ -676,7 +676,6 @@ struct BotVoicePage: View {
                     restored = true
                 }
             } catch {
-                Haptics.play(.error)
                 saveError = VoicePickerCopy.text("未能确认音色已保存。请检查连接后重试。",
                                                  "Could not verify the voice change. Check your connection and try again.")
             }

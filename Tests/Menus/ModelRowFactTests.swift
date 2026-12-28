@@ -15,11 +15,17 @@ import UIKit
     }
 
     @Test func theLegendNamesBothFigures() {
-        #expect(ModelPanelModel.rowFactLegend == "Prices are in / out per 1M tokens.")
+        #expect(ModelPanelModel.rowFactLegend == String(localized: "Prices are in / out per 1M tokens."))
     }
 
     @MainActor @Test func reusedCellIgnoresStalePreferredMaxLayoutWidth() {
+        #if targetEnvironment(macCatalyst)
+        // The smaller Mac fonts fit both labels at the phone's 353pt width.
+        // Exercise both the wrapped and inline layouts after reuse.
+        let width: CGFloat = 286
+        #else
         let width: CGFloat = 353
+        #endif
         let longModel = ModelChoice(id: "deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", provider: "openrouter", providerName: "OpenRouter")
         let fact = ("1M · $0.12 / $0.48", "1M context, $0.12 / $0.48 per 1M")
 
@@ -37,6 +43,12 @@ import UIKit
         let reusedFact = reused.contentView.subviews.compactMap { $0 as? UILabel }.first
         #expect(reusedFact?.isHidden == true)
         #expect(titleLabel?.preferredMaxLayoutWidth == 0)
+        #if targetEnvironment(macCatalyst)
+        for cell in [fresh, reused] {
+            cell.configure(longModel, subtitle: nil, fact: fact, rowWidth: 353, selected: false, favorite: false, offline: false)
+            #expect(cell.contentView.subviews.compactMap { $0 as? UILabel }.first?.isHidden == false)
+        }
+        #endif
     }
 
     @MainActor @Test func togglingFavoriteKeepsFactPlacementConsistent() {
@@ -225,20 +237,29 @@ import UIKit
         func verifyVisibleCardBackgrounds(_ step: String) {
             sheet.tableView.layoutIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.05))
-            let renderer = UIGraphicsImageRenderer(bounds: window.bounds)
-            let img = renderer.image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-            let marginPx = samplePixel(in: img, at: CGPoint(x: 4, y: window.bounds.height * 0.5))
+            #if targetEnvironment(macCatalyst)
+            // Catalyst can present a sheet outside the presenting window's backing layer.
+            let surface = sheet.view!
+            let img = UIGraphicsImageRenderer(bounds: surface.bounds).image { surface.layer.render(in: $0.cgContext) }
+            #else
+            let surface = window
+            let img = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            #endif
+            let marginPx = samplePixel(in: img, at: CGPoint(x: 4, y: surface.bounds.height * 0.5))
+            var sampled = 0
             for cell in sheet.tableView.visibleCells {
                 #expect(cell.backgroundConfiguration?.backgroundColor === InkBotPalette.sheetCard,
                         "\(step): \(cell.accessibilityIdentifier ?? "") should keep InkBotPalette.sheetCard")
-                let rectInWin = cell.convert(cell.bounds, to: window)
-                guard rectInWin.midY > 200 && rectInWin.midY < window.bounds.height - 20 else { continue }
+                let rectInWin = cell.convert(cell.bounds, to: surface)
+                guard rectInWin.midY > 200 && rectInWin.midY < surface.bounds.height - 20 else { continue }
+                sampled += 1
                 let cellPx = samplePixel(in: img, at: CGPoint(x: rectInWin.minX + 180, y: rectInWin.minY + 6))
                 let matchesMargin = abs(Int(cellPx.r) - Int(marginPx.r)) <= 3
                     && abs(Int(cellPx.g) - Int(marginPx.g)) <= 3
                     && abs(Int(cellPx.b) - Int(marginPx.b)) <= 3
                 #expect(!matchesMargin, "\(step): \(cell.accessibilityIdentifier ?? "") rendered with page color \(cellPx) instead of card")
             }
+            #expect(sampled > 0)
         }
 
         func providerCell(_ key: String) -> UITableViewCell? {
@@ -314,5 +335,16 @@ import UIKit
         tapStar("openai-codex::gpt-6.2-sol")
         verifyVisibleCardBackgrounds("after inserting first favorite")
         #expect(chip("models.favorites", in: sheet.view) != nil)
+
+        // An unpresented picker completes dismissal synchronously, so a queued
+        // second selection must be rejected even after the first callback ran.
+        var picks = 0
+        let pickerNav = ModelSheetViewController.make(context: ctx, onPick: { _ in picks += 1 })
+        let picker = pickerNav.viewControllers.first as! ModelSheetViewController
+        picker.loadViewIfNeeded()
+        let first = IndexPath(row: 0, section: 0)
+        picker.tableView(picker.tableView, didSelectRowAt: first)
+        picker.tableView(picker.tableView, didSelectRowAt: first)
+        #expect(picks == 1)
     }
 }

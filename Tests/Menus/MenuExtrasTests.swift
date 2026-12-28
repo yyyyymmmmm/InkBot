@@ -615,8 +615,8 @@ struct PromptLibraryTests {
         let gone = library.delete([a.id, c.id])
         #expect(gone.map(\.index) == [0, 2] && gone.map(\.prompt.id) == [a.id, c.id])
         #expect(library.delete([UUID()]).isEmpty)
-        #expect(PromptsPageModel.deletedLabel(gone) == "Deleted 2 Prompts")
-        #expect(PromptsPageModel.deletedLabel([gone[0]]) == "Deleted “first”")
+        #expect(PromptsPageModel.deletedLabel(gone) == String(localized: "Deleted \(2) Prompts"))
+        #expect(PromptsPageModel.deletedLabel([gone[0]]) == String(localized: "Deleted “\("first")”"))
         library.restore(gone)
         #expect(library.prompts.map(\.id) == [a.id, b.id, c.id])
         library.restore(gone)   // twice puts nothing back twice
@@ -625,6 +625,32 @@ struct PromptLibraryTests {
         library.removeAll()
         #expect(library.prompts.isEmpty)
         #expect(PromptLibrary(defaults: defaults, key: "prompts").prompts.isEmpty)
+    }
+
+    @Test func promptCommitIsSingleUseAndEscapePopsOnlyTheEditor() throws {
+        let root = UIViewController()
+        let nav = UINavigationController(rootViewController: root)
+        var writes = 0
+        let editor = PromptEditorViewController(prompt: nil) { _, _ in writes += 1 }
+        nav.pushViewController(editor, animated: false)
+        editor.loadViewIfNeeded()
+        #expect(editor.accessibilityPerformEscape())
+        #expect(nav.topViewController === root)
+        let next = PromptEditorViewController(prompt: nil) { _, _ in writes += 1 }
+        nav.pushViewController(next, animated: false)
+        next.loadViewIfNeeded()
+        func body(in view: UIView) -> UITextView? {
+            if let text = view as? UITextView { return text }
+            return view.subviews.compactMap { body(in: $0) }.first
+        }
+        let text = try #require(body(in: next.view))
+        text.text = "Draft"
+        next.textViewDidChange(text)
+        let action = try #require(next.navigationItem.inkBotOwnRightItem?.primaryAction)
+        action.performWithSender(nil, target: nil)
+        action.performWithSender(nil, target: nil)
+        #expect(writes == 1)
+        #expect(nav.topViewController === root)
     }
 
     /// The Prompts sheet's Edit: shown only with prompts, Done (prominent) while editing, and ended when Edit empties
@@ -639,11 +665,11 @@ struct PromptLibraryTests {
         let prompt = try #require(library.add(text: "one"))
         #expect(await waitUntil { !edit.isHidden })
         model.editing = true
-        #expect(await waitUntil { edit.title == "Done" && edit.style == .prominent })
+        #expect(await waitUntil { edit.title == String(localized: "Done") && edit.style == .prominent })
         let gone = library.delete([prompt.id])
         #expect(await waitUntil { edit.isHidden && !model.editing })
-        #expect(edit.title == "Edit" && edit.style == .plain)
+        #expect(edit.title == String(localized: "Edit") && edit.style == .plain)
         library.restore(gone)
-        #expect(await waitUntil { !edit.isHidden && edit.title == "Edit" })
+        #expect(await waitUntil { !edit.isHidden && edit.title == String(localized: "Edit") })
     }
 }

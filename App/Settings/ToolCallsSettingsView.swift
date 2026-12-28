@@ -78,6 +78,7 @@ struct WorkActivitySections: View {
 /// An illustrative, local disclosure. Never reads from a real chat, runs a tool, or sends a message.
 private struct WorkSummaryExample: View {
     @State private var expanded = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let steps = [
         String(localized: "Reviewed the request"),
         String(localized: "Read the feedback sheet"),
@@ -104,7 +105,7 @@ private struct WorkSummaryExample: View {
                     SettingsChevron()
                 }
                 .foregroundStyle(Color.inkBotLabel2)
-                .frame(minHeight: 44)
+                .frame(minHeight: DeviceWord.isMac && !typeSize.isAccessibilitySize ? MacForm.settingsRowHeight : 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

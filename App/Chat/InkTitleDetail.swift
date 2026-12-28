@@ -2,7 +2,7 @@ import UIKit
 
 /// The compact label never participates in copying, editing or saving. A preview
 /// stays bound to the item that opened it, even if the active account changes.
-@MainActor final class InkTitleDetail: UIViewController, UITextViewDelegate {
+@MainActor final class InkTitleDetail: UIViewController, UITextViewDelegate, EscapeCancelling {
     typealias Save = @MainActor (String) async throws -> String
 
     private struct Edit {
@@ -81,8 +81,12 @@ import UIKit
 
     static func editChat(from host: UIViewController, current: String, prefill: String? = nil,
                          identifier: String = "rename.field", owner: String? = nil, save: @escaping Save) {
-        let edit = Edit(current: current, prefill: prefill, identifier: identifier, owner: owner, save: save)
-        InkTitleDetail(preview: nil, edit: edit).show(from: host)
+        InkTitleDetail(current: current, prefill: prefill, identifier: identifier, owner: owner, save: save).show(from: host)
+    }
+
+    convenience init(current: String, prefill: String?, identifier: String = "rename.field", owner: String? = nil,
+                     save: @escaping Save) {
+        self.init(preview: nil, edit: Edit(current: current, prefill: prefill, identifier: identifier, owner: owner, save: save))
     }
 
     private let preview: String?
@@ -91,6 +95,7 @@ import UIKit
     private let actions = UIStackView()
     private let errorLabel = UILabel()
     private var saving = false
+    private var leaving = false
     private var previewTitle: String?
 
     private init(preview: String?, edit: Edit?) {
@@ -104,6 +109,16 @@ import UIKit
     private func show(from host: UIViewController) {
         guard host.presentedViewController == nil else { return }
         (host as? ChatViewController)?.stowKeys()
+        #if targetEnvironment(macCatalyst)
+        // Select the native popover before the navigation wrapper requests a sheet.
+        let panel = UINavigationController(rootViewController: self)
+        panel.modalPresentationStyle = .popover
+        panel.preferredContentSize = CGSize(width: dp(420), height: preview == nil ? dp(220) : dp(320))
+        SheetStyle.anchorPopover(panel, item: nil, sourceView: (host as? ChatViewController)?.inkSpaceSourceView, in: host)
+        panel.popoverPresentationController?.passthroughViews = []
+        SheetEditGuard.install(on: panel)
+        host.present(panel, animated: true)
+        #else
         let nav: UINavigationController
         if let preview {
             // A single line shouldn't leave half a screen of empty space above
@@ -127,6 +142,7 @@ import UIKit
         }
         nav.sheetPresentationController?.prefersScrollingExpandsWhenScrolledToEdge = false
         host.present(nav, animated: true)
+        #endif
     }
 
     override func viewDidLoad() {
@@ -230,7 +246,11 @@ import UIKit
         text.backgroundColor = InkBotPalette.label2.withAlphaComponent(0.08)
         text.accessibilityIdentifier = edit.identifier
         text.text = edit.initial
+        #if targetEnvironment(macCatalyst)
+        text.selectedRange = NSRange(location: 0, length: (edit.initial as NSString).length)
+        #else
         text.selectedRange = NSRange(location: 0, length: 0)
+        #endif
         installClose(.cancel)
         let save = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: self, action: #selector(submit))
         save.accessibilityIdentifier = "inkbot.title.save"
@@ -242,22 +262,65 @@ import UIKit
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        SheetStyle.routeDismissal(of: self)
         if text.isEditable { text.becomeFirstResponder() }
     }
 
     private func installClose(_ kind: UIBarButtonItem.SystemItem) {
         let item = UIBarButtonItem.inkBotClose(kind, action: UIAction { [weak self] _ in self?.close() })
         item.accessibilityIdentifier = "inkbot.title.close"
-        navigationItem.inkBotPlaceClose(item)
+        if kind == .cancel {
+            navigationItem.inkBotPlaceFormClose(item)
+        } else {
+            navigationItem.leftBarButtonItem = nil
+            navigationItem.inkBotPlaceClose(item)
+        }
     }
 
     private func close() {
-        guard !saving else { return }
-        if text.isEditable && preview != nil { showPreview() }
-        else { dismiss(animated: true) }
+        guard !leaving else { return }
+        if !saving && text.isEditable && preview != nil { showPreview(); return }
+        // Leaving stops waiting, not a gateway write already in flight. Never reopen
+        // an old preview or let a late result dismiss a different presentation.
+        leaving = true
+        navigationController?.isModalInPresentation = false
+        dismiss(animated: true)
     }
 
-    override func accessibilityPerformEscape() -> Bool { close(); return true }
+    override var keyCommands: [UIKeyCommand]? {
+        guard !leaving, text.markedTextRange == nil else { return [] }
+        var keys = [UIKeyCommand.inkBotSheetEscape(#selector(escapeKey))]
+        if text.isEditable, !saving {
+            if edit?.accepts(value) == true { keys.append(.save(String(localized: "Save"), #selector(submit))) }
+            #if targetEnvironment(macCatalyst)
+            let enter = UIKeyCommand(input: "\r", modifierFlags: [], action: #selector(submit))
+            enter.wantsPriorityOverSystemBehavior = true
+            keys.append(enter)
+            #endif
+        }
+        return keys
+    }
+
+    @objc private func escapeKey() { _ = escapeCancel() }
+    func escapeCancel() -> Bool {
+        guard !leaving, text.markedTextRange == nil, presentedViewController == nil else { return true }
+        #if targetEnvironment(macCatalyst)
+        if !saving, hasUnsavedName {
+            EditingGuard.askToDiscard(from: self) { [weak self] in
+                guard let self, !self.saving, self.navigationController?.topViewController === self else { return }
+                self.close()
+            }
+            return true
+        }
+        #endif
+        close()
+        return true
+    }
+    override func accessibilityPerformEscape() -> Bool { escapeCancel() }
+
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        if textView.isEditable { refreshSave() }
+    }
 
     func textViewDidChange(_ textView: UITextView) {
         errorLabel.isHidden = true
@@ -266,22 +329,31 @@ import UIKit
 
     private var value: String { text.text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var hasUnsavedName: Bool {
+        guard let edit, text.isEditable else { return false }
+        let original = edit.unnamed ? "" : edit.current.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value != original
+    }
+
     private func refreshSave() {
-        guard let edit else { return }
-        navigationItem.rightBarButtonItem?.isEnabled = !saving && text.markedTextRange == nil && edit.accepts(value)
+        guard let edit, text.isEditable, !leaving else { return }
+        navigationItem.inkBotOwnRightItem?.isEnabled = !saving && text.markedTextRange == nil && edit.accepts(value)
+        #if targetEnvironment(macCatalyst)
+        navigationController?.isModalInPresentation = saving || hasUnsavedName || text.markedTextRange != nil
+        #else
         navigationController?.isModalInPresentation = saving || text.text != edit.initial
+        #endif
     }
 
     @objc private func submit() {
         let typed = value
-        guard let edit, !saving, text.markedTextRange == nil, edit.accepts(typed) else { return }
+        guard let edit, text.isEditable, !leaving, !saving, text.markedTextRange == nil, edit.accepts(typed),
+              let saveButton = navigationItem.inkBotOwnRightItem else { return }
         saving = true
         refreshSave()
         text.isUserInteractionEnabled = false
-        navigationItem.leftBarButtonItem?.isEnabled = false
         let spinning = UIActivityIndicatorView(style: .medium)
         spinning.startAnimating()
-        let saveButton = navigationItem.rightBarButtonItem
         navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinning)
         Task { [weak self] in
             do {
@@ -289,18 +361,18 @@ import UIKit
                 guard typed.isEmpty || Self.matches(stored: stored, requested: typed) else {
                     throw MenusError(String(localized: "inkbot.title.mismatch", defaultValue: "Title wasn’t saved in full"))
                 }
-                guard let self, self.viewIfLoaded?.window != nil else { return }
-                Haptics.play(.success)
-                self.dismiss(animated: true)
+                guard let self, !self.leaving else { return }
+                if self.viewIfLoaded?.window != nil { Haptics.play(.success) }
+                self.close()
             } catch {
-                guard let self, self.viewIfLoaded?.window != nil else { return }
+                guard let self, !self.leaving else { return }
                 self.saving = false
                 self.text.isUserInteractionEnabled = true
-                self.navigationItem.leftBarButtonItem?.isEnabled = true
                 self.navigationItem.rightBarButtonItem = saveButton
                 self.refreshSave()
                 self.errorLabel.text = Self.message(for: error, owner: edit.owner)
                 self.errorLabel.isHidden = false
+                guard self.viewIfLoaded?.window != nil else { return }
                 self.text.becomeFirstResponder()
                 Haptics.play(.error)
                 InkBotAnnounce.say(self.errorLabel.text, priority: .high)

@@ -798,7 +798,8 @@ extension LiveChatSession {
         // into the public reply, and treat failed-turn templates as errors, not answers.
         let kind = p["display_kind"]?.string
         let hidden = MessagePresentation.isInternal(kind)
-        let text = hidden ? "" : LiveChatSession.coerceText(p["text"])
+        let rawReply = hidden ? "" : LiveChatSession.coerceText(p["text"])
+        let text = Hydration.isStopRecord(rawReply) ? "" : rawReply
         let status = p["status"]?.string
         let isError = !hidden && (status == "error" || kind == "failed_turn")
         let persisted = p["persisted_turn"]
@@ -983,7 +984,8 @@ extension LiveChatSession {
            messages[index].role == .user {
             updateMessage(anchor) { m in if m.rowId == nil { m.rowId = userRow }; m.isPending = false }
         }
-        if !hidden, let warning = p["warning"]?.nonEmptyString { onNotice?(warning) }
+        if !hidden, status != "interrupted", let warning = p["warning"]?.nonEmptyString,
+           !Hydration.isStopRecord(warning) { onNotice?(warning) }
         // The turn's end landed: a reply sealed early by a heartbeat is done with, so a later end that comes without a
         // start of its own (a cut-short replay) never writes into it.
         turn.heartbeatSettledStreamId = nil
@@ -1190,11 +1192,10 @@ extension LiveChatSession {
         let preparing = turn.preparingSendId != nil && turn.streamId == nil
         let inFlight = (turn.busy || turn.awaitingResponse || turn.streamId != nil) && !preparing
         guard inFlight, !turn.interrupted else {
-            // A chat-level failure with no turn in flight (or from a turn the user stopped): a notice, no error card
-            // (gate r3-03).
+            // Release the next send, but don't show a late transport error for an intentional stop.
             if turn.interrupted {
-                AppLog.trace("turn", "error on \(logIds) after Stop: notice only")
-                stopTerminalReached(); settleStoppedTurn(); onNotice?(message); return
+                AppLog.trace("turn", "late error after stop settled quietly")
+                stopTerminalReached(); settleStoppedTurn(); return
             }
             // [transcript] §6.2 (the web's r5-92): a problem with the chat itself is a card above the composer that
             // stays until it is dealt with, not a toast that is gone in three seconds.

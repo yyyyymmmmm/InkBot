@@ -3,7 +3,7 @@ import UIKit
 /// A provider rail above the list. Searches start across the full catalog, without
 /// changing the provider or scroll position the user was browsing.
 final class ModelSheetViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UISearchBarDelegate,
-    UISearchResultsUpdating {
+    UISearchResultsUpdating, EscapeCancelling {
     /// A plain controller around the table, so the error and empty states are reachable by VoiceOver (a table
     /// controller's content-unavailable view sits inside the table, which only exposes its rows).
     let tableView = UITableView(frame: .zero, style: .insetGrouped)
@@ -44,6 +44,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     private var pendingAccount: String?
     private lazy var railHeight = rail.heightAnchor.constraint(equalToConstant: 0)
     private var selecting = false
+    private var closing = false
     private var revealSelection = false
     private var loadTask: Task<Void, Never>?
     private var clearRefreshNotice: Task<Void, Never>?
@@ -101,16 +102,50 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         let picker = ModelSheetViewController(context: context, query: query, bot: bot, subscriptions: subscriptions, onPick: onPick)
         picker.onAccountChange = onAccountChange
         let nav = MenusSheet.wrap(picker, title: String(localized: "All Models"))
+        SheetStyle.prepareMacDismissal(nav)
         nav.sheetPresentationController?.selectedDetentIdentifier = .large
+        let cancel = UIAction { [weak picker] _ in picker?.closePicker() }
         if fromPanel {
-            let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), primaryAction: UIAction { [weak picker] _ in
-                if let picker { MenusSheet.close(picker) {} }
-            })
+            let back = UIBarButtonItem(image: UIImage(systemName: "chevron.backward"), primaryAction: cancel)
             back.accessibilityLabel = String(localized: "Back")
             back.accessibilityIdentifier = "sheet.cancel"
-            picker.navigationItem.leftBarButtonItem = back
+            picker.navigationItem.inkBotPlaceFormClose(back)
+        } else {
+            let close = UIBarButtonItem.inkBotClose(DeviceWord.isMac ? .cancel : .close, action: cancel)
+            close.accessibilityIdentifier = "sheet.cancel"
+            picker.navigationItem.inkBotPlaceFormClose(close)
         }
         return nav
+    }
+
+    private func closePicker(then done: @escaping () -> Void = {}) {
+        guard !closing else { return }
+        closing = true
+        isModalInPresentation = false
+        navigationController?.isModalInPresentation = false
+        MenusSheet.close(self, then: done)
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard selecting, !closing, navigationItem.searchController?.searchBar.searchTextField.markedTextRange == nil else {
+            return super.keyCommands
+        }
+        return [.inkBotSheetEscape(#selector(stopWaiting))]
+    }
+
+    @objc private func stopWaiting() {
+        guard selecting, navigationItem.searchController?.searchBar.searchTextField.markedTextRange == nil else { return }
+        closePicker()
+    }
+
+    func escapeCancel() -> Bool {
+        guard selecting else { return false }
+        stopWaiting()
+        return true
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        escapeCancel() || super.accessibilityPerformEscape()
     }
 
     override func viewDidLoad() {
@@ -223,6 +258,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         #if targetEnvironment(macCatalyst)
+        SheetStyle.routeDismissal(of: self)
         subscriptions?.start()
         updateAccounts()
         #endif
@@ -247,6 +283,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         offlineWatch?.invalidate()
         offlineWatch = nil
         if isBeingDismissed || navigationController?.isBeingDismissed == true {
+            closing = true
             #if targetEnvironment(macCatalyst)
             subscriptions?.stop()
             #endif
@@ -732,12 +769,13 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
 
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard state == .loaded, !context.offline, indexPath.section < sections.count else { return }
+        guard !closing, !selecting, state == .loaded, !context.offline,
+              sections.indices.contains(indexPath.section), sections[indexPath.section].models.indices.contains(indexPath.row),
+              navigationItem.searchController?.searchBar.searchTextField.markedTextRange == nil else { return }
         let model = sections[indexPath.section].models[indexPath.row]
-        guard !selecting else { return }
         guard let pendingAccount else {
             let pick = onPick
-            MenusSheet.close(self) { pick(model) }
+            closePicker { pick(model) }
             return
         }
         guard let subscriptions, subscriptions.chat === context.chat, subscriptions.menus?.screen?.menus === subscriptions.menus,
@@ -748,7 +786,8 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         selecting = true
         isModalInPresentation = true
         navigationController?.isModalInPresentation = true
-        navigationItem.leftBarButtonItem?.isEnabled = false
+        // Cancel leaves the picker; it does not undo a switch already sent.
+        navigationItem.searchController?.searchBar.resignFirstResponder()
         filters.isUserInteractionEnabled = false
         tableView.isUserInteractionEnabled = false
         navigationItem.searchController?.searchBar.isUserInteractionEnabled = false
@@ -757,11 +796,10 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
         Task { [weak self] in
             let success = await subscriptions.select(account, model: model.id)
-            guard let self else { return }
+            guard let self, !closing, !isBeingDismissed, navigationController?.isBeingDismissed != true else { return }
             selecting = false
             isModalInPresentation = false
             navigationController?.isModalInPresentation = false
-            navigationItem.leftBarButtonItem?.isEnabled = true
             filters.isUserInteractionEnabled = true
             tableView.isUserInteractionEnabled = true
             navigationItem.searchController?.searchBar.isUserInteractionEnabled = true
@@ -774,7 +812,7 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
                 return
             }
             let changed = onAccountChange
-            MenusSheet.close(self) { changed?() }
+            closePicker { changed?() }
         }
     }
 

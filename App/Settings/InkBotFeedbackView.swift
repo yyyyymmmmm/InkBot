@@ -278,7 +278,7 @@ struct InkBotFeedbackView: View {
             log = nil
             logPreview = false
         } catch {
-            failure = error.localizedDescription
+            failure = InkBotFeedbackService.failureText(error)
         }
     }
 

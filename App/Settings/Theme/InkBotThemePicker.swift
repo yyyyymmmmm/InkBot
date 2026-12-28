@@ -187,7 +187,7 @@ struct InkBotThemePicker: View {
             Image(systemName: forward ? "chevron.forward" : "chevron.backward")
                 .font(Font.inkBot(.footnote, weight: .semibold))
                 .foregroundStyle(Color(uiColor: palette.settingsHint.uiColor))
-                .frame(width: 44, height: 44)
+                .frame(width: 44, height: DeviceWord.isMac && !typeSize.isAccessibilitySize ? MacForm.settingsRowHeight : 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -170,7 +170,7 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
     static func parse(_ text: String,
                       displayName: (String) -> String = { ModelNames.displayModelName($0) },
                       providerName: (String) -> String = { ModelNames.providerDisplayName($0) }) -> ModelFallbackRow? {
-        if let fallback = ModelFallback.parse(text) {
+        if let fallback = ProviderWait.fallbackForDisplay(text) {
             return make(from: fallback, displayName: displayName, providerName: providerName)
         }
         if let restored = ModelFallback.restoredModel(text) {
@@ -178,8 +178,8 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
             if restored.isEmpty {
                 title = String(localized: "Back to your usual model")
             } else {
-                let name = readableName(restored, providerShape: false, placeholder: "", or: "",
-                                        displayName: displayName, providerName: providerName)
+                let name = ProviderWait.readableName(restored, providerShape: false, placeholder: "", or: "",
+                                                     displayName: displayName, providerName: providerName)
                 title = String(localized: "Back to \(name)")
             }
             return ModelFallbackRow(presentation: .restored, title: title, subtitle: nil, spoken: title, detail: nil)
@@ -190,12 +190,12 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
     private static func make(from fallback: ModelFallback,
                              displayName: (String) -> String,
                              providerName: (String) -> String) -> ModelFallbackRow {
-        let primary = readableName(fallback.primary, providerShape: fallback.isProviderShape,
-                                   placeholder: "primary", or: String(localized: "Your usual model"),
-                                   displayName: displayName, providerName: providerName)
-        let active = readableName(fallback.fallback, providerShape: fallback.isProviderShape,
-                                  placeholder: "fallback", or: String(localized: "another model"),
-                                  displayName: displayName, providerName: providerName)
+        let primary = ProviderWait.readableName(fallback.primary, providerShape: fallback.isProviderShape,
+                                                placeholder: "primary", or: String(localized: "Your usual model"),
+                                                displayName: displayName, providerName: providerName)
+        let active = ProviderWait.readableName(fallback.fallback, providerShape: fallback.isProviderShape,
+                                               placeholder: "fallback", or: String(localized: "another model"),
+                                               displayName: displayName, providerName: providerName)
         let category = fallback.category
         let commands = fallback.extractedCommands
         let lowerReason = (fallback.reason ?? "").lowercased()
@@ -219,7 +219,7 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
         case .rateLimit: String(localized: "Rate limited")
         case .busy: String(localized: "Provider busy")
         case .timeout: String(localized: "Timed out")
-        case .other: String(localized: "Model fallback")
+        case .other: String(localized: "Model unavailable")
         }
         let kicker = fallback.httpStatus.map { String(localized: "\(kickerBase) · \($0)") } ?? kickerBase
 
@@ -244,39 +244,26 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
             primaryCommand: primaryCommand,
             primaryEnvVar: primaryEnvVar,
             secondaryHint: secondaryHint,
-            rawText: fallback.rawText.isEmpty ? "\(fallback.primary) → \(fallback.fallback)" : fallback.rawText,
+            rawText: DiagnosticRedactor.redact(fallback.rawText),
             isActionable: fallback.isActionable
         )
 
+        let title = String(localized: "Switched to \(active)")
         if fallback.isActionable {
-            let title = String(localized: "Switched to \(active)")
-            let subtitle: String = switch category {
-            case .auth: String(localized: "\(primary) needs sign-in · Tap to fix")
-            case .billing: String(localized: "\(primary) hit a billing limit · Tap for details")
-            case .notFound: String(localized: "\(primary) isn’t available · Tap to fix")
-            default: String(localized: "\(primary) couldn’t respond · Tap to fix")
-            }
             return ModelFallbackRow(
                 presentation: .card,
                 title: title,
-                subtitle: subtitle,
-                spoken: "\(title). \(subtitle)",
+                subtitle: kickerBase,
+                spoken: "\(title). \(kickerBase)",
                 detail: detail
             )
         }
 
-        let shortCause: String = switch category {
-        case .rateLimit: String(localized: "rate limited")
-        case .busy: String(localized: "busy")
-        case .timeout: String(localized: "timed out")
-        default: String(localized: "unavailable")
-        }
-        let pillTitle = String(localized: "\(primary) \(shortCause) · Using \(active)")
         return ModelFallbackRow(
             presentation: .pill,
-            title: pillTitle,
+            title: title,
             subtitle: nil,
-            spoken: String(localized: "\(pillTitle). Opens details"),
+            spoken: String(localized: "\(title). Opens details"),
             detail: detail
         )
     }
@@ -332,22 +319,6 @@ nonisolated struct ModelFallbackRow: Equatable, Hashable, Sendable {
             return String(localized: "Or run `\(second)` on \(HostWord.phrase).")
         }
         return nil
-    }
-
-    private static func readableName(_ id: String, providerShape: Bool, placeholder: String, or words: String,
-                                     displayName: (String) -> String, providerName: (String) -> String) -> String {
-        var bare = id
-        if bare.hasSuffix("]"), let open = bare.lastIndex(of: "[") { bare = String(bare[..<open]) }
-        if !placeholder.isEmpty, bare.lowercased() == placeholder { return words }
-        let shown: String
-        if let slash = bare.lastIndex(of: "/") {
-            bare = String(bare[bare.index(after: slash)...])
-            shown = displayName(bare)
-        } else {
-            shown = providerShape ? providerName(bare) : displayName(bare)
-        }
-        let trimmed = shown.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? bare : trimmed
     }
 }
 

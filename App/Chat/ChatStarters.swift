@@ -1,5 +1,50 @@
 import UIKit
 
+/// The phone's idle start surface. The avatar itself is the Bot Info shortcut.
+final class ChatWelcomeView: UIStackView {
+    let profileButton = UIButton(type: .custom)
+    let face = HeadView(side: 64)
+    private let question = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        accessibilityIdentifier = "chat.welcome"
+        axis = .vertical
+        alignment = .center
+        spacing = dp(14)
+        profileButton.accessibilityIdentifier = "chat.welcome.profile"
+        face.isUserInteractionEnabled = false
+        face.accessibilityElementsHidden = true
+        profileButton.bounds = CGRect(x: 0, y: 0, width: dp(64), height: dp(64))
+        face.frame = profileButton.bounds
+        face.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        profileButton.addSubview(face)
+        addArrangedSubview(profileButton)
+        NSLayoutConstraint.activate([
+            profileButton.widthAnchor.constraint(equalToConstant: dp(64)),
+            profileButton.heightAnchor.constraint(equalToConstant: dp(64)),
+        ])
+        question.text = String(localized: "What would you like to do today?")
+        question.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: 21, weight: .semibold))
+        question.adjustsFontForContentSizeCategory = true
+        question.textColor = ChatPalette.label
+        question.textAlignment = .center
+        question.numberOfLines = 0
+        question.accessibilityTraits.insert(.header)
+        addArrangedSubview(question)
+    }
+
+    required init(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(name: String, raw: JSONValue?, profile: String, account: String?, info: Bool) {
+        face.configure(raw: raw, profile: profile, accountId: account)
+        profileButton.isUserInteractionEnabled = info
+        profileButton.accessibilityTraits = info ? .button : .image
+        profileButton.accessibilityLabel = name
+        profileButton.accessibilityHint = info ? String(localized: "Bot Info") : nil
+    }
+}
+
 /// An empty chat can offer a draft before the first turn. Use only the bot's
 /// introduction and the current project. Never copy another chat into this one.
 struct ChatStarter: Equatable {

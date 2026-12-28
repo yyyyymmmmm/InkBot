@@ -46,6 +46,33 @@ nonisolated private let defaults: JSONValue = [
     "compression": ["enabled": true, "protect_last_n": 20],
 ]
 
+// MARK: - Failure copy
+
+@Suite struct SettingsFailureCopyTests {
+    @Test func technicalMessagesStayOutOfThePage() {
+        let raw = "invalid_params config.update /internal/path"
+        let failures: [any Error] = [RPCError(code: -32602, message: raw, data: nil),
+                                     httpError(500, raw), SettingsSaveError.message(raw),
+                                     NSError(domain: raw, code: 1)]
+        for failure in failures {
+            for text in [SettingsErrorText.load(failure), SettingsErrorText.save(failure)] {
+                #expect(!text.isEmpty && !text.contains(raw))
+            }
+        }
+    }
+
+    @Test func uncertainWritesAndExpiredSessionsKeepTheirNextStep() {
+        let lost = RPCError.connectionLost("config.update")
+        #expect(SettingsErrorText.save(lost) == lost.plainReason)
+        #expect(SettingsErrorText.detail(lost) == "RPC \(lost.code)")
+        #expect(SettingsErrorText.save(RPCError.notSent(.sessionEnded)) == GatewayFailure.sessionEnded.message)
+        #expect(SettingsErrorText.load(RPCError.notSent(.sessionEnded)) == GatewayFailure.sessionEnded.message)
+        let readOnly = BotWriteError(title: "Settings", reason: BotWriteError.readOnlyReason)
+        #expect(SettingsErrorText.save(readOnly) == BotWriteError.readOnlyReason)
+        #expect(SettingsErrorText.load(httpError(404, "Not Found")) == MoreWire.olderHermes)
+    }
+}
+
 // MARK: - Record paths
 
 @Suite struct ConfigPathTests {

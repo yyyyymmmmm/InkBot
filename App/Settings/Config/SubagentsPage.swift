@@ -395,9 +395,8 @@ final class SubagentsRoutingModel {
             } catch {
                 AppLog.note("settings", "default subagent model save failed: \(type(of: error))")
                 let text = SettingsPageErrorWords.map(SettingsErrorText.save(error))
-                let raw = (error as? HTTPError).map { "HTTP \($0.status)" } ?? (error as? RPCError)?.message
                 self.saveFailure = text
-                self.saveDetail = raw == text ? nil : raw
+                self.saveDetail = SettingsErrorText.detail(error)
                 self.retrySave = retryAction
             }
             if self.writeGeneration == generation {
@@ -572,9 +571,8 @@ final class SubagentsRoutingModel {
             } catch {
                 AppLog.note("settings", "delegation routing save failed: \(type(of: error))")
                 let text = SettingsPageErrorWords.map(SettingsErrorText.save(error))
-                let raw = (error as? HTTPError).map { "HTTP \($0.status)" } ?? (error as? RPCError)?.message
                 self.saveFailure = text
-                self.saveDetail = raw == text ? nil : raw
+                self.saveDetail = SettingsErrorText.detail(error)
                 self.retrySave = retry
                 if self.writeGeneration == generation {
                     await self.load(force: true)

@@ -547,28 +547,46 @@ struct StepRulesTests {
         #expect(ProviderWait.fallbackNotice(kind: "status", text: "Compacting") == nil)
         let names: (String) -> String = { ["claude-opus-5-5": "Opus 5.5", "gpt-6.1-sol": "GPT-6.1-sol"][$0] ?? $0 }
         #expect(ProviderWait.plainNotice("⚠️ Model fallback: claude-opus-5-5[1m] via claude-subscription-directsdk-experimental unavailable (rate limit); using gpt-6.1-sol via openai-codex. Primary retry eligible in ~60 s; recovery is not guaranteed.", displayName: names)
-                == "Opus 5.5 hit a usage limit, so GPT-6.1-sol is answering for now.")
-        #expect(ProviderWait.plainNotice("Model fallback: a via p unavailable (overloaded); using b via q.", displayName: names) == "a is busy, so b is answering for now.")
+                == "Switched to GPT-6.1-sol")
+        #expect(ProviderWait.plainNotice("Model fallback: a via p unavailable (overloaded); using b via q.", displayName: names) == "Switched to b")
         let providers: (String) -> String = { ["anthropic": "Anthropic", "openai-codex": "OpenAI Codex"][$0] ?? $0 }
         #expect(ProviderWait.plainNotice("⚠️ Provider fallback: anthropic unavailable; using openai-codex for this response.", displayName: names, providerName: providers)
-                == "Anthropic isn't available, so OpenAI Codex is answering for now.")
+                == "Switched to OpenAI Codex")
         #expect(ProviderWait.plainNotice("⚠️ Provider fallback: anthropic/claude-opus-5-5 unavailable; using openai-codex/gpt-6.1-sol for this response.", displayName: names, providerName: providers)
-                == "Opus 5.5 isn't available, so GPT-6.1-sol is answering for now.")
+                == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.plainNotice("⚠️ Provider fallback: primary unavailable; using fallback for this response.", displayName: names, providerName: providers)
-                == "Your usual model isn't available, so another model is answering for now.")
+                == "Switched to another model")
         #expect(ProviderWait.plainNotice("⚠️ Model fallback: claude-opus-5-5 via anthropic unavailable (billing or quota exhausted); using gpt-6.1-sol via openai-codex.", displayName: names)
-                == "Opus 5.5 hit a usage limit, so GPT-6.1-sol is answering for now.")
+                == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.plainNotice("⚠️ Model fallback: claude-opus-5-5 via anthropic unavailable (authentication failed); using gpt-6.1-sol via openai-codex.", displayName: names)
-                == "Opus 5.5 couldn't sign in, so GPT-6.1-sol is answering for now.")
+                == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.plainNotice("⚠️ Model fallback: claude-opus-5-5 via anthropic unavailable (request timeout); using gpt-6.1-sol via openai-codex. Primary retry eligible in ~0 s; recovery is not guaranteed.", displayName: names)
-                == "Opus 5.5 isn't responding, so GPT-6.1-sol is answering for now.")
+                == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.plainNotice("⚠️ Model fallback: openrouter/anthropic/claude-opus-5-5 via openrouter unavailable (model not found); using gpt-6.1-sol via custom:api.example.com.", displayName: names)
-                == "Opus 5.5 isn't available, so GPT-6.1-sol is answering for now.")
+                == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.plainNotice("Primary model restored: claude-opus-5-5.", displayName: names) == "Back to Opus 5.5.")
-        #expect(ProviderWait.plainNotice("⚠ Model fallback: switched to fixture-2") == "Model fallback: switched to fixture-2")
+        #expect(ProviderWait.plainNotice("⚠ Model fallback: switched to fixture-2") == "Switched to Fixture 2")
         let nestedAuth = "Model fallback: claude-opus-5-5[1m] via claude-subscription-directsdk-experimental could not respond (authentication failed: HTTP 401: Claude Code is installed but has no usable login in the environment Hermes runs it in. Run `claude auth login` as the user Hermes runs as, set CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-to...); using gpt-6.1-sol via openai-codex."
-        #expect(ProviderWait.plainNotice(nestedAuth, displayName: names) == "Opus 5.5 couldn't sign in, so GPT-6.1-sol is answering for now.")
+        #expect(ProviderWait.plainNotice(nestedAuth, displayName: names) == "Switched to GPT-6.1-sol")
         #expect(ProviderWait.fallbackNotice(kind: "status", text: "Primary model restored: claude-opus-5-5.") != nil)
+    }
+
+    @Test func unrecognizedFallbackKeepsDiagnosticsOffTheTimeline() throws {
+        for raw in ["⚠️ Model fallback: unexpected diagnostic", "PROVIDER FALLBACK — unexpected diagnostic",
+                    "Provider fallback: switched to unexpected diagnostic", "Model fallback: switched to https://example.com"] {
+            let row = try #require(ModelFallbackRow.parse(raw))
+            #expect(row.presentation == .pill)
+            #expect(row.title == ProviderWait.plainNotice(raw))
+            #expect(row.title == "Switched to another model")
+            #expect(!row.spoken.contains("diagnostic"))
+            #expect(row.detail?.rawText == DiagnosticRedactor.redact(raw))
+            #expect(row.detail?.runnableCommand == nil)
+        }
+        let short = "Provider fallback: switched to demo/fixture-2."
+        let row = try #require(ModelFallbackRow.parse(short))
+        #expect(row.title == "Switched to Fixture 2")
+        #expect(row.detail?.fallbackID == "demo/fixture-2")
+        #expect(ProviderWait.plainNotice("⚠ Other notice") == "Other notice")
     }
 
     @Test func modelFallbackTieredPresentation() throws {
@@ -590,7 +608,9 @@ struct StepRulesTests {
         let authRow = try #require(ModelFallbackRow.parse(authRaw, displayName: names))
         #expect(authRow.presentation == .card)
         #expect(authRow.title == "Switched to GPT-6.1-sol")
-        #expect(authRow.subtitle == "Opus 5.5 needs sign-in · Tap to fix")
+        #expect(authRow.subtitle == "Sign-in required")
+        #expect(authRow.detail?.primaryName == "Opus 5.5")
+        #expect(!authRow.spoken.contains("HTTP 401"))
         #expect(authRow.detail?.kicker == "Sign-in required · HTTP 401")
         #expect(authRow.detail?.primaryCommand == "claude auth login")
         #expect(authRow.detail?.runnableCommand == "claude auth login")
@@ -629,11 +649,13 @@ struct StepRulesTests {
         #expect(billingRow.presentation == .card)
         #expect(billingRow.detail?.category == .billing)
 
-        // Transient rate limit / overloaded -> compact 1-line pill with retry ETA
+        // Only the destination in chat; the retry ETA is in details.
         let busyRaw = "⚠️ Model fallback: claude-opus-5-5[1m] via anthropic unavailable (overloaded); using gpt-6.1-sol via openai-codex. Primary retry eligible in ~60 s; recovery is not guaranteed."
         let busyRow = try #require(ModelFallbackRow.parse(busyRaw, displayName: names))
         #expect(busyRow.presentation == .pill)
-        #expect(busyRow.title == "Opus 5.5 busy · Using GPT-6.1-sol")
+        #expect(busyRow.title == "Switched to GPT-6.1-sol")
+        #expect(busyRow.subtitle == nil)
+        #expect(busyRow.detail?.category == .busy)
         #expect(busyRow.detail?.routeStatus == "Retry in ~60s")
         #expect(busyRow.detail?.isActionable == false)
 

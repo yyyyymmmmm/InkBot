@@ -20,7 +20,8 @@ final class ComposerTextView: UITextView {
         contentInsetAdjustmentBehavior = .never
         pasteConfiguration = UIPasteConfiguration(acceptableTypeIdentifiers: [UTType.image.identifier, UTType.plainText.identifier,
                                                                                UTType.text.identifier, UTType.url.identifier,
-                                                                               UTType.fileURL.identifier])
+                                                                               UTType.fileURL.identifier, UTType.data.identifier,
+                                                                               UTType.directory.identifier])
         textDropDelegate = self
     }
 
@@ -294,8 +295,10 @@ final class ComposerTextView: UITextView {
         let isFile: (NSItemProvider) -> Bool = { AttachmentDrop.isFile($0.registeredTypeIdentifiers) }
         var itemProviders = itemProviders
         if let onPasteFiles, itemProviders.contains(where: isFile) {
-            onPasteFiles(itemProviders.filter(isFile))
-            itemProviders.removeAll(where: isFile)
+            // Keep a mixed Finder drop in source order under one shared attachment limit.
+            let attaches: (NSItemProvider) -> Bool = { AttachmentDrop.attachable($0.registeredTypeIdentifiers) }
+            onPasteFiles(itemProviders.filter(attaches))
+            itemProviders.removeAll(where: attaches)
             if itemProviders.isEmpty { return }
         }
         guard let onPasteImages else { return super.paste(itemProviders: itemProviders) }

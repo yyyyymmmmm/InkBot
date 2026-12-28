@@ -90,11 +90,12 @@ final class MacInspector: UIViewController {
     }
     /// Whether the panel is currently showing the docked collaborative In-App Browser.
     var isShowingBrowser: Bool {
-        browserView != nil && !Self.taskMode && activeDynamicTab == .browser
+        !hasAgentPage && browserView != nil && !Self.taskMode && activeDynamicTab == .browser
     }
     /// The preferred width for whatever mode the panel is in now.
     var activeChosenWidth: CGFloat {
         if let dragWidthOverride { return dragWidthOverride }
+        if hasAgentPage && UserDefaults.standard.double(forKey: Self.widthKey) == 0 { return 360 }
         return isShowingBrowser ? Self.browserChosenWidth : Self.chosenWidth
     }
     /// The edge was dragged: the split lays the panes out again, at once.
@@ -220,6 +221,7 @@ final class MacInspector: UIViewController {
     }
 
     func selectDynamicTab(_ id: DynamicTabID) {
+        closeAgentPage()
         switch id {
         case .pane(let tab):
             if !openPanes.contains(tab) {
@@ -326,6 +328,7 @@ final class MacInspector: UIViewController {
     /// a lead does the same, with `shownKey` its own.
     func followTask(_ next: ChatViewController?, name: String, shownKey: String = MacInspector.taskShownKey) {
         guard next !== taskChat else { return }
+        closeAgentPage()
         let was = Self.isShown
         clear()
         taskChat = next
@@ -348,6 +351,7 @@ final class MacInspector: UIViewController {
     var onThreadClosed: (() -> Void)?
 
     func showThread(_ next: ChatViewController, name: String, reopen: ((ChatViewController) -> Void)? = nil) {
+        closeAgentPage()
         clear()
         threadChat = next
         threadTitleText = name
@@ -401,6 +405,7 @@ final class MacInspector: UIViewController {
 
     func showBrowser(_ next: UIViewController, title: String, popOut: (() -> Void)? = nil, onClosed: (() -> Void)? = nil,
                      reopen: ((ChatViewController) -> Void)? = nil) {
+        closeAgentPage()
         let replacing = browserView != nil && browserView !== next
         let previousClosed = replacing ? onBrowserClosed : nil
         if !replacing, browserView === next, isShowingBrowser, isVisible { return }
@@ -530,6 +535,75 @@ final class MacInspector: UIViewController {
 
     isolated deinit {
         if let themeObserver { NotificationCenter.default.removeObserver(themeObserver) }
+    }
+
+    // Borrow the trailing column without changing its saved visibility, current tab or browser.
+    private var agentStack: UINavigationController?
+    var hasAgentPage: Bool { agentStack != nil }
+    var wantsRoom: Bool { hasAgentPage || Self.isShown }
+
+    static func agentHost(for screen: ChatViewController) -> MacInspector? {
+        var parent = screen.parent
+        while let node = parent {
+            if let split = node as? RootSplitController {
+                guard !screen.view.isDescendant(of: split.inspector.view) else { return nil }
+                return split.inspector
+            }
+            parent = node.parent
+        }
+        return nil
+    }
+
+    private weak var agentSource: ChatViewController?
+
+    // Compact layouts have no detail stack. Keep the agent attached to the visible chat instead.
+    func followAgent(_ next: ChatViewController?) {
+        guard hasAgentPage, next !== agentSource else { return }
+        closeAgentPage()
+        guard let next else { return }
+        DispatchQueue.main.async { [weak self, weak next] in
+            guard let self, let next, !self.hasAgentPage, next.viewIfLoaded?.window != nil,
+                  next.navigationController?.topViewController === next else { return }
+            next.onInkAgentSpace?()
+        }
+    }
+
+    func installAgentPage(_ page: InkAgentSpaceController, source: ChatViewController? = nil) {
+        loadViewIfNeeded()
+        closeAgentPage(relayout: false)
+        agentSource = source
+        let stack = UINavigationController(rootViewController: page)
+        stack.setNavigationBarHidden(true, animated: false)
+        NavigationFeedback.install(on: stack)
+        agentStack = stack
+        addChild(stack)
+        stack.view.frame = view.bounds
+        stack.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.insertSubview(stack.view, belowSubview: grip)
+        view.insertSubview(edge, aboveSubview: stack.view)
+        stack.didMove(toParent: self)
+        for item in [holder, tabsRow, rule, empty] { item.accessibilityElementsHidden = true }
+        onShownChange?()
+    }
+
+    @discardableResult func closeAgentPage(relayout: Bool = true) -> Bool {
+        guard let stack = agentStack else { return false }
+        agentSource = nil
+        agentStack = nil
+        let page = stack.viewControllers.first as? InkAgentSpaceController
+        stack.willMove(toParent: nil)
+        stack.view.removeFromSuperview()
+        stack.removeFromParent()
+        page?.onClose?()
+        for item in [holder, tabsRow, rule, empty] { item.accessibilityElementsHidden = false }
+        if relayout { onShownChange?() }
+        return true
+    }
+
+    func escapeAgentPage() {
+        guard let stack = agentStack, stack.presentedViewController == nil else { return }
+        if stack.viewControllers.count > 1 { stack.popViewController(animated: !InkBotMotion.reduced) }
+        else { closeAgentPage() }
     }
 
     /// The inspector beside `screen`, when the window has room for one (two panes, the chat in the right one).
@@ -665,6 +739,7 @@ final class MacInspector: UIViewController {
             dragging = false
             MacWindow.cursor("arrowCursor")
             if pan.state == .ended, asked <= Self.narrowest - MacPaneDivider.collapseOvershoot {
+                if closeAgentPage() { return }
                 if isShowingBrowser {
                     closeBrowser()
                 } else {
@@ -772,10 +847,11 @@ final class MacInspector: UIViewController {
     /// fit, and says whether it did. The next layout places it.
     var makeRoom: (() -> Bool)?
     /// Open and drawn beside the chat: what ⌘I hides, and what the menu's Hide Inspector names.
-    var isVisible: Bool { Self.isShown && (takesRoom?() ?? true) }
+    var isVisible: Bool { hasAgentPage || (Self.isShown && (takesRoom?() ?? true)) }
 
     /// Shows the panel on `tab` (the title, ⋯ › Info, the thinking row).
     func show(_ tab: Tab) {
+        closeAgentPage()
         if !openPanes.contains(tab) {
             openPanes.append(tab)
             persistOpenPanes()
@@ -804,6 +880,7 @@ final class MacInspector: UIViewController {
 
     /// ⌘I and the bar's ◨: open on the last tab, or close. Open but with no room counts as closed, so the key shows it.
     func toggle() {
+        if closeAgentPage() { return }
         if isVisible {
             if browserView != nil {
                 let closed = onBrowserClosed

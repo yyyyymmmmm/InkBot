@@ -74,6 +74,7 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
         back.addTarget(self, action: #selector(backTapped), for: .touchUpInside)
         detail.field.delegate = self
         detail.field.addTarget(self, action: #selector(draftChanged), for: .editingChanged)
+        if DeviceWord.isMac { detail.field.addTarget(self, action: #selector(draftChanged), for: .editingDidEnd) }
         detail.field.addAction(UIAction { [weak self] _ in self?.onEditingChange?() }, for: [.editingDidBegin, .editingDidEnd])
         detail.send.addTarget(self, action: #selector(sendTapped), for: .touchUpInside)
         detail.stop.addTarget(self, action: #selector(stopTapped), for: .touchUpInside)
@@ -112,6 +113,8 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
         h.combine(children); h.combine(sel); h.combine(tail); h.combine(feedback?.text); h.combine(busy); h.combine(wide)
         h.combine(expanded); h.combine(draft.isEmpty)
         revision.note(h.finalize())
+        // Commit the old field against its own helper before reusing the detail on a wide layout.
+        if DeviceWord.isMac, self.selected != sel, detail.field.isFirstResponder { detail.field.resignFirstResponder() }
         self.selected = sel
         self.wide = wide
         // Rows, kept by id.
@@ -222,6 +225,7 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
 
     /// The Steer field is focused (the card's cap drops to 40 % with the keyboard up).
     var isEditingSteer: Bool { detail.field.isFirstResponder }
+    var hasMarkedSteerText: Bool { isEditingSteer && detail.field.markedTextRange != nil }
 
     /// The Steer row in `view`'s coordinates (the card scrolls it into sight when the field is focused).
     func steerRowFrame(in view: UIView) -> CGRect? {

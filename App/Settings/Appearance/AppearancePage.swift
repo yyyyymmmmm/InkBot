@@ -200,6 +200,7 @@ struct UIScaleRow: View {
                 SettingsRowLabel(title: String(localized: "Text Size"), systemImage: symbol)
                 Spacer(minLength: dp(6))
                 slider.frame(maxWidth: dp(200))
+                    .inkBotMacSettingsControl()
                 Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
                     .font(Font.inkBot(.subheadline)).monospacedDigit()
                     .foregroundStyle(Color(uiColor: InkBotPalette.settingsHint))

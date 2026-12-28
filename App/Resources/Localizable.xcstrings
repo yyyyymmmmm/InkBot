@@ -1,6 +1,46 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "What would you like to do today?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天想做点什么？"
+          }
+        }
+      }
+    },
+    "Compress folders into ZIP files before attaching them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先将文件夹压缩为 ZIP 文件，再添加为附件。"
+          }
+        }
+      }
+    },
+    "Double-click to rename": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双击重命名"
+          }
+        }
+      }
+    },
+    "Right-click for more actions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右键查看更多操作"
+          }
+        }
+      }
+    },
     "Shortcuts": {
       "localizations": {
         "zh-Hans": {

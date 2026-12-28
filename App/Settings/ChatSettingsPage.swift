@@ -85,6 +85,7 @@ struct ChatSections: View {
     var includeAppStartup = true
 
     @State var displayExpanded = false
+    @State private var folderFailed = false
     @AppStorage(SendWhileBusy.key) private var savedSendMode: SendWhileBusy?
 
     private var notes: Bool { DeviceWord.isMac }
@@ -308,6 +309,7 @@ struct ChatSections: View {
                             AttachmentLimit.megabytes = value
                             model.attachmentLimit = value
                         }), range: AttachmentLimit.range, unit: "MB", label: String(localized: "Largest Attachment"))
+                        .inkBotMacSettingsControl()
                     }
                     .help(AttachmentLimit.footer())
                     .accessibilityIdentifier("settings.attachment-limit")
@@ -442,12 +444,15 @@ struct ChatSections: View {
                 SettingsRowLabel(title: String(localized: "Sync with Hermes Desktop"), systemImage: "arrow.triangle.2.circlepath")
                 Spacer(minLength: 16)
                 if model.desktopSyncFolder != nil {
-                    Button("Disconnect") { actions.disconnectDesktopHermesFolder() }
+                    Button("Disconnect") { folderFailed = false; actions.disconnectDesktopHermesFolder() }
                         .inkBotMacPushButton()
                         .fixedSize()
                         .accessibilityIdentifier("settings.desktop-model-sync.disconnect")
                 }
-                Button(model.desktopSyncFolder == nil ? "Choose Folder…" : "Change…") { actions.pickDesktopHermesFolder() }
+                Button(model.desktopSyncFolder == nil ? "Choose Folder…" : "Change…") {
+                    folderFailed = false
+                    actions.pickDesktopHermesFolder { folderFailed = true }
+                }
                     .inkBotMacPushButton()
                     .fixedSize()
                     .accessibilityIdentifier("settings.desktop-model-sync.choose")
@@ -455,6 +460,10 @@ struct ChatSections: View {
             .help(desktopSyncHelp)
             .inkBotMacFormRowHeight()
             .revealRow(ChatSettingsRows.desktopModelSync, revealed)
+            if folderFailed {
+                Text("Couldn’t Connect Folder").foregroundStyle(Color.inkBotRed)
+                    .onAppear { InkBotAnnounce.say(String(localized: "Couldn’t Connect Folder"), priority: .high) }
+            }
             #endif
             if model.services.account != nil {
                 if DeviceWord.isMac {

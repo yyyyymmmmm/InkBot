@@ -9,6 +9,7 @@ import UIKit
 @MainActor final class ChatActivityController: NSObject {
     weak var chat: ChatViewController?
     let shelf = ActivityShelfView()
+    private lazy var dismissView = ActivityShelfDismissView(shelf: shelf, transcript: chat?.tableView)
     private var shelfHeight: NSLayoutConstraint?
     /// The shelf's foot over what it sits on (`shelfGap`).
     private var shelfBottom: NSLayoutConstraint?
@@ -163,6 +164,7 @@ import UIKit
     }
 
     func uninstall() {
+        if DeviceWord.isMac { dismissView.removeFromSuperview() }
         if let settingsObserver {
             NotificationCenter.default.removeObserver(settingsObserver)
             self.settingsObserver = nil
@@ -224,6 +226,8 @@ import UIKit
                             self.openPieces = [.subagents]
                             self.selectedSubagent = self.unreadHelperFailures.values.sorted { $0.id < $1.id }.first?.id
                         }
+                    } else if let only = self.shelf.directDetailKind {
+                        self.openPieces = [only]
                     } else if self.shelf.visiblePieces.map(\.kind) == [.teammates] {
                         self.openPieces = [.teammates]
                     }
@@ -236,11 +240,7 @@ import UIKit
         shelf.onCollapseAll = { [weak self] in
             guard let self else { return }
             self.acknowledgeOpenHelperFailure()
-            self.subagentsBody.endEditing(true)
-            self.openPieces.removeAll()
-            self.selectedSubagent = nil
-            self.selectedBackground = nil
-            self.shelf.expanded = false
+            self.foldShelf()
             self.updateShelf(animated: true)
         }
         sideInset = chat.dockSideInset
@@ -834,8 +834,12 @@ import UIKit
             if StepRules.isWorking(m, at: index, in: messages, running: running, turnAnchor: anchor) { workingSeen.insert(m.id); continue }
             guard workingSeen.remove(m.id) != nil else { continue }
             if input.style == .line {
-                // A prompt pauses a turn. Never fade an approval, failed call or interruption out of view.
-                if ActivityRows.retainsWorkLine(m) || (index == messages.count - 1 && chat.hasPromptDock) { continue }
+                // A pause isn't completion. Retained Mac rows keep the summary, not the live disclosure.
+                if index == messages.count - 1 && chat.hasPromptDock { continue }
+                if ActivityRows.retainsWorkLine(m) {
+                    if DeviceWord.isMac { chat.collapseLiveWorkLine(m.id) }
+                    continue
+                }
                 chat.collapseLiveWorkLine(m.id)
             }
             guard input.hideSteps, !revealed.contains(m.id), !folding.contains(m.id),
@@ -1249,11 +1253,49 @@ import UIKit
         return page
     }
 
-    /// A step row or a bubble line: its sheet.
+    #if targetEnvironment(macCatalyst)
+    /// Select the native popover before any access to sheetPresentationController. Pushed
+    /// reports and operations stay inside the same presentation, never over the inspector.
+    static func detailPopover(_ page: UIViewController, title: String, from host: UIViewController,
+                              anchor: UIView?) -> UINavigationController {
+        page.title = title
+        page.navigationItem.largeTitleDisplayMode = .never
+        let panel = UINavigationController(rootViewController: page)
+        panel.modalPresentationStyle = .popover
+        panel.preferredContentSize = CGSize(width: dp(520), height: dp(480))
+        SheetStyle.anchorPopover(panel, item: nil, sourceView: anchor, in: host)
+        if let popover = panel.popoverPresentationController {
+            popover.passthroughViews = []
+            // The originating cell can be reused during streaming. Pin its visible rect to the chat.
+            if let source = popover.sourceView, source !== host.view {
+                let rect = source.convert(source.bounds, to: host.view).intersection(host.view.bounds)
+                popover.sourceView = host.view
+                popover.sourceRect = rect.isEmpty ? CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1) : rect
+            }
+        }
+        return panel
+    }
+    #endif
+
+    private func presentActivityDetail(_ page: UIViewController, title: String, in chat: ChatViewController,
+                                       matching matches: (ChatRow) -> Bool) {
+        #if targetEnvironment(macCatalyst)
+        let path = chat.tableView.indexPathsForVisibleRows?.first { path in
+            chat.rows.indices.contains(path.row) && matches(chat.rows[path.row])
+        }
+        let anchor = path.flatMap { chat.tableView.cellForRow(at: $0) }
+        let panel = Self.detailPopover(page, title: title, from: chat, anchor: anchor)
+        #else
+        let panel = ChatSheet.wrap(page, title: title)
+        #endif
+        chat.present(panel, animated: !InkBotMotion.reduced)
+    }
+
+    /// A step row or a bubble line; pushed inspector pages do not use this presentation.
     func presentStep(messageId: String, call: ToolCall) {
-        guard let chat else { return }
+        guard let chat, chat.presentedViewController == nil else { return }
         let page = stepDetail(messageId: messageId, call: call)
-        chat.present(ChatSheet.wrap(page, title: StepDetailViewController.title(call)), animated: true)
+        presentActivityDetail(page, title: StepDetailViewController.title(call), in: chat) { $0.messageId == messageId }
     }
 
     // MARK: The shelf (§4–§7)
@@ -1302,6 +1344,10 @@ import UIKit
     }
 
     private func toggle(_ kind: ShelfPieceKind) {
+        if shelf.directDetailKind == kind, openPieces.contains(kind) {
+            shelf.onCollapseAll?()
+            return
+        }
         if kind == .browser { onBrowserChip?(); return }    // [browser]
         if kind == .phone { onPhoneChip?(); return }        // [phone-calls]
         acknowledgeOpenHelperFailure()
@@ -1324,6 +1370,30 @@ import UIKit
         Self.hiddenPieces.insert(key)
         openPieces.remove(kind)
         updateShelf(animated: true)
+    }
+
+    /// The chat's Escape ladder calls this after presented UI, before the inspector or Stop.
+    var hasExpandedActivityShelf: Bool {
+        DeviceWord.isMac && shelf.canDismiss && chat?.presentedViewController == nil
+    }
+
+    @discardableResult
+    func dismissActivityShelfIfNeeded() -> Bool {
+        guard hasExpandedActivityShelf else { return false }
+        // A composition owns Escape; do not fall through to Stop or discard marked text.
+        if !subagentsBody.hasMarkedSteerText, chat?.composer.textView.markedTextRange == nil {
+            dismissView.dismiss()
+        }
+        return true
+    }
+
+    private func foldShelf() {
+        subagentsBody.endEditing(true)
+        openPieces.removeAll()
+        selectedSubagent = nil
+        selectedBackground = nil
+        shelf.expanded = false
+        if DeviceWord.isMac { dismissView.sync() }
     }
 
     func updateShelf(animated: Bool) {
@@ -1394,7 +1464,8 @@ import UIKit
                 if child.isLive {
                     announcedEnd = nil
                 } else {
-                    if openPieces.contains(.subagents), announcedEnd != sel, selectedSnapshot?.isLive == true {
+                    if openPieces.contains(.subagents), announcedEnd != sel, selectedSnapshot?.isLive == true,
+                       !DeviceWord.isMac || child.status != .interrupted {
                         announcedEnd = sel
                         InkBotAnnounce.say(HelperStatusRows.Group.summary([child]))
                     }
@@ -1452,7 +1523,8 @@ import UIKit
             let piece = pieceView(.tasks)
             let spinning = !idle && todos.contains { $0.status == .inProgress }
             let done = todos.filter { $0.status == .completed }.count
-            piece.header.set(words: String(localized: "Tasks"), value: "\(done)/\(todos.count)", spoken: TodoRules.chipWords(todos, previous: false),
+            piece.header.set(words: String(localized: "Tasks"), value: ActivityShelfView.taskProgress(done: done, total: todos.count),
+                             spoken: DeviceWord.isMac ? nil : TodoRules.chipWords(todos, previous: false),
                              spinner: spinning ? ChatPalette.label2 : nil)
             tasksBody.update(todos, historical: false)
         }
@@ -1526,8 +1598,9 @@ import UIKit
         if present.contains(.previousTasks) {
             let piece = pieceView(.previousTasks)
             let done = a.retainedTodos.filter { $0.status == .completed }.count
-            piece.header.set(words: String(localized: "Previous tasks"), value: "\(done)/\(a.retainedTodos.count)",
-                             spoken: TodoRules.chipWords(a.retainedTodos, previous: true), spinner: nil)
+            piece.header.set(words: String(localized: "Previous tasks"),
+                             value: ActivityShelfView.taskProgress(done: done, total: a.retainedTodos.count),
+                             spoken: DeviceWord.isMac ? nil : TodoRules.chipWords(a.retainedTodos, previous: true), spinner: nil)
             previousBody.update(a.retainedTodos, historical: true)
             // A list with nothing left to do can be put away (here only; nothing is sent).
             let finished = a.retainedTodos.allSatisfy { $0.status == .completed || $0.status == .cancelled }
@@ -1555,7 +1628,7 @@ import UIKit
             piece.header.accessibilityHint = String(localized: "Opens the call")
             piece.header.accessibilityValue = nil
         }
-        shelf.summary = ActivityPill(entries: present.map { kind in
+        let nextSummary = ActivityPill(entries: present.map { kind in
             let piece = pieceView(kind)
             // The pill's own short words for each category; the row's title and value are for the overview.
             var words = piece.header.label.text ?? String(localized: "Activity")
@@ -1594,7 +1667,7 @@ import UIKit
                     if let error = a.control.actionError {
                         attention = true
                         words = String(localized: "Goal needs attention")
-                        accessibilityWords += ", " + error
+                        accessibilityWords = DeviceWord.isMac ? words : accessibilityWords + ", " + error
                     }
                     running = !idle && goal.status == .active && !attention
                 }
@@ -1608,20 +1681,27 @@ import UIKit
                 words = phoneChip?.words ?? String(localized: "On a call")
                 running = !attention
             case .tasks:
-                words = TodoRules.chipWords(a.liveTodos ?? [], previous: false)
+                words = DeviceWord.isMac ? accessibilityWords : TodoRules.chipWords(a.liveTodos ?? [], previous: false)
                 historical = a.liveTodos?.allSatisfy { $0.status == .completed || $0.status == .cancelled } == true
             case .previousTasks:
-                words = TodoRules.chipWords(a.retainedTodos, previous: false)
+                words = DeviceWord.isMac ? accessibilityWords : TodoRules.chipWords(a.retainedTodos, previous: false)
                 historical = a.retainedTodos.allSatisfy { $0.status == .completed || $0.status == .cancelled }
             }
             return .init(kind: kind, words: words, isRunning: running, needsAttention: attention,
                          accessibilityWords: accessibilityWords, isHistorical: historical)
         }, parentIsRunning: p.statusIsWorking)
+        if DeviceWord.isMac, idle, shelf.shouldFoldOnCompletion(next: nextSummary),
+           !chat.hasPromptDock, !subagentsBody.isEditingSteer, ended == nil {
+            // Automatic dismissal is not an acknowledgement of an unread failure.
+            foldShelf()
+        }
+        let keepReview = DeviceWord.isMac && idle && shelf.keepsReviewEntry(next: nextSummary)
+        shelf.summary = nextSummary
         shelf.allowsBackgroundLine = chat.traitCollection.userInterfaceIdiom == .phone
         shelf.summaryIcon = opensCallDirectly   // [phone-calls]
             ? (phoneChip?.asking == true ? "exclamationmark" : "phone.fill",
                phoneChip?.asking == true ? PhoneCardColors.attention : ChatPalette.green) : nil
-        if !shelf.summary.shouldShow(keepingDetailsOpen: shelf.expanded && !openPieces.isEmpty) {
+        if !keepReview && !shelf.summary.shouldShow(keepingDetailsOpen: shelf.expanded && !openPieces.isEmpty) {
             present.removeAll()
             openPieces.removeAll()
             shelf.summary.entries.removeAll()
@@ -1643,6 +1723,7 @@ import UIKit
             ActivityClock.shared.unsubscribe(self)
         }
         layoutShelf(present: present, animated: animated)
+        if DeviceWord.isMac { dismissView.sync() }
         updateHelpersPanel()
         refreshHelperStatusSheet()
         // A child that ended takes its open detail with it: the tail read stops too (§4.4).
@@ -1900,7 +1981,7 @@ import UIKit
               let group = HelperStatusRows.Plan(chat.input()).group(requestID: requestID),
               chat.presentedViewController == nil else { return }
         Haptics.play(.selection)
-        chat.view.endEditing(true)
+        if !DeviceWord.isMac { chat.view.endEditing(true) }
         let page = HelperStatusSheetViewController(reports: chat.helperReportsPage(group.opened))
         helperStatusSheet = page
         helperRequestID = requestID
@@ -1923,7 +2004,10 @@ import UIKit
         }
         page.loadViewIfNeeded()
         refreshHelperStatusSheet()
-        chat.present(ChatSheet.wrap(page, title: String(localized: "Helpers")), animated: true)
+        presentActivityDetail(page, title: String(localized: "Helpers"), in: chat) { row in
+            guard case .backgroundResult(let line) = row.kind else { return false }
+            return line.helperRequestID == requestID
+        }
     }
 
     private func refreshHelperStatusSheet() {
@@ -2066,17 +2150,18 @@ import UIKit
     }
 
     private func stopChild(_ id: String) {
-        guard let p = provider, let store = p.activityStore, let rid = p.activityRuntimeId else { return }
-        steerBusy.insert(id)
+        guard let p = provider, let store = p.activityStore, let rid = p.activityRuntimeId,
+              steerBusy.insert(id).inserted else { return }
+        if DeviceWord.isMac { steerFeedback.removeValue(forKey: id) }
         updateShelf(animated: false)
         Task { [weak self] in
             let found = await store.interrupt(runtimeId: rid, subagentId: id)
             guard let self else { return }
             self.steerBusy.remove(id)
-            if found {
-                self.steerFeedback[id] = .init(text: String(localized: "Stop requested"), isError: false)
-            } else {
+            if !found {
                 self.rejected(id)
+            } else if !DeviceWord.isMac {
+                self.steerFeedback[id] = .init(text: String(localized: "Stop requested"), isError: false)
             }
             self.updateShelf(animated: true)
         }

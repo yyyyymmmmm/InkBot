@@ -47,6 +47,7 @@ struct AppearanceModeSection: View {
                                   if mode != appearance { AppearanceSetting.current = mode }
                               }), ticks: false, keepsLabelsWhole: true)
             .labelsHidden()
+            .inkBotMacSettingsControl()
     }
     #else
     /// Turning off automatic mode locks the appearance currently on screen, avoiding a flash.

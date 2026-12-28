@@ -74,12 +74,6 @@ struct GatewayCardWrapTests {
         window.makeKeyAndVisible()
         defer { window.isHidden = true; window.rootViewController = nil }
 
-        func findCollectionView(in view: UIView) -> UICollectionView? {
-            if let cv = view as? UICollectionView { return cv }
-            for sub in view.subviews { if let found = findCollectionView(in: sub) { return found } }
-            return nil
-        }
-
         nav.view.layoutIfNeeded()
         let list = try #require(findCollectionView(in: more.view))
         let gatewayPath = IndexPath(item: 0, section: 0)
@@ -222,6 +216,51 @@ struct GatewayCardWrapTests {
             settingsPrevY = screenY
         }
     }
+
+    @MainActor private func findCollectionView(in view: UIView) -> UICollectionView? {
+        if let cv = view as? UICollectionView { return cv }
+        for sub in view.subviews { if let found = findCollectionView(in: sub) { return found } }
+        return nil
+    }
+
+    #if targetEnvironment(macCatalyst)
+    @MainActor @Test func macGeneralRowsShareHeightAndAllowMultilineHelp() async throws {
+        try #require(MacIdiom.on && ThemeTable.current.state.uiScalePercent == 100,
+                     "Measure native Mac points at standard UI scale")
+        let host = UIHostingController(rootView: InkBotSettingsList {
+            Section {
+                Toggle(isOn: .constant(true)) {
+                    SettingsRowLabel(title: "Resume", systemImage: "arrow.counterclockwise")
+                }
+                NavRow(title: "Gateway", systemImage: "server.rack", value: "example.com") {}
+                NavRow(title: "Chat", systemImage: "bubble.left") {}
+            }
+            Section {
+                SwitchRow(title: "Notes", subtitle: "First line\nSecond line", isOn: .constant(false))
+            } header: { InkBotSectionLabel { Text("Options") } }
+        })
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 640, height: 480))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(100))
+        host.view.layoutIfNeeded()
+        let list = try #require(findCollectionView(in: host.view))
+        func frame(_ section: Int, _ row: Int) throws -> CGRect {
+            let path = IndexPath(item: row, section: section)
+            return try #require(list.collectionViewLayout.layoutAttributesForItem(at: path)?.frame)
+        }
+        for row in 0..<3 {
+            let height = try frame(0, row).height
+            #expect(abs(height - 36) <= 0.5)
+        }
+        let help = try frame(1, 0)
+        #expect(help.height > 36)
+        let gap = help.minY - (try frame(0, 2)).maxY
+        #expect((32...36).contains(gap))
+    }
+    #endif
 
     /// Issue #616: Mac Auxiliary Models rows with long model names must truncate inside the card instead of overflowing.
     @MainActor @Test func macChooserRowWithLongModelNameFitsInsideCard() {

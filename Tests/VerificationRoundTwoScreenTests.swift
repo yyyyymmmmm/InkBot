@@ -102,21 +102,12 @@ struct VerificationRoundTwoScreenTests {
         #expect(!ChatRowBuilder.build(input([user, reply])).contains { if case .actions = $0.kind { true } else { false } })
     }
 
-    // MARK: Stopped before the reply › Retry (spec 06 §5.6.3)
-
-    @Test func stoppedEarlyRowCarriesARetryCapsuleWithA44PointTarget() {
+    @Test func cancelledBeforeFirstWordAddsNoLayout() {
         let user = ChatMessage(id: "u1", role: .user, parts: [.text("long job")], timestamp: Date(), rowId: 1)
         var marker = ChatMessage(id: "local-stopped-1", role: .assistant, parts: [], timestamp: Date(), rowId: nil)
         marker.interrupted = true
         let rows = ChatRowBuilder.build(input([user, marker]))
-        guard let row = rows.first(where: { if case .stoppedEarly = $0.kind { true } else { false } }) else {
-            Issue.record("expected the stopped row"); return
-        }
-        guard case .line(let l) = TextLayout.make(row, width: 402, style: style).content,
-              let capsule = l.retryFrame, let tap = l.retryTap else { Issue.record("expected a Retry capsule"); return }
-        #expect(capsule.minX > l.frame.minX + l.text.size.width)                // after the words, on the same line
-        #expect(abs(capsule.midY - l.frame.midY) < 1)
-        #expect(tap.height >= 44 && tap.width >= capsule.width)
+        #expect(rows.map(\.id) == ChatRowBuilder.build(input([user])).map(\.id))
     }
 
     // MARK: Step sheet (spec 06 §3.3)

@@ -22,6 +22,8 @@ struct BackupResetPageView: View {
             BackupResetSection(model: model, actions: actions)
         }
         .accessibilityIdentifier("settings.backup-reset-list")
+        .onAppear { actions.backupPageVisible = true }
+        .onDisappear { actions.backupPageVisible = false }
     }
 }
 

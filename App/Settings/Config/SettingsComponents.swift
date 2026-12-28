@@ -103,7 +103,7 @@ struct SaveFailureSection: View {
                     .font(Font.inkBot(.subheadline))
                     .foregroundStyle(Color.inkBotLabel)
                     .fixedSize(horizontal: false, vertical: true)
-                if let detail, let code = InkBotErrorReference.code(for: detail) {
+                if showDetail, let detail, let code = InkBotErrorReference.code(for: detail) {
                     InkBotBadge(text: code, tone: .danger, style: .soft)
                 }
                 if showDetail, let detail {
@@ -199,7 +199,6 @@ struct LoadFailureSection: View {
                 tone: .warning,
                 title: title,
                 message: text,
-                detail: text,
                 route: "settings",
                 actionTitle: String(localized: "Try Again"),
                 actionIdentifier: "settings.load-retry",
@@ -311,6 +310,16 @@ struct SwitchRow: View {
 }
 
 extension View {
+    /// On Mac the form must be closer to the List than the grouped background: the latter installs
+    /// a system switch and its own section spacing. Only Settings opts into the compact row metrics.
+    func groupedSettingsList() -> some View {
+        #if targetEnvironment(macCatalyst)
+        settingsList().inkBotMacSettingsRows()
+        #else
+        inkBotGroupedPage().inkBotSettingsList()
+        #endif
+    }
+
     /// The page sheet's look: inset grouped, plain language rows.
     /// [mac] Stress test 2026-10-28 #8, #51: a Mac form on the Mac (`inkBotMacForm`, inside the grouped page so its gap wins).
     func settingsList() -> some View { listStyle(.insetGrouped).inkBotMacForm().inkBotGroupedPage() }   // [desktoplook] the page follows the skin

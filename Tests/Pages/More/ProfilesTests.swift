@@ -288,11 +288,32 @@ struct NavEditBarTests {
         #expect(item.leftBarButtonItem?.accessibilityIdentifier == "nav-edit.cancel")
         #expect(item.rightBarButtonItem?.accessibilityIdentifier == "nav-edit.save")
         // UX study #96: a Save that can't act is a plain dimmed item, as on every other edit bar.
-        #expect(item.rightBarButtonItem?.style == .plain && item.rightBarButtonItem?.title == "Save")
+        #expect(item.rightBarButtonItem?.style == .plain && item.rightBarButtonItem?.title == String(localized: "Save"))
         #expect(item.leftBarButtonItem?.isEnabled == true && item.rightBarButtonItem?.isEnabled == false)
         #expect(navigation.interactivePopGestureRecognizer?.isEnabled == false)
         #expect(navigation.interactiveContentPopGestureRecognizer?.isEnabled == false)
         _ = (cancelled, saved)
+    }
+
+    @Test func editTemporarilyReplacesSheetCloseAndRejectsStaleActions() {
+        let page = UIViewController()
+        let item = page.navigationItem
+        let close = UIBarButtonItem(systemItem: .done)
+        item.inkBotPlaceClose(close)
+        var writes = 0
+        let bar = NavEditBar(host: page, onCancel: {}, onSave: { writes += 1 })
+        bar.begin()
+        let previous = bar.saveItem?.primaryAction
+        #expect(SheetClose.parked(on: item) == nil)
+        #expect(item.inkBotOwnRightItem === bar.saveItem)
+        bar.update(dirty: true, saving: true)
+        previous?.performWithSender(nil, target: nil)
+        bar.end()
+        #expect((SheetClose.parked(on: item) ?? item.leftBarButtonItem) === close)
+        bar.begin()
+        bar.update(dirty: true, saving: false)
+        previous?.performWithSender(nil, target: nil)
+        #expect(writes == 0)
     }
 
     @Test func updateFollowsDirtyAndSaving() {

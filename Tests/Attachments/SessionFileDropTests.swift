@@ -166,6 +166,66 @@ struct SessionFileDropTests {
         #expect(!drop.debugLit)
     }
 
+    @Test func filePickerReportsItsOwnLimitEvenWhenTheTrayHasRoom() {
+        let picker = AttachmentPickerCoordinator()
+        var picked = 0, errors = 0
+        picker.onPicked = { picked = $0.count }
+        picker.onError = { _ in errors += 1 }
+        let urls = (0...AttachmentStaging.maxPerPick).map { URL(filePath: "/fixture/\($0).pdf", directoryHint: .notDirectory) }
+        picker.documentPicker(UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true), didPickDocumentsAt: urls)
+        #expect(picked == AttachmentStaging.maxPerPick)
+        #expect(errors == 1)
+    }
+
+    @Test func folderIsRoutedForFeedbackInsteadOfPastingItsIcon() {
+        let types = [UTType.folder.identifier, UTType.tiff.identifier]
+        #expect(AttachmentDrop.pastesFiles(types: [types], hasStrings: true))
+        #expect(AttachmentDrop.isFile(types))
+        #expect(SessionFileDrop.carriesFiles(FakeDropSession(types: [UTType.directory.identifier], at: .zero)))
+    }
+
+    @Test func removingBeforeProviderRegistrationStillCancelsTheRead() {
+        let box = LibraryImport.ProgressBox()
+        box.cancel()
+        let progress = Progress(totalUnitCount: 1)
+        box.set(progress)
+        #expect(progress.isCancelled)
+    }
+
+    @Test func foldersDoNotUseTheLastSlotAndOverflowIsReported() {
+        let types = [UTType.folder, .pdf, .zip].map { [$0.identifier] }
+        let one = AttachmentDrop.selection(types, remaining: 1)
+        #expect(one.accepted == [1])
+        #expect(one.folders == 1)
+        #expect(one.overflow == 1)
+        let full = AttachmentDrop.selection(types, remaining: 0)
+        #expect(full.accepted.isEmpty)
+        #expect(full.overflow == 2)
+    }
+
+    @Test func mixedDropOnFieldPreservesOrderAndDraft() {
+        let field = ComposerTextView(frame: .zero, textContainer: nil)
+        field.text = "draft"
+        var received: [NSItemProvider] = []
+        field.onPasteFiles = { received += $0 }
+        field.onPasteImages = { received += $0 }
+        let providers = [UTType.png, .pdf, .zip, .plainText].map { FakeDropSession.provider([$0.identifier]) }
+        field.paste(itemProviders: providers)
+        #expect(received == providers)
+        #expect(field.text == "draft")
+    }
+
+    @Test func leavingTheRowAtReleaseDoesNotUseAStaleTarget() {
+        let (view, first, second) = list()
+        var opened: [String] = []
+        let drop = drop(view, [first, second]) { opened.append($0) }
+        let session = FakeDropSession(types: [UTType.pdf.identifier], at: CGPoint(x: 20, y: 20))
+        #expect(drop.update(session) == .copy)
+        session.point.y = 180
+        #expect(!drop.perform(session))
+        #expect(opened.isEmpty)
+    }
+
     @Test func lettingGoOffTheRowsDoesNothing() {
         let (view, first, second) = list()
         var opened: [String] = []

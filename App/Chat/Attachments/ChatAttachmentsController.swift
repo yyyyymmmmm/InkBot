@@ -329,13 +329,21 @@ private extension AttachmentPrepareError {
     // MARK: Importing
 
     private func importSources(_ sources: [AttachmentPickerCoordinator.PickedSource]) {
-        let remaining = AttachmentStaging.maxPerMessage - count
-        var accepted = sources
-        if sources.count > remaining {
-            accepted = Array(sources.prefix(max(0, remaining)))
-            showError(AttachmentPrepareError.limitReached.errorDescription ?? "")
+        let types: [[String]] = sources.map { source in
+            if case .dropped(let provider) = source { return provider.registeredTypeIdentifiers }
+            if case .file(let url) = source, url.hasDirectoryPath { return [UTType.directory.identifier] }
+            return []
         }
-        for source in accepted { importOne(source) }
+        let batch = AttachmentDrop.selection(types, remaining: AttachmentStaging.maxPerMessage - count)
+        for index in batch.accepted { importOne(sources[index]) }
+        var reasons: [String] = []
+        if batch.folders > 0 { reasons.append(AttachmentDrop.Rejection.folder.localizedDescription) }
+        if batch.overflow > 0 {
+            let remaining = batch.accepted.count, count = remaining + batch.overflow
+            reasons.append(remaining == 0 ? AttachmentPrepareError.limitReached.localizedDescription
+                                          : String(localized: "\(remaining) of \(count) files will attach"))
+        }
+        if !reasons.isEmpty { showError(reasons.joined(separator: "\n")) }
     }
 
     @discardableResult
@@ -360,8 +368,8 @@ private extension AttachmentPrepareError {
                 case .camera(let image):
                     prepared = try await Self.prepareDetached(.camera(image), id: id, staging: staging)
                 case .file(let url):
+                    defer { try? FileManager.default.removeItem(at: url) }   // the picker's copy
                     prepared = try await Self.prepareDetached(.file(url, name: url.lastPathComponent), id: id, staging: staging)
-                    try? FileManager.default.removeItem(at: url)       // the picker's copy
                 case .library(let provider, let movie):
                     prepared = try await LibraryImport.load(provider, movie: movie, id: id, staging: staging) { fraction in
                         center.setPreparing(id, fraction: fraction)
@@ -371,6 +379,7 @@ private extension AttachmentPrepareError {
                 case .dropped(let provider):
                     let copy = try await AttachmentDrop.copyOut(provider)
                     defer { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }   // our copy
+                    try Task.checkCancellation()
                     prepared = try await Self.prepareDetached(.file(copy, name: copy.lastPathComponent), id: id, staging: staging)
                 }
                 try Task.checkCancellation()
@@ -381,16 +390,23 @@ private extension AttachmentPrepareError {
                 center.failPreparing(id)
             } catch {
                 center.failPreparing(id)
+                guard !Task.isCancelled else { return }
                 let known = error as? AttachmentPrepareError
                 AppLog.note("attach", "import failed: \(known?.logReason ?? "\(type(of: error))")")
                 // A dropped or pasted item the system wouldn't hand over (or whose copy failed) says so too, instead
                 // of its placeholder just vanishing.
                 let fallback: AttachmentPrepareError? = switch source {
                 case .dropped: .unreadableFile
-                case .pasted: .unreadablePhoto
-                default: nil
+                case .pasted, .library, .camera: .unreadablePhoto
+                case .file: .unreadableFile
                 }
-                if let reason = (known ?? fallback)?.errorDescription { self?.showError(reason) }
+                if let reason = (error as? AttachmentDrop.Rejection)?.errorDescription ?? (known ?? fallback)?.errorDescription {
+                    if case .dropped(let provider) = source, let name = provider.suggestedName, !name.isEmpty, !reason.contains(name) {
+                        self?.showError("\(AttachmentStaging.safeName(name)): \(reason)")
+                    } else {
+                        self?.showError(reason)
+                    }
+                }
             }
         }
         center.add(placeholder, scope: scope, profile: profile, preparation: task)
@@ -398,7 +414,13 @@ private extension AttachmentPrepareError {
     }
 
     nonisolated private static func prepareDetached(_ source: AttachmentImporter.Source, id: String, staging: AttachmentStaging) async throws -> DraftAttachment {
-        try await Task.detached(priority: .userInitiated) { try await AttachmentImporter.prepare(source, id: id, staging: staging) }.value
+        let work = Task.detached(priority: .userInitiated) {
+            if case .file(let url, _) = source, (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                throw AttachmentDrop.Rejection.folder
+            }
+            return try await AttachmentImporter.prepare(source, id: id, staging: staging)
+        }
+        return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
 
     /// Imports files by path (the DEBUG attach hook; the same code as the pickers).
@@ -421,10 +443,8 @@ private extension AttachmentPrepareError {
 
     /// [spring-drop] Files let go on this chat's row in a list: as many as the tray has room for.
     func acceptDropped(_ providers: [NSItemProvider]) {
-        let room = max(0, AttachmentStaging.maxPerMessage - count)
-        let taken = Array(providers.filter { AttachmentDrop.attachable($0.registeredTypeIdentifiers) }.prefix(room))
-        AppLog.note("attach", "spring drop: \(taken.count) of \(providers.count) into the tray")
-        drop(taken)
+        // Keep the entire offer so importSources can report overflow even when the tray is full.
+        drop(providers.filter { AttachmentDrop.attachable($0.registeredTypeIdentifiers) })
     }
 
     /// Dropped or pasted files: each is copied out of its provider by its own import.
@@ -445,39 +465,40 @@ private extension AttachmentPrepareError {
         importSources(providers.map { .pasted($0) })
     }
 
-    // MARK: Alerts
+    // MARK: Import feedback
+
+    private var importReasons: [String] = []
 
     private func showError(_ reason: String) {
-        guard let screen, !reason.isEmpty else { return }
-        // Over whatever the chat shows on top (a sheet), never lost: with an alert already up, or something still
-        // coming or going, the chat's notice card says it instead.
-        var top: UIViewController = screen
-        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
-        if let leaving = top.presentedViewController, let coordinator = leaving.transitionCoordinator {
-            // A picker on its way down: the alert comes once it is gone.
-            coordinator.animate(alongsideTransition: nil) { [weak self] _ in self?.showError(reason) }
-            return
+        guard !reason.isEmpty, !importReasons.contains(reason) else { return }
+        importReasons.append(reason)
+        guard importReasons.count == 1 else { return }
+        // Group simultaneous picker and import failures without interrupting editing.
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self else { return }
+            let reasons = importReasons
+            importReasons.removeAll()
+            guard let screen else { return }
+            Haptics.play(.error)
+            if reasons.count == 1 {
+                screen.showNotice(reason)
+            } else {
+                screen.showLongNotice(reasons.joined(separator: "\n"))
+            }
         }
-        Haptics.play(.error)   // alert or notice, as `FailureAlert`
-        guard !(top is UIAlertController), top.presentedViewController == nil, !top.isBeingPresented else {
-            // A reason that already says what failed ("Couldn’t upload …") stands alone.
-            let describesFailure = reason.hasPrefix("Couldn") || reason.hasPrefix("无法") || reason.hasPrefix("未能")
-                || reason.hasPrefix(String(localized: "Couldn’t attach"))
-            screen.showNotice(describesFailure ? reason : String(localized: "Couldn’t attach: \(reason)"))
-            return
-        }
-        let alert = UIAlertController(title: String(localized: "Couldn’t Attach"), message: reason, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
-        top.present(alert, animated: true)
     }
 
     // MARK: AttachmentTrayDelegate
 
     func trayRemove(_ id: String) {
+        // An open menu can outlive the draft (e.g. Send in another window).
+        guard center.draft(scope).attachments.contains(where: { $0.id == id }) else { return }
         center.remove(id, scope: scope)
     }
 
     func trayRetry(_ id: String) {
+        guard center.draft(scope).attachments.contains(where: { $0.id == id && $0.offersRetry }) else { return }
         center.retry(id)
     }
 
@@ -576,11 +597,15 @@ nonisolated enum LibraryImport {
 
     /// A pasted image: its data, normalised as `clipboard.jpg|png` (spec §4.5).
     static func loadPasted(_ provider: NSItemProvider, id: String, staging: AttachmentStaging) async throws -> DraftAttachment {
-        let data: Data = try await withCheckedThrowingContinuation { continuation in
-            _ = provider.loadDataRepresentation(for: .image) { data, _ in
-                if let data { continuation.resume(returning: data) } else { continuation.resume(throwing: AttachmentPrepareError.unreadablePhoto) }
+        let box = ProgressBox()
+        let data: Data = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                box.set(provider.loadDataRepresentation(for: .image) { data, _ in
+                    if let data { continuation.resume(returning: data) } else { continuation.resume(throwing: AttachmentPrepareError.unreadablePhoto) }
+                })
             }
-        }
+        } onCancel: { box.cancel() }
+        try Task.checkCancellation()
         // [perf] Off the main actor (this ran there: a nonisolated async func takes its caller's actor), on a GCD
         // thread so the gate's wait never blocks the concurrency pool.
         let result: Result<DraftAttachment, AttachmentPrepareError> = await withCheckedContinuation { continuation in
@@ -624,7 +649,10 @@ nonisolated enum LibraryImport {
 
         var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return cancelled }
 
-        func set(_ p: Progress) { lock.lock(); progress = p; lock.unlock() }
+        func set(_ p: Progress) {
+            lock.lock(); progress = p; let stop = cancelled; lock.unlock()
+            if stop { p.cancel() }
+        }
 
         func observe(_ report: @escaping @Sendable (Double?) -> Void) {
             lock.lock(); defer { lock.unlock() }

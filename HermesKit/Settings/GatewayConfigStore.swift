@@ -239,8 +239,7 @@ final class GatewayConfigStore {
         } catch {
             AppLog.note("settings", "config save failed: \(type(of: error))")
             let text = SettingsErrorText.save(error)
-            let raw = (error as? HTTPError).map { String(localized: "HTTP \($0.status)") } ?? (error as? RPCError)?.message
-            fail(patch, text: text, detail: raw == text ? nil : raw)
+            fail(patch, text: text, detail: SettingsErrorText.detail(error))
         }
     }
 

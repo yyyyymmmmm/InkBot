@@ -44,6 +44,7 @@ enum InkSpaceTab {
 
 /// A single surface for the current agent, presented above the conversation that owns the draft.
 @MainActor final class InkAgentSpaceController: UIViewController {
+    static var surface: UIColor { DeviceWord.isMac ? .systemBackground : InkBotPalette.page }
     var owner: AnyObject?
     var onTab: ((InkSpaceTab) -> Void)?
     var onPhoto: (() -> Void)?
@@ -78,15 +79,29 @@ enum InkSpaceTab {
     private var dismissing = false
     private(set) var switchingChat = false
 
+    func leaveSpace(animated: Bool, completion: (() -> Void)? = nil) {
+        #if targetEnvironment(macCatalyst)
+        if let inspector = navigationController?.parent as? MacInspector {
+            inspector.closeAgentPage()
+            completion?()
+            return
+        }
+        #endif
+        dismiss(animated: animated, completion: completion)
+    }
+
     /// Stage a different chat while this full-screen navigation still covers
     /// the old one. Zooming back to the old avatar would expose the wrong chat.
     func revealChat(_ prepare: () -> Bool) {
         guard let nav = navigationController, nav.topViewController === self,
-              nav.presentingViewController != nil, nav.presentedViewController == nil,
+              (nav.presentingViewController != nil || nav.parent != nil), nav.presentedViewController == nil,
               !nav.isBeingDismissed, !dismissing, !switchingChat else { return }
         switchingChat = true
         view.endEditing(true)
         guard prepare() else { switchingChat = false; return }
+        #if targetEnvironment(macCatalyst)
+        if nav.parent is MacInspector { leaveSpace(animated: false); return }
+        #endif
         nav.preferredTransition = nil
         nav.modalTransitionStyle = .crossDissolve
         nav.dismiss(animated: !InkBotMotion.reduced)
@@ -100,6 +115,12 @@ enum InkSpaceTab {
 
     func show(from screen: UIViewController, source: UIView? = nil) {
         guard screen.presentedViewController == nil, presentingViewController == nil, parent == nil else { return }
+        #if targetEnvironment(macCatalyst)
+        if let chat = screen as? ChatViewController, let inspector = MacInspector.agentHost(for: chat) {
+            inspector.installAgentPage(self, source: chat)
+            return
+        }
+        #endif
         let nav = UINavigationController(rootViewController: self)
         NavigationFeedback.install(on: nav)
         nav.setNavigationBarHidden(true, animated: false)
@@ -111,7 +132,7 @@ enum InkSpaceTab {
             nav.preferredContentSize = CGSize(width: min(700, max(320, window.bounds.width - 64)),
                                                height: min(740, SheetStyle.macTallHeight(window)))
         }
-        SheetEditGuard.install(on: nav)
+        SheetStyle.prepareMacDismissal(nav)
         #else
         nav.modalPresentationStyle = .fullScreen
         if !InkBotMotion.reduced, (source ?? chat?.inkSpaceSourceView)?.window != nil {
@@ -170,12 +191,12 @@ enum InkSpaceTab {
         guard presentedViewController == nil, navigationController?.topViewController === self,
               !switchingChat, !dismissing else { return }
         if list.tableHeaderView?.isFirstResponder == true { list.endEditing(true); return }
-        dismiss(animated: !InkBotMotion.reduced)
+        leaveSpace(animated: !InkBotMotion.reduced)
     }
     #endif
 
     override func accessibilityPerformEscape() -> Bool {
-        dismiss(animated: true)
+        leaveSpace(animated: true)
         return true
     }
 
@@ -241,9 +262,9 @@ enum InkSpaceTab {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.accessibilityIdentifier = "inkbot.space"
-        view.backgroundColor = InkBotPalette.page
+        view.backgroundColor = Self.surface
         list.accessibilityIdentifier = "inkbot.space.list"
-        list.backgroundColor = InkBotPalette.page
+        list.backgroundColor = Self.surface
         list.contentInsetAdjustmentBehavior = .never
         list.automaticallyAdjustsScrollIndicatorInsets = false
         list.keyboardDismissMode = .onDrag
@@ -252,7 +273,7 @@ enum InkSpaceTab {
         list.moved = { [weak self] in self?.layoutBanner() }
         view.addSubview(list)
 
-        banner.backgroundColor = InkBotPalette.page
+        banner.backgroundColor = Self.surface
         view.addSubview(banner)
         rule.backgroundColor = InkBotPalette.separator
         banner.addSubview(rule)
@@ -268,7 +289,7 @@ enum InkSpaceTab {
         #endif
         closeButton.accessibilityIdentifier = "inkbot.space.close"
         closeButton.accessibilityLabel = String(localized: "Close")
-        closeButton.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .primaryActionTriggered)
+        closeButton.addAction(UIAction { [weak self] _ in self?.leaveSpace(animated: true) }, for: .primaryActionTriggered)
         moreButton.accessibilityIdentifier = "inkbot.space.more"
         moreButton.accessibilityLabel = String(localized: "More")
         moreButton.showsMenuAsPrimaryAction = true
@@ -308,7 +329,7 @@ enum InkSpaceTab {
         activityButton.accessibilityIdentifier = "inkbot.space.activity"
         activityButton.addAction(UIAction { [weak self] _ in self?.onActivity?() }, for: .primaryActionTriggered)
         dotPlate.isUserInteractionEnabled = false
-        dotPlate.backgroundColor = InkBotPalette.page
+        dotPlate.backgroundColor = Self.surface
         dotPlate.layer.cornerRadius = 11
         activityButton.addSubview(dotPlate)
         activityButton.isHidden = activityButton.accessibilityLabel?.isEmpty != false
@@ -343,6 +364,13 @@ enum InkSpaceTab {
             config.baseForegroundColor = InkBotPalette.label
             button.configuration = config
         }
+        #if targetEnvironment(macCatalyst)
+        var close = UIButton.Configuration.plain()
+        close.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular))
+        close.baseForegroundColor = .secondaryLabel
+        closeButton.configuration = close
+        closeButton.toolTip = closeButton.accessibilityLabel
+        #endif
         InkBotSegmentStyle.apply(tabs, desktop: Theme.isDesktop)
         if !Theme.isDesktop {
             tabs.backgroundColor = InkBotPalette.searchFill
@@ -427,10 +455,15 @@ enum InkSpaceTab {
         let inset = InkBotSpacing.inset(area.width)
         let rowY = area.minY + 6
         let edge = area.minX + inset
-        let farEdge = area.maxX - inset - 44
         banner.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: height)
+        #if targetEnvironment(macCatalyst)
+        closeButton.frame = CGRect(x: area.maxX - 48, y: area.minY + 12, width: 36, height: 36)
+        moreButton.frame = CGRect(x: area.minX + 8, y: rowY, width: 44, height: 44)
+        #else
+        let farEdge = area.maxX - inset - 44
         closeButton.frame = CGRect(x: rtl ? farEdge : edge, y: rowY, width: 44, height: 44)
         moreButton.frame = CGRect(x: rtl ? edge : farEdge, y: rowY, width: 44, height: 44)
+        #endif
         tabs.frame = CGRect(x: edge, y: height - tabHeight - 10, width: area.width - 2 * inset, height: tabHeight)
         tabMenu.frame = tabs.frame
         let line = 1 / max(1, traitCollection.displayScale)

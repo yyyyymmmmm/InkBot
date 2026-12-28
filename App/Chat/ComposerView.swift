@@ -280,8 +280,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     }
     /// Attachments in the tray: Send works without text; none may still be preparing.
     private var updatingAttachmentState = false
-    var attachmentCount = 0 { didSet { if attachmentCount != oldValue && !updatingAttachmentState { updatePrimary(animated: true); updateMic() } } }
-    var attachmentsPreparing = false { didSet { if attachmentsPreparing != oldValue && !updatingAttachmentState { updatePrimary(animated: false) } } }
+    var attachmentCount = 0 { didSet { if attachmentCount != oldValue && !updatingAttachmentState { updatePrimary(animated: true); refitForRows() } } }
+    var attachmentsPreparing = false { didSet { if attachmentsPreparing != oldValue && !updatingAttachmentState { updatePrimary(animated: false); refitForRows() } } }
 
     func setAttachmentState(count: Int, preparing: Bool) {
         guard attachmentCount != count || attachmentsPreparing != preparing else { return }
@@ -290,7 +290,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         attachmentsPreparing = preparing
         updatingAttachmentState = false
         updatePrimary(animated: false)
-        updateMic()
+        refitForRows()
     }
     /// The field's leading edge in the composer's coordinates (the tray's first tile lines up with it).
     private(set) var fieldLeading: CGFloat = 0 {
@@ -612,10 +612,15 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     private var micDiscRadius: CGFloat { (ChatMetrics.control - 8) / 2
     }
 
-    // Decide from the narrow row every time. Measuring the expanded row first would
-    // make a draft near the wrap point alternate between one and two rows.
-    private var wrapsDraft = false
-    private var expanded: Bool { wrapsDraft && barMode && recorderContent == nil && memoChip == nil }
+    // Keep the panel's anchor in its original row while it borrows keyboard focus.
+    private var expanded: Bool {
+        guard barMode, recorderContent == nil, memoChip == nil else { return false }
+        return textView.isFirstResponder || textView.textStorage.length > 0 || attachmentCount > 0
+            || attachmentsPreparing || (holdsRows && lastExpanded)
+    }
+    private var showsModel: Bool {
+        barMode && modelChip.title != nil && recorderContent == nil && memoChip == nil && viewOnlyReason == nil
+    }
     private var draftEnlarged = false
     private lazy var draftSizeButton: UIButton = {
         let button = UIButton(type: .system)
@@ -690,7 +695,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     }
 
     private var voiceControlStep: CGFloat { max(44, ChatMetrics.control) + InkBotSpace.s2 }
-    private var pairedVoiceControls: Bool { barMode && talkAvailable && micAvailable }
+    private var pairedVoiceControls: Bool { expanded && talkAvailable && micAvailable }
 
     private var micShown: Bool {
         let besidePrimary = pairedVoiceControls && (primary == .talk || primary == .send)
@@ -909,10 +914,10 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         addSubview(mic)
         addSubview(draftSizeButton)
         updatePrimary(animated: false)
-        lastExpanded = expanded   // [composer-expand] two rows from the start in the iOS look
+        lastExpanded = expanded
         recomputeHeight(notify: false)
 
-        // [composer-expand] A switch between the looks: two rows in the iOS look, one in the Desktop Look.
+        // Switching looks may replace the adaptive bar with the desktop box.
         registerForTraitChanges([ThemeGenerationTrait.self]) { (view: ComposerView, _) in
             view.refitForRows()
             // Mac polish #81: the look's text and the bar's height again once the switch has settled (the next turn
@@ -1143,6 +1148,25 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
                 if accessory.isHidden != hideLeading { accessory.isHidden = hideLeading }
                 slot += leadingStep
             }
+        }
+        // The compact chip occupies one trailing slot. While editing it fills the space
+        // between + and the first visible trailing action, never over the text view.
+        if barMode {
+            var end = primaryButton.frame.minX
+            if !draftSizeButton.isHidden {
+                end -= voiceControlStep
+                draftSizeButton.frame = CGRect(x: end, y: primaryButton.frame.minY, width: c, height: c)
+            } else if pairedVoiceControls && !mic.isHidden {
+                end -= voiceControlStep
+            }
+            let start = expanded ? slot : end - c
+            modelChip.isHidden = !showsModel || end - slot < c
+            if !modelChip.isHidden {
+                modelChip.presentation = expanded ? .toolbar : .icon
+                modelChip.frame = CGRect(x: start, y: primaryButton.frame.minY, width: end - start, height: c)
+            }
+        } else {
+            modelChip.isHidden = true
         }
         fieldLeading = lead
         glassContainer.frame = CGRect(x: 0, y: rowTop, width: bounds.width, height: chip + fieldHeight)
@@ -1434,27 +1458,27 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         ChatTextSelector.putAwayActive()   // [Mac UI check 2026-11-13] V21: one selection at a time
         #endif
         if Self.oneBox { setNeedsLayout() }   // [desktoplook2] focus ring
-        refitAtAccessibilitySizes()
-        if expanded { refreshModelChip() }   // the catalog may have named the model better since
-        refitForRows()
+        if expanded == lastExpanded {
+            if expanded { refreshModelChip() }
+            refitAtAccessibilitySizes()
+        } else {
+            refitForRows()
+        }
         onBeginEditing?()
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {
         if Self.oneBox { setNeedsLayout() }
-        refitAtAccessibilitySizes()
-        refitForRows()
+        if expanded == lastExpanded { refitAtAccessibilitySizes() } else { refitForRows() }
     }
 
-    /// [composer-expand] The rows changed: the recorder or a draft memo took the bar or gave it back, or the look
-    /// changed. (Focus no longer does: the iOS look's bar is two rows from the start.) `animated` false when the caller
-    /// animates the layout itself.
+    /// Focus, restored drafts, attachments and recording can all change the row count.
     private var lastExpanded = false
     private func refitForRows(animated: Bool = true) {
         guard expanded != lastExpanded else { return }
         lastExpanded = expanded
         if expanded { refreshModelChip() }
-        syncMicPlacement()
+        updateMic()
         recomputeHeight(notify: true)
         setNeedsLayout()
         guard animated, window != nil, !InkBotMotion.reduced else { return }
@@ -1511,7 +1535,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     /// Where the text starts in a field `fieldW` wide and how wide it is. [composer-bar] It starts 10 pt past the last
     /// leading disc and ends 8 pt clear of the circle, or 10 pt clear of the mic's disc while the mic shows.
-    private func textSpan(fieldW: CGFloat, singleLine: Bool = false) -> (lead: CGFloat, width: CGFloat) {
+    private func textSpan(fieldW: CGFloat) -> (lead: CGFloat, width: CGFloat) {
         let padH = ChatMetrics.fieldPadH
         if macBoxExpanded {
             // Leave a clean right column aligned above the Send circle for the top-right collapse button.
@@ -1522,13 +1546,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             return (padH, max(0, fieldW - 2 * padH - micInset))
         }
         // [composer-expand] Two rows: the text has the whole top row, in line with the + disc's edge.
-        if expanded && !singleLine { return (barScaled(16), max(0, fieldW - 2 * barScaled(16))) }
+        if expanded { return (barScaled(16), max(0, fieldW - 2 * barScaled(16))) }
         let c = ChatMetrics.control
         let pad = compactPad
         let count = CGFloat(leadingAccessories.count)
         // [composer-plus] The text keeps 10 pt clear of the last disc's edge (+ or ☰), and of the mic / dictate disc.
         let lead = count > 0 ? pad + (count - 1) * leadingStep + c + 6 : padH + 2
-        let trail = pad + c + (pairedVoiceControls ? voiceControlStep : 0) + barScaled(4)
+        let trail = pad + c + (showsModel ? c : 0) + barScaled(4)
         return (lead, max(0, fieldW - lead - trail))
     }
 
@@ -1542,7 +1566,9 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     private var compactTextInsets: UIEdgeInsets {
         let line = textView.font?.lineHeight ?? 20
-        let v = max(dp(8), ((minFieldHeight - line) / 2).rounded(.down))
+        // Reserve UITextView's rounded line box, not the fractional font metric.
+        let lineBox = barMode && !expanded ? ceil(line) + 1 : line
+        let v = max(dp(8), ((minFieldHeight - lineBox) / 2).rounded(.down))
         // [mac-message-box] The words' capitals stand above the middle of their line, so centred by the line they sat
         // 3 pt above the ☰, +, model name and mic (measured: capitals' middle 987.5, the glyphs' 990.5). One line only.
         let drop: CGFloat = Self.macPlainBox && !expanded ? min(MacMessageBox.textDrop, v - dp(8)) : 0
@@ -1609,17 +1635,6 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         let geometry = rowGeometry(width: rowWidth, side: side)
         let bubbleW = rowWidth > 0 ? bubbleWidth(rowWidth: rowWidth, side: side, fieldW: geometry.fieldW) : 320
         let line = textView.font?.lineHeight ?? 20
-        if barMode, rowWidth > 0, recorderContent == nil, memoChip == nil, !textView.text.isEmpty {
-            let narrow = max(40, textSpan(fieldW: geometry.fieldW, singleLine: true).width)
-            if textView.textStorage.length > 1024 || textView.text.contains("\n") {
-                wrapsDraft = true
-            } else {
-                let padding = textView.textContainerInset
-                wrapsDraft = fittedDraftHeight(width: narrow) - padding.top - padding.bottom > line * 1.5
-            }
-        } else {
-            wrapsDraft = false
-        }
         let inset = textInsets
         if textView.textContainerInset != inset { textView.textContainerInset = inset }
         let inlineTop = inlineTopHeight(forBubbleWidth: bubbleW)
@@ -1657,7 +1672,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         if !macBoxExpanded, textView.isScrollEnabled, style == .line, !draftEnlarged, draftSizeButton.isHidden != canEnlarge,
            abs(width - lastOverflowWidth) < 0.25, utf16Count >= lastOverflowUTF16Count {
             let maxH = compactMaxH
-            let h = inlineTop + max(expanded ? 0 : minFieldHeight, maxH) + toolbarHeight
+            let h = inlineTop + max(minFieldHeight, maxH) + toolbarHeight
             if DeviceWord.isMac && Self.oneBox {
                 updateMacExpandOffered(viewOnlyReason == nil && !recorderTakesRow)
             }
@@ -1690,9 +1705,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             return
         }
         let maxH = compactMaxH
-        // [composer-expand] Two rows: the text's row is as tall as its lines (no 44 pt floor), so one short line doesn't
-        // leave an empty band above the buttons.
-        let h = inlineTop + max(expanded ? 0 : minFieldHeight, min(ceil(fitting), maxH)) + toolbarHeight
+        // Keep a full input row above the toolbar, even for an empty focused field.
+        let h = inlineTop + max(minFieldHeight, min(ceil(fitting), maxH)) + toolbarHeight
         let scrolls = fitting > maxH + 0.5
         if scrolls {
             lastOverflowWidth = width

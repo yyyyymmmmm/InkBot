@@ -952,6 +952,40 @@ struct MenusNameChatTests {
         #expect(EscapeAction.decide(State(presented: true, namingChat: true)) == .dismissPresented)
     }
 
+    @MainActor @Test func compactTextPromptProtectsImplicitDismissal() throws {
+        let dialog = TextPromptDialogController(title: "Rename", text: "Old", action: "Save",
+                                                requireChange: true, done: { _ in Issue.record("Unexpected save") })
+        dialog.loadViewIfNeeded()
+        #expect(dialog.isModalInPresentation)
+        let escape = try #require(dialog.keyCommands?.first { $0.input == UIKeyCommand.inputEscape })
+        #expect(escape.action == #selector(TextPromptDialogController.requestDismissal))
+        #expect(dialog.dismissalDecision == .close)
+        for draft in ["", "Old ", "New"] {
+            dialog.field.text = draft
+            dialog.field.sendActions(for: .editingChanged)
+            #expect(dialog.dismissalDecision == .ask)
+        }
+        dialog.field.text = "Old"
+        #expect(dialog.dismissalDecision == .close)
+        let alert = dialog.discardAlert()
+        #expect(alert.preferredAction?.style == .cancel)
+        #expect(alert.actions.filter { $0.style == .destructive }.count == 1)
+    }
+
+    @MainActor @Test func compactTextPromptExplicitCancelEndsDraftWithoutSubmitting() {
+        var submitted: [String] = []
+        let dialog = TextPromptDialogController(title: "Rename", text: "Old", action: "Save",
+                                                done: { submitted.append($0) })
+        dialog.loadViewIfNeeded()
+        dialog.field.text = "New"
+        dialog.field.sendActions(for: .editingChanged)
+        #expect(dialog.confirmButton.isEnabled)
+        dialog.cancelButton.sendActions(for: .touchUpInside)
+        // A queued Return must not submit the cancelled draft.
+        _ = dialog.textFieldShouldReturn(dialog.field)
+        #expect(submitted.isEmpty)
+    }
+
     @MainActor @Test func compactTextPromptDialogValidatesAndSubmits() {
         var submitted: [String] = []
         let dialog = TextPromptDialogController(

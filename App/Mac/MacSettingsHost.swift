@@ -7,6 +7,20 @@ typealias MacSettingsSection = SettingsDestination
 
 #if targetEnvironment(macCatalyst)
 
+/// Native points. The detail column includes the grouped form's two outer gutters.
+nonisolated struct MacSettingsColumns {
+    let width: CGFloat
+    let sidebar: CGFloat
+
+    init(available: CGFloat) {
+        let menu: CGFloat = 212
+        let detail: CGFloat = 664
+        let total = min(max(0, available), menu + detail)
+        width = total
+        sidebar = min(menu, total * 0.4, max(200, (total * 0.25).rounded()))
+    }
+}
+
 /// Dedicated navigation stack for the Mac Settings modal (`MacPlaceTitle` and `MacWindow.pageBar`
 /// recognize it so root titles lead cleanly and pushed sub-pages show `< Back  Subpage`).
 final class MacSettingsNavigationController: UINavigationController {
@@ -249,7 +263,8 @@ final class MacSettingsModalController: UIViewController {
         let padBottom: CGFloat = 24
         let availW = max(1, bounds.width - padH * 2)
         let availH = max(1, bounds.height - topSafe - padBottom)
-        let cardW = min(980, availW)
+        let columns = MacSettingsColumns(available: availW)
+        let cardW = columns.width
         let cardH = min(740, availH)
         let cardX = ((bounds.width - cardW) / 2).rounded()
         let centeredY = ((bounds.height - cardH) / 2).rounded()
@@ -267,8 +282,7 @@ final class MacSettingsModalController: UIViewController {
         }
 
         let pixel = InkBotShape.pixel(traitCollection.displayScale)
-        let preferredSidebar: CGFloat = 226
-        let sidebarWidth = min(preferredSidebar, cardBounds.width * 0.4, max(206, (cardBounds.width * 0.28).rounded()))
+        let sidebarWidth = columns.sidebar
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let (menuRect, rest) = cardBounds.divided(atDistance: min(sidebarWidth, cardBounds.width), from: rtl ? .maxXEdge : .minXEdge)
         let dividerRect = CGRect(x: rtl ? menuRect.minX - pixel : menuRect.maxX, y: 0, width: pixel, height: cardBounds.height)
@@ -769,8 +783,9 @@ private struct MacSettingsHome: View {
         let directory = SettingsDirectory(services: model.services, moreRows: state.moreRows)
         InkBotSettingsList {
             ForEach(directory.groups) { group in
+                let isPreferences = group.items.contains(.appearance)
                 Section {
-                    if group.items.contains(.appearance) {
+                    if isPreferences {
                         if model.configStore != nil {
                             Toggle(isOn: Binding(get: { model.resumeLastSession }, set: { model.setResumeLastSession($0) })) {
                                 SettingsRowLabel(title: String(localized: "Resume Last Chat"), systemImage: "arrow.counterclockwise")
@@ -790,7 +805,9 @@ private struct MacSettingsHome: View {
                         }
                         .accessibilityIdentifier("settings.nav." + item.storageKey)
                     }
-                } header: { InkBotSectionLabel { Text(group.title) } }
+                } header: {
+                    if !isPreferences { InkBotSectionLabel { Text(group.title) } }
+                }
             }
             SettingsDocumentLinks { model.openResult?($0) }
         }
@@ -899,7 +916,7 @@ private struct MacSettingsSidebarView: View {
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var subtitleInk: Color { Color.inkBotLabel.opacity(scheme == .dark ? 0.72 : 0.66) }
-    private var rowMinHeight: CGFloat { max(MacSidebar.openRowHeight, 44) }
+    private var rowMinHeight: CGFloat { MacCanvas.sidebarRowHeight }
 
     var body: some View {
         let _ = Theme.touch()
@@ -915,7 +932,7 @@ private struct MacSettingsSidebarView: View {
                     Image(systemName: "xmark")
                         .font(Font(MacSidebar.font(14, weight: .medium)))
                         .foregroundStyle(Color.inkBotLabel2)
-                        .frame(width: dp(30), height: dp(30))
+                        .frame(width: MacCanvas.chromeButtonSize, height: MacCanvas.chromeButtonSize)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1052,7 +1069,7 @@ private struct MacSettingsSidebarView: View {
             .symbolRenderingMode(.monochrome)
             .font(Font(MacSidebar.font(MacSidebar.scheme.icon, weight: .regular)))
             .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel2)
-            .frame(width: MacSidebar.iconColumn, height: MacSidebar.iconColumn)
+            .frame(width: MacSidebar.iconColumn, height: min(MacSidebar.iconColumn, rowMinHeight))
     }
 
     // MARK: In-Sidebar Live Search Results

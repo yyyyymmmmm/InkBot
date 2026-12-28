@@ -644,11 +644,14 @@ struct AttachmentDropTests {
     @MainActor @Test func dropOverlayUpdatesAsFilesAndRoomChange() {
         let overlay = AttachmentDropOverlay(frame: CGRect(x: 0, y: 0, width: 390, height: 300))
         overlay.update(count: 5, remaining: 2)
-        #expect(overlay.accessibilityLabel == "Drop to Attach, 2 of 5 files will attach")
+        let attach = String(localized: "Drop to Attach")
+        let partial = String(localized: "\(2) of \(5) files will attach")
+        #expect(overlay.accessibilityLabel == "\(attach), \(partial)")
         overlay.update(count: 1, remaining: 2)
-        #expect(overlay.accessibilityLabel == "Drop to Attach, 1 file")
+        #expect(overlay.accessibilityLabel == attach + ", " + String(localized: "1 file"))
         overlay.update(count: 1, remaining: 0)
-        #expect(overlay.accessibilityLabel == "No Room for More Files, A message takes up to \(AttachmentStaging.maxPerMessage) files.")
+        let limit = String(localized: "A message takes up to \(AttachmentStaging.maxPerMessage) files.")
+        #expect(overlay.accessibilityLabel == String(localized: "No Room for More Files") + ", " + limit)
     }
 
     @Test func whatAttaches() {
@@ -690,6 +693,22 @@ struct AttachmentDropTests {
         #expect(AttachmentDrop.name(nil, file: file, type: "public.png") == "abc.png")
     }
 
+    @Test func folderURLIsRejectedWithoutCopyingItsContents() async throws {
+        let folder = tempDir()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "notes.txt")
+        try Data("example".utf8).write(to: file)
+        do {
+            let copy = try await AttachmentDrop.copyOut(NSItemProvider(object: folder as NSURL))
+            if copy.deletingLastPathComponent().lastPathComponent.hasPrefix("HQNDrop-") {
+                try? FileManager.default.removeItem(at: copy.deletingLastPathComponent())
+            }
+            Issue.record("A directory must not be attached")
+        } catch AttachmentDrop.Rejection.folder {
+            #expect(try Data(contentsOf: file) == Data("example".utf8))
+        }
+    }
+
     @Test func aDroppedFileIsCopiedAndTheOriginalKept() async throws {
         let dir = tempDir()
         let original = dir.appending(path: "notes.pdf")
@@ -706,13 +725,13 @@ struct AttachmentDropTests {
     }
 }
 
-@Suite("Attachments: upload refusals say the gateway's reason")
+@Suite("Attachments: upload refusals")
 struct UploadRefusalTests {
-    @Test func a400ShowsTheGatewaysDetail() {
-        let body = #"{"detail":"Invalid Host header. Dashboard requests must use the bound hostname or the configured public hostname."}"#
+    @Test func refusalKeepsNameButNotServerDetail() {
+        let body = #"{"detail":"Invalid Host header. Traceback /internal/path"}"#
         let error = AttachmentStager.map(HTTPError(status: 400, body: body), name: "Screenshot.png", reading: false)
         #expect(error as? AttachmentUploadError == AttachmentUploadError(kind: .final, reason:
-            "Your gateway refused “Screenshot.png”: Invalid Host header. Dashboard requests must use the bound hostname or the configured public hostname."))
+            String(localized: "Your gateway didn’t accept “\("Screenshot.png")”.")))
     }
 
     /// Audit 14-6: reading the upload folder, a gateway restarting (502) is worth a retry and a 401 a session ended;
@@ -727,10 +746,11 @@ struct UploadRefusalTests {
         #expect(kind(401) == .sessionEnded)
     }
 
-    @Test func a400WithoutADetailSaysTheStatusNotTheName() {
-        for body in [nil, "", "<html>Bad Request</html>", #"{"detail":"  "}"#] {
-            let error = AttachmentStager.map(HTTPError(status: 400, body: body), name: "a.png", reading: false)
-            #expect((error as? AttachmentUploadError)?.reason == "Your gateway refused “a.png” (HTTP 400).")
+    @Test func temporaryFailureOmitsStatusAndAllowsRetry() {
+        for reading in [false, true] {
+            let error = AttachmentStager.map(HTTPError(status: 502, body: nil), name: "a.png", reading: reading) as? AttachmentUploadError
+            #expect(error?.kind == .retryable)
+            #expect(error?.reason.contains("502") == false)
         }
     }
 }

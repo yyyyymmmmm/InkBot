@@ -109,8 +109,10 @@ enum NewTaskSheet {
         // Verify round 2: the one sheet bar every other sheet has (✕ leading, inline title, no grabber, opaque page).
         let nav = ChatSheet.wrap(host, title: String(localized: "New Task"))
         host.installClose()
-        SheetEditGuard.install(on: nav)   // [Mac UI check 2026-11-13] typed words ask before Cancel, Escape or ⌘W drop them
+        if DeviceWord.isMac { EditingGuard.refreshLock(nav) } // A seed predates observation.
         nav.sheetPresentationController?.selectedDetentIdentifier = .large
+        SheetStyle.prepareMacDismissal(nav)
+        SheetEditGuard.install(on: nav)
         return nav
     }
 }
@@ -118,10 +120,13 @@ enum NewTaskSheet {
 final class NewTaskHostController: UIHostingController<InkBotScaledRoot<NewTaskView>>, EditingPage {
     let model: NewTaskModel
     private var addItem: UIBarButtonItem!
-    private var observation: Task<Void, Never>?
+    private let initialWho: String
+    private let initialStart: String
 
     init(model: NewTaskModel) {
         self.model = model
+        initialWho = model.who
+        initialStart = model.start
         super.init(rootView: InkBotScaledRoot(NewTaskView(model: model)))
         model.controller = self
         title = String(localized: "New Task")
@@ -139,7 +144,10 @@ final class NewTaskHostController: UIHostingController<InkBotScaledRoot<NewTaskV
     @objc private func addFromKeyboard() { model.add() }
 
     /// [Mac UI check 2026-11-13] Words typed in (the task, its details, skills) are asked about before they go.
-    var hasChanges: Bool { !(model.title + model.details + model.skills).pgTrim.isEmpty }
+    var hasChanges: Bool {
+        if !(model.title + model.details + model.skills).pgTrim.isEmpty { return true }
+        return DeviceWord.isMac && (model.who != initialWho || model.start != initialStart || model.priority != 0 || model.goal)
+    }
     var isSaving: Bool { model.saving }
 
     /// ✕ (after `ChatSheet.wrap`): closes, except while the task is being saved; typed words ask first.
@@ -163,9 +171,7 @@ final class NewTaskHostController: UIHostingController<InkBotScaledRoot<NewTaskV
     /// Add is enabled once the title has text; a spinner replaces it while saving.
     private func observe() {
         withObservationTracking {
-            _ = model.title
-            _ = model.details
-            _ = model.skills
+            _ = hasChanges
             _ = model.saving
         } onChange: { [weak self] in
             DispatchQueue.main.async { self?.updateAdd(); self?.observe() }

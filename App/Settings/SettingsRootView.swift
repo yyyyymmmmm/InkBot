@@ -1335,8 +1335,7 @@ struct SettingsRootView: View {
                 }
                 .inkBotMacSettingsRowInsets()
             }
-            .inkBotGroupedPage()   // [desktoplook] the page follows the skin
-            .inkBotSettingsList()
+            .groupedSettingsList()
             #if !targetEnvironment(macCatalyst)
             .refreshable { await model.refreshDirectory() }
             #endif
@@ -1739,8 +1738,7 @@ struct InkBotSettingsList<Content: View>: View {
 
     var body: some View {
         List { Group { content }.inkBotMacSettingsRowInsets() }
-            .inkBotGroupedPage()
-            .inkBotSettingsList()
+            .groupedSettingsList()
     }
 }
 

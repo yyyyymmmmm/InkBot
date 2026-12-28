@@ -1181,6 +1181,14 @@ extension AppDelegate {
             if KeyCommands.typing(root), root.view.window?.inkBotFirstResponder?.inkBotTypingInput?.hasText == true { enabled = false }
             #endif
         case KeyCommands.escape:
+            #if targetEnvironment(macCatalyst)
+            if !covered, root.split?.inspector.hasAgentPage == true || root.chatOnShow?.activity.hasExpandedActivityShelf == true ||
+                root.chatOnShow?.hasExpandedInlineWork == true {
+                command.title = String(localized: "Close")
+                command.attributes = []
+                return
+            }
+            #endif
             if !covered, root.split?.inkBotPanelPresented == true {
                 command.title = String(localized: "Close")
                 command.attributes = []
@@ -2114,6 +2122,22 @@ extension AppDelegate {
         // Each press takes one step of the ladder (the commands do not repeat while held), so Escape, Escape closes
         // Find and then stops the reply however quickly they come.
         let action = EscapeAction.decide(KeyCommands.escapeState(root))
+        #if targetEnvironment(macCatalyst)
+        if KeyCommands.presented(root) == nil {
+            switch action {
+            case .stop, .nothing, .skipQuestion:
+                if let chat = root.chatOnShow {
+                    if chat.composer.textView.markedTextRange != nil { return }
+                    if chat.activity.dismissActivityShelfIfNeeded() || chat.collapseInlineWorkIfNeeded() { return }
+                }
+                if let inspector = root.split?.inspector, inspector.hasAgentPage {
+                    inspector.escapeAgentPage()
+                    return
+                }
+            default: break
+            }
+        }
+        #endif
         AppLog.note("keys", "escape: \(action)")
         switch action {
         case .system:

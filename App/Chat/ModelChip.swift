@@ -1,28 +1,28 @@
-// [composer-expand] The two-row bar's model bubble: the model's name alone ("Opus 5.5") on a 36 pt capsule of Liquid
-// Glass ([composer-glass], like the bar's discs), only as wide as the name (owner 2026-11-01, picking it over a bubble
-// across the whole room: "the bubble width is small and it only shows the model name"). The effort lives in the panel.
-// The composer centres it in the room between ☰ and the mic, so the gaps either side are always even (owner 2026-10-31:
-// "more white space to the right … That can never happen"). The words always fit on one line, whatever the model is
-// called (owner 2026-10-31: "guarantee this works no matter the model and provider someone uses"; two lines in the
-// bubble "would be busy"): a name too long for the room takes all of it, then gives way to its form without the tag
-// ("Preview", "Free"), then without its filler words ("Instruct", "2507", "FP8"); each may shrink a little first. Only
-// then does the type shrink further. Nothing ends in "…" ("We do not allow that here"). A tap opens the model panel
-// (`ModelPanelView`).
+// One model-panel anchor: a provider icon at rest, a model and effort summary while
+// editing, or a fitted name-only capsule when used outside the adaptive bar.
 
 import UIKit
 
 final class ModelChip: UIControl {
-    /// The bubble's words: the model's name; its effort, when the model has one, is only spoken (VoiceOver, the large
-    /// content viewer).
+    /// The standalone bubble speaks the effort; the editing toolbar also draws it.
     struct Title: Equatable {
         var name: String
         var effort: String?
         /// The name without its tag ("Gemini 3 Pro" for "Gemini 3 Pro Preview"), for when even the name alone doesn't fit.
         var bareName: String? = nil
+        var provider: String = ""
+        var modelID: String = ""
     }
 
-    var title: Title? { didSet { if title != oldValue { relabel() } } }
+    var title: Title? { didSet { if title != oldValue { relabel(); setNeedsLayout() } } }
     var onTap: (() -> Void)?
+
+    enum Presentation { case bubble, icon, toolbar }
+    var presentation: Presentation = .bubble {
+        didSet { if presentation != oldValue { setNeedsLayout() } }
+    }
+    private let logo = UIImageView()
+    private let summary = UILabel()
 
     private let fill = ComposerGlassDisc()
     private let label = FitLabel()
@@ -72,6 +72,10 @@ final class ModelChip: UIControl {
         label.textAlignment = .center
         label.isUserInteractionEnabled = false
         addSubview(label)
+        logo.contentMode = .scaleAspectFit
+        addSubview(logo)
+        summary.lineBreakMode = .byTruncatingMiddle
+        addSubview(summary)
         isAccessibilityElement = true
         accessibilityTraits = .button
         accessibilityLabel = String(localized: "Model")
@@ -82,7 +86,7 @@ final class ModelChip: UIControl {
         // [mac] Feel list B: the bubble is wider than the app's hover reaches (72 pt); its own capsule, lit.
         // [Mac AAA 2026-11-17] Q21: a pill, so the Desktop Look's pill corner.
         PointerEffects.surface(self, pill: true, above: fill)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (chip: ModelChip, _) in
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) { (chip: ModelChip, _) in
             chip.relabel()
             chip.setNeedsLayout()   // Q21: the fill's corners follow the look
         }
@@ -93,6 +97,11 @@ final class ModelChip: UIControl {
     override var isHighlighted: Bool {
         didSet {
             guard isHighlighted != oldValue else { return }
+            if presentation != .bubble {
+                logo.alpha = PointerEffects.dim(isHighlighted, to: 0.6)
+                summary.alpha = logo.alpha
+                return
+            }
             if plain { plainFill.alpha = PointerEffects.dim(isHighlighted, to: 0.6); return }
             fill.press(isHighlighted)
         }
@@ -112,8 +121,20 @@ final class ModelChip: UIControl {
         super.layoutSubviews()
         fill.bounds = CGRect(origin: .zero, size: bounds.size)
         fill.center = CGPoint(x: bounds.midX, y: bounds.midY)
-        fill.isHidden = plain
-        plainFill.isHidden = !plain || DeviceWord.isMac
+        fill.isHidden = plain || presentation != .bubble
+        plainFill.isHidden = !plain || DeviceWord.isMac || presentation != .bubble
+        label.isHidden = presentation != .bubble
+        logo.isHidden = presentation == .bubble
+        summary.isHidden = presentation != .toolbar
+        if presentation != .bubble {
+            let side: CGFloat = 19
+            let x = presentation == .icon ? (bounds.width - side) / 2 : 3
+            logo.frame = CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side).integral
+            let start = logo.frame.maxX + 7
+            summary.frame = CGRect(x: start, y: 0, width: max(0, bounds.width - start - 3), height: bounds.height)
+            relabel()
+            return
+        }
         if !plainFill.isHidden {
             plainFill.frame = bounds
             // [Mac AAA 2026-11-17] Q21, owner: the Desktop Look's box corner, not a round pill (`InkBotShape.radius`), as
@@ -130,7 +151,26 @@ final class ModelChip: UIControl {
     /// The first of these that fits on one line, each shrinking to 86 % at most: the name, the name without its tag,
     /// the name without its filler words. Failing all, the last shrinks as far as it must.
     private func relabel() {
-        guard let title else { label.attributedText = nil; accessibilityValue = nil; return }
+        guard let title else {
+            label.attributedText = nil
+            logo.image = nil
+            summary.text = nil
+            accessibilityValue = nil
+            largeContentTitle = nil
+            return
+        }
+        let words = [title.name, title.effort].compactMap { $0 }.filter { !$0.isEmpty }
+        accessibilityValue = words.joined(separator: ", ")
+        largeContentTitle = words.joined(separator: " ")
+        if presentation != .bubble {
+            logo.image = ProviderLogo.image(provider: title.provider, modelId: title.modelID.isEmpty ? title.name : title.modelID,
+                                            size: 19, traits: traitCollection)
+            summary.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 14),
+                                                                                 maximumPointSize: 22, compatibleWith: traitCollection)
+            summary.textColor = isSelected ? ChatPalette.tint : ChatPalette.label2
+            summary.text = words.joined(separator: " · ")
+            return
+        }
         let font = wordsFont
         let room = max(0, bounds.width - 2 * labelInset)
         var tries: [NSAttributedString] = [attributed(title.name, font)]
@@ -143,8 +183,6 @@ final class ModelChip: UIControl {
         let floor = self.plain ? 1 : TextFit.oneLineFloor
         if room > 0, let fits = tries.first(where: { TextFit.oneLineWidth($0) * floor <= room }) { text = fits }
         label.attributedText = text
-        accessibilityValue = [title.name, title.effort].compactMap { $0 }.joined(separator: ", ")
-        largeContentTitle = [title.name, title.effort].compactMap { $0 }.joined(separator: " ")
     }
 
     private func attributed(_ name: String, _ font: UIFont) -> NSAttributedString {

@@ -1110,6 +1110,12 @@ final class MacSidebarChat: UIControl {
         UIHostingConfiguration { MacSidebarChatContent(look: look, highlight: highlight) }.inkBotMargins().margins(.all, 0)
     }
 
+    static func chatTip(title: String) -> String {
+        let rename = String(localized: "Double-click to rename")
+        let menu = String(localized: "Right-click for more actions")
+        return "\(title)\n\(rename) · \(menu)"
+    }
+
     private func describe() {
         switch look.kind {
         case .chat(let session):
@@ -1120,12 +1126,12 @@ final class MacSidebarChat: UIControl {
             shown.title = SessionRowView.title(session)
             accessibilityLabel = BotChatRowView.label(shown, time: ListTime.string(session.lastActive))
             accessibilityHint = nil
-            toolTip = shown.title
+            toolTip = Self.chatTip(title: shown.title)
         case .more(let count):
             accessibilityIdentifier = "mac-rail.more.\(bot)"
             accessibilityLabel = "\(count) more chats with \(look.botName)"
             accessibilityHint = String(localized: "Opens Sessions with \(look.botName) picked")
-            toolTip = nil
+            toolTip = accessibilityHint
         }
     }
 

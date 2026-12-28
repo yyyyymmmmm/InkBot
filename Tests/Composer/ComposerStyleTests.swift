@@ -25,7 +25,9 @@ import UIKit
         #expect(abs(composer.primaryView.center.y - compactHeight / 2) < 0.5, "Primary button stays vertically centred inside the taller Compact pill")
         #expect(abs(composer.micCenter.y - compactHeight / 2) < 0.5, "Mic stays vertically centred inside the taller Compact pill")
         #expect(composer.commandsButton.isHidden, "Compact bar moves ☰ Commands into +")
-        #expect(composer.modelChip.isHidden, "Compact bar moves the model pill into +")
+        #expect(!composer.modelChip.isHidden && composer.modelChip.presentation == .icon)
+        #expect(composer.modelChip.frame.maxX <= composer.mic.frame.minX)
+        #expect(composer.textView.convert(composer.textView.bounds, to: composer).maxX <= composer.modelChip.frame.minX)
         #expect(!plus.isHidden)
 
         #expect(!composer.mic.isHidden && composer.primaryView.isHidden)
@@ -35,7 +37,9 @@ import UIKit
         composer.layoutIfNeeded()
         #expect(composer.primary == .send && !composer.primaryView.isHidden)
         #expect(composer.mic.isHidden && composer.dictateButton.isHidden)
-        #expect(composer.textView.frame.width == narrow)
+        #expect(composer.textView.frame.width > narrow && composer.toolbarHeight > 0)
+        #expect(composer.intrinsicContentSize.height >= compactHeight + composer.toolbarHeight)
+        #expect(composer.modelChip.presentation == .toolbar)
         composer.text = String(repeating: "Draft ", count: 12)
         composer.layoutIfNeeded()
         #expect(composer.toolbarHeight > 0 && composer.textView.frame.width > narrow)
@@ -48,18 +52,54 @@ import UIKit
         #expect(composer.toolbarHeight == 0)
         #expect(composer.primary == .stop && composer.mic.isHidden && !composer.primaryView.isHidden)
         composer.attachmentCount = 1
-        #expect(composer.primary == .send)
-        composer.attachmentCount = 0
+        #expect(composer.primary == .send && composer.toolbarHeight > 0)
+        composer.setAttachmentState(count: 0, preparing: true)
+        #expect(composer.toolbarHeight > 0)
+        composer.setAttachmentState(count: 0, preparing: false)
+        #expect(composer.toolbarHeight == 0)
         composer.isRunning = false
         #expect(!composer.mic.isHidden && composer.primaryView.isHidden)
     }
 
-    @MainActor @Test func modelChipAndDictateButtonStayOutOfTheComposer() {
-        let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 390, height: 120))
+    @Test func compactVoiceAndFocusedModelShareTheExistingActions() throws {
+        guard !ComposerView.oneBox else { return }
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let host = UIViewController()
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 320, height: 120))
+        host.view.addSubview(composer)
+        composer.leadingAccessories = [ComposerPlusButton()]
+        composer.micAvailable = true
+        composer.talkAvailable = true
         composer.onDictate = {}
-        composer.modelChipTitle = { ModelChip.Title(name: "Opus 5.5", effort: "High") }
+        composer.modelChipTitle = { .init(name: "Example", effort: "High", provider: "openai", modelID: "example") }
+        var taps = 0
+        composer.modelChip.onTap = { taps += 1 }
         composer.layoutIfNeeded()
-        #expect(composer.modelChip.isHidden, "the model choice lives in the menu, not the composer")
+        #expect(composer.primary == .talk && !composer.primaryView.isHidden && composer.mic.isHidden)
+        composer.modelChip.sendActions(for: .touchUpInside)
+        #expect(taps == 1 && !composer.textView.isFirstResponder)
+        try #require(composer.textView.becomeFirstResponder())
+        composer.layoutIfNeeded()
+        #expect(composer.toolbarHeight > 0 && !composer.mic.isHidden)
+        #expect(composer.modelChip.frame.maxX <= composer.mic.frame.minX)
+        #expect(composer.modelChip.presentation == .toolbar)
+        #expect(composer.modelChip.subviews.compactMap { $0 as? UILabel }.contains { !$0.isHidden && $0.text == "Example · High" })
+        composer.modelChip.sendActions(for: .touchUpInside)
+        #expect(taps == 2)
+        composer.holdsRows = true
+        composer.textView.resignFirstResponder()
+        #expect(composer.toolbarHeight > 0)
+        composer.holdsRows = false
+        #expect(composer.toolbarHeight == 0)
+        composer.text = "Draft"
+        composer.modelChipTitle = { .init(name: "Other", effort: nil) }
+        composer.layoutIfNeeded()
+        #expect(composer.text == "Draft" && composer.modelChip.accessibilityValue == "Other")
+        #expect(composer.modelChip.subviews.compactMap { $0 as? UILabel }.contains { !$0.isHidden && $0.text == "Other" })
         #expect(composer.dictateButton.isHidden, "dictation lives in the mic control, not a second button")
     }
 

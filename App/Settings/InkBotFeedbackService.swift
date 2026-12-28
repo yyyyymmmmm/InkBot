@@ -187,12 +187,12 @@ final class InkBotFeedbackService: ObservableObject {
     func submit(category: Category, message: String, contact: String, screenshots: [Data],
                 diagnostics: String?, log: String? = nil) async throws -> Record {
         guard var post = request("feedback") else {
-            throw failure(String(localized: "In-app feedback is unavailable. Please use email or copy your feedback."))
+            throw SubmissionFailure(message: String(localized: "In-app feedback is unavailable. Please use email or copy your feedback."))
         }
         let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard text.count >= 2 else { throw failure(String(localized: "Please enter at least two characters.")) }
+        guard text.count >= 2 else { throw SubmissionFailure(message: String(localized: "Please enter at least two characters.")) }
         guard screenshots.count <= 3 else {
-            throw failure(String(localized: "The attachments are too large. Remove an image and try again."))
+            throw SubmissionFailure(message: String(localized: "The attachments are too large. Remove an image and try again."))
         }
         // Screenshots and the log share the Worker's 2.5 MB body limit: shrink the log tail
         // (never the screenshots the person picked) until the whole payload fits.
@@ -208,7 +208,7 @@ final class InkBotFeedbackService: ObservableObject {
             encoded = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
         }
         guard encoded.count <= 2_400_000 else {
-            throw failure(String(localized: "The attachments are too large. Remove an image and try again."))
+            throw SubmissionFailure(message: String(localized: "The attachments are too large. Remove an image and try again."))
         }
         let fingerprint = Data(SHA256.hash(data: encoded)).base64EncodedString()
         var record = records.first { $0.fingerprint == fingerprint && $0.ticket == nil }
@@ -231,11 +231,15 @@ final class InkBotFeedbackService: ObservableObject {
             return record
         }
         if let resolved = await resolve(record) { return resolved }
-        throw failure(String(localized: "Delivery could not be confirmed. Retry with the same details to avoid a duplicate."))
+        throw SubmissionFailure(message: String(localized: "Delivery could not be confirmed. Retry with the same details to avoid a duplicate."))
     }
 
-    private func failure(_ message: String) -> NSError {
-        NSError(domain: "InkBot.feedback", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+    private struct SubmissionFailure: Error {
+        let message: String
+    }
+
+    static func failureText(_ error: Error) -> String {
+        (error as? SubmissionFailure)?.message ?? String(localized: "Delivery could not be confirmed. Retry with the same details to avoid a duplicate.")
     }
 
     private func resolve(_ record: Record) async -> Record? {

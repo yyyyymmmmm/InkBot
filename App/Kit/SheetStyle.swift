@@ -6,7 +6,24 @@ import ObjectiveC
 import SwiftUI
 import UIKit
 
+
 @MainActor enum SheetStyle {
+    /// Called once the sheet is presented. Leave popovers and custom delegates in charge of their own lifetimes.
+    static func routeDismissal(of page: UIViewController) {
+        #if targetEnvironment(macCatalyst)
+        guard let nav = page.navigationController, nav.topViewController === page else { return }
+        prepareMacDismissal(nav)
+        #endif
+    }
+
+    static func prepareMacDismissal(_ nav: UINavigationController) {
+        #if targetEnvironment(macCatalyst)
+        guard nav.modalPresentationStyle != .popover else { return }
+        guard nav.presentationController?.delegate == nil else { return }
+        SheetEditGuard.install(on: nav)
+        #endif
+    }
+
     /// A collection cell can have left its window while share items were being prepared.
     static func anchorPopover(_ sheet: UIViewController, item: UIBarButtonItem?, sourceView anchor: UIView?, in host: UIViewController) {
         guard let popover = sheet.popoverPresentationController else { return }
@@ -566,6 +583,13 @@ final class MacCloseItem: UIBarButtonItem {
     }
 }
 #endif
+
+extension UIKeyCommand {
+    /// Only offer this while no text is marked. Let the input method handle Escape first.
+    static func inkBotSheetEscape(_ action: Selector) -> UIKeyCommand {
+        UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: action)
+    }
+}
 
 // MARK: - Where a lone Done sits
 

@@ -2067,9 +2067,10 @@ final class AppModel: AppServices {
                     if typed.isEmpty { screen.composer.text = text }
                     else if typed != text, !typed.hasPrefix(text + "\n") { screen.composer.text = text + "\n" + typed }
                 }
-                // A refused send says why in the "Couldn’t Send" card; only a send Stop withdrew, or a card's refused
-                // answer (no card), says so in a notice.
-                if live?.sendFailure == nil { screen.showNotice(reason) }
+                // Restoring a withdrawn draft is enough feedback for an intentional stop.
+                if live?.sendFailure == nil, reason != String(localized: "Stopped before sending") {
+                    screen.showNotice(reason)
+                }
             }
             live.onNotice = { [weak screen] text in screen?.showNotice(text) }
         }

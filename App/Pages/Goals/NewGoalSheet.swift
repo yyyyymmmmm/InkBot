@@ -29,7 +29,7 @@ final class NewGoalModel {
     @ObservationIgnored var onCreated: ((Goal?) -> Void)?
     /// [goals step 3] Added with a lead: the goal, its bot and the line as you typed it (your bubble's words).
     @ObservationIgnored var onPlan: ((Goal, String) -> Void)?
-    @ObservationIgnored weak var controller: UIViewController?
+    @ObservationIgnored weak var controller: NewGoalHost?
     let bots: [(id: String, name: String, head: JSONValue?)]
 
     init(store: TasksStore, bots: [Bot] = MorePages.context?.bots ?? []) {
@@ -160,32 +160,74 @@ enum NewGoalSheet {
         if !seed.isEmpty { model.title = seed }
         model.onCreated = onCreated
         model.onPlan = onPlan
-        return NewGoalHost(model: model)
+        let host = NewGoalHost(model: model)
+        guard DeviceWord.isMac else { return host }
+        // Keep the compact quick-add surface, but put the dismissal lock on the presented controller.
+        let nav = UINavigationController(rootViewController: host)
+        nav.setNavigationBarHidden(true, animated: false)
+        host.configureSheet(nav)
+        SheetStyle.prepareMacDismissal(nav)
+        host.observeForm()
+        return nav
     }
 }
 
-final class NewGoalHost: UIHostingController<InkBotScaledRoot<NewGoalView>> {
+final class NewGoalHost: UIHostingController<InkBotScaledRoot<NewGoalView>>, EditingPage {
     let model: NewGoalModel
     private var fitted: CGFloat = 150
+    private let initialTeam: [String]
 
     init(model: NewGoalModel) {
         self.model = model
+        initialTeam = model.team
         super.init(rootView: InkBotScaledRoot(NewGoalView(model: model)))
         model.controller = self
         rootView = InkBotScaledRoot(NewGoalView(model: model, onHeight: { [weak self] in self?.fit($0) }))
-        QuickAddSheet.configure(self, identifier: "goals.new") { [weak self] in self?.fitted ?? 150 }
+        if !DeviceWord.isMac { configureSheet(self) }
+    }
+
+    fileprivate func configureSheet(_ sheet: UIViewController) {
+        QuickAddSheet.configure(sheet, identifier: "goals.new") { [weak self] in self?.fitted ?? 150 }
+    }
+
+    var hasChanges: Bool {
+        DeviceWord.isMac && (!model.title.pgTrim.isEmpty || !model.why.pgTrim.isEmpty || model.hasDue
+            || model.measure != nil || model.team != initialTeam)
+    }
+    var isSaving: Bool { model.saving }
+
+    fileprivate func observeForm() {
+        withObservationTracking {
+            _ = hasChanges
+            _ = model.saving
+        } onChange: { [weak self] in
+            DispatchQueue.main.async { self?.observeForm() }
+        }
+        updateModalLock()
+    }
+
+    func closeAsking() {
+        guard !isSaving else { return }
+        view.endEditing(true)
+        confirmLeaving { [weak self] in self?.dismiss(animated: true) }
     }
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    private func fit(_ height: CGFloat) { QuickAddSheet.fit(self, height, fitted: fitted) { fitted = $0 } }
+    private func fit(_ height: CGFloat) {
+        let sheet: UIViewController = navigationController ?? self
+        QuickAddSheet.fit(sheet, height, fitted: fitted) { fitted = $0 }
+    }
 
     override var keyCommands: [UIKeyCommand]? {
         var commands = super.keyCommands ?? []
         if model.canAdd { commands.append(.save(String(localized: "Add"), #selector(addFromKeyboard))) }
-        let close = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeFromKeyboard))
-        close.wantsPriorityOverSystemBehavior = true
-        commands.append(close)
+        // Catalyst routes Escape through KeyCommands.closePresented after the input method gets first refusal.
+        if !DeviceWord.isMac {
+            let close = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeFromKeyboard))
+            close.wantsPriorityOverSystemBehavior = true
+            commands.append(close)
+        }
         return commands
     }
     override var canBecomeFirstResponder: Bool { true }
@@ -218,7 +260,7 @@ struct NewGoalView: View {
                     }
                     .accessibilityIdentifier("goals.new.title")
                 if DeviceWord.isMac {
-                    Button { model.controller?.dismiss(animated: true) } label: {
+                    Button { model.controller?.closeAsking() } label: {
                         Image(systemName: "xmark").font(Font.inkBot(.footnote, weight: .semibold)).foregroundStyle(Color.inkBotLabel2)
                             .frame(width: dp(24), height: dp(24)).contentShape(Rectangle())
                     }

@@ -202,6 +202,19 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
     let router: SettingsRouter
     /// Says how an action went (the root shows it under the actions).
     var onStatus: ((String?) -> Void)?
+    var backupPageVisible = false
+
+    private func fileFailure(title: String, reason: String) {
+        // Search can invoke these actions without opening Data Management.
+        guard backupPageVisible, let onStatus else {
+            FailureAlert.present(title: title, reason: reason, from: router.presenter)
+            return
+        }
+        let message = title + "\n" + reason
+        onStatus(message)
+        Haptics.play(.error)
+        InkBotAnnounce.say(message, priority: .high)
+    }
 
     init(router: SettingsRouter) { self.router = router }
 
@@ -252,7 +265,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
             } catch {
                 try? FileManager.default.removeItem(at: folder)
                 AppLog.note("settings", "export failed: \(type(of: error))")
-                FailureAlert.present(title: String(localized: "Couldn’t Export Settings"), reason: SettingsErrorText.load(error), from: router.presenter)
+                fileFailure(title: String(localized: "Couldn’t Export Settings"), reason: SettingsErrorText.load(error))
             }
         }
     }
@@ -274,7 +287,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
     func importFile(_ data: Data?) {
         guard let store else { return }
         guard let data, let file = try? JSONValue.parse(data), file.object != nil else {
-            FailureAlert.present(title: String(localized: "Couldn’t Import Settings"), reason: String(localized: "That file isn’t a Hermes settings file."), from: router.presenter)
+            fileFailure(title: String(localized: "Couldn’t Import Settings"), reason: String(localized: "That file isn’t a Hermes settings file."))
             return
         }
         Task { [weak self] in
@@ -300,7 +313,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
                 }
             } catch {
                 AppLog.note("settings", "import read failed: \(type(of: error))")
-                FailureAlert.present(title: String(localized: "Couldn’t Import Settings"), reason: SettingsErrorText.load(error), from: router.presenter)
+                fileFailure(title: String(localized: "Couldn’t Import Settings"), reason: SettingsErrorText.load(error))
             }
         }
     }
@@ -321,7 +334,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
                 }
             } catch {
                 AppLog.note("settings", "import apply failed: \(type(of: error))")
-                FailureAlert.present(title: String(localized: "Couldn’t Import Settings"), reason: SettingsErrorText.save(error), from: router.presenter)
+                fileFailure(title: String(localized: "Couldn’t Import Settings"), reason: SettingsErrorText.save(error))
             }
         }
     }
@@ -361,7 +374,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
     #if targetEnvironment(macCatalyst)
     /// Opens a folder picker so the sandboxed Mac app can sync model lists and favorites directly with Hermes
     /// Desktop's `~/.hermes/ui-preferences.json`.
-    func pickDesktopHermesFolder() {
+    func pickDesktopHermesFolder(onFailure: @escaping () -> Void) {
         onStatus?(nil)
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder])
         picker.allowsMultipleSelection = false
@@ -379,7 +392,8 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
                 self.onStatus?(String(localized: "Syncing model lists and favorites with \(shown)."))
             } catch {
                 AppLog.note("settings", "hermes desktop sync connect failed: \(type(of: error))")
-                FailureAlert.present(title: String(localized: "Couldn’t Connect Folder"), reason: error.localizedDescription, from: self.router.presenter)
+                Haptics.play(.error)
+                onFailure()
             }
         }
         desktopFolderDelegate = delegate
@@ -414,7 +428,7 @@ final class SettingsFileActions: NSObject, UIDocumentPickerDelegate {
             } catch {
                 AppLog.note("settings", "settings reset failed: \(type(of: error))")
                 onStatus?(nil)
-                FailureAlert.present(title: String(localized: "Couldn’t Reset Settings"), reason: SettingsErrorText.save(error), from: router.presenter)
+                fileFailure(title: String(localized: "Couldn’t Reset Settings"), reason: SettingsErrorText.save(error))
             }
         }
     }

@@ -105,6 +105,9 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     static func present(app: AppModel, screen: ChatViewController, history: Bool = false) {
         guard let account = app.account, let live = screen.session as? LiveChatSession,
               live.account.id == account.id, screen.presentedViewController == nil else { return }
+        #if targetEnvironment(macCatalyst)
+        if !history, MacInspector.agentHost(for: screen)?.closeAgentPage() == true { return }
+        #endif
         let source = InkAgentSpace(app: app, host: screen, account: account.id,
                                    profile: live.profile, chat: screen,
                                    sessions: InkSpaceSessions(app: app, screen: screen),
@@ -275,7 +278,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         guard let space, !space.switchingChat, !closed else { return }
         guard valid else {
             stop()
-            space.navigationController?.dismiss(animated: false)
+            space.leaveSpace(animated: false)
             return
         }
         let bot = agent
@@ -337,12 +340,9 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
 
     private func profileRows(modelName: String?) -> [InkSpaceItem] {
         guard DeviceWord.isMac else { return [] }
-        let section = String(localized: "Agent")
+        // The space header already shows the name and opens nameTapped().
+        let section = ""
         var result: [InkSpaceItem] = []
-        if let bot = agent {
-            result.append(InkSpaceItem(section: section, title: String(localized: "Name"), meta: bot.name,
-                                       icon: "person", id: "renameAgent") { [weak self] in self?.nameTapped() })
-        }
         if let modelName {
             let title = chat == nil ? String(localized: "Default Model") : String(localized: "inkbot.space.sessionModel", defaultValue: "Chat model")
             result.append(InkSpaceItem(section: section, title: title, meta: modelName, icon: "square.stack.3d.up",
@@ -639,7 +639,7 @@ private final class SpaceCell: UITableViewCell {
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
-        backgroundColor = InkBotPalette.page
+        backgroundColor = InkAgentSpaceController.surface
         title.textColor = InkBotPalette.label
         detail.textColor = InkBotPalette.label2
         time.textColor = InkBotPalette.label2
@@ -722,7 +722,7 @@ private final class SpaceCell: UITableViewCell {
     func configure(_ item: InkSpaceItem, opensDetail: Bool, first: Bool, last: Bool) {
         accessibilityIdentifier = item.id
         accessibilityLabel = [item.title, item.detail, item.meta].compactMap { $0 }.joined(separator: ", ")
-        time.setContentCompressionResistancePriority((item.id == "inkbot.space.renameAgent" || item.id == "inkbot.space.model") ? .defaultLow : .required, for: .horizontal)
+        time.setContentCompressionResistancePriority(item.id == "inkbot.space.model" ? .defaultLow : .required, for: .horizontal)
         title.text = item.title
         title.lineBreakMode = item.id.hasPrefix("inkbot.space.file.") ? .byTruncatingMiddle : .byTruncatingTail
         detail.text = item.detail

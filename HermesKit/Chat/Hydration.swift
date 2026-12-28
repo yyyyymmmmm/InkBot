@@ -448,6 +448,22 @@ nonisolated enum Hydration {
         re.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
     }
 
+    // Only whole gateway cancellation records, never a quote inside a reply or a user's text.
+    static func isStopRecord(_ raw: String) -> Bool {
+        let text = raw.drop(while: { $0.isWhitespace })
+        let prefix = "Operation interrupted: "
+        guard text.hasPrefix(prefix) else { return false }
+        let body = ChatText.trimmed(String(text.dropFirst(prefix.count)))
+        switch body {
+        case "reducing the request after the provider rejected its size.",
+             "waiting to retry after context compression.", "waiting for the network to come back.": return true
+        default:
+            guard body.hasSuffix(")."), !body.contains("\n") else { return false }
+            if body.hasPrefix("handling API error (") { return true }
+            return body.wholeMatch(of: /(?:waiting for model response \(\d+(?:\.\d+)?s elapsed|retrying (?:empty response from model|API call after error) \(retry \d+\/\d+|waiting for the provider to recover \(cycle \d+\/\d+)\)\./) != nil
+        }
+    }
+
     /// `displayContentForMessage` (hydration.ts:109-155).
     static func displayContent(role: String, content: JSONValue?) -> String {
         let cleanContent: JSONValue?
@@ -457,6 +473,7 @@ nonisolated enum Hydration {
             cleanContent = content
         }
         let raw = text(from: cleanContent)
+        if role == "assistant", isStopRecord(raw) { return "" }
         guard role == "user" else { return raw }
         let textContent = replacing(discordNoteRE, in: strippingTurnContext(raw), with: "$1")
         if let invocation = skillInvocationText(textContent) { return invocation }
@@ -1087,8 +1104,12 @@ nonisolated private struct Folder {
                 let notes = codex.commentary.joined(separator: "\n\n")
                 return reply.hasPrefix(notes + "\n") || ChatText.flat(notes) == ChatText.flat(reply)
             }()
-            if !replyIncludesCommentary { parts += codex.commentary.map { HPart(kind: .text($0), timestamp: ts) } }
-            if let reply, !reply.isEmpty { parts.append(HPart(kind: .text(reply), timestamp: ts)) }
+            if !replyIncludesCommentary {
+                parts += codex.commentary.filter { !Hydration.isStopRecord($0) }.map { HPart(kind: .text($0), timestamp: ts) }
+            }
+            if let reply, !reply.isEmpty, role != "assistant" || !Hydration.isStopRecord(reply) {
+                parts.append(HPart(kind: .text(reply), timestamp: ts))
+            }
             if role == "assistant", case .array(let calls)? = row["tool_calls"] {
                 let labels = row["tool_call_labels"]?.object
                 for (i, call) in calls.enumerated() {

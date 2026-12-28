@@ -36,7 +36,7 @@ struct ComposerPerfTests {
         bar.modelChipTitle = { .init(name: "Example", effort: nil) }
         host.view.addSubview(bar)
         bar.layoutIfNeeded()
-        try #require(bar.modelChip.isHidden)
+        try #require(bar.modelChip.isHidden == ComposerView.oneBox)
         bar.recorderContent = UIView()
         bar.layoutIfNeeded()
         #expect(bar.modelChip.isHidden)
@@ -44,7 +44,8 @@ struct ComposerPerfTests {
         bar.layoutIfNeeded()
         try await Task.sleep(for: .milliseconds(500))
         #expect(bar.commandsButton.isHidden)
-        #expect(bar.modelChip.isHidden)
+        #expect(bar.modelChip.isHidden == ComposerView.oneBox)
+        #expect(bar.toolbarHeight == 0)
         #expect(!bar.textView.isFirstResponder)
     }
 
@@ -125,7 +126,7 @@ struct ComposerPerfTests {
         #expect(drawer.refreshCount == before + 1)
     }
 
-    /// Swapping Dictate and Send must not move the text.
+    /// The first character expands the toolbar once. Later keystrokes keep the text stable.
     @Test func typingKeepsTheInsetAndTheMicLayout() {
         let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 402, height: 60))
         composer.micAvailable = true
@@ -133,8 +134,11 @@ struct ComposerPerfTests {
         let emptyWidth = composer.textView.frame.width
         composer.text = "h"
         composer.layoutIfNeeded()
-        #expect(composer.textView.frame.width == emptyWidth)   // the words already had the whole row
+        let draftWidth = composer.textView.frame.width
+        if ComposerView.oneBox { #expect(draftWidth == emptyWidth) }
+        else { #expect(draftWidth > emptyWidth) }
         composer.text = "hi"
+        #expect(composer.textView.frame.width == draftWidth)
         #expect(!composer.layer.needsLayout())     // nothing moved: no layout for a keystroke
         composer.text = ""
         composer.layoutIfNeeded()

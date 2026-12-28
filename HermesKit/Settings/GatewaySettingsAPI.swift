@@ -616,7 +616,7 @@ nonisolated enum SettingsErrorText {
             return String(localized: "HTTP \(http.status)")
         }
         if let rpc = error as? RPCError { return rpc.message }
-        return (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        return (error as? LocalizedError)?.errorDescription ?? ""
     }
 
     private static func network(_ text: String) -> Bool {
@@ -628,25 +628,53 @@ nonisolated enum SettingsErrorText {
         text.range(of: #"timed?\s*out|timeout|took too long|-1001\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// Server diagnostics can be short, well-formed strings too. Only pass through known user-facing reasons.
+    private static func reason(_ error: Error, text: String) -> String? {
+        if let rpc = error as? RPCError {
+            if rpc.isConnectionLost { return rpc.plainReason }
+            if let failure = rpc.notSentBecause { return failure.message }
+            if rpc.code == -32601 || rpc.code == -32602 || rpc.code == -32600 { return rpc.plainReason }
+        }
+        if text == BotWriteError.readOnlyReason { return text }
+        switch text.lowercased() {
+        case "disk full", "no space left on device": return String(localized: "disk full")
+        case "managed install": return String(localized: "Managed install")
+        default: break
+        }
+        if let http = error as? HTTPError {
+            switch http.status {
+            case 401, 403, 429: return GatewayFailure.from(http).message
+            case 400, 404, 408, 409, 413, 422, 502, 503, 504: return http.plainWords
+            default: break
+            }
+        }
+        return nil
+    }
+
+    static func detail(_ error: Error) -> String? {
+        if let http = error as? HTTPError { return String(localized: "HTTP \(http.status)") }
+        if let rpc = error as? RPCError { return "RPC \(rpc.code)" }
+        return nil
+    }
+
     /// Why a Settings list didn't load, in words (never the transport string).
     static func load(_ error: Error) -> String {
         if let failure = error as? GatewayFailure { return failure.localizedDescription }
-        if let rpc = error as? RPCError, rpc.isNotConnected { return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.") }
+        if (error as? HTTPError)?.status == 404 { return MoreWire.olderHermes }
         let text = raw(error)
+        if let reason = reason(error, text: text) { return reason }
         if timeout(text) { return String(localized: "Your gateway didn’t answer in time. It may be busy; try again in a moment.") }
-        if network(text) { return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.") }
-        if (error as? HTTPError)?.status == 404 { return MoreWire.olderHermes }   // Mac UX stress test #10
-        return text.count <= 180 && text.range(of: "[{}<>]", options: .regularExpression) == nil && !text.hasPrefix("HTTP ")
-            ? text : String(localized: "Your gateway couldn’t send this list. Try again in a moment.")
+        if network(text) || (error as? RPCError)?.isNotConnected == true { return String(localized: "InkBot can’t reach your gateway right now. It tries again when the connection is back.") }
+        return String(localized: "Your gateway couldn’t send this list. Try again in a moment.")
     }
 
     /// Why a save didn't reach the gateway, in words.
     static func save(_ error: Error) -> String {
         if let failure = error as? GatewayFailure { return failure.localizedDescription }
         let text = raw(error)
+        if let reason = reason(error, text: text) { return reason }
         if timeout(text) { return String(localized: "Your gateway didn’t answer in time. Try again in a moment.") }
         if network(text) || (error as? RPCError)?.isNotConnected == true { return String(localized: "InkBot can’t reach your gateway right now. Try again when it’s back.") }
-        return text.count <= 180 && text.range(of: "[{}<>]", options: .regularExpression) == nil && !text.hasPrefix("HTTP ")
-            ? text : String(localized: "Your gateway didn’t accept the change.")
+        return String(localized: "Your gateway didn’t accept the change.")
     }
 }

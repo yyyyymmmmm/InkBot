@@ -595,10 +595,26 @@ extension ReconnectShareTests {
         #expect(login.accessibilityIdentifier == "gateway-menu-sign-in")
     }
 
+    @Test func quickReconnectDoesNotReplaceAPendingSizeWarning() {
+        let hub = OfflineHub()
+        // No presenter at launch: the size warning must wait for the tabs.
+        hub.messageTooLarge()
+        defer { hub.tornDown() }
+        #expect(hub.tooLargeNotice.pending)
+        let pending = hub.tooLargeNotice
+        for state in [ConnectionState.reconnecting(attempt: 0), .reconnecting(attempt: 1), .ready] {
+            hub.connectionChanged(state)
+            #expect(hub.tooLargeNotice == pending)
+            #expect(hub.sessionNotice == NoticeSlot())
+        }
+    }
+
     @Test func browsingTransportChangesNeverQueueAnAlert() {
         let hub = OfflineHub()
         hub.setAppShown(true)
+        hub.becameActive()
         for state in [ConnectionState.connecting, .offline(reason: GatewayFailure.paused.code),
+                      .reconnecting(attempt: 0), .reconnecting(attempt: 1), .ready,
                       .reconnecting(attempt: 0), .offline(reason: "network"), .reconnecting(attempt: 8), .ready] {
             hub.connectionChanged(state)
             #expect(hub.sessionNotice == NoticeSlot())

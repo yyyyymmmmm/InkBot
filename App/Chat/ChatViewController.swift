@@ -89,12 +89,16 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     var isUntouchedStartPage: Bool { startPage && rows.isEmpty && session.messages.isEmpty }
 
     /// A view drawn left of the name in the title (the bot's head, added at integration). 34 pt.
-    var titleAccessoryView: UIView? { didSet { titleView.accessory = titleHidesFace ? nil : titleAccessoryView; sizeTitle(); noteTitleHead() } }
+    var titleAccessoryView: UIView? { didSet { titleView.accessory = visibleTitleAccessory; sizeTitle(); noteTitleHead() } }
+    private var visibleTitleAccessory: UIView? {
+        if titleHidesFace || (titleAccessoryView is HeadView && placeholder.welcomeFace != nil) { return nil }
+        return titleAccessoryView
+    }
     /// [tasks-first] The bar's title stands without the bot's face (a task's view: the title is the task's list).
     var titleHidesFace = false {
         didSet {
             guard titleHidesFace != oldValue else { return }
-            titleView.accessory = titleHidesFace ? nil : titleAccessoryView
+            titleView.accessory = visibleTitleAccessory
             sizeTitle()
         }
     }
@@ -181,7 +185,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }()
 
     var inkSpaceSourceView: UIView? { usesAgentSpace && isViewLoaded ? spaceTitle : nil }
-    var inkSpaceAvatarSource: UIView? { usesAgentSpace && isViewLoaded ? spaceTitle.face : nil }
+    var inkSpaceAvatarSource: UIView? { usesAgentSpace && isViewLoaded ? (placeholder.welcomeFace ?? spaceTitle.face) : nil }
 
     private func updateSpaceWidth() {
         let safe = view.safeAreaInsets
@@ -202,6 +206,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func installSpaceTitle() {
         guard isViewLoaded else { return }
         updateSpaceWidth()
+        spaceTitle.face.isHidden = placeholder.welcomeFace != nil
         spaceTitle.configure(topic: inkSpaceSessionTitle ?? shownTitle, agent: botName, botChat: inkSpaceUsesAgentName,
                              profile: session.profile, account: (session as? LiveChatSession)?.account.id,
                              head: session.head, phase: nil, activity: inkActivity, connection: session.connection)
@@ -521,7 +526,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 titleView.removeFromSuperview()
                 additionalSafeAreaInsets.top -= inkHeaderInset
                 inkHeaderInset = 0
-                titleView.accessory = titleHidesFace ? nil : titleAccessoryView
+                titleView.accessory = visibleTitleAccessory
                 updateSessionTitle()
                 sizeTitle()
             }
@@ -572,6 +577,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         header.update(bot: bot, services: tabs.services, compact: folded, menu: identityMenu(),
                       phase: inkPhase, activity: inkActivity, extraChatAction: extraAction,
                       topic: session.title, botChat: (session as? ChatSessionActions)?.isBotChat == true)
+        header.phoneTitle?.face.isHidden = placeholder.welcomeFace != nil
         let reserve = max(0, header.frame.maxY - (area.top - additionalSafeAreaInsets.top))
         let delta = reserve - inkHeaderInset
         if abs(delta) > 0.5 {
@@ -1722,6 +1728,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             setContentScrollView(edgeHost, for: .top)
         }
         #if targetEnvironment(macCatalyst)
+        inlineWorkGate.install(on: self)
         noticeToast.onShowingChange = { [weak self] in self?.view.setNeedsLayout() }
         #else
         // Sand `--sand-ts-peek`: leftward horizontal drag peeks the quiet right-edge timestamp rail on visible bubbles.
@@ -1764,7 +1771,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         if startPage { placeholder.botMenu = startBotMenu }   // [start-page]
         // [talk] the intro's capsules (§5.6); Talk with the composer's light tap
-        placeholder.onInfo = { [weak self] in self?.voice.talkShowBotInfo() }   // [talk]
+        placeholder.onInfo = { [weak self] in
+            guard let self else { return }
+            if self.placeholder.welcomeFace != nil, self.usesAgentSpace, !self.voice.talkIntro().info {
+                self.onInkAgentSpace?()
+            } else {
+                self.voice.talkShowBotInfo()
+            }
+        }
         placeholder.onName = { [weak self] in
             guard let self else { return }
             AppLog.trace("chatui", "intro Name Chat tapped \(self.logTag)")
@@ -2195,18 +2209,30 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if supportsChatStarters, case .empty = placeholder.mode { updatePlaceholder(animated: false) }
     }
 
-    private var offersChatStarters: Bool {
+    private var idleChat: Bool {
         guard supportsChatStarters,
               lead == nil, roomChrome == nil, titleOverride == nil,
               case .ready = session.connection, !session.isRunning, session.messages.isEmpty, !session.hasOlder,
               promptDock == nil, (session as? ChatPrompting)?.prompts.isEmpty != false else { return false }
         if let queue = session as? ChatQueueing, !queue.queuedMessages.isEmpty || !queue.serverQueuedMessages.isEmpty { return false }
-        return !composer.isHidden && composer.canInsertStarter
+        return !composer.isHidden
+    }
+
+    private var offersChatStarters: Bool {
+        DeviceWord.isMac && idleChat && composer.canInsertStarter
     }
 
     /// Show suggestions, Bot Info and naming when appropriate for this chat.
     private func emptyIntro() -> ChatPlaceholderView.Intro {
         var intro = voice.talkIntro()
+        if !DeviceWord.isMac, idleChat, menus?.isTaskChat != true, !titleHidesFace,
+           !(session is ChatRoomSurface), composer.viewOnlyReason == nil {
+            intro.welcome = true
+            intro.info = intro.info || usesAgentSpace
+            intro.account = (session as? LiveChatSession)?.account.id
+            intro.hasDraft = !composer.canInsertStarter
+            return intro
+        }
         intro.name = menus?.canName ?? false
         if supportsChatStarters {
             intro.hasDraft = !composer.text.isEmpty || composer.attachmentCount > 0
@@ -2265,6 +2291,19 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             setStartLift(lifted, animated: animated)
         }
         guard mode != placeholder.mode else { return }
+        let hadWelcomeFace = placeholder.welcomeFace != nil
+        defer {
+            let showing = placeholder.welcomeFace != nil
+            if showing != hadWelcomeFace {
+                if usesAgentSpace { spaceTitle.face.isHidden = showing }
+                inkHeader?.phoneTitle?.face.isHidden = showing
+                inkHeader?.phoneTitle?.setNeedsLayout()
+                if inkHeader == nil, titleAccessoryView is HeadView {
+                    titleView.accessory = visibleTitleAccessory
+                    sizeTitle()
+                }
+            }
+        }
         #if targetEnvironment(macCatalyst)
         if startPage {
             startCards?.removeFromSuperview()
@@ -7223,6 +7262,46 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     // MARK: Cells
 
+    #if targetEnvironment(macCatalyst)
+    private let inlineWorkGate = InlineWorkTapGate()
+    private var lastInlineWorkID: String?
+
+    private func inlinePlanKey(_ row: ChatRow) -> String? {
+        guard case .toolRun(let run) = row.kind, run.live, run.line?.processTitle != nil else { return nil }
+        return run.line?.plan?.key ?? ChatRowBuilder.planKey(session.messages, anchor: activity.provider?.hiddenTurnAnchor)
+    }
+
+    // Use the displayed rows, not every disclosure in scrollback. During an apply the
+    // old cell may still look open, so also require its key to be present.
+    private var visibleInlineWork: ChatRow? {
+        guard isViewLoaded, !expanded.isEmpty, !activity.shelf.expanded,
+              presentedViewController == nil, composer.textView.markedTextRange == nil else { return nil }
+        var newest: ChatRow?
+        for path in tableView.indexPathsForVisibleRows ?? [] where rows.indices.contains(path.row) {
+            let row = rows[path.row]
+            guard row.isExpandedInlineWork else { continue }
+            // The first reply replaces the provisional plan but inherits its open key.
+            let key = expanded.contains(row.id) ? row.id : inlinePlanKey(row)
+            guard let key, expanded.contains(key) else { continue }
+            if key == lastInlineWorkID { return row }
+            if newest == nil { newest = row }
+        }
+        return newest
+    }
+
+    var hasExpandedInlineWork: Bool { visibleInlineWork != nil }
+
+    @discardableResult
+    func collapseInlineWorkIfNeeded() -> Bool {
+        guard let row = visibleInlineWork else { return false }
+        expanded.remove(row.id)
+        if let key = inlinePlanKey(row) { expanded.remove(key) }
+        holdRowIfNeeded(row.id)
+        rebuildMessage(row.messageId)
+        return true
+    }
+    #endif
+
     func chatCellToggle(rowId: String) {
         guard let row = rows.first(where: { $0.id == rowId }) else { return }
         if case .backgroundResult(let line) = row.kind, let requestID = line.helperRequestID {
@@ -7261,6 +7340,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else if !expanded.insert(rowId).inserted {
             expanded.remove(rowId)
         }
+        #if targetEnvironment(macCatalyst)
+        if expanded.contains(rowId) {
+            switch row.kind {
+            case .toolRun, .backgroundResult, .activity(.toolBubble): lastInlineWorkID = rowId
+            default: break
+            }
+        }
+        #endif
         // The newest row, opened while the chat sits at its end (the files card's "Show All N Files" is usually
         // there): the end stays put and the row grows up into view. Held by its top it grew down, under the composer.
         if !(following && rows.first?.id == rowId) { holdRowId = rowId }
@@ -8696,6 +8783,53 @@ private final class TimestampPeekGate: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer) -> Bool {
         otherGestureRecognizer === host?.transcriptPanGesture
+    }
+}
+#endif
+
+#if targetEnvironment(macCatalyst)
+/// Only claim a primary click starting on unused transcript space. Never put a
+/// shield over the text selector, controls, scroll gestures or adjacent panes.
+@MainActor
+final class InlineWorkTapGate: NSObject, UIGestureRecognizerDelegate {
+    private weak var chat: ChatViewController?
+
+    func install(on chat: ChatViewController) {
+        self.chat = chat
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismiss))
+        tap.delegate = self
+        tap.cancelsTouchesInView = true
+        chat.tableView.addGestureRecognizer(tap)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let chat, let hit = touch.view, !chat.tableView.isDragging, !chat.tableView.isDecelerating,
+              SelectionQuoteBar.current?.window == nil, chat.hasExpandedInlineWork else { return false }
+        return Self.isBlank(hit, at: touch.location(in: chat.tableView), in: chat.tableView)
+    }
+
+    static func isBlank(_ hit: UIView, at point: CGPoint, in table: UITableView) -> Bool {
+        if hit === table { return table.indexPathForRow(at: point) == nil }
+        guard let cell = hit.superview as? ChatBaseCell, hit === cell.contentView,
+              !(cell is ChatToolCell || cell is ToolBubbleCell || cell is ChatWaitingCell) else { return false }
+        // Noninteractive labels and decorations report their parent as the hit.
+        let local = hit.convert(point, from: table)
+        return !hit.subviews.contains { !$0.isHidden && $0.alpha > 0.01 && $0.frame.contains(local) }
+    }
+
+    @objc private func dismiss() { chat?.collapseInlineWorkIfNeeded() }
+}
+
+private extension ChatRow {
+    var isExpandedInlineWork: Bool {
+        switch kind {
+        case .toolRun(let run): return run.expanded
+        case .activity(.toolBubble): return true  // The row ID owns “earlier steps”.
+        case .backgroundResult(let line):
+            return line.expanded && line.helperRequestID == nil && (line.group?.count ?? 1) == 1
+                && !line.delivery && !line.cron && !line.aside && !line.note && !line.voice
+        default: return false
+        }
     }
 }
 #endif

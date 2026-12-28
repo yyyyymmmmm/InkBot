@@ -305,6 +305,8 @@ extension MainTabController {
         }
         // [start-page] A start page not yet written on has nothing for the inspector: it stays put away until then.
         let startPage = (root as? ChatViewController)?.isUntouchedStartPage == true
+        let visibleChat = double ? root as? ChatViewController : (selectedViewController as? UINavigationController)?.topViewController as? ChatViewController
+        split?.inspector.followAgent(visibleChat)
         split?.inspector.follow(double && !startPage ? root as? ChatViewController : nil)   // [mac-layout] the inspector shows the chat beside it
         // [tasks-first] Step 5: beside a task's page the pane is the bot's conversation.
         let taskModel = double ? (root as? TodoSheetHost)?.model : nil

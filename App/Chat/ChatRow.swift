@@ -1238,6 +1238,8 @@ nonisolated enum ChatRowBuilder {
         for (i, part) in m.parts.enumerated() {
             switch part {
             case .text(let raw):
+                // Older local transcript caches can predate history normalization.
+                if Hydration.isStopRecord(raw) { continue }
                 // [attachments] a generated image's path repeated in the prose shows once (docs/spec/1x-attachments.md §7.7)
                 let text = ChatMediaRows.droppingEchoes(raw, generated: input.media.generated[m.id])
                 // Silent: runs chain over it. Words that are only hidden thinking (`<think>…</think>`) draw nothing either.
@@ -1522,7 +1524,6 @@ nonisolated enum ChatRowBuilder {
         rows += ActivityRows.tasksOfferRows(m, calls: offeredTasks, input: input)                             // [task-lists]
         rows += ActivityRows.goalOfferRows(m, calls: offeredGoals, input: input)                              // [goals step 3]
         rows += ActivityRows.taskCloseRows(m, calls: addedTasks, input: input)                                // [chat-mark-done]
-        let produced = rows.count > before
         let name = input.speakerName
         if let error = m.error, !input.expanded.contains(ChatRowBuilder.dismissedErrorKey(m.id)) {
             var title = String(localized: "\(name) couldn’t finish this reply")
@@ -1549,24 +1550,6 @@ nonisolated enum ChatRowBuilder {
             rows.append(ChatRow(id: "\(m.id)|err", messageId: m.id, scope: input.scope, fingerprint: h.finalize(),
                                 kind: .error(ErrorRow(title: title, reason: reason, details: error, retry: retry, chooseModel: chooseModel)),
                                 gapAbove: 8, variant: 0))
-        } else if m.silentNote {
-            // [updates] A run that did its steps and had nothing to say: its steps are the whole of it (the "Nothing to
-            // report" note is gone, owner 2026-10-27).
-        } else if m.interrupted {
-            if produced {
-                // A stopped work line already carries this status. Keep the old caption on a text-only reply.
-                if input.activity.style == .line, rows[before...].contains(where: {
-                    if case .toolRun(let run) = $0.kind { return run.line?.stopped == true }
-                    return false
-                }) { return }
-                rows.append(ChatRow(id: "\(m.id)|stopped", messageId: m.id, scope: input.scope, fingerprint: RowHash.of("Stopped"),
-                                    kind: .caption(String(localized: "Stopped")), gapAbove: 4, variant: 0))
-            } else {
-                let text = String(localized: "Stopped before \(name) replied")
-                let retry = retryPrompt(forStoppedAt: index, input: input) != nil
-                rows.append(ChatRow(id: "\(m.id)|stopped", messageId: m.id, scope: input.scope, fingerprint: RowHash.of(text + (retry ? "|retry" : "")),
-                                    kind: .stoppedEarly(text, retry: retry), gapAbove: ChatMetrics.turnGap, variant: 0))
-            }
         }
     }
 
@@ -1689,7 +1672,7 @@ nonisolated enum ChatRowBuilder {
             if !live && !awaiting && !inFlight {
                 if m.interrupted {
                     line.stopped = true
-                    line.title = String(localized: "Stopped")
+                    line.title = String(localized: "Work process")
                 } else if m.error != nil {
                     line.failed = true
                     line.title = String(localized: "Couldn’t finish")

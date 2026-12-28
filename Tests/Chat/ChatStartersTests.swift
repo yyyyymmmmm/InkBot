@@ -82,23 +82,29 @@ import Testing
     }
 
     #if DEBUG
-    @Test func tapFillsTheExistingComposerWithoutSendingOrReplacingADraft() throws {
+    @Test func phoneWelcomeYieldsToDraftAndReturnsWithoutSuggestions() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let session = FakeChatSession(count: 0, title: "Otto")
         let chat = ChatViewController(session: session)
+        chat.onInkAgentSpace = {}
         chat.loadViewIfNeeded()
         let id = "chat.intro.starter.0"
-        let first = try #require(find(id, in: chat.view) as? UIButton)
-        chat.composer.text = "My draft"
         #expect(find(id, in: chat.view) == nil)
-        first.sendActions(for: .touchUpInside)
+        let welcome = try #require(find("chat.welcome", in: chat.view))
+        #expect(!welcome.isHidden)
+        #expect(find("chat.intro.info", in: chat.view)?.isHidden == true)
+        #expect(find("chat.intro.name", in: chat.view)?.isHidden == true)
+        let header = try #require(chat.inkSpaceSourceView as? InkBotPhoneChatTitle)
+        #expect(header.face.isHidden)
+        chat.composer.text = "My draft"
+        #expect(welcome.isHidden)
+        #expect(!header.face.isHidden)
+        #expect(find(id, in: chat.view) == nil)
         #expect(chat.composer.text == "My draft")
         chat.composer.text = ""
         chat.sessionProject = ChatProjectBadge(name: "Sample")
-        let button = try #require(find(id, in: chat.view) as? UIButton)
-        button.sendActions(for: .touchUpInside)
-        let project = ChatStarter.suggestions(bot: "Otto", role: nil, about: nil, inProject: true)
-        #expect(chat.composer.text == project.first?.draft)
+        #expect(!welcome.isHidden)
+        #expect(header.face.isHidden)
         #expect(session.messages.isEmpty)
         #expect(find(id, in: chat.view) == nil)
     }

@@ -24,6 +24,31 @@ nonisolated enum TasksClick {
 }
 
 #if targetEnvironment(macCatalyst)
+/// The list can reorder or switch gateways between clicks. A screen position isn't an identity.
+nonisolated struct SidebarChatClicks {
+    private weak var firstStore: AnyObject?
+    private var firstKey: String?
+    private var firstOwner: String?
+
+    mutating func record(count: Int, key: String, owner: String?, store: AnyObject) -> Bool {
+        let matches = count == 2 && firstStore === store && firstKey == key && firstOwner == owner
+        firstStore = count == 1 ? store : nil
+        firstKey = count == 1 ? key : nil
+        firstOwner = count == 1 ? owner : nil
+        return matches
+    }
+}
+
+nonisolated struct SidebarRailSnap {
+    let compact: CGFloat
+    let named: CGFloat
+
+    func names(width: CGFloat?, saved: Bool) -> Bool {
+        guard let width else { return saved }
+        return width > (compact + named) / 2
+    }
+}
+
 final class MacSidebar: UIView {
     /// In the iPad points the Mac draws at 77 %: 228 at 100 % is about 176 pt on the screen, Mail's sidebar. It grows
     /// with UI Scale (the Mac's text size), less than the text does: the names are short.
@@ -126,8 +151,12 @@ final class MacSidebar: UIView {
     }
     static var namedRailWidth: CGFloat { max(dp(136), (2 * contentInset + 116 * chrome).rounded()) }
     static let railNamedKey = "InkBotMacRailNamed"
+    private static var railSnap: SidebarRailSnap { SidebarRailSnap(compact: compactRailWidth, named: namedRailWidth) }
     static var railNamed: Bool {
-        get { storedRailNamed }
+        get {
+            guard let railDragWidth else { return storedRailNamed }
+            return railSnap.names(width: railDragWidth, saved: storedRailNamed)
+        }
         set { storedRailNamed = newValue; UserDefaults.standard.set(newValue, forKey: railNamedKey) }
     }
     /// [rail-names] The rail's width while its edge is dragged (nil otherwise): it follows the pointer, then settles.
@@ -587,8 +616,8 @@ final class MacSidebar: UIView {
         addButton.isPointerInteractionEnabled = true
         footOutline(addButton)
         addButton.accessibilityIdentifier = "mac-sidebar.add"
-        addButton.accessibilityLabel = "New Bot or Add to Sidebar"
-        addButton.toolTip = "New Bot or Add to Sidebar"
+        addButton.accessibilityLabel = String(localized: "New Bot or Add to Sidebar")
+        addButton.toolTip = addButton.accessibilityLabel
         addButton.showsMenuAsPrimaryAction = true
         addButton.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in
             var groups: [UIMenuElement] = []
@@ -849,8 +878,21 @@ final class MacSidebar: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    private var chatClicks = SidebarChatClicks()
+    private lazy var renameClick: UITapGestureRecognizer = {
+        let click = UITapGestureRecognizer(target: self, action: #selector(renameClickedChat(_:)))
+        click.numberOfTapsRequired = 2
+        click.buttonMaskRequired = .primary
+        click.delaysTouchesBegan = false
+        click.delaysTouchesEnded = false
+        click.delegate = self
+        return click
+    }()
+
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        renameClick.view?.removeGestureRecognizer(renameClick)
+        window?.addGestureRecognizer(renameClick)
         shownAt = window == nil ? .greatestFiniteMagnitude : CACurrentMediaTime()
         SidebarUsageStore.shared.setVisible(usageFits && window != nil)
         windowActiveChanged()
@@ -979,7 +1021,7 @@ final class MacSidebar: UIView {
                     }
                 )
                 if let tip = row.toolTip, !tip.isEmpty {
-                    row.toolTip = "\(tip) — Double-click for new window"
+                    row.toolTip = String(localized: "\(tip) — Double-click for new window")
                 }
             } else {
                 row.addAction(UIAction { _ in activate() }, for: .touchUpInside)
@@ -1186,8 +1228,8 @@ final class MacSidebar: UIView {
     private func toolsButton() -> UIButton {
         let button = UIButton(type: .custom).inkBotPad()
         button.accessibilityIdentifier = "mac-sidebar.tools-menu"
-        button.accessibilityLabel = "All Tools"
-        button.toolTip = "All Tools"
+        button.accessibilityLabel = String(localized: "All Tools")
+        button.toolTip = button.accessibilityLabel
         button.addAction(UIAction { [weak self] _ in self?.showTools() }, for: .primaryActionTriggered)
         return button
     }
@@ -2128,18 +2170,21 @@ final class MacSidebar: UIView {
             railDragStart = Self.railWidth
         case .changed:
             let width = min(max(railDragStart + moved, compact - 12), named + 16)
+            let wasNamed = Self.railNamed
             Self.railDragWidth = width
             MacWindow.cursor("resizeLeftRightCursor")
-            let wantNamed = width > (compact + named) / 2
-            if wantNamed != Self.railNamed {
-                Self.railNamed = wantNamed
-                AppLog.note("mac", wantNamed ? "rail widened: bot names on" : "rail narrowed: faces alone")
-                rebuild()
-            }
+            if wasNamed != Self.railNamed { rebuild() }
             superview?.setNeedsLayout()
             superview?.layoutIfNeeded()
         default:
+            // Preview only while dragging. Cancellation restores the saved rail; a quick release
+            // can supply the final travel without an intervening .changed event.
+            let wasNamed = Self.railNamed
             Self.railDragWidth = nil
+            let finalWidth = pan.state == .ended ? railDragStart + moved : nil
+            let named = Self.railSnap.names(width: finalWidth, saved: Self.railNamed)
+            if named != Self.railNamed { Self.railNamed = named }
+            if named != wasNamed { rebuild() }
             MacWindow.cursor("arrowCursor")
             window?.windowScene?.sizeRestrictions?.minimumSize = MacWindow.minimumSize
             guard let host = superview else { return }
@@ -2204,13 +2249,9 @@ final class MacSidebar: UIView {
     #if DEBUG
     /// MacShots: the rail held at `width` as a drag would, or let go (nil) to settle.
     func debugDragRail(to width: CGFloat?) {
-        if let width {
-            Self.railDragWidth = width
-            let wantNamed = width > (Self.compactRailWidth + Self.namedRailWidth) / 2
-            if wantNamed != Self.railNamed { Self.railNamed = wantNamed; rebuild() }
-        } else {
-            Self.railDragWidth = nil
-        }
+        let wasNamed = Self.railNamed
+        Self.railDragWidth = width
+        if wasNamed != Self.railNamed { rebuild() }
         superview?.setNeedsLayout()
         superview?.layoutIfNeeded()
     }
@@ -2269,7 +2310,7 @@ final class MacSidebar: UIView {
         // [mac-polish-1209] Symbol sizes on whole points (15 × 0.77 was 11.55 pt: soft strokes).
         toggle.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints((folded ? 23 : 15) * Self.chrome), weight: .regular), forImageIn: .normal)
         toggle.accessibilityLabel = folded ? appearance.title : String(localized: "Hide Sidebar")
-        toggle.toolTip = folded ? appearance.title : KeyCommands.tooltip(String(localized: "Hide Sidebar"), for: KeyCommands.toggleSidebar)
+        toggle.toolTip = toggle.accessibilityLabel
         NSLayoutConstraint.deactivate(toggleSize + [toggleLeading, toggleCentre])
         toggleSize = [toggle.widthAnchor.constraint(equalToConstant: size), toggle.heightAnchor.constraint(equalToConstant: size)]
         NSLayoutConstraint.activate(toggleSize + [folded ? toggleCentre : toggleLeading])
@@ -2346,7 +2387,7 @@ final class MacSidebar: UIView {
         }
         settingsDot.isHidden = !shown
         settingsButton.accessibilityValue = shown ? spoken : nil
-        let settingsTip = KeyCommands.tooltip("Settings", for: KeyCommands.settings)
+        let settingsTip = KeyCommands.tooltip(String(localized: "Settings"), for: KeyCommands.settings)
         settingsButton.toolTip = shown ? (spoken.map { "\(settingsTip): \($0)" } ?? settingsTip) : settingsTip
     }
     private let settingsDot = UIView()
@@ -2790,6 +2831,51 @@ final class MacSidebar: UIView {
 
 // MARK: Editing in place ([mac-sidebar])
 
+// The narrow rail and the Sessions column are siblings. Only accept their actual chat rows;
+// embedded buttons, project headers, the transcript and other windows keep their own clicks.
+extension MacSidebar: UIGestureRecognizerDelegate {
+    static func listSession(in cell: SessionListCell, page: SessionsViewController) -> SessionSummary? {
+        guard let list = page.collectionView, cell.isDescendant(of: list), let index = list.indexPath(for: cell),
+              let item = page.dataSource?.itemIdentifier(for: index) else { return nil }
+        return page.session(forKey: SessionsViewController.realKey(item))
+    }
+
+    private func chatTarget(_ hit: UIView?) -> (SessionsOrganizer, SessionSummary)? {
+        guard let tabs else { return nil }
+        let page = tabs.sessionsViewController
+        var view = hit
+        while let current = view {
+            if let row = current as? MacSidebarChat, row.isDescendant(of: self), let session = row.session {
+                page.loadViewIfNeeded()
+                return page.organizer.map { ($0, session) }
+            }
+            if current is UIControl { return nil }
+            if let cell = current as? SessionListCell {
+                guard let session = Self.listSession(in: cell, page: page), let organizer = page.organizer else { return nil }
+                return (organizer, session)
+            }
+            view = current.superview
+        }
+        return nil
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        guard let (organizer, session) = chatTarget(touch.view), let store = organizer.store else { return false }
+        if touch.tapCount == 1 {
+            _ = chatClicks.record(count: 1, key: SessionsViewController.key(session), owner: session.owner, store: store)
+        }
+        return touch.tapCount <= 2
+    }
+
+    @objc private func renameClickedChat(_ click: UITapGestureRecognizer) {
+        guard click.state == .ended, let window, let tabs, KeyCommands.presented(tabs) == nil,
+              let (organizer, session) = chatTarget(window.hitTest(click.location(in: window), with: nil)),
+              let store = organizer.store,
+              chatClicks.record(count: 2, key: SessionsViewController.key(session), owner: session.owner, store: store) else { return }
+        organizer.rename(session)
+    }
+}
+
 extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegate, UIDropInteractionDelegate {
     func contextMenuInteraction(_ interaction: UIContextMenuInteraction,
                                 configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
@@ -2811,9 +2897,10 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
         // [Mac UI check 2026-11-13] A chat under its bot: that chat's own actions (Pin, Rename…, Move to Project,
         // Archive, Delete…), the same menu its row in Sessions has. "N more" keeps the sidebar's menu.
         if let chat = interaction.view as? MacSidebarChat, let session = chat.session {
-            guard let organizer = tabs?.sessionsViewController.organizer else { return nil }
-            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak organizer, weak chat] _ in
-                guard let organizer, let chat else { return nil }
+            tabs?.sessionsViewController.loadViewIfNeeded()
+            guard let organizer = tabs?.sessionsViewController.organizer, let store = organizer.store else { return nil }
+            return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak organizer, weak chat, weak store] _ in
+                guard let organizer, let chat, let store, organizer.store === store else { return nil }
                 return organizer.uiMenu(for: session, anchor: chat)
             }
         }
@@ -2863,7 +2950,7 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
             return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { _ in
                 var items: [UIMenuElement] = []
                 if choice == .page("tasks") {
-                    items.append(UIAction(title: "Open in New Window", image: UIImage(systemName: "macwindow.badge.plus")) { _ in
+                    items.append(UIAction(title: String(localized: "Open in New Window"), image: UIImage(systemName: "macwindow.badge.plus")) { _ in
                         MacTasksWindow.open()
                     })
                 }
@@ -2891,7 +2978,7 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
                     })
                 }
             }
-            if let gateways { lead.append(UIMenu(title: "Gateways", image: UIImage(systemName: "network"), children: gateways.menu([]).children)) }
+            if let gateways { lead.append(UIMenu(title: String(localized: "Gateways"), image: UIImage(systemName: "network"), children: gateways.menu([]).children)) }
             if let bots, case let arrange = bots.arrangeMenus(changed: { self?.botsChanged() }), !arrange.isEmpty {
                 // [chats-under] And Chats Under Bots, from the same Filter menu.
                 lead.append(UIMenu(options: .displayInline, children: arrange + [bots.chatsUnderMenu()]))

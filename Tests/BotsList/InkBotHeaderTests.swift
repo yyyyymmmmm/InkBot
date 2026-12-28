@@ -559,6 +559,94 @@ struct InkBotChatHeadingTests {
         }
     }
 
+    @Test func unchangedTitleDisablesOnlySave() {
+        let page = InkTitleDetail(current: "Old", prefill: nil) { $0 }
+        let nav = ChatSheet.wrap(page, title: "Edit")
+        page.loadViewIfNeeded()
+        let item = page.navigationItem
+        #expect(item.leftBarButtonItem?.accessibilityIdentifier == "inkbot.title.close")
+        #expect(item.leftBarButtonItem?.isEnabled == true)
+        #expect(item.inkBotOwnRightItem?.accessibilityIdentifier == "inkbot.title.save")
+        #expect(item.inkBotOwnRightItem?.isEnabled == false)
+        #expect(page.keyCommands?.contains { $0.input == UIKeyCommand.inputEscape } == true)
+        #expect(!nav.isModalInPresentation)
+    }
+
+    @Test func titleFailureRestoresSaveAndKeepsCancelAndDraft() async throws {
+        var writes = 0
+        let page = InkTitleDetail(current: "Old", prefill: "Draft") { _ in
+            writes += 1
+            throw MenusError("Rejected")
+        }
+        let nav = ChatSheet.wrap(page, title: "Edit")
+        page.loadViewIfNeeded()
+        let item = page.navigationItem
+        let cancel = try #require(item.leftBarButtonItem)
+        let save = try #require(item.inkBotOwnRightItem)
+        #expect(cancel.isEnabled && save.isEnabled)
+        let action = try #require(save.action)
+        page.perform(action)
+        page.perform(action)
+        #expect(cancel.isEnabled && item.inkBotOwnRightItem?.customView is UIActivityIndicatorView)
+        #expect(await waitUntil { item.inkBotOwnRightItem === save })
+        #expect(writes == 1 && save.isEnabled && cancel.isEnabled)
+        let field = try #require(page.view.subviews.flatMap(\.subviews).compactMap { $0 as? UITextView }.first)
+        #expect(field.text == "Draft" && field.isUserInteractionEnabled)
+        #if targetEnvironment(macCatalyst)
+        #expect(nav.isModalInPresentation)
+        #else
+        #expect(!nav.isModalInPresentation)
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    @Test func nameProtectsOnlyMeaningfulChangesAndDefersToIME() throws {
+        let page = InkTitleDetail(current: "原名", prefill: nil) { $0 }
+        let nav = ChatSheet.wrap(page, title: "Edit")
+        let field = try #require(page.view.subviews.flatMap(\.subviews).compactMap { $0 as? UITextView }.first)
+        field.text = " 新名称 "
+        page.textViewDidChange(field)
+        #expect(nav.isModalInPresentation)
+        field.text = " 原名 "
+        page.textViewDidChange(field)
+        #expect(!nav.isModalInPresentation)
+        field.setMarkedText("ming", selectedRange: NSRange(location: 4, length: 0))
+        page.textViewDidChange(field)
+        try #require(field.markedTextRange != nil)
+        #expect(nav.isModalInPresentation)
+        #expect(page.keyCommands?.isEmpty == true)
+        #expect(page.escapeCancel())
+        #expect(nav.isModalInPresentation)
+        #expect(page.navigationItem.inkBotOwnRightItem?.isEnabled == false)
+        field.unmarkText()
+        field.text = "新名称"
+        page.textViewDidChange(field)
+        #expect(page.navigationItem.inkBotOwnRightItem?.isEnabled == true)
+    }
+    #endif
+
+    @Test func titleEscapeEndsPendingEditEvenIfSaveRepliesLate() async throws {
+        var reply: CheckedContinuation<String, Never>?
+        var writes = 0
+        let page = InkTitleDetail(current: "Old", prefill: "Draft") { _ in
+            writes += 1
+            guard writes == 1 else { return "Draft" }
+            return await withCheckedContinuation { reply = $0 }
+        }
+        let nav = ChatSheet.wrap(page, title: "Edit")
+        page.loadViewIfNeeded()
+        let action = try #require(page.navigationItem.inkBotOwnRightItem?.action)
+        page.perform(action)
+        try #require(await waitUntil { reply != nil })
+        #expect(page.accessibilityPerformEscape())
+        #expect(!nav.isModalInPresentation)
+        reply?.resume(returning: "Mismatch")
+        await Task.yield()
+        page.perform(action)
+        await Task.yield()
+        #expect(writes == 1)
+    }
+
     @Test func titleWritesAcceptWhitespaceNormalizationButRejectMissingText() {
         let title = String(repeating: "Quarterly review ", count: 10) + "\n0729"
         let flat = title.replacingOccurrences(of: "\n", with: " ")
@@ -570,6 +658,44 @@ struct InkBotChatHeadingTests {
         #expect(InkTitleDetail.message(for: refusal, owner: nil) == hint)
         #expect(InkTitleDetail.message(for: MenusError("Title too long (401 chars, max 400)"), owner: nil) != hint)
     }
+
+    #if targetEnvironment(macCatalyst)
+    @Test func agentPaneClosesOnTheRightWithoutDismissingChat() throws {
+        let inspector = MacInspector()
+        inspector.loadViewIfNeeded()
+        inspector.view.frame = CGRect(x: 0, y: 0, width: 360, height: 720)
+        let page = InkAgentSpaceController()
+        var closed = 0
+        page.onClose = { closed += 1 }
+        inspector.installAgentPage(page)
+        #expect(inspector.hasAgentPage)
+        #expect(page.navigationController?.parent === inspector)
+        #expect(page.presentingViewController == nil)
+        for width: CGFloat in [360, 480, 320] {
+            page.view.frame = CGRect(x: 0, y: 0, width: width, height: 720)
+            page.viewDidLayoutSubviews()
+            let close = try #require(page.view.subviews.flatMap { $0.subviews }.first { $0.accessibilityIdentifier == "inkbot.space.close" } as? UIButton)
+            #expect(abs(close.frame.midX - (width - 30)) < 1)
+            #expect(close.bounds.width >= 28)
+            if width == 320 { close.sendActions(for: .primaryActionTriggered) }
+        }
+        #expect(!inspector.hasAgentPage)
+        #expect(closed == 1)
+        #expect(!inspector.closeAgentPage())
+        inspector.installAgentPage(InkAgentSpaceController())
+        inspector.toggle()
+        #expect(!inspector.hasAgentPage)
+        let review = InkAgentSpaceController()
+        inspector.installAgentPage(review)
+        let stack = try #require(review.navigationController)
+        stack.pushViewController(UIViewController(), animated: false)
+        inspector.escapeAgentPage()
+        #expect(stack.topViewController === review)
+        #expect(inspector.hasAgentPage)
+        inspector.escapeAgentPage()
+        #expect(!inspector.hasAgentPage)
+    }
+    #endif
 
     @Test func agentNamePlateLeavesTheFullTouchTargetAndAccessibleName() throws {
         let space = InkAgentSpaceController()

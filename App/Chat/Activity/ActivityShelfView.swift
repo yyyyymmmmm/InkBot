@@ -1,5 +1,74 @@
 import UIKit
 
+/// Block underlying controls, but leave transcript pans and text selection on their original views.
+final class ActivityShelfDismissView: UIView, UIGestureRecognizerDelegate {
+    private weak var shelf: ActivityShelfView?
+    private weak var transcript: UIView?
+    private lazy var transcriptTap: UITapGestureRecognizer = {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(dismiss))
+        tap.delaysTouchesBegan = true
+        tap.cancelsTouchesInView = true
+        tap.delegate = self
+        return tap
+    }()
+
+    init(shelf: ActivityShelfView, transcript: UIView? = nil) {
+        self.shelf = shelf
+        self.transcript = transcript
+        super.init(frame: .zero)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(dismiss)))
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func sync() {
+        guard let shelf, shelf.canDismiss, let host = shelf.superview else {
+            removeFromSuperview()
+            return
+        }
+        frame = host.bounds
+        if superview !== host { host.addSubview(self) }
+        if let transcript, transcriptTap.view !== transcript { transcript.addGestureRecognizer(transcriptTap) }
+    }
+
+    override func willMove(toSuperview newSuperview: UIView?) {
+        if newSuperview == nil { transcriptTap.view?.removeGestureRecognizer(transcriptTap) }
+        super.willMove(toSuperview: newSuperview)
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard let shelf, shelf.canDismiss, super.point(inside: point, with: event) else { return false }
+        return !shelf.point(inside: shelf.convert(point, from: self), with: event)
+    }
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        guard let transcript, let siblings = superview?.subviews, let index = siblings.firstIndex(of: self) else { return hit }
+        // Only the transcript has a competing tap recognizer. The composer, jump and other
+        // controls above it must not receive even touch-down from the dismissing click.
+        for view in siblings[..<index].reversed() {
+            guard let target = view.hitTest(view.convert(point, from: self), with: event) else { continue }
+            return target.isDescendant(of: transcript) ? nil : hit
+        }
+        return hit
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        point(inside: touch.location(in: self), with: nil)
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        // Single-click links wait for dismissal. Never delay pans, long presses or multi-click selection.
+        (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 1
+    }
+
+    @objc func dismiss() {
+        guard let shelf, shelf.canDismiss else { return }
+        shelf.onCollapseAll?()
+    }
+}
+
 /// One card surface: a 34 pt pill in a 44 pt touch target, a compact category overview, or one existing detail.
 /// The overview scroller is a sibling of detail cards, never an ancestor of their body scrollers.
 final class ActivityShelfView: UIView {
@@ -29,13 +98,32 @@ final class ActivityShelfView: UIView {
     var onMetricsChange: (() -> Void)?
     var expanded = false
     var summary = ActivityPill(entries: [])
+
+    /// Only the transition folds. Refreshing an idle snapshot must not close a manual review.
+    func shouldFoldOnCompletion(next: ActivityPill) -> Bool {
+        expanded && summary.isRunning && !next.isRunning
+    }
+
+    /// Retain an existing goal or checklist for review, never resurrect unrelated history on chat open.
+    func keepsReviewEntry(next: ActivityPill) -> Bool {
+        guard !next.isRunning, next.current.isEmpty else { return false }
+        let previous = Set(summary.entries.map(\.kind))
+        return next.entries.contains { entry in
+            switch entry.kind {
+            case .goal: return previous.contains(.goal)
+            case .previousTasks, .tasks: return previous.contains(.tasks) || previous.contains(.previousTasks)
+            default: return false
+            }
+        }
+    }
+
     var maxCardHeight: CGFloat = 300 { didSet { if maxCardHeight != oldValue { setNeedsLayout() } } }
     var maxHeight: CGFloat = .greatestFiniteMagnitude { didSet { if maxHeight != oldValue { setNeedsLayout() } } }
     /// Horizontal offset applied to the folded pill when paired beside `JumpButton` so the pair centres as one unit.
     var pillCenterOffset: CGFloat = 0 { didSet { if abs(pillCenterOffset - oldValue) > 0.25 { setNeedsLayout() } } }
     static let gap: CGFloat = MacIdiom.pt(6)
     /// The folded pill's glass inside its 44 pt tap area, above and below (34 pt of glass).
-    static let pillMargin: CGFloat = MacIdiom.half(5)
+    static let pillMargin: CGFloat = 5
     static let minCardBody: CGFloat = MacIdiom.pt(60)
     /// [pill-card-floats] The folded pill's height (its 44 pt tap area, taller at accessibility sizes), last measured.
     private(set) var foldedHeight: CGFloat = dp(44)
@@ -204,6 +292,23 @@ final class ActivityShelfView: UIView {
     var hasActivity: Bool { !visiblePieces.isEmpty }
     #endif
     var hasOpenCard: Bool { expanded }
+    var canDismiss: Bool { expanded && hasActivity && !isHidden && alpha > 0.01 && superview != nil }
+
+    /// Only on an explicit open: a refresh must not choose a new category for the reader.
+    var directDetailKind: ShelfPieceKind? {
+        guard DeviceWord.isMac, !summary.needsAttention else { return nil }
+        let visible = visiblePieces
+        guard visible.count == 1, let kind = visible.first?.kind, kind != .browser, kind != .phone else { return nil }
+        return kind
+    }
+
+    private var singleDetail: Bool { expanded && directDetailKind != nil }
+
+    static func taskProgress(done: Int, total: Int) -> String {
+        let count = "\(done)/\(total)"
+        return DeviceWord.isMac ? String(localized: "Completed") + " " + count : count
+    }
+
     var piecesHeight: CGFloat { bounds.height }
 
     private func cardWidth(_ width: CGFloat) -> CGFloat {
@@ -218,6 +323,12 @@ final class ActivityShelfView: UIView {
     /// "‹ Activity", back to the overview. Accessibility text can wrap; VoiceOver keeps every category.
     private func prepareHeader(width: CGFloat) {
         let inDetail = detail != nil
+        if DeviceWord.isMac, expanded {
+            let single = singleDetail
+            for piece in visiblePieces {
+                piece.header.chevronStyle = single ? .expand : .disclosure
+            }
+        }
         let job = showsBackgroundLine
         // Expanded, the words' own ⌃ moves to the trailing collapse-all button; a detail keeps its ‹ back.
         let direct = showsCallNotice ? summaryIcon : nil
@@ -283,7 +394,7 @@ final class ActivityShelfView: UIView {
     }
 
     private func headerHeight(width: CGFloat) -> CGFloat {
-        max(showsCallNotice ? 48 : 44, summaryHeader.height(width: width))
+        singleDetail ? 0 : max(showsCallNotice ? 48 : 44, summaryHeader.height(width: width))
     }
 
     /// Detail coordinates are in the glass; overview row coordinates are in its scroller.
@@ -291,7 +402,7 @@ final class ActivityShelfView: UIView {
         guard expanded else { return [:] }
         let w = cardWidth(width)
         prepareHeader(width: w)
-        let header = summaryHeader.height(width: w)
+        let header = headerHeight(width: w)
         if let detail {
             return [detail.kind: CGRect(x: 0, y: header, width: w, height: max(44, height(for: width) - header))]
         }
@@ -317,7 +428,7 @@ final class ActivityShelfView: UIView {
         backing.isHidden = !present || plain
         callNotice.isHidden = !present || !direct
         glass.accessibilityElementsHidden = !present || !expanded
-        summaryHeader.isHidden = !present
+        summaryHeader.isHidden = !present || singleDetail
         defer { PointerEffects.outlineDidLayout(summaryHeader) }
         guard present else { return }
         let w = expanded ? cardWidth(bounds.width) : bounds.width
@@ -336,15 +447,16 @@ final class ActivityShelfView: UIView {
             callNotice.layer.cornerRadius = radius
             callNotice.layer.shadowPath = UIBezierPath(roundedRect: callNotice.bounds, cornerRadius: radius).cgPath
         }
-        collapseAll.isHidden = !expanded
-        if expanded {
+        collapseAll.isHidden = !expanded || singleDetail
+        if !collapseAll.isHidden {
             let glyph = (summaryHeader.label.font.pointSize * 0.7).rounded()
             if glyph != collapseGlyphSize {
                 collapseGlyphSize = glyph
                 let config = UIImage.SymbolConfiguration(pointSize: glyph, weight: .semibold)
                 collapseAll.setImage(UIImage(systemName: "chevron.up", withConfiguration: config), for: .normal)
             }
-            collapseAll.frame = CGRect(x: x + actualW - 10 - 44, y: (headerH - 44) / 2, width: dp(44), height: dp(44))
+            let target = dp(44)
+            collapseAll.frame = CGRect(x: x + actualW - 10 - target, y: (headerH - target) / 2, width: target, height: target)
         }
         if backing.superview != nil {
             backing.frame = glass.frame
@@ -373,7 +485,7 @@ final class ActivityShelfView: UIView {
             if let frame = frames[p.kind] { p.place(frame) }
         }
         let hair = InkBotShape.pixel(traitCollection.displayScale)
-        headerRule.isHidden = !expanded
+        headerRule.isHidden = !expanded || singleDetail
         headerRule.frame = CGRect(x: dp(14), y: headerH - hair, width: max(0, actualW - 28), height: hair)
         let rows = detail == nil ? frames.values.map(\.minY).sorted().dropFirst() : []
         while rowRules.count < rows.count {
@@ -694,7 +806,8 @@ final class ShelfHeader: UIControl {
     private var labelToken = 0
 
     fileprivate func updateFonts() {
-        let size = min(InkBotFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize, 22)
+        let preferred = InkBotFont.preferred(.subheadline, compatibleWith: traitCollection).pointSize
+        let size = isLarge && DeviceWord.isMac ? max(22, preferred) : min(preferred, 22)
         let nextFont = InkBotFont.face(ofSize: size, weight: callBadge ? .semibold : .regular)
         if label.font != nextFont {
             label.font = nextFont
@@ -831,7 +944,7 @@ final class ShelfHeader: UIControl {
             let trailing = trailingInset
             chevron.frame = CGRect(x: bounds.width - trailing - (chevW - 4), y: (h - 16) / 2, width: chevW - 4, height: dp(16))
             guard !valueLabel.isHidden else { return }
-            let valueRight = chevron.frame.minX - dp(6)
+            let valueRight = chevron.frame.minX - 6
             let valueW = max(0, min(ceil(valueLabel.intrinsicContentSize.width), valueRight - label.frame.maxX - dp(8)))
             let valueH = ceil(valueLabel.font.lineHeight)
             valueLabel.frame = CGRect(x: valueRight - valueW, y: (h - valueH) / 2, width: valueW, height: valueH)

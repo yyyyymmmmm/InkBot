@@ -47,6 +47,21 @@ final class NewTodoModel {
     /// The day the sheet opened on (Today's +, a day picked on Upcoming): every task added here starts there.
     @ObservationIgnored private let startDay: Date?
 
+    // The list and helper persist after Add. Each new draft starts with those choices, not the opening ones.
+    private var initialSection: String?
+    private var initialHelper: String?
+
+    private var dueChanged: Bool {
+        guard let startDay else { return hasDue }
+        return !hasDue || hasTime || !Calendar.current.isDate(due, inSameDayAs: startDay)
+    }
+
+    var optionsChanged: Bool {
+        section != initialSection || helper != initialHelper || alone || dueChanged
+            || starts != nil || repeatRule != nil || (priority ?? 0) != 0
+            || !tags.isEmpty || goal != nil || milestone != nil
+    }
+
     init(store: TasksStore, bots: [Bot], preferredBot: String?, section: String? = nil, dueDay: Date? = nil) {
         self.store = store
         self.section = section
@@ -173,6 +188,8 @@ final class NewTodoModel {
         hasTime = false
         hasDue = startDay != nil
         if let startDay { due = Calendar.current.startOfDay(for: startDay).addingTimeInterval(9 * 3600) }
+        initialSection = section
+        initialHelper = helper
     }
 
     func add() {
@@ -255,7 +272,9 @@ enum NewTodoSheet {
             sheet.selectedDetentIdentifier = .large
         }
         host.installClose()
+        SheetStyle.prepareMacDismissal(nav)
         SheetEditGuard.install(on: nav)
+        if DeviceWord.isMac { EditingGuard.refreshLock(nav) }
         return nav
     }
 }
@@ -297,13 +316,14 @@ final class NewTodoHost: UIHostingController<InkBotScaledRoot<NewTodoView>>, Edi
     var hasChanges: Bool {
         !model.notes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             || !model.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || (DeviceWord.isMac && model.optionsChanged)
     }
     var isSaving: Bool { model.saving }
 
     private func observeForm() {
         withObservationTracking {
             _ = model.title
-            _ = model.notes
+            _ = hasChanges
             _ = model.saving
         } onChange: { [weak self] in
             DispatchQueue.main.async { self?.refreshLock(); self?.observeForm() }
@@ -337,9 +357,12 @@ final class NewTodoHost: UIHostingController<InkBotScaledRoot<NewTodoView>>, Edi
     override var keyCommands: [UIKeyCommand]? {
         var commands = super.keyCommands ?? []
         if model.canAdd { commands.append(.save(String(localized: "Add"), #selector(addFromKeyboard))) }
-        let close = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeFromKeyboard))
-        close.wantsPriorityOverSystemBehavior = true
-        commands.append(close)
+        // Catalyst routes Escape through KeyCommands.closePresented after the input method gets first refusal.
+        if !DeviceWord.isMac {
+            let close = UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeFromKeyboard))
+            close.wantsPriorityOverSystemBehavior = true
+            commands.append(close)
+        }
         return commands
     }
     override var canBecomeFirstResponder: Bool { true }

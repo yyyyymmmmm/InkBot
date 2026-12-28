@@ -4,6 +4,17 @@ import Testing
 
 @Suite("History hydration (spec 03 §6, §8)")
 struct HydrationTests {
+    @Test func interruptionMetadataDoesNotBecomeAnAnswer() {
+        let note = "Operation interrupted: waiting for model response (3.8s elapsed)."
+        let page = Hydration.fold([
+            ["role": "user", "content": .string(note), "row_id": 1],
+            ["role": "assistant", "content": .string(note), "row_id": 2],
+            ["role": "assistant", "content": "Work retained", "row_id": 3]
+        ], pageSeq: 1)
+        #expect(page.messages.first?.plainText == note)
+        #expect(page.messages.filter { $0.role == .assistant }.map(\.plainText).filter { !$0.isEmpty } == ["Work retained"])
+        #expect(Hydration.displayContent(role: "assistant", content: .string(note + " This is an example.")) == note + " This is an example.")
+    }
     private func page(_ name: String) throws -> HydratedPage {
         let rows = try ChatFixtures.json(name)["messages"]?.array ?? []
         return Hydration.fold(rows, pageSeq: 1)

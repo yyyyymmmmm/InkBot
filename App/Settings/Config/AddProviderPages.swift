@@ -15,6 +15,7 @@ struct AddProviderChooser: View {
     let model: ProvidersModel
     let router: SettingsRouter
     @State private var query = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var env: EnvKeysModel { model.env }
     private var custom: CustomProvidersModel { model.custom }
@@ -42,7 +43,7 @@ struct AddProviderChooser: View {
                         Button { query = "" } label: {
                             Image(systemName: "xmark.circle.fill")
                                 .foregroundStyle(Color.inkBotLabel2)
-                                .frame(minWidth: dp(44), minHeight: dp(44))
+                                .frame(minWidth: dp(44), minHeight: DeviceWord.isMac && !typeSize.isAccessibilitySize ? MacForm.controlHeight : dp(44))
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Clear")

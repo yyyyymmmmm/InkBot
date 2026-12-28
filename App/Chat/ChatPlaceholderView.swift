@@ -27,6 +27,8 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         /// Drafts offered on an idle, empty chat.
         var starters: [ChatStarter] = []
         var hasDraft = false
+        var welcome = false
+        var account: String?
 
         /// The role shows only when it differs from the name; the description only when it differs from the role
         /// (`W:src/ui-bots/bot-intro.tsx`).
@@ -74,6 +76,8 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
     private lazy var bubble = skeleton.addBar()
     private var lines: [UIView] = []
     private let stack = UIStackView()
+    private var welcome: ChatWelcomeView?
+    var welcomeFace: HeadView? { welcome?.isHidden == false ? welcome?.face : nil }
     private let themeCover = UIImageView()
     /// [backdrop] Under the intro on a chat background: a standard content card (SoftCardSurface), so the role and
     /// the grey words stay readable.
@@ -416,6 +420,8 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
     private func apply() {
         unsqueeze()
+        welcome?.isHidden = true
+        botButton.isHidden = true
         themeCover.removeFromSuperview()
         themeCover.isHidden = true
         themeCover.image = nil
@@ -471,6 +477,23 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
             bodyLabel.isHidden = false
             botButton.isHidden = true
         case .empty(let name, let raw, let profile, let intro):
+            if intro.welcome {
+                stack.isHidden = true
+                card.isHidden = true
+                infoButton.isHidden = true
+                endNaming(restoreButton: false)
+                if !intro.hasDraft {
+                    let greeting = welcome ?? ChatWelcomeView(frame: .zero)
+                    if welcome == nil {
+                        greeting.profileButton.addAction(UIAction { [weak self] _ in self?.onInfo?() }, for: .touchUpInside)
+                        addSubview(greeting)
+                        welcome = greeting
+                    }
+                    greeting.configure(name: name, raw: raw, profile: profile, account: intro.account, info: intro.info)
+                    greeting.isHidden = false
+                }
+                break
+            }
             if !intro.hasDraft, !Backdrop.chats.showsPicture, !DeviceWord.isMac,
                let theme = InkBotTheme.byID[Theme.shared.state.skinID], let image = UIImage(named: theme.cover) {
                 themeCover.image = image
@@ -558,6 +581,15 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if case .empty(_, _, _, let intro) = mode, intro.welcome {
+            guard let welcome, !welcome.isHidden else { return }
+            let width = max(0, bounds.width - 2 * ChatMetrics.sideInset)
+            let size = welcome.systemLayoutSizeFitting(CGSize(width: width, height: 0),
+                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
+            let y = max(topClearance, (bounds.height + topClearance - size.height) / 2)
+            welcome.frame = CGRect(x: ChatMetrics.sideInset, y: y.rounded(), width: width, height: ceil(size.height))
+            return
+        }
         if let line = firstWorkLine {
             card.isHidden = true
             let side = ChatMetrics.sideInset
@@ -687,6 +719,7 @@ final class ChatPlaceholderView: UIView, UITextFieldDelegate {
         // Only controls take touches. Let the transcript and keyboard dismissal work underneath.
         let hit = super.hitTest(point, with: event)
         guard let hit else { return nil }
+        if hit === welcome?.profileButton { return hit }
         if let starterList, hit is UIButton, hit.isDescendant(of: starterList) { return hit }
         return [retryButton, infoButton, nameButton, nameEditor, botButton].contains { hit.isDescendant(of: $0) } ? hit : nil
     }

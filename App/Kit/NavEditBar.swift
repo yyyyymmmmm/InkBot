@@ -32,6 +32,7 @@ import UIKit
         var hidesBackButton: Bool
         var leftItems: [UIBarButtonItem]?
         var rightItems: [UIBarButtonItem]?
+        var parkedClose: UIBarButtonItem?
         var leftItemsSupplementBackButton: Bool
     }
     private var saved: Saved?
@@ -56,11 +57,19 @@ import UIKit
         let item = host.navigationItem
         saved = Saved(hidesBackButton: DesktopBack.intendedHidesBackButton(item),   // [desktoplook3] the page's own, not the look's
                       leftItems: item.leftBarButtonItems,
-                      rightItems: item.rightBarButtonItems, leftItemsSupplementBackButton: item.leftItemsSupplementBackButton)
-        let cancel = UIBarButtonItem(systemItem: .cancel, primaryAction: UIAction { [weak self] _ in self?.onCancel() })
+                      rightItems: item.inkBotOwnRightItems, parkedClose: SheetClose.parked(on: item),
+                      leftItemsSupplementBackButton: item.leftItemsSupplementBackButton)
+        let cancel = UIBarButtonItem(systemItem: .cancel)
+        cancel.primaryAction = UIAction(title: String(localized: "Cancel")) { [weak self, weak cancel] _ in
+            guard let self, let cancel, cancel === self.cancelItem, !self.saving else { return }
+            self.onCancel()
+        }
         cancel.accessibilityIdentifier = "nav-edit.cancel"
         let save = UIBarButtonItem(title: String(localized: "Save"), style: .prominent, target: nil, action: nil)
-        save.primaryAction = UIAction(title: String(localized: "Save")) { [weak self] _ in self?.onSave() }
+        save.primaryAction = UIAction(title: String(localized: "Save")) { [weak self, weak save] _ in
+            guard let self, let save, save === self.saveItem, self.dirty, !self.saving else { return }
+            self.onSave()
+        }
         save.style = .prominent
         save.accessibilityIdentifier = "nav-edit.save"
         cancelItem = cancel
@@ -69,7 +78,7 @@ import UIKit
         saving = false
         item.leftItemsSupplementBackButton = false
         item.setHidesBackButton(true, animated: false)
-        item.leftBarButtonItems = [cancel]
+        item.inkBotPlaceFormClose(cancel)
         item.rightBarButtonItems = [save]
         apply()
         lockSwipeBack(true)
@@ -103,6 +112,7 @@ import UIKit
         let item = host.navigationItem
         item.leftBarButtonItems = saved.leftItems
         item.rightBarButtonItems = saved.rightItems
+        if let close = saved.parkedClose { item.inkBotPlaceClose(close) }
         item.leftItemsSupplementBackButton = saved.leftItemsSupplementBackButton
         item.setHidesBackButton(saved.hidesBackButton, animated: false)
         lockSwipeBack(false)

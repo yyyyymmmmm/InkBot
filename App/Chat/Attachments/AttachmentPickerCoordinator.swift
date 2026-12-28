@@ -178,14 +178,17 @@ import UniformTypeIdentifiers
         presenter?.present(picker, animated: true)
     }
 
-    private var pendingRemaining = AttachmentStaging.maxPerPick
+    private var pendingRemaining = AttachmentStaging.maxPerMessage
 
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         let allowed = min(AttachmentStaging.maxPerPick, pendingRemaining)
-        let picked = Array(urls.prefix(allowed))
-        if urls.count > allowed && pendingRemaining <= AttachmentStaging.maxPerPick && urls.count > pendingRemaining {
-            AppLog.note("attach", "files picked: \(urls.count), limit reached, kept \(picked.count)")
-            onError?(AttachmentPrepareError.limitReached.errorDescription ?? "")
+        let files = urls.filter { !$0.hasDirectoryPath }
+        if files.count < urls.count { onError?(AttachmentDrop.Rejection.folder.localizedDescription) }
+        let picked = Array(files.prefix(allowed))
+        if files.count > allowed {
+            AppLog.note("attach", "files picked: \(files.count), limit reached, kept \(picked.count)")
+            let remaining = picked.count, count = files.count
+            onError?(String(localized: "\(remaining) of \(count) files will attach"))
         } else {
             AppLog.trace("attach", "files picked: \(picked.count)")
         }

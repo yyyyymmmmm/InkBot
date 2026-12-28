@@ -1846,7 +1846,6 @@ final class LiveChatSession: ChatSessionModel {
         changes.markState()
         scheduleFlush()
         let epoch = stopEpoch
-        if holdForStop { onNotice?(String(localized: "Waiting for stop")) }
         if memo != nil {
             // VOICE: held strongly until prompt.submit answers (a chat left mid-send finishes into its own chat); Stop
             // cancels the task while it stages.
@@ -2702,7 +2701,7 @@ final class LiveChatSession: ChatSessionModel {
                 updateMessage(sid) { msg in msg.isStreaming = false; msg.interrupted = true; msg.parts = [] }
             }
         } else if !messages[(lastUserIndex + 1)...].contains(where: { $0.role == .assistant }) {
-            // Stopped before the first token: keep a "Stopped" row for the prompt (R:src/fe-convo-r3.ts r6-06).
+            // Keep an invisible anchor for late partial replies and transcript reconciliation.
             localCounter += 1
             var marker = ChatMessage(id: "local-stopped-\(localCounter)", role: .assistant, parts: [], timestamp: Date(), rowId: nil)
             marker.interrupted = true

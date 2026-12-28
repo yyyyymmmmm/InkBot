@@ -1289,8 +1289,18 @@ final class ActivityEndToEndTests: XCTestCase {
         let thought = app.tables["chat.table"].buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thought for 3s'")).firstMatch
         XCTAssertTrue(thought.waitForExistence(timeout: 8), "Thought for 3s once the text starts")
         try event(account, "status.update", ["kind": "fallback", "text": "⚠ Model fallback: switched to fixture-2"])
-        XCTAssertTrue(labelled(app, containing: "Model fallback: switched to fixture-2").waitForExistence(timeout: 3), "the notice row")
+        let notice = app.descendants(matching: .any)["chat.model-fallback.pill"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 3), "the model switch opens details")
+        XCTAssertTrue(notice.label.contains("Fixture 2"), notice.label)
+        XCTAssertFalse(labelled(app, containing: "Model fallback:").exists)
         shot("reasoning-and-fallback")
+        try event(account, "status.update", ["kind": "fallback", "text": "Provider fallback: unexpected diagnostic"])
+        let unknown = app.buttons.matching(identifier: "chat.model-fallback.pill")
+            .matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "another model", "另一个模型")).firstMatch
+        XCTAssertTrue(unknown.waitForExistence(timeout: 3))
+        XCTAssertFalse(labelled(app, containing: "unexpected diagnostic").exists)
+        unknown.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["fallback.sheet.technical"].waitForExistence(timeout: 3))
         // The bot's config turns reasoning off: reopened, no thought rows at all.
         try account.control("/__fixture/config", ["profile": "default", "display": ["show_reasoning": false]])
         app.terminate()

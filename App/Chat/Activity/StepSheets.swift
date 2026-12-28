@@ -235,6 +235,8 @@ final class StepDetailViewController: UIViewController {
             progressLabel.accessibilityIdentifier = "step.progress"
             updateProgress()
             stack.addArrangedSubview(progressLabel)
+        } else if DeviceWord.isMac, let note = call.note, note != call.summary {
+            addSection(String(localized: "Details"), NotificationText.redact(note), mono: false)
         }
         if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(dp(16), after: last) }
         // [screen] The step's screenshot, or the note that the gateway no longer has it.
@@ -1195,6 +1197,20 @@ final class StepLineCell: UITableViewCell {
         return call.state == .done ? ToolLines.done(line.text) : line.text
     }
 
+    /// Use only catalog verbs in the Mac overview. Tool lines can embed paths, commands or provider text.
+    static func summaryWords(_ call: ToolCall) -> String {
+        let name = call.name.hasPrefix("functions.") ? String(call.name.dropFirst("functions.".count)) : call.name
+        if name == "terminal" {
+            return call.state == .running ? String(localized: "Running a command") : String(localized: "Ran a command")
+        }
+        guard let verb = ToolLines.verb[name] else { return String(localized: "Activity") }
+        return call.state == .done ? ToolLines.done(verb) : verb
+    }
+
+    static func summaryStatus(_ call: ToolCall) -> String? {
+        call.state == .done ? nil : status(call)
+    }
+
     static func status(_ call: ToolCall) -> String? {
         switch call.state {
         case .failed: return String(localized: "Failed")
@@ -1219,14 +1235,15 @@ final class StepLineCell: UITableViewCell {
         mark.tintColor = Self.tint(call.state, normal: InkBotPalette.glassInk2)
         railUp.isHidden = first
         railDown.isHidden = last
-        text.text = Self.words(call, line: line)
-        meta.text = Self.status(call)
+        let summary = DeviceWord.isMac
+        text.text = summary ? Self.summaryWords(call) : Self.words(call, line: line)
+        meta.text = summary ? Self.summaryStatus(call) : Self.status(call)
         meta.textColor = mark.tintColor
         meta.isHidden = meta.text?.isEmpty != false
-        code.text = Self.codePreview(line)
+        code.text = summary ? nil : Self.codePreview(line)
         code.isHidden = code.text?.isEmpty != false
         let detail = call.state == .running ? call.progress?.message : call.note
-        note.text = detail?.trimmingCharacters(in: .whitespacesAndNewlines)
+        note.text = summary ? nil : detail?.trimmingCharacters(in: .whitespacesAndNewlines)
         note.isHidden = note.text?.isEmpty != false || note.text == code.text || note.text == text.text
         accessibilityLabel = [text.text, code.text, meta.text, note.isHidden ? nil : note.text].compactMap { $0 }.joined(separator: ", ")
     }

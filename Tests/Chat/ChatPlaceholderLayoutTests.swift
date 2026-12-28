@@ -3,6 +3,32 @@ import Testing
 @testable import InkBot
 
 @MainActor @Suite(.serialized) struct ChatPlaceholderLayoutTests {
+    @Test func welcomeCentersOnlyTheAgentAndQuestionAndKeepsInfoReachable() throws {
+        let view = ChatPlaceholderView(frame: CGRect(x: 0, y: 0, width: 375, height: 550))
+        view.identityInHeader = true
+        var opened = false
+        view.onInfo = { opened = true }
+        view.mode = .empty(name: "Otto", head: nil, profile: "otto",
+                           intro: .init(role: "Planning", info: true, name: true, welcome: true))
+        view.layoutIfNeeded()
+        let stack = try #require(view.subviews.first { $0.accessibilityIdentifier == "chat.welcome" } as? UIStackView)
+        #expect(stack.arrangedSubviews.filter { !$0.isHidden }.count == 2)
+        let button = try #require(stack.arrangedSubviews.first as? UIButton)
+        let label = try #require(stack.arrangedSubviews.last as? UILabel)
+        let chinese = Bundle.main.preferredLocalizations.first?.hasPrefix("zh-Hans") == true
+        #expect(label.text == (chinese ? "今天想做点什么？" : "What would you like to do today?"))
+        let center = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: view)
+        #expect(abs(center.x - view.bounds.midX) < 1)
+        #expect(abs(stack.frame.midY - view.bounds.midY) < 1)
+        #expect(view.hitTest(center, with: nil) === button)
+        button.sendActions(for: .touchUpInside)
+        #expect(opened)
+        view.mode = .working
+        #expect(stack.isHidden)
+        view.mode = .failed("Unavailable")
+        #expect(stack.isHidden)
+    }
+
     @Test func cardKeepsItsVerticalInsetsWhenKeyboardLeavesLittleRoom() throws {
         let backdrop = Backdrop.app
         let oldSource = backdrop.source

@@ -474,12 +474,10 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
     @MainActor func test13_LimitsAndThePlusMenu() throws {
         let app = launch(attach: [path("big.bin")])
-        let alert = app.alerts["Couldn’t Attach"]
-        if !alert.waitForExistence(timeout: 15) { clearSavePassword(app) }
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'larger than 100 MB'")).firstMatch.exists)
+        let alert = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'chat.notice' AND label CONTAINS 'larger than 100 MB'")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        XCTAssertFalse(app.alerts["Couldn’t Attach"].exists)
         shot(app, "a20-too-large")
-        alert.buttons["OK"].tap()
         XCTAssertFalse(app.buttons["composer.tray.tile.0"].exists, "no tile for it")
         // The + menu: Camera is unavailable on the Simulator.
         clearSavePassword(app)
@@ -492,11 +490,9 @@ final class AttachmentsEndToEndTests: XCTestCase {
 
         let notes = (1...17).map { path(String(format: "note-%02d.txt", $0)) }
         let full = launch(attach: notes)
-        let limit = full.alerts["Couldn’t Attach"]
-        if !limit.waitForExistence(timeout: 15) { clearSavePassword(full) }
-        XCTAssertTrue(limit.waitForExistence(timeout: 5))
-        XCTAssertTrue(limit.staticTexts["You can attach up to 16 items to one message."].exists)
-        limit.buttons["OK"].tap()
+        let limit = full.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'chat.notice' AND label CONTAINS '16 of 17'")).firstMatch
+        XCTAssertTrue(limit.waitForExistence(timeout: 15))
+        XCTAssertFalse(full.alerts["Couldn’t Attach"].exists)
         XCTAssertTrue(waitUntil(timeout: 15) { full.buttons["composer.tray.tile.15"].exists })
         XCTAssertFalse(full.buttons["composer.tray.tile.16"].exists)
         shot(full, "a22-sixteen")

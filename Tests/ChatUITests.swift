@@ -382,11 +382,12 @@ struct ChatRowBuilderTests {
         var stopped = msg("a", .assistant, [.text("partial")], at: 0)
         stopped.interrupted = true
         var failed = msg("b", .assistant, [], at: 10)
-        // A failure the app has no words for keeps its own ("overloaded" became the provider card's, n20 revisit).
+        // A real failure keeps its details, not raw technical copy in the body.
         failed.error = "the tool runner went away"
         let rows = build([stopped, failed])
-        #expect(rows.contains { if case .caption("Stopped") = $0.kind { return true } else { return false } })
-        #expect(rows.contains { if case .error(let e) = $0.kind { return e.reason == "the tool runner went away" } else { return false } })
+        #expect(!rows.contains { if case .caption = $0.kind { return true } else { return false } })
+        #expect(rows.contains { if case .bubble(let b) = $0.kind { return b.text == "partial" } else { return false } })
+        #expect(rows.contains { if case .error(let e) = $0.kind { return e.details == failed.error && e.reason != e.details } else { return false } })
     }
 }
 

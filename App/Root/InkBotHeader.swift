@@ -1261,8 +1261,13 @@ enum InkBotIdentityActivity: Equatable {
         face.frame = CGRect(x: leading, y: (height - side) / 2, width: side, height: side)
         ring.frame = face.frame.insetBy(dx: -2, dy: -2)
         mark.place(on: face.frame)
-        let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
-        topicLabel.frame = CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
+        topicLabel.textAlignment = face.isHidden ? .center : .natural
+        if face.isHidden {
+            topicLabel.frame = plate.bounds.insetBy(dx: Metrics.trailing, dy: 0)
+        } else {
+            let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
+            topicLabel.frame = CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
+        }
     }
 }
 

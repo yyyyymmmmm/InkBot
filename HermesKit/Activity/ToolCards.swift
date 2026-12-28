@@ -568,48 +568,51 @@ nonisolated enum ProviderWait {
         return fallbackPattern.firstMatch(in: t, range: range) != nil ? t : nil
     }
 
-    /// The notice in plain words: "Opus 5.5 hit a usage limit, so GPT-6.1-sol is answering for now." Both gateway shapes
-    /// (`agent/chat_completion_helpers.py` "Model fallback: …", `hermes_cli/fallback_config.py` "Provider fallback: …");
-    /// any other line stays as it came, without its leading mark.
+    // Presentation only: don't record an inferred route in session metadata. For unfamiliar
+    // formats keep the diagnostic for the sheet, never use it as the model name or a command.
+    private static let fallbackMarker = JSRegex(#"\b(model|provider)\s+fallback\b"#, "i")
+    private static let shortDestination = JSRegex(
+        #"^\s*[:：]\s*(?:switched to|using)\s+([a-z0-9][a-z0-9_.+-]*(?:/[a-z0-9][a-z0-9_.+-]*)*(?::[a-z0-9_-]+)?)(?:\s+for this response)?\.?\s*$"#, "i")
+
+    static func fallbackForDisplay(_ text: String) -> ModelFallback? {
+        if let parsed = ModelFallback.parse(text) { return parsed }
+        guard let marker = fallbackMarker.exec(text), let range = Range(marker.range, in: text) else { return nil }
+        let tail = String(text[range.upperBound...])
+        let id = shortDestination.exec(tail)?.groups[1].trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return ModelFallback(primary: "primary", fallback: id ?? "fallback", rawText: text,
+                             isProviderShape: marker.groups[1].lowercased() == "provider")
+    }
+
+    static func readableName(_ id: String, providerShape: Bool, placeholder: String, or words: String,
+                             displayName: (String) -> String, providerName: (String) -> String) -> String {
+        var bare = id
+        if bare.hasSuffix("]"), let open = bare.lastIndex(of: "[") { bare = String(bare[..<open]) }
+        if !placeholder.isEmpty, bare.lowercased() == placeholder { return words }
+        let shown: String
+        if let slash = bare.lastIndex(of: "/") {
+            bare = String(bare[bare.index(after: slash)...])
+            shown = displayName(bare)
+        } else {
+            shown = providerShape ? providerName(bare) : displayName(bare)
+        }
+        let trimmed = shown.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? bare : trimmed
+    }
+
+    /// Use the same destination in plain-text previews and the interactive timeline.
     static func plainNotice(_ text: String, displayName: (String) -> String = { ModelNames.displayModelName($0) },
                             providerName: (String) -> String = { ModelNames.providerDisplayName($0) }) -> String {
-        let providerShape = text.contains("Provider fallback:")
-        func name(_ id: String, placeholder: String, or words: String) -> String {
-            var bare = id
-            if bare.hasSuffix("]"), let open = bare.lastIndex(of: "[") { bare = String(bare[..<open]) }
-            if bare.lowercased() == placeholder { return words }
-            let shown: String
-            if let slash = bare.lastIndex(of: "/") {
-                bare = String(bare[bare.index(after: slash)...])
-                shown = displayName(bare)
-            } else {
-                shown = providerShape ? providerName(bare) : displayName(bare)
-            }
-            let trimmed = shown.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? bare : trimmed
+        if let f = fallbackForDisplay(text) {
+            let active = readableName(f.fallback, providerShape: f.isProviderShape,
+                                      placeholder: "fallback", or: String(localized: "another model"),
+                                      displayName: displayName, providerName: providerName)
+            return String(localized: "Switched to \(active)")
         }
-        if let f = ModelFallback.parse(text) {
-            let reason = (f.reason ?? "").lowercased()
-            let what: String
-            if ["rate", "limit", "quota", "billing", "429"].contains(where: reason.contains) {
-                what = String(localized: "hit a usage limit")
-            } else if ["overload", "busy", "529", "503"].contains(where: reason.contains) {
-                what = String(localized: "is busy")
-            } else if reason.contains("auth") {
-                what = String(localized: "couldn't sign in")
-            } else if ["timeout", "server error"].contains(where: reason.contains) {
-                what = String(localized: "isn't responding")
-            } else {
-                what = String(localized: "isn't available")
-            }
-            let primary = name(f.primary, placeholder: "primary", or: String(localized: "Your usual model"))
-            let fallback = name(f.fallback, placeholder: "fallback", or: String(localized: "another model"))
-            return String(localized: "\(primary) \(what), so \(fallback) is answering for now.")
-        }
-        if ModelFallback.restores(text), let range = text.range(of: "Primary model restored:") {
-            let id = text[range.upperBound...].split(whereSeparator: { $0.isWhitespace }).first.map(String.init) ?? ""
-            let trimmed = id.trimmingCharacters(in: CharacterSet(charactersIn: ".,;"))
-            return trimmed.isEmpty ? String(localized: "Back to your usual model.") : String(localized: "Back to \(name(trimmed, placeholder: "", or: "")).")
+        if let restored = ModelFallback.restoredModel(text) {
+            guard !restored.isEmpty else { return String(localized: "Back to your usual model.") }
+            let name = readableName(restored, providerShape: false, placeholder: "", or: "",
+                                    displayName: displayName, providerName: providerName)
+            return String(localized: "Back to \(name).")
         }
         var t = text
         for mark in ["⚠️", "⚠", "↻", "⚙"] where t.hasPrefix(mark) { t = String(t.dropFirst(mark.count)) }

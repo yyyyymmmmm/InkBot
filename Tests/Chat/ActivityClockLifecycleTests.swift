@@ -6,6 +6,66 @@ import UIKit
 @MainActor
 @Suite("ActivityClock and ChatActivityController lifecycle", .serialized)
 struct ActivityClockLifecycleTests {
+    #if targetEnvironment(macCatalyst)
+    @Test func macInlineWorkDismissesOnceWithoutStoppingOrChangingPlanFold() throws {
+        let session = ActivityLifecycleSession()
+        session.messages = [ChatMessage(id: "request", role: .user, parts: [.text("Check the sample")], timestamp: nil, rowId: nil)]
+        session.activity.liveTodos = [TodoItem(id: "check", content: "Check sample", status: .inProgress)]
+        let chat = ChatViewController(session: session)
+        let row = try #require(chat.rows.first { $0.messageId == "waiting" })
+        guard case .toolRun(let run) = row.kind else { Issue.record("Expected a provisional work line"); return }
+        let plan = try #require(run.line?.plan)
+        chat.chatCellToggle(rowId: row.id)
+        chat.chatCellTogglePlan(rowId: row.id)
+        chat.view.frame = CGRect(x: 0, y: 0, width: 920, height: 760)
+        chat.settleForInitialDisplay()
+        chat.tableView.layoutIfNeeded()
+        #expect(chat.hasExpandedInlineWork)
+        #expect(chat.collapseInlineWorkIfNeeded())
+        #expect(!chat.collapseInlineWorkIfNeeded())
+        #expect(!chat.expanded.contains(plan.key))
+        #expect(chat.expanded.contains(plan.foldKey))
+        #expect(session.stopCount == 0)
+    }
+
+    @Test func macStandaloneHelperResultYieldsToExpandedShelf() throws {
+        let session = ActivityLifecycleSession()
+        session.isRunning = false
+        session.messages = [ChatMessage(id: "report", role: .system, parts: [.text("Subagent Task Completed: Count samples")],
+                                        timestamp: nil, rowId: 1, report: "Three samples counted.")]
+        let chat = ChatViewController(session: session)
+        let row = try #require(chat.rows.first { $0.id == "report|bg" })
+        chat.chatCellToggle(rowId: row.id)
+        chat.view.frame = CGRect(x: 0, y: 0, width: 920, height: 760)
+        chat.settleForInitialDisplay()
+        chat.activity.shelf.expanded = true
+        #expect(!chat.collapseInlineWorkIfNeeded())
+        #expect(chat.expanded.contains(row.id))
+        chat.activity.shelf.expanded = false
+        #expect(chat.collapseInlineWorkIfNeeded())
+        #expect(!chat.expanded.contains(row.id))
+    }
+
+    @Test func macInlineWorkTapOnlyAcceptsTranscriptWhitespace() {
+        let table = ChatTableView(frame: CGRect(x: 0, y: 0, width: 600, height: 400), style: .plain)
+        let point = CGPoint(x: 30, y: 16)
+        #expect(InlineWorkTapGate.isBlank(table, at: point, in: table))
+        let work = ChatToolCell(style: .default, reuseIdentifier: nil)
+        #expect(!InlineWorkTapGate.isBlank(work.contentView, at: point, in: table))
+        let cell = ChatBaseCell(style: .default, reuseIdentifier: nil)
+        cell.frame = CGRect(x: 0, y: 0, width: 600, height: 60)
+        cell.layoutIfNeeded()
+        table.addSubview(cell)
+        let hit = cell.contentView.convert(point, to: table)
+        #expect(InlineWorkTapGate.isBlank(cell.contentView, at: hit, in: table))
+        let label = UILabel(frame: CGRect(x: 0, y: 0, width: 120, height: 32))
+        cell.contentView.addSubview(label)
+        #expect(!InlineWorkTapGate.isBlank(cell.contentView, at: hit, in: table))
+        #expect(!InlineWorkTapGate.isBlank(UIButton(), at: hit, in: table))
+        #expect(!InlineWorkTapGate.isBlank(UITextView(), at: hit, in: table))
+    }
+    #endif
+
     @Test func turnHistoryRespectsRequestBoundariesAndGatewayVisibility() {
         let session = ActivityLifecycleSession()
         let chat = ChatViewController(session: session)
@@ -364,7 +424,9 @@ struct ActivityClockLifecycleTests {
             chat.loadViewIfNeeded()
             chat.activity.setAttached(true)
             chat.activity.shelf.onToggle?()
-            chat.activity.shelf.pieces[.subagents]?.onToggle?()
+            if chat.activity.shelf.directDetailKind != .subagents {
+                chat.activity.shelf.pieces[.subagents]?.onToggle?()
+            }
             #expect(ActivityClock.shared.isRunning)
         }
 
@@ -408,7 +470,9 @@ struct ActivityClockLifecycleTests {
         chat.loadViewIfNeeded()
         chat.activity.setAttached(true)
         chat.activity.shelf.onToggle?()
-        chat.activity.shelf.pieces[.subagents]?.onToggle?()
+        if chat.activity.shelf.directDetailKind != .subagents {
+            chat.activity.shelf.pieces[.subagents]?.onToggle?()
+        }
         #expect(ActivityClock.shared.subscriberCount == baseline + 1)
 
         chat.activity.setAttached(false)
@@ -442,7 +506,8 @@ private final class ActivityLifecycleSession: ChatSessionModel, ChatActivityProv
     func stopObserving() {}
     func loadOlder() {}
     func send(_ text: String) {}
-    func stop() {}
+    private(set) var stopCount = 0
+    func stop() { stopCount += 1 }
     func sendHidden(_ text: String, display: String?) {}
     func reasoningSeconds(messageId: String) -> [Int: Double] { [:] }
     func setActivityVisible(_ visible: Bool, openSubagent: String?) {}

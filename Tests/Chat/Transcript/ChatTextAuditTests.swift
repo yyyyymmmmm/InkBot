@@ -228,9 +228,8 @@ struct ChatTextAuditTests {
         #expect(ChatBubbleCell.spokenWhen(yesterday).hasPrefix("Yesterday "))
     }
 
-    // MARK: 01-16 Try Again on a stopped turn
-
-    @Test func onlyTheNewestStoppedTurnOffersTryAgain() {
+    // A stopped turn stays addressable, without adding any visible transcript row.
+    @Test func stoppedTurnsStaySilent() {
         let first = ChatMessage(id: "u1", role: .user, parts: [.text("first job")], timestamp: Date(), rowId: 1)
         var stopped1 = ChatMessage(id: "s1", role: .assistant, parts: [], timestamp: Date(), rowId: nil)
         stopped1.interrupted = true
@@ -238,13 +237,8 @@ struct ChatTextAuditTests {
         var stopped2 = ChatMessage(id: "s2", role: .assistant, parts: [], timestamp: Date(), rowId: nil)
         stopped2.interrupted = true
         let messages = [first, stopped1, second, stopped2]
-        func retry(_ id: String, _ rows: [ChatRow]) -> Bool? {
-            for row in rows where row.messageId == id { if case .stoppedEarly(_, let r) = row.kind { return r } }
-            return nil
-        }
         let rows = ChatRowBuilder.build(input(messages))
-        #expect(retry("s1", rows) == false)
-        #expect(retry("s2", rows) == true)
+        #expect(!rows.contains { $0.messageId == "s1" || $0.messageId == "s2" })
         #expect(ChatRowBuilder.retryPrompt(forStoppedAt: 3, input: input(messages)) == "second job")
         #expect(ChatRowBuilder.retryPrompt(forStoppedAt: 1, input: input(messages)) == nil)
         // Not while a reply runs.
@@ -253,11 +247,6 @@ struct ChatTextAuditTests {
         var withPhoto = input(messages)
         withPhoto.media = ChatMediaSnapshot(attachments: ["u2": [MessageAttachment(kind: .image, source: .gateway(path: "/tmp/a.png"), name: "a.png")]])
         #expect(ChatRowBuilder.retryPrompt(forStoppedAt: 3, input: withPhoto) == nil)
-        // The row without Try Again is the line alone.
-        guard let row = rows.first(where: { $0.messageId == "s1" }), case .line(let l) = TextLayout.make(row, width: 402, style: style).content else {
-            Issue.record("no line"); return
-        }
-        #expect(l.retryFrame == nil)
     }
 
     // MARK: 01-17 Your long message, however it's made

@@ -9,6 +9,29 @@ import UIKit.UIGestureRecognizerSubclass
 nonisolated(unsafe) private var pageBarKey: UInt8 = 0
 nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
 
+nonisolated struct MainWindowPlacement {
+    enum Change: Equatable { case ignore, restore(CGRect), save }
+    var opening: CGRect?
+    private var retries = 0
+
+    init(opening: CGRect? = nil) { self.opening = opening }
+
+    static func valid(_ frame: CGRect) -> Bool {
+        !frame.isEmpty && [frame.minX, frame.minY, frame.width, frame.height].allSatisfy { Int(exactly: $0.rounded()) != nil }
+    }
+
+    mutating func change(_ frame: CGRect, fullScreen: Bool) -> Change {
+        guard !fullScreen, Self.valid(frame) else { return .ignore }
+        guard let opening else { return .save }
+        // A matching callback can precede the system's own initial placement. Keep the
+        // target until the launch grace period expires, even after the first match.
+        guard retries < 6, abs(frame.minX - opening.minX) >= 2 || abs(frame.minY - opening.minY) >= 2
+            || abs(frame.width - opening.width) >= 2 || abs(frame.height - opening.height) >= 2 else { return .ignore }
+        retries += 1
+        return .restore(opening)
+    }
+}
+
 @MainActor enum MacWindow {
     static let supportPage = InkBotLinks.support
     static let support = #selector(AppDelegate.inkBotOpenSupport(_:))
@@ -37,10 +60,9 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     /// window came back at the system's first size after every quit. An iPad app's window on the Mac is not restored by
     /// the system unless "Close windows when quitting an application" is off, which it is not by default.
     static let frameKey = "InkBotMacMainWindowFrame"
-    /// The frame asked for while the window opens, and whether its frame is being kept yet.
-    private static var opening: CGRect?
-    private static var asks = 0
-    private static var keeps = false
+    private static var placement = MainWindowPlacement()
+    private static weak var mainScene: UIWindowScene?
+    private static var saveObservers: [NSObjectProtocol] = []
     private static var restoreGen = 0
     private static var frameSaveWork: DispatchWorkItem?
     private static var pendingFrame: CGRect?
@@ -56,55 +78,57 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
     /// shows (measured 2026-11-19: 0.2 s after the frame asked for here, it put its own first size back).
     static func restoreFrame(_ scene: UIWindowScene) {
         guard !touring else { return }
-        keeps = false
-        asks = 0
+        flushFrame()
+        mainScene = scene
+        let center = NotificationCenter.default
+        for observer in saveObservers { center.removeObserver(observer) }
+        saveObservers = [UIScene.willDeactivateNotification, UIScene.didDisconnectNotification,
+                         UIApplication.willTerminateNotification].map { name in
+            center.addObserver(forName: name, object: name == UIApplication.willTerminateNotification ? nil : scene, queue: .main) { _ in
+                MainActor.assumeIsolated { flushFrame() }
+            }
+        }
+        placement = MainWindowPlacement()
         restoreGen += 1
         let gen = restoreGen
-        if let kept = WindowFit.decode(UserDefaults.standard.string(forKey: frameKey), minimum: CGSize(width: dp(320), height: dp(240))) {
+        if let kept = WindowFit.decode(UserDefaults.standard.string(forKey: frameKey), minimum: CGSize(width: dp(320), height: dp(240))),
+           MainWindowPlacement.valid(kept), !scene.isFullScreen {
             let frame = WindowFit.inside(kept, visible: MacSettingsWindow.visibleScreen(around: kept))
             AppLog.note("mac", "main window: as left, \(Int(frame.width))×\(Int(frame.height)) at \(Int(frame.minX)),\(Int(frame.minY))")
-            opening = frame
+            placement.opening = frame
             scene.requestGeometryUpdate(.Mac(systemFrame: frame)) { _ in }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             guard restoreGen == gen else { return }
-            opening = nil
-            keeps = true
+            placement.opening = nil
         }
     }
 
     /// Every move and resize of the main window: where it is now is where it opens next time. Full screen is a state
     /// of the window, not a size to come back at.
     static func frameChanged(_ scene: UIWindowScene) {
-        guard !touring else { return }
+        guard !touring, mainScene === scene else { return }
         let frame = scene.effectiveGeometry.systemFrame
-        if let asked = opening {
-            let there = abs(frame.minX - asked.minX) < 2 && abs(frame.minY - asked.minY) < 2
-                && abs(frame.width - asked.width) < 2 && abs(frame.height - asked.height) < 2
-            if there {
-                opening = nil
-                keeps = true
-                return
-            }
-            // The system's own placement, or a frame on the way: asked again (a few times at most), never kept.
-            if !frame.isEmpty, !scene.isFullScreen, asks < 6 {
-                asks += 1
-                scene.requestGeometryUpdate(.Mac(systemFrame: asked)) { _ in }
-            }
+        switch placement.change(frame, fullScreen: scene.isFullScreen) {
+        case .ignore: return
+        case .restore(let asked):
+            scene.requestGeometryUpdate(.Mac(systemFrame: asked)) { _ in }
             return
+        case .save: pendingFrame = frame
         }
-        guard keeps, !scene.isFullScreen, !frame.isEmpty else { return }
-        pendingFrame = frame
         frameSaveWork?.cancel()
-        let work = DispatchWorkItem {
-            MainActor.assumeIsolated {
-                guard let latest = pendingFrame else { return }
-                pendingFrame = nil
-                UserDefaults.standard.set(WindowFit.encode(latest), forKey: frameKey)
-            }
-        }
+        let work = DispatchWorkItem { MainActor.assumeIsolated { flushFrame() } }
         frameSaveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3, execute: work)
+    }
+
+    /// Closing or quitting immediately after a resize must not lose the debounced frame.
+    private static func flushFrame() {
+        frameSaveWork?.cancel()
+        frameSaveWork = nil
+        guard let latest = pendingFrame else { return }
+        pendingFrame = nil
+        UserDefaults.standard.set(WindowFit.encode(latest), forKey: frameKey)
     }
 
     /// [macpass] 2026-11-14: the app's windows are never tabs, but AppKit's automatic tabbing put Show Tab Bar and
@@ -310,7 +334,7 @@ nonisolated(unsafe) private var pageBarWatchKey: UInt8 = 0
 
 /// [mac] Icon-only buttons say what they do when the pointer rests on them, as a Mac's do (stress test 2026-10-28): one
 /// tool tip on the window finds the button under the pointer and shows the name it already has for VoiceOver. Buttons
-/// with words of their own, rows, and views with a tool tip of their own (the sidebar's) are left alone.
+/// with words of their own and rows other than the main Sessions list are left alone.
 final class MacToolTips: NSObject, UIToolTipInteractionDelegate {
     static let shared = MacToolTips()
 
@@ -325,6 +349,11 @@ final class MacToolTips: NSObject, UIToolTipInteractionDelegate {
         var view: UIView? = hit
         for _ in 0..<6 {
             guard let current = view, current !== window else { return nil }
+            if let cell = current as? SessionListCell, let page = KeyCommands.root?.sessionsViewController,
+               page.organizer?.store != nil, let session = MacSidebar.listSession(in: cell, page: page) {
+                let tip = MacSidebarChat.chatTip(title: SessionRowView.title(session))
+                return UIToolTipConfiguration(toolTip: tip, in: cell.convert(cell.bounds, to: window))
+            }
             if current is UITableViewCell || current is UICollectionViewCell || current is UIScrollView { return nil }
             if let tip = Self.tip(for: current) {
                 return UIToolTipConfiguration(toolTip: tip, in: current.convert(current.bounds, to: window))

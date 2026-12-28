@@ -5,6 +5,11 @@ import Testing
 /// Settings › Feedback: the checked-in destinations, the pure-origin endpoint rule and the
 /// optional log attachment (App/Settings/InkBotFeedbackService.swift).
 @MainActor @Suite struct FeedbackServiceTests {
+    @Test func unexpectedSubmissionErrorsNeverRevealDiagnostics() {
+        let error = NSError(domain: "example", code: 7, userInfo: [NSLocalizedDescriptionKey: "internal serialization failure"])
+        #expect(InkBotFeedbackService.failureText(error) == String(localized: "Delivery could not be confirmed. Retry with the same details to avoid a duplicate."))
+    }
+
     @Test func destinationsShipInTheBundle() {
         // No locally generated file: a fresh clone and CI read the same Info.plist values.
         #expect(Bundle.main.object(forInfoDictionaryKey: "InkBotFeedbackEndpointURL") as? String

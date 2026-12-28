@@ -43,11 +43,24 @@ import UIKit
         return command
     }
 
+    #if targetEnvironment(macCatalyst)
+    /// A custom dictation binding may predate the rename key. Keep that user's binding.
+    static func renameItem(dictation: DictationShortcut?) -> UICommand {
+        if dictation?.input == "r", dictation?.modifiers == [.command, .alternate] {
+            return item(String(localized: "Rename…"), chatRow, row: .rename)
+        }
+        let rename = item(String(localized: "Rename…"), chatRow, "r", [.command, .alternate], row: .rename)
+        (rename as? UIKeyCommand)?.repeatBehavior = .nonRepeatable
+        return rename
+    }
+    #endif
+
     static func menu() -> UIMenu {
+        let dictation = DictationShortcutPref.read()
         let compose: [UIMenuElement] = [
             item(String(localized: "Attach Files…"), attach, "a", [.command, .shift]),
             item(String(localized: "Record Voice Memo"), memo, "r", [.command, .shift]),
-            (DictationShortcutPref.command(for: DictationShortcutPref.read()) as UICommand?) ?? item(String(localized: "Dictate with Hermes"), dictate),
+            (DictationShortcutPref.command(for: dictation) as UICommand?) ?? item(String(localized: "Dictate with Hermes"), dictate),
             item(String(localized: "Talk"), talk, "t", [.command, .shift]),
         ]
         let talking: [UIMenuElement] = [
@@ -55,8 +68,13 @@ import UIKit
             item(String(localized: "End Talk"), endTalk, "e", [.command, .shift]),
             item(String(localized: "Read Replies Aloud"), readReplies),
         ]
+        #if targetEnvironment(macCatalyst)
+        let rename = renameItem(dictation: dictation)
+        #else
+        let rename = item(String(localized: "Rename…"), chatRow, row: .rename)
+        #endif
         let chat: [UIMenuElement] = [
-            item(String(localized: "Rename…"), chatRow, row: .rename),
+            rename,
             item(String(localized: "Pin"), chatRow, "p", [.command, .shift], row: .pin),
             item(String(localized: "Mark as Unread"), chatRow, "u", [.command, .shift], row: .unread),
         ]

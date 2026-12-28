@@ -195,7 +195,7 @@ nonisolated struct SpringHold: Equatable {
     @discardableResult
     func perform(_ session: UIDropSession) -> Bool {
         let providers = Self.files(session)
-        let found = list.flatMap { target(session.location(in: $0)) } ?? current
+        let found = list.flatMap { target(session.location(in: $0)) }
         exit()
         guard let found, !providers.isEmpty else { return false }
         Haptics.play(.soft)

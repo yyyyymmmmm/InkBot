@@ -20,7 +20,9 @@ enum PromptsSheet {
         edit.accessibilityIdentifier = "prompts.edit"
         page.navigationItem.rightBarButtonItems = [add, edit]
         followEdit(edit, add: add, model: model)
-        return ChatSheet.wrap(page, title: String(localized: "Prompts"))
+        let nav = ChatSheet.wrap(page, title: String(localized: "Prompts"))
+        SheetStyle.prepareMacDismissal(nav)
+        return nav
     }
 
     /// Edit shows only while there is something to edit, and reads Done (prominent) while editing; emptying the list in
@@ -253,8 +255,10 @@ struct SavedPromptRow: View {
 }
 
 /// New Prompt / Edit Prompt: an optional title and the prompt's words; Save once there are words. Typed changes hold the
-/// sheet open (no swipe-down or Escape), and Cancel asks before throwing them away.
-final class PromptEditorViewController: UIViewController, UITextViewDelegate {
+/// sheet open; Cancel and Escape ask before throwing them away.
+final class PromptEditorViewController: UIViewController, UITextViewDelegate, UITextFieldDelegate, EscapeCancelling {
+    private var finished = false
+    private var composing: Bool { titleField.markedTextRange != nil || textView.markedTextRange != nil }
     private let prompt: SavedPrompt?
     private let onSave: (String, String) -> Void
     private let card = UIView()
@@ -278,7 +282,7 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
         navigationItem.hidesBackButton = true
         let cancel = UIBarButtonItem.inkBotClose(.cancel, action: UIAction { [weak self] _ in self?.cancel() })
         cancel.accessibilityIdentifier = "prompt.cancel"
-        navigationItem.leftBarButtonItem = cancel
+        navigationItem.inkBotPlaceFormClose(cancel)
         // [Mac UI check 2026-11-13] L5: a titled Save, so the bar's disabled stand-in can say "Save" as Edit Bot's does
         // (`setProminentEnabled`); the system's disabled prominent Save was white on pale grey in the light look.
         let save = UIBarButtonItem(title: String(localized: "Save"), primaryAction: UIAction(title: String(localized: "Save")) { [weak self] _ in self?.commit() })
@@ -309,7 +313,7 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
         titleField.clearButtonMode = .whileEditing
         titleField.returnKeyType = .next
         titleField.accessibilityIdentifier = "prompt.title"
-        titleField.addAction(UIAction { [weak self] _ in self?.textView.becomeFirstResponder() }, for: .editingDidEndOnExit)
+        titleField.delegate = self
         titleField.addAction(UIAction { [weak self] _ in self?.textChanged() }, for: .editingChanged)
         let rule = UIView()
         rule.backgroundColor = InkBotPalette.separator
@@ -373,6 +377,7 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        SheetStyle.routeDismissal(of: self)
         if let sheet = navigationController?.sheetPresentationController, sheet.selectedDetentIdentifier != .large {
             sheet.animateChanges { sheet.selectedDetentIdentifier = .large }
         }
@@ -384,6 +389,13 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
         if isMovingFromParent { navigationController?.isModalInPresentation = false }
     }
 
+    func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+        if !composing { textView.becomeFirstResponder() }
+        return false
+    }
+
+    func textFieldDidChangeSelection(_ textField: UITextField) { textChanged() }
+    func textViewDidChangeSelection(_ textView: UITextView) { textChanged() }
     func textViewDidChange(_ textView: UITextView) { textChanged() }
 
     /// Anything typed that the saved prompt (or an empty new one) doesn't have.
@@ -394,30 +406,52 @@ final class PromptEditorViewController: UIViewController, UITextViewDelegate {
     private func textChanged() {
         let empty = textView.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         placeholder.isHidden = !textView.text.isEmpty
-        save?.setProminentEnabled(!empty)   // [Mac UI check 2026-11-13] L5: disabled reads as Edit Bot's Save does
-        navigationController?.isModalInPresentation = edited
+        guard !finished else { return }
+        save?.setProminentEnabled(!empty && !composing)   // [Mac UI check 2026-11-13] L5: disabled reads as Edit Bot's Save does
+        navigationController?.isModalInPresentation = edited || composing
     }
 
     private func cancel() {
-        guard edited else { navigationController?.popViewController(animated: true); return }
+        guard !finished, presentedViewController == nil, navigationController?.topViewController === self else { return }
+        guard edited else { finish(); return }
         let alert = UIAlertController(title: String(localized: "Discard Changes?"), message: nil, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: String(localized: "Discard Changes"), style: .destructive) { [weak self] _ in
-            self?.navigationController?.popViewController(animated: true)
+            self?.finish()
         })
         alert.addAction(UIAlertAction(title: String(localized: "Keep Editing"), style: .cancel))
         present(alert, animated: true)
     }
 
-    override var keyCommands: [UIKeyCommand]? { save?.isEnabled == true ? [.save("Save", #selector(saveFromKeyboard))] : [] }
+    private func finish() {
+        guard !finished, navigationController?.topViewController === self else { return }
+        finished = true
+        navigationController?.isModalInPresentation = false
+        navigationController?.popViewController(animated: true)
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard !finished, !composing, presentedViewController == nil else { return [] }
+        var keys = [UIKeyCommand.inkBotSheetEscape(#selector(escapeKey))]
+        if save?.isEnabled == true { keys.append(.save(String(localized: "Save"), #selector(saveFromKeyboard))) }
+        return keys
+    }
+    @objc private func escapeKey() { _ = escapeCancel() }
+    func escapeCancel() -> Bool {
+        if !composing { cancel() }
+        return true
+    }
+    override func accessibilityPerformEscape() -> Bool { escapeCancel() }
     override var canBecomeFirstResponder: Bool { true }
     @objc private func saveFromKeyboard() { commit() }
 
     private func commit() {
         let text = textView.text ?? ""
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        onSave(titleField.text ?? "", text)
+        guard !finished, !composing, presentedViewController == nil, navigationController?.topViewController === self,
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let title = titleField.text ?? ""
+        finish()
+        onSave(title, text)
         Haptics.play(.success)
-        navigationController?.popViewController(animated: true)
     }
 }
 

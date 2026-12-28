@@ -61,7 +61,7 @@ struct ChatCatchUpRaceTests {
         #expect(await waitUntil { h.lastUser?.rowId == 10 })
         s.stop()
         s.send("two")
-        #expect(h.notices.contains("Waiting for stop"))
+        #expect(h.notices.isEmpty)
         #expect(await waitUntil { h.lastUser?.rowId == 20 })
         let late = h.event("message.complete", ["status": "interrupted", "persisted_turn": ["user_row_id": 10]], seq: 70)
         await h.emit([late, late, h.event("message.start", seq: 71), h.event("session.info", ["running": false], seq: 69)])

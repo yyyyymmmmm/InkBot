@@ -288,12 +288,14 @@ struct AttachmentUploadQueueTests {
         let gate = Latch()
         client.onUpload { _, _ in try await gate.wait(); return Data("{\"path\":\"/r/x\"}".utf8) }
         let b = try makeFile(center, kind: .file, name: "notes.md")
+        center.setText("draft", scope: "s", profile: "default")
         center.add(b, scope: "s", profile: "default")
         #expect(await waitUntil { if case .uploading? = center.items[b.id]?.upload { return true } else { return false } })
         center.remove(b.id, scope: "s")
         #expect(center.items[b.id] == nil)
         #expect(await waitUntil { center.debugCurrent == nil })
         #expect(center.draft("s").attachments.isEmpty)
+        #expect(center.draft("s").text == "draft")
     }
 
     @Test func serverErrorRetriesOnceAfterTwoSecondsThenFails() async throws {
@@ -306,12 +308,20 @@ struct AttachmentUploadQueueTests {
         #expect(client.uploads.count == 1)                                  // the retry waits 2 s
         #expect(await waitUntil(timeout: .seconds(4)) { center.items[a.id]?.failure != nil })
         #expect(client.uploads.count == 2)
-        #expect(center.items[a.id]?.failure?.reason == "Couldn’t upload “photo.jpg” (gateway error 500).")
+        let expected = AttachmentUploadError.connection("photo.jpg").reason
+        #expect(center.items[a.id]?.failure?.reason == expected)
         #expect(center.items[a.id]?.failure?.retryable == true)
+        center.setText("keep this draft", scope: "s", profile: "default")
+        let pending = AttachmentImporter.placeholder(id: UUID().uuidString, kind: .file, name: "bad.pdf")
+        center.add(pending, scope: "s", profile: "default")
+        center.failPreparing(pending.id)
+        #expect(center.draft("s").attachments.map(\.id) == [a.id])
         // Try Again uploads it.
         client.onUpload { upload, _ in Data("{\"path\":\"\(FakeTransferClient.destination(upload.body))\"}".utf8) }
         center.retry(a.id)
         #expect(await waitUntil { center.items[a.id]?.isUploaded == true })
+        #expect(center.draft("s").text == "keep this draft")
+        #expect(center.draft("s").attachments.map(\.id) == [a.id])
     }
 
     @Test func staleRootIsReadAgainOnce() async throws {
@@ -399,7 +409,7 @@ struct AttachmentUploadQueueTests {
         let a = try makeFile(center, kind: .file, name: "clip.mov")
         center.add(a, scope: "s", profile: "default")
         #expect(await waitUntil { center.items[a.id]?.failure != nil })
-        #expect(center.items[a.id]?.failure?.reason == "“clip.mov” is too big for your gateway.")
+        #expect(center.items[a.id]?.failure?.reason == String(localized: "“\("clip.mov")” is too big for your gateway."))
         #expect(center.items[a.id]?.failure?.retryable == false)
         #expect(client.uploads.count == 1)
     }
@@ -688,7 +698,7 @@ struct AttachmentPipelineTests {
         let t = try await setup()
         let resume = try ChatFixtures.json("perf-resume.json")["result"]!
         t.h.client.onCall { method, params in
-            if method == "image.attach" { return [:] }                         // the stock fixtures' answer
+            if method == "image.attach" { return ["message": "invalid_params /internal/path"] }
             return try Self.answer(method, params, resume: resume)
         }
         let taken = t.center.takeForSend(t.scope).attachments

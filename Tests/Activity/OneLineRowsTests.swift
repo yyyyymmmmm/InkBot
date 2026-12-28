@@ -363,7 +363,7 @@ struct OneLineRowsTests {
         screen.messages[1].interrupted = true
         let stopped = ChatRowBuilder.build(screen)
         let history = try #require(line(stopped))
-        #expect(history.1.stopped && history.1.processTitle == "Stopped")
+        #expect(history.1.stopped && history.1.processTitle == String(localized: "Work process"))
         #expect(!stopped.contains { $0.id == "a|stopped" })
         screen.messages[1].interrupted = false
         screen.messages[1].error = "Failed."

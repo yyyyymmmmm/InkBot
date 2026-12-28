@@ -46,6 +46,7 @@ struct DictationShortcutRow: View {
 }
 
 struct DictationShortcutPage: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var editor = DictationShortcutEditor(value: DictationShortcutPref.read())
 
     var body: some View {
@@ -59,7 +60,7 @@ struct DictationShortcutPage: View {
                         if accepted { persist() }
                         return accepted
                     }
-                    .frame(minHeight: dp(44))
+                    .frame(minHeight: DeviceWord.isMac && !typeSize.isAccessibilitySize ? MacForm.controlHeight : dp(44))
                     .accessibilityIdentifier("settings.dictation-shortcut")
                     Button("Cancel", role: .cancel) { editor.cancel() }
                         .accessibilityIdentifier("settings.dictation-shortcut.cancel")

@@ -74,6 +74,192 @@ struct ActivityPillLayoutTests {
         #expect(BackgroundProcess.inlineID(call) == job.id)
     }
 
+    @Test func outsideClickShieldOnlyCoversTheChatOutsideAnExpandedShelf() {
+        let chat = UIView(frame: CGRect(x: 0, y: 0, width: 800, height: 800))
+        let shelf = makeShelf()
+        chat.addSubview(shelf)
+        layout(shelf)
+        let shield = ActivityShelfDismissView(shelf: shelf)
+        shield.sync()
+        #expect(shield.superview == nil)
+        shelf.expanded = true
+        layout(shelf)
+        shield.sync()
+        #expect(chat.hitTest(CGPoint(x: 720, y: 730), with: nil) === shield)
+        #expect(!shield.point(inside: CGPoint(x: 193, y: 22), with: nil))
+        var closes = 0
+        shelf.onCollapseAll = { closes += 1; shelf.expanded = false }
+        shield.dismiss()
+        shield.dismiss()
+        shield.sync()
+        #expect(closes == 1)
+        #expect(shield.superview == nil)
+        #expect(!shelf.summary.entries.isEmpty)
+    }
+
+    @Test func outsideClickTracksVisibilityAndDoesNotBlockTranscriptDrags() {
+        let chat = UIView(frame: CGRect(x: 0, y: 0, width: 800, height: 800))
+        let transcript = UITableView(frame: chat.bounds)
+        chat.addSubview(transcript)
+        let shelf = makeShelf()
+        chat.addSubview(shelf)
+        shelf.expanded = true
+        layout(shelf)
+        let shield = ActivityShelfDismissView(shelf: shelf, transcript: transcript)
+        let originalCount = transcript.gestureRecognizers?.count ?? 0
+        shield.sync()
+        shield.sync()
+        let outside = CGPoint(x: 720, y: 730)
+        #expect(chat.hitTest(outside, with: nil)?.isDescendant(of: transcript) == true)
+        #expect(transcript.gestureRecognizers?.count == originalCount + 1)
+        let button = UIButton(frame: CGRect(x: 700, y: 700, width: 80, height: 80))
+        chat.insertSubview(button, belowSubview: shield)
+        #expect(chat.hitTest(outside, with: nil) === shield)
+        var closes = 0
+        shelf.onCollapseAll = { closes += 1; shelf.expanded = false }
+        shelf.isHidden = true
+        shield.dismiss()
+        #expect(closes == 0)
+        shield.sync()
+        #expect(shield.superview == nil)
+        #expect(transcript.gestureRecognizers?.count == originalCount)
+        #expect(chat.hitTest(outside, with: nil) === button)
+    }
+
+    #if targetEnvironment(macCatalyst)
+    #if DEBUG
+    private final class ShelfSession: FakeChatSession, ChatActivityProviding {
+        var activity = ChatActivity()
+        var onActivityChange: (() -> Void)?
+        let liveStep: ToolLine? = nil
+        let statusIsWorking = false
+        let providerWait: String? = nil
+        let displayFlags = DisplayFlags()
+        let activityStore: ActivityStore? = nil
+        let activityRuntimeId: String? = nil
+        let hiddenTurnAnchor: String? = nil
+        var revealedSteps: Set<String> = []
+        var stopCalls = 0
+        override func stop() { stopCalls += 1 }
+        func sendHidden(_ text: String, display: String?) {}
+        func reasoningSeconds(messageId: String) -> [Int: Double] { [:] }
+        func setActivityVisible(_ visible: Bool, openSubagent: String?) {}
+    }
+
+    @Test func escapeFoldsPreviousTasksOnceWithoutStoppingOrClearingComposer() throws {
+        let session = ShelfSession(count: 0)
+        session.activity.retainedTodos = [TodoItem(id: "a", content: "Review", status: .completed),
+                                          TodoItem(id: "b", content: "Verify", status: .pending)]
+        let chat = ChatViewController(session: session)
+        chat.loadViewIfNeeded()
+        chat.view.frame = CGRect(x: 0, y: 0, width: 840, height: 720)
+        chat.view.layoutIfNeeded()
+        chat.composer.textView.text = "Unsent"
+        let activity = chat.activity
+        activity.updateShelf(animated: false)
+        let piece = try #require(activity.shelf.pieces[.previousTasks])
+        activity.shelf.onToggle?()
+        #expect(piece.isOpen)
+        #expect(activity.hasExpandedActivityShelf)
+        #expect(activity.dismissActivityShelfIfNeeded())
+        #expect(!activity.dismissActivityShelfIfNeeded())
+        #expect(!piece.isOpen)
+        #expect(!chat.view.subviews.contains { $0 is ActivityShelfDismissView })
+        #expect(chat.composer.textView.text == "Unsent")
+        #expect(session.stopCalls == 0)
+        activity.shelf.onToggle?()
+        #expect(piece.isOpen)
+        let shield = try #require(chat.view.subviews.compactMap { $0 as? ActivityShelfDismissView }.first)
+        shield.dismiss()
+        #expect(!activity.hasExpandedActivityShelf)
+        #expect(!piece.isOpen)
+        #expect(session.stopCalls == 0)
+    }
+    #endif
+
+    @Test func helperEditingEndRetainsDraftWithoutSendingOrStopping() throws {
+        let body = SubagentsBody(panel: true)
+        let helper = SubagentProgress(id: "child", goal: "Check", status: .running, taskCount: 1, taskIndex: 0,
+                                      startedAt: 1, updatedAt: 1, stream: [])
+        var drafts: [String: String] = [:]
+        body.onDraftChange = { drafts[$0] = $1 }
+        body.onSteer = { _, _ in Issue.record("Dismissing must not send") }
+        body.onStop = { _ in Issue.record("Dismissing must not stop") }
+        func select(_ id: String?) {
+            body.update(children: [helper], selected: id, tail: nil, draft: drafts[helper.id] ?? "", feedback: nil,
+                        busy: false, wide: false, width: 400, now: 2)
+        }
+        func field(in view: UIView) -> UITextField? {
+            if let field = view as? UITextField { return field }
+            return view.subviews.compactMap { field(in: $0) }.first
+        }
+        select(helper.id)
+        let editor = try #require(field(in: body))
+        editor.text = "  Unsent note  "
+        editor.sendActions(for: .editingDidEnd)
+        select(nil)
+        select(helper.id)
+        #expect(drafts[helper.id] == "  Unsent note  ")
+        #expect(field(in: body)?.text == drafts[helper.id])
+    }
+
+    @Test func singlePreviousTasksUsesOneHeaderAndKeepsCompletionCount() throws {
+        let shelf = makeShelf()
+        let previous = try #require(shelf.pieces[.previousTasks])
+        shelf.summary = ActivityPill(entries: [.init(kind: .previousTasks, words: "Prior")])
+        shelf.expanded = true
+        #expect(shelf.directDetailKind == .previousTasks)
+        previous.setOpen(true, animated: false)
+        layout(shelf)
+        #expect(shelf.summaryHeader.isHidden)
+        #expect(shelf.collapseAll.isHidden)
+        #expect(previous.frame.minY == 0)
+        #expect(!previous.header.isHidden)
+        #expect(ActivityShelfView.taskProgress(done: 7, total: 9) == String(localized: "Completed") + " 7/9")
+        shelf.summary.entries.append(.init(kind: .tasks, words: "Current"))
+        layout(shelf)
+        #expect(!shelf.summaryHeader.isHidden)
+        #expect(!shelf.collapseAll.isHidden)
+        #expect(shelf.directDetailKind == nil)
+    }
+
+    @Test func helperAndOperationPopoverConsumesOutsideClick() throws {
+        let host = UIViewController()
+        let page = UIViewController()
+        let panel = ChatActivityController.detailPopover(page, title: "Details", from: host, anchor: nil)
+        let popover = try #require(panel.popoverPresentationController)
+        #expect(panel.modalPresentationStyle == .popover)
+        #expect(panel.topViewController === page)
+        #expect(popover.sourceView != nil || popover.sourceItem != nil)
+        #expect(popover.passthroughViews?.isEmpty == true)
+    }
+    #endif
+
+    @Test func completionFoldsOnceAndAllowsReview() {
+        let shelf = makeShelf()
+        shelf.expanded = true
+        let finished = ActivityPill(entries: [.init(kind: .previousTasks, words: "Tasks 2/2", isHistorical: true)])
+        #expect(shelf.shouldFoldOnCompletion(next: finished))
+        #expect(shelf.keepsReviewEntry(next: finished))
+        #expect(!shelf.shouldFoldOnCompletion(next: shelf.summary))
+        shelf.summary = finished
+        #expect(!shelf.shouldFoldOnCompletion(next: finished))
+        shelf.expanded = false
+        #expect(shelf.keepsReviewEntry(next: finished))
+        #expect(!shelf.keepsReviewEntry(next: ActivityPill(entries: [])))
+        shelf.summary = ActivityPill(entries: [])
+        #expect(!shelf.keepsReviewEntry(next: finished))
+    }
+
+    @Test func panelReservesCommandsAndExactTimingForStepDetails() {
+        let call = ToolCall(id: "step", name: "terminal", title: "terminal", argsText: #"{"command":"echo private-preview"}"#,
+                            summary: nil, state: .done, durationSeconds: 42)
+        let cell = StepPanelCell(style: .default, reuseIdentifier: nil)
+        cell.configure(call)
+        #expect(cell.accessibilityLabel == String(localized: "Ran a command"))
+        #expect(StepDetailViewController.duration(call) != nil)
+    }
+
     @Test func collapsedHugsContentAndOnlyThePillTakesTouches() {
         let shelf = makeShelf()
         layout(shelf)
