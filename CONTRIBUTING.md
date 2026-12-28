@@ -1,6 +1,6 @@
 # 参与 InkBot 开发
 
-本指南适用于私有客户端仓库。开始前请阅读[行为准则](CODE_OF_CONDUCT.md)、[架构说明](docs/ARCHITECTURE.md)和[项目许可](LICENSE)。涉及漏洞、账号或凭据时，先按[安全报告流程](SECURITY.md)处理。
+本指南适用于公开的 InkBot 客户端仓库。开始前请阅读[行为准则](CODE_OF_CONDUCT.md)、[架构说明](docs/ARCHITECTURE.md)和[项目许可](LICENSE)。涉及漏洞、账号或凭据时，先按[安全报告流程](SECURITY.md)处理。
 
 ## 选择验证路径
 

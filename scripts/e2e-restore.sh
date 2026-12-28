@@ -5,7 +5,7 @@
 #   Starts the fixture on 127.0.0.1:${HQN_RESTORE_PORT:-9800} (9800-9809 only; refuses a busy port), writes its invented
 #   credentials to build/fixtures/e2e-restore.json (0600, never printed), runs -only-testing:InkBotUITests/
 #   RestoreEndToEndTests (HQN_RESTORE_ONLY="testR1_…,…" narrows it), and stops the fixture it started. Screens go to
-#   .build/shots (HQN_SHOTS_DIR). DerivedData: ${HQN_DD:-.build/DerivedData}. Use your own simulator, never one signed
+#   .build/shots (HQN_SHOTS_DIR). DerivedData: ${HQN_DD:-build/dd}. Use your own simulator, never one signed
 #   in to a real gateway.
 set -e
 cd "$(dirname "$0")/.."
@@ -13,7 +13,7 @@ SIM=${1:?usage: scripts/e2e-restore.sh SIM_UDID}
 PORT=${HQN_RESTORE_PORT:-9800}
 FIX=build/fixtures
 SHOTS=${HQN_SHOTS_DIR:-$PWD/.build/shots}
-DD=${HQN_DD:-.build/DerivedData}
+DD=${HQN_DD:-build/dd}
 mkdir -p $FIX $SHOTS && chmod 700 $FIX
 # HQN_ANY_PORT=1: another range (integration and ship runs use their own ports).
 if [[ -z "$HQN_ANY_PORT" ]] && (( PORT < 9800 || PORT > 9809 )); then echo "HQN_RESTORE_PORT must be in 9800-9809"; exit 1; fi

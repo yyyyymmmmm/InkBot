@@ -10,11 +10,11 @@ Mac 与 iOS 使用相同的 `InkBot` 方案。Mac 产品名为 `InkBot.app`。�
 scripts/build-mac.sh build Debug
 ```
 
-默认输出在 `build/dd-mac/Build/Products/Debug-maccatalyst/InkBot.app`，日志在 `build/last-mac-build.log`。把 `build` 参数改为 `run` 可在构建后打开应用。仅在需要验证旧身份且具备相应权限时设置 `HQ_IDENTITY=original`，其输出目录为 `build/dd-mac-original`。Debug 版使用独立的 Keychain 服务和退出标记，其他文件仍可能按应用标识共享。
+默认输出在 `build/dd-mac/Build/Products/Debug-maccatalyst/InkBot.app`，日志在 `build/last-mac-build.log`。把 `build` 参数改为 `run` 可在构建后打开应用。Debug 版使用独立的 Keychain 服务和退出标记，其他文件仍可能按应用标识共享。
 
 ## 发布范围
 
-InkBot 0.1.0（构建 7）的未签名 IPA 面向 iPhone 和 iPad。Mac Catalyst 使用上述脚本独立构建。验证 Mac 时记录构建配置、应用标识和处理器架构，不能用 iOS 的编译结果代替 Mac 验收。
+InkBot 0.2.0（构建 9）同时发布 iPhone / iPad 未签名 IPA 与 Apple 芯片 Mac 的 arm64 安装盘。Mac Catalyst 使用上述脚本构建，安装盘布局素材见 [scripts/dmg/README.md](../scripts/dmg/README.md)。本地 DMG 为 ad-hoc 签名、未公证；验证 Mac 时记录构建配置、应用标识和处理器架构，不能用 iOS 的编译结果代替 Mac 验收。
 
 ## 窗口与交互
 

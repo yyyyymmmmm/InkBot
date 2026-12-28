@@ -1,10 +1,10 @@
 # InkBot 开发与验收指南
 
-**适用版本**　v0.1.0 · 构建 7 · Apple 客户端
+**适用版本**　v0.2.0 · 构建 9 · Apple 客户端
 
 本指南用于准备开发环境和复核版本行为。下列检查项是验收目标。记录结果时注明设备、系统版本、构建提交、Hermes 版本及权限。未连接真实服务的场景单列为待验证。
 
-- [变更范围](docs/updates/2026-12-16.md) · [视觉规范](docs/InkBot-视觉设计规范.md) · [iPhone 任务页](docs/design/iphone-tasks.md) · [屏幕来源](docs/design/computer-targets.md)
+- [版本记录](CHANGELOG.md) · [视觉规范](docs/InkBot-视觉设计规范.md) · [iPhone 任务页](docs/design/iphone-tasks.md) · [屏幕来源](docs/design/computer-targets.md)
 - 工程和模块沿用 `InkBot`，保留协议与存储标识以支持升级。许可和第三方声明见[项目说明](README.md)。
 
 ## 运行
@@ -112,7 +112,7 @@ HQN_OFFLINE_ONLY=testGatewayRouteDraftFailureKeepsCurrentConnection,testVerified
 
 ## 扩展部署与恢复
 
-在独立测试档案中打开「设置 → 工具与扩展 → 扩展与更新」。使用 [InkBot 插件目录](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot) 核对发行版本。以下内容对应手机互联 (Mobile Link) 0.1.0 与 InkBot-Pack 0.1.0。
+在独立测试档案中打开「设置 → 工具与扩展 → 扩展与更新」。使用 [InkBot 插件目录](https://github.com/yyyyymmmmm/hermes-plugins/tree/main/InkBot) 核对发行版本。以下内容对应手机互联 (Mobile Link) 0.1.16 与 InkBot-Pack 0.1.1。
 
 | 操作 | 通过条件 |
 |---|---|

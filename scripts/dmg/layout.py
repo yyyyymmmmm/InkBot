@@ -1,6 +1,5 @@
 from pathlib import Path
 import sys,shutil
-sys.path.insert(0,str(Path(__file__).parent/'deps'))
 from ds_store import DSStore
 from mac_alias import Alias
 root=Path(sys.argv[1]);assert root.is_mount() and root.name=='InkBot'

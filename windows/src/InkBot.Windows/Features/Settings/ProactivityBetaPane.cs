@@ -14,7 +14,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace InkBot.Features.Settings;
 
-/// [proactivity-beta] Settings › General › Proactivity (Beta) (App/Settings/ProactivityBetaPage.swift).
+/// [proactivity-beta] Settings › General › Proactivity (Beta).
 /// [proactivity-settings] Mirrors the Apple page: one section per question a person asks.
 ///   1. Status card (bot picker, live status headline, master switch).
 ///   2. Today (metrics strip, Check In Now, Open Items & History).

@@ -10,8 +10,8 @@
 #   build/fixtures/e2e-sessions.json (0600, never printed), passes that path as TEST_RUNNER_HQN_UI_CREDENTIALS and the
 #   screenshot folder as TEST_RUNNER_HQN_SHOTS_DIR (default .build/shots), runs
 #   -only-testing:InkBotUITests/SessionsTests (HQN_SESSIONS_ONLY="testSwipes,…" narrows it) with derived data
-#   in ${HQN_DD:-.build/DerivedData}, and stops the fixture it started.
-#   Use this stream's own simulator (HQN-sessions 053BFB07-4BC1-40C3-8FC4-74BD48EC66A0).
+#   in ${HQN_DD:-build/dd}, and stops the fixture it started.
+#   Use an isolated simulator UDID or set HQ_SIM.
 set -e
 cd "$(dirname "$0")/.."
 SIM=${1:-${HQ_SIM:?Pass an isolated simulator UDID or set HQ_SIM}}
@@ -19,7 +19,7 @@ PORT=${2:-${HQN_SESSIONS_PORT:-9820}}
 SEED=${HQN_SESSIONS_SEED:-default}
 FIX=build/fixtures
 SHOTS=${HQN_SHOTS_DIR:-$PWD/.build/shots}
-DD=${HQN_DD:-.build/DerivedData}
+DD=${HQN_DD:-build/dd}
 mkdir -p $FIX $SHOTS && chmod 700 $FIX
 
 if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1; then

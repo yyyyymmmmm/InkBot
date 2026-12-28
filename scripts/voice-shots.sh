@@ -5,7 +5,7 @@
 # are driven by the DEBUG hooks -InkBotDebugMemoShot / -InkBotDebugMemoShotNotice / -InkBotDebugMemoShotTip (App/Debug/VoiceDebugHooks.swift).
 set -e
 cd "$(dirname "$0")/.."
-SIM=${1:-${HQ_SIM:-1BE77711-F7EF-4BE6-AE1B-2D4DE84525D2}}
+SIM=${1:-${HQ_SIM:?Pass an isolated simulator UDID or set HQ_SIM}}
 PORT=9726
 BUNDLE=com.inkbot.app
 OUT=.build/shots

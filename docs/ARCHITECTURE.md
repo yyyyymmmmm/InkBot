@@ -1,6 +1,6 @@
 # InkBot 架构
 
-适用于 InkBot 0.1.0（构建 7）的 Apple 客户端。Windows 共用部分业务协议，界面与打包路径独立。用户操作指南与版本说明见[文档中心](README.md)。
+适用于 InkBot 0.2.0（构建 9）的 Apple 客户端。Windows 共用部分业务协议，界面与打包路径独立。用户操作指南与版本说明见[文档中心](README.md)。
 
 ## 工程和入口
 
@@ -40,7 +40,7 @@ Apple 客户端使用 Swift 6、UIKit 与 SwiftUI。用根目录的 `project.yml
 
 ## 构建身份和扩展
 
-默认使用 `native`。`HQ_ORIGINAL=YES` 生成的配置引入 `project-original.yml`，为旧身份嵌入相关扩展。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `InkBot`、历史偏好键和协议字段。
+工程使用 `project.yml` 的单一构建身份，上游的 native/original 双身份配置已退役；`project-appstore.yml` 仅用于 App Store 分发。核对 `App/Identity`、Keychain、App Group、URL Scheme 和关联域名后再改变分发身份。保留工程及模块名 `InkBot`、历史偏好键和协议字段。
 
 通知与分享涉及 `Shared`、`ShareKit`、`ShareExtension`、`App/Share` 和对应权限配置。系统快捷指令见 `App/Intents` 和 `HermesKit/Intents`。验证无前台窗口时的路由、账户选择及重复提交。Windows 是独立工程，Apple 目标也会读取 `windows/src/Hermes.Core/Chat/ConversationGuidance.txt`。
 

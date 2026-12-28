@@ -10,4 +10,7 @@ __pycache__/
 *.swiftmodule
 *.swiftdoc
 *.swiftsourceinfo
+dist/
+release/
+*.xcresult
 

@@ -11,7 +11,7 @@
 #   HQN_MENUS_ONLY="test03_…,test10_…" runs only those tests; HQN_MENUS_DARK=1 runs them in dark appearance;
 #   HQN_MENUS_AX3=1 sets the simulator's text size to AX3 for the run (test16's large-text screenshots).
 #   HQN_MENUS_DESKTOPLOOK=1 launches the app with the Desktop Look on; HQN_MENUS_SKIN=<id> with that skin.
-#   Use this stream's own simulator (HQN-menus 58CAE3EE-2061-43F9-91A2-9A1E7C42FB8F).
+#   Use an isolated simulator UDID or set HQ_SIM.
 #
 # "Critical process InkBot crashed in (null)" is usually NOT this app crashing: XCTest watches for crashes by
 # process name across every simulator ("listening for crashes of extra processes named InkBot"), so another

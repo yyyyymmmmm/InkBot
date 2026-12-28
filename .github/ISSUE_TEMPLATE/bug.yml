@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: App version and build
-      placeholder: e.g. 1.0.2 (923)
+      placeholder: e.g. 0.2.0 (9)
   - type: textarea
     id: more
     attributes:

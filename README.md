@@ -9,11 +9,12 @@ InkBot 是 Hermes Agent 的原生客户端。你可以在手机上继续会话�
 | 目标 | 从这里开始 |
 | --- | --- |
 | 在 iPhone 或 iPad 试用 | 下载未签名 IPA 和校验文件，核对摘要后自行签名。要求 iOS 或 iPadOS 26 及以上 |
+| 在 Mac 试用 | 下载 arm64 安装盘和校验文件，本地 ad-hoc 签名、未公证。要求 macOS 26 及以上 |
 | 连接已有服务 | 打开「连接指南」，扫描 Hermes 连接二维码或手动填写网关地址，按提示登录 |
 | 让智能体使用扩展 | 在支持管理操作的 Hermes 连接中打开「设置 → 工具与扩展 → 扩展与更新」，[核对目标与权限](docs/extensions.md) |
 | 从源码构建 | 按[开发与验收](InkBot-开发与验收.md)生成 Apple 工程，或查看 [Mac](docs/mac.md) 和 [Windows](windows/) 目录 |
 
-当前源码为 v0.2.0（构建 9），面向 iPhone 和 iPad，Mac 可从同一源码构建。可下载的未签名包以发布页附件为准。Windows 仍需在 Windows 上构建。
+当前源码为 v0.2.0（构建 9），面向 iPhone、iPad 与 Mac。可下载的未签名 IPA 和 Mac 安装盘以发布页附件为准。Windows 仍需在 Windows 上构建。
 
 ## 从源码启动
 

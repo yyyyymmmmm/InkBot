@@ -2,7 +2,7 @@
 
 在设置中搜索「设备访问」。此处管理智能体可请求的手机能力。若要查看智能体所在电脑，请转到[屏幕来源](design/computer-targets.md)。
 
-InkBot 0.1.0 的默认未签名包没有可用的 APNs 推送配置。后台唤醒依赖有效签名、推送注册和网关支持。接入 `inkbot-bridge` 后，先在[设备访问设置](../App/DeviceAccess/DeviceAccessSettingsView.swift)检查服务、设备开关和系统权限，再通过[请求处理器](../App/DeviceAccess/DeviceAccessCenter.swift)核对请求结果。超时后先用原请求标识查询，尤其不要重复创建提醒或日历事件。
+InkBot 的默认未签名包没有可用的 APNs 推送配置。后台唤醒依赖有效签名、推送注册和网关支持。接入 `inkbot-bridge` 后，先在[设备访问设置](../App/DeviceAccess/DeviceAccessSettingsView.swift)检查服务、设备开关和系统权限，再通过[请求处理器](../App/DeviceAccess/DeviceAccessCenter.swift)核对请求结果。超时后先用原请求标识查询，尤其不要重复创建提醒或日历事件。
 
 以下协议说明保留旧版插件引入各项能力时的版本号。
 
