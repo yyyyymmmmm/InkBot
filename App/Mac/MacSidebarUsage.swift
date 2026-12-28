@@ -758,7 +758,7 @@ private struct MacSubscriptionPopover: View {
                     .font(.inkBot(.subheadline))
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.inkBotTintText)
-                    .padding(dp(18))
+                    .padding(dp(20))
                 }
             }
             .navigationDestination(for: String.self) { id in
@@ -805,7 +805,7 @@ struct MacSubscriptionRow: View {
         }
         .padding(dp(12))
         .background(account.isCurrent ? Color.inkBotTintText.opacity(0.10) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: dp(15), style: .continuous))
+                    in: RoundedRectangle(cornerRadius: dp(16), style: .continuous))
         .contentShape(Rectangle())
     }
 }

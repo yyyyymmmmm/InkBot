@@ -87,7 +87,7 @@ struct SubscriptionPair: View {
     var body: some View {
         let featured = SubscriptionAccount.featured(accounts)
         let more = accounts.count - featured.count
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
             HStack(spacing: -4) {
                 ForEach(featured) { account in
                     SubscriptionRing(account: account, size: 26, stale: stale)
@@ -415,7 +415,7 @@ private struct SubscriptionAllowance: View {
                 meter(gauge)
             }
         }
-        .padding(.vertical, dp(5))
+        .padding(.vertical, dp(6))
         .accessibilityIdentifier("subscriptions.allowance")
     }
 

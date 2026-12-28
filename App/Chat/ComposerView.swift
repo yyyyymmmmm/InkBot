@@ -1351,7 +1351,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
         desktopBox.isHidden = !desktop
         // One shadow under the entire composer, with a cached rounded path.
-        desktopBoxShadow.isHidden = !desktop || (DeviceWord.isMac && UIAccessibility.isReduceTransparencyEnabled)
+        desktopBoxShadow.isHidden = !desktop || (DeviceWord.isMac && InkBotAccessibility.reduceTransparency)
         // ☰ and + never draw glass of their own: they sit on the bar or in the box. [desktoplook3] A leading button that
         // holds its glass inside (the + circle) is flattened too.
         let leadingGlass = leadingAccessories.flatMap { view -> [UIVisualEffectView] in

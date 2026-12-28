@@ -432,7 +432,7 @@ final class MacGripPan: UIPanGestureRecognizer {
             guard applyPane != nil else { return }
             frames.change(moved)
             if link == nil {
-                let clock = CADisplayLink(target: self, selector: #selector(drawPane))
+                let clock = CADisplayLink(target: self, selector: #selector(drawPane))   // motion-ok: pane drag batches pointer movement per frame; nothing moves on its own
                 clock.add(to: .main, forMode: .common)
                 link = clock
             }

@@ -364,7 +364,7 @@ struct SessionRowView: View {
                                 .frame(width: dp(9), height: dp(9))
                         }
                     }
-                    HStack(spacing: dp(5)) {
+                    HStack(spacing: dp(6)) {
                         if !hasLine, session.unread, !busy { macUnread }
                         rowTrailing(showUnread: false)
                             .frame(minWidth: dp(30), alignment: .trailing)
@@ -375,7 +375,7 @@ struct SessionRowView: View {
                     }
                 }
                 if hasLine {
-                    HStack(spacing: dp(5)) {
+                    HStack(spacing: dp(6)) {
                         if !needsTrailingMark { workMark }
                         if snippet {
                             secondLine
@@ -2225,7 +2225,7 @@ private struct MacSessionTopicIcon: UIViewRepresentable {
         override init(frame: CGRect) {
             super.init(frame: frame)
             contentMode = .scaleAspectFit
-            registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitDisplayScale.self]) {
+            registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitAccessibilityContrast.self, UITraitDisplayScale.self]) {
                 (tile: Tile, _) in tile.redraw()
             }
         }

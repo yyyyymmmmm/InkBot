@@ -282,7 +282,7 @@ struct FeatherPage: View {
                     .accessibilityIdentifier("onboarding.welcome.start")
                 }
                 .padding(.horizontal, DeviceWord.isMac ? 28 : InkBotSpacing.inset(width))
-                .padding(.bottom, 22)
+                .padding(.bottom, 24)
                 .frame(maxWidth: 470, minHeight: height)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)

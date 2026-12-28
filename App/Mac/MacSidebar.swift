@@ -770,7 +770,7 @@ final class MacSidebar: UIView {
         gatewayHeight = railGatewayButton.heightAnchor.constraint(equalToConstant: dp(26))
         railGatewayActive = [
             railGatewayButton.centerXAnchor.constraint(equalTo: toggle.centerXAnchor),
-            railGatewayButton.bottomAnchor.constraint(equalTo: toggle.topAnchor, constant: -dp(3)),
+            railGatewayButton.bottomAnchor.constraint(equalTo: toggle.topAnchor, constant: -dp(4)),
             railGatewayButton.widthAnchor.constraint(equalToConstant: dp(30)),
             gatewayHeight,
         ]
@@ -941,7 +941,7 @@ final class MacSidebar: UIView {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let folded = Self.isCollapsed
         let named = folded
-        stack.spacing = folded && !showsBots ? dp(9) : Self.rowGap
+        stack.spacing = folded && !showsBots ? dp(10) : Self.rowGap
         clearHeads()   // made again below: UI Scale, a theme or the fold may have changed their sizes
         // [mac-layout] Owner 2026-11-03 (the layout study): Search and New Chat first, then the places, then the bots, in
         // both widths: nothing that matters at the bottom corner (Apple: "avoid putting critical information or actions
@@ -1989,7 +1989,7 @@ final class MacSidebar: UIView {
         if folded {
             // A healthy single gateway has no action. Keep the switcher and errors accessible.
             railGatewayButton.isHidden = !switcher && state == .ready
-            gatewayHeight.constant = railGatewayButton.isHidden ? 0 : dp(26)
+            gatewayHeight.constant = railGatewayButton.isHidden ? 0 : dp(28)
             railGatewayDot.backgroundColor = ring ? .clear : dotColour
             railGatewayDot.layer.borderColor = dotColour.cgColor
             railGatewayDot.layer.borderWidth = ring ? InkBotShape.line(1.5) : 0

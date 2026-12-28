@@ -26,7 +26,7 @@ RULES = [
     (re.compile(r"(?<!\w)\.font\(\.(%s)\b(?!\()" % STYLES), r".font(Font.inkBot(.\1)"),
     (re.compile(r"(?<!\w)\.font\(\.system\(size:"), ".font(Font.inkBotSystem(size:"),
     (re.compile(r"(?<!\w)\.font\(\.system\(\.(%s)\b" % STYLES), r".font(Font.inkBotSystem(.\1"),
-    (re.compile(r"registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self(?!, ThemeGenerationTrait\.self)"),
+    (re.compile(r"registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self(?![^\]]*ThemeGenerationTrait\.self)"),
      "registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self"),
     # The page behind grouped lists follows the skin (InkBotPalette.groupedPage is the system colour in the standard look).
     (re.compile(r"Color\(uiColor:\s*\.systemGroupedBackground\)"), "Color.inkBotGroupedPage"),
@@ -122,7 +122,7 @@ def add_grouped_page(text):
         # A directory may inherit its parent's backdrop. It already has the page
         # modifier and applying a second copy changes margins and section spacing.
         grouped = re.search(r"\.inkBotGroupedPage\(\s*(?:parentAllowsCards:|\))", chain)
-        if not grouped and ".settingsList()" not in chain:
+        if not grouped and ".settingsList()" not in chain and ".groupedSettingsList()" not in chain:
             out.append("%s%s   // [desktoplook] the page follows the skin" % (match.group(1), GROUPED))
         i = j + 1
     return "\n".join(out)

@@ -457,7 +457,7 @@ private struct PluginPlan: Identifiable {
                 VStack(spacing: dp(8)) {
                     Image("AppIcon-Preview").resizable().scaledToFit()
                         .frame(width: dp(66), height: dp(66))
-                        .clipShape(RoundedRectangle(cornerRadius: dp(15), style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: dp(16), style: .continuous))
                         .accessibilityHidden(true)
                     Text("InkBot Extensions").font(Font.inkBot(.title3, weight: .semibold))
                     if let version = manager?.version ?? suite.installedVersion {

@@ -438,7 +438,7 @@ extension AppModel: SessionsServices {}
             stagingPhoneChat = true
             deliver()
             stagingPhoneChat = false
-            let chat = navigation.topViewController as? ChatViewController
+            let chat = navigation.paneChat
             let focus = chat != nil && chat !== previous
             sheet.dismiss(animated: !InkBotMotion.reduced) { [weak navigation, weak chat] in
                 guard focus, let chat, navigation?.topViewController === chat,

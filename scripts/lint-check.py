@@ -83,7 +83,7 @@ RE_RAW_FONT_PATTERNS = [
         "raw .font(.textStyle)",
     ),
     (
-        re.compile(r"registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self(?!, ThemeGenerationTrait\.self)"),
+        re.compile(r"registerForTraitChanges\(\[UITraitUserInterfaceStyle\.self(?![^\]]*ThemeGenerationTrait\.self)"),
         "registerForTraitChanges without ThemeGenerationTrait",
     ),
 ]

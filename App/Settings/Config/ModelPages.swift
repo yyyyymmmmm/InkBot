@@ -286,7 +286,7 @@ struct ModelSourceGroups<Row: View>: View {
             }
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(active ? Color.inkBotTintText : Color.inkBotLabel2)
-            .padding(.horizontal, dp(13))
+            .padding(.horizontal, dp(14))
             .padding(.vertical, dp(4))
             .frame(minHeight: dp(34))
             .background(active ? Color.inkBotTintFill.opacity(0.12) : Color.inkBotGroupedCard, in: Capsule())

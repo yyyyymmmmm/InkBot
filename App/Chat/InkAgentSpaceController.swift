@@ -343,7 +343,7 @@ enum InkSpaceTab {
         activityButton.addAction(UIAction { [weak self] _ in self?.onActivity?() }, for: .primaryActionTriggered)
         dotPlate.isUserInteractionEnabled = false
         dotPlate.backgroundColor = Self.surface
-        dotPlate.layer.cornerRadius = 11
+        dotPlate.layer.cornerRadius = 12
         activityButton.addSubview(dotPlate)
         activityButton.isHidden = activityButton.accessibilityLabel?.isEmpty != false
 
@@ -380,7 +380,7 @@ enum InkSpaceTab {
         #if targetEnvironment(macCatalyst)
         var close = UIButton.Configuration.plain()
         close.image = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .regular))
-        close.baseForegroundColor = .secondaryLabel
+        close.baseForegroundColor = InkBotPalette.label
         closeButton.configuration = close
         closeButton.toolTip = closeButton.accessibilityLabel
         #endif

@@ -620,7 +620,7 @@ final class PhoneBubbleSelection: NSObject, UIGestureRecognizerDelegate, UITextV
         field.selectedRange = range
         field.delegate = self
         expose(field)
-        if UIAccessibility.isVoiceOverRunning { UIAccessibility.post(notification: .layoutChanged, argument: field) }
+        if InkBotAccessibility.voiceOver { UIAccessibility.post(notification: .layoutChanged, argument: field) }
         let dismiss = UITapGestureRecognizer(target: self, action: #selector(tappedOutside))
         dismiss.cancelsTouchesInView = false
         dismiss.delegate = self

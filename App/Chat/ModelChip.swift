@@ -86,7 +86,7 @@ final class ModelChip: UIControl {
         // [mac] Feel list B: the bubble is wider than the app's hover reaches (72 pt); its own capsule, lit.
         // [Mac AAA 2026-11-17] Q21: a pill, so the Desktop Look's pill corner.
         PointerEffects.surface(self, pill: true, above: fill)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) { (chip: ModelChip, _) in
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, UITraitPreferredContentSizeCategory.self]) { (chip: ModelChip, _) in
             chip.relabel()
             chip.setNeedsLayout()   // Q21: the fill's corners follow the look
         }

@@ -185,7 +185,7 @@ struct UsageFigures: View {
             if !size.isAccessibilitySize { Divider().frame(height: dp(28)) }
             figure(String(localized: "Est. Cost"), UsageFormat.cost(cost), key: "cost")
         }
-        .padding(.vertical, dp(7))
+        .padding(.vertical, dp(8))
     }
 
     private func figure(_ title: String, _ value: String, key: String, exact: String? = nil) -> some View {
@@ -272,7 +272,7 @@ struct UsageDistribution: View {
     }
 
     private func line(_ row: Entry, index: Int, denominator: Double?) -> some View {
-        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(3))) : AnyLayout(HStackLayout(spacing: dp(8)))
+        let layout = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: dp(4))) : AnyLayout(HStackLayout(spacing: dp(8)))
         return layout {
             HStack(spacing: dp(8)) {
                 Circle().fill(tint(index)).frame(width: dp(8), height: dp(8))

@@ -941,7 +941,7 @@ private struct MacSettingsSidebarView: View {
                 .help(Text("Close Settings (Esc)"))
             }
             .padding(.horizontal, MacSidebar.inset + dp(2))
-            .padding(.top, dp(18))
+            .padding(.top, dp(20))
             .padding(.bottom, dp(10))
             searchField
                 .padding(.horizontal, MacSidebar.inset)

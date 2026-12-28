@@ -130,7 +130,7 @@ enum WorkMark: Equatable {
             c.translateBy(x: 0, y: 8 + 2 * sin(t * 2))
             c.fill(CGRect(x: -3, y: -40, width: 6, height: 18))
             c.fillEllipse(in: CGRect(x: -6, y: -46, width: 12, height: 12))
-            UIBezierPath(roundedRect: CGRect(x: -46, y: -9, width: 92, height: 20), cornerRadius: 7).fill()
+            UIBezierPath(roundedRect: CGRect(x: -46, y: -9, width: 92, height: 20), cornerRadius: 8).fill()
             UIBezierPath(roundedRect: CGRect(x: -38, y: -27, width: 76, height: 56), cornerRadius: 18).fill()
             c.setBlendMode(.clear)
             let height: CGFloat = 21 - 16 * pow(max(0, cos(t * 2.1 - 3)), 35)
@@ -631,7 +631,7 @@ final class WorkProgressOrb: UIView {
         guard moving, !pulses else {
             arcLayer.removeAnimation(forKey: Self.spinKey)
             if moving, layer.animation(forKey: Self.pulseKey) == nil {
-                let pulse = CAKeyframeAnimation(keyPath: "opacity")
+                let pulse = CAKeyframeAnimation(keyPath: "opacity")   // motion-ok: syncAnimation guards reduced motion
                 pulse.values = [1, 0.52, 1, 1]
                 pulse.keyTimes = [0, 0.38, 0.76, 1]
                 pulse.duration = 2.4

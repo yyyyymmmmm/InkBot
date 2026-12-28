@@ -25,7 +25,7 @@ final class ChatWelcomeView: UIStackView {
             profileButton.heightAnchor.constraint(equalToConstant: dp(64)),
         ])
         question.text = String(localized: "What would you like to do today?")
-        question.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: 21, weight: .semibold))
+        question.font = UIFontMetrics(forTextStyle: .title2).scaledFont(for: InkBotFont.system(ofSize: 22, weight: .semibold))
         question.adjustsFontForContentSizeCategory = true
         question.textColor = ChatPalette.label
         question.textAlignment = .center

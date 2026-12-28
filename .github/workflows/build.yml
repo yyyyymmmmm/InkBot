@@ -14,6 +14,11 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Static checks
+        run: |
+          python3 scripts/lint-check.py
+          python3 scripts/check-ipad.py
+          python3 scripts/licenses.py --check
       - name: Select Xcode 27.2 or later
         run: |
           python3 - <<'PYTHON'
