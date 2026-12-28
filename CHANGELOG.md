@@ -2,6 +2,13 @@
 
 按客户端版本记录用户可见的变化。网关插件使用[独立版本清单](https://github.com/yyyyymmmmm/hermes-plugins/blob/main/InkBot/catalog.json)。
 
+## 0.2.0 · 2026-12-29
+
+构建 10 · iPhone、iPad 与 Mac · iOS 或 iPadOS 26 及以上 · 未签名包需自行签名
+
+- 删除聊天、机器人分组和提示词后的撤销提示由 8 秒调整为 5 秒；辅助功能大字号下仍至少保留 8 秒，按住提示可暂停计时。
+- 修复静态检查发现的刻度、无障碍、主题和 iPad 导航问题；README 更新为面向用户和贡献者的完整首页。
+
 ## 0.2.0 · 2026-12-28
 
 构建 9 · iPhone、iPad 与 Mac · iOS 或 iPadOS 26 及以上 · 未签名包需自行签名

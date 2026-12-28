@@ -181,6 +181,7 @@ import UIKit
         let two = run(in: host, second)
         #expect(two.toast === toast)
         #expect(toast.clock.remaining >= DeferredDelete.seconds)
+        #expect(DeferredDelete.seconds == 5)
         #expect(toast.clock.holds.contains(.voiceOver) && !toast.clock.isRunning)
         let button = try #require(buttons(in: toast).first { $0.accessibilityIdentifier == "undo-pill.undo" })
         #expect(button.configuration?.title == "Undo All")

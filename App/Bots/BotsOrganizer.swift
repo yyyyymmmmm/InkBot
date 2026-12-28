@@ -510,7 +510,7 @@ import UIKit
                            sourceView: header, sourceRect: anchor) { [weak self] in self?.performDelete(id) }
     }
 
-    /// The section goes and "Deleted “Name” · Undo" shows at once (8 s); the members' writes follow. A failed write puts
+    /// The section goes and "Deleted “Name” · Undo" shows at once (5 s); the members' writes follow. A failed write puts
     /// the section back, takes the pill away and offers Try Again (which deletes it again, without asking).
     private func performDelete(_ id: String) {
         guard let editing, let record = editing.sectionRecords.first(where: { $0.id == id }) else { return }
@@ -524,7 +524,7 @@ import UIKit
             return
         }
         host?.reload(animated: true)
-        let pill = UndoPill.show(label: "Deleted “\(record.name)”", duration: 8, in: host) { [weak self] in
+        let pill = UndoPill.show(label: "Deleted “\(record.name)”", duration: 5, in: host) { [weak self] in
             editing.undoDeleteSection(deletion)
             self?.host?.reload(animated: true)
         }

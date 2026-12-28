@@ -904,7 +904,7 @@ extension AppModel: SessionsServices {}
     }
 
     /// [undo-delete] Delete asks nothing (owner 2026-12-05, Grok Bot design study; it used to ask in an action sheet):
-    /// the row goes at once and "Chat Deleted · Undo" shows for about 8 s. The delete is sent only when the toast ends
+    /// the row goes at once and "Chat Deleted · Undo" shows for about 5 s. The delete is sent only when the toast ends
     /// without Undo (`DeferredDelete`); a failure then puts the row back and says why. A read-only gateway refuses at
     /// once with its reason (`deleteNow`), as before.
     func deleteChat(_ session: SessionSummary) {

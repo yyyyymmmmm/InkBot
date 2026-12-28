@@ -1,5 +1,5 @@
 // [undo-delete] Owner 2026-12-05 (Grok Bot design study): Delete Chat asks nothing and can be taken back. The row goes
-// at once and "Chat Deleted · Undo" shows for about 8 s; the delete itself is sent only when the toast ends without
+// at once and "Chat Deleted · Undo" shows for about 5 s; the delete itself is sent only when the toast ends without
 // Undo (its time runs out or it is explicitly dismissed). Undo puts the row back and sends
 // nothing. If the app quits while the toast shows, nothing was sent: the chat is still there on the next launch.
 
@@ -9,7 +9,7 @@ import UIKit
     enum State: Equatable { case pending, undone, committing, done, failed }
 
     /// How long the toast waits (InkBotToast's clock holds it while touched, and longer at accessibility sizes).
-    static let seconds: TimeInterval = 8
+    static let seconds: TimeInterval = 5
 
     private(set) var state: State = .pending
     /// The toast on show (nil once it is gone, or when there was nowhere to show it).

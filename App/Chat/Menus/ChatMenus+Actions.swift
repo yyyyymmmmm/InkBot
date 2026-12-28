@@ -246,7 +246,7 @@ extension ChatMenus {
     }
 
     /// [undo-delete] Delete Chat asks nothing (owner 2026-12-05, Grok Bot design study; it used to ask in an action
-    /// sheet): the chat closes, its row leaves the lists, and "Chat Deleted · Undo" shows over the list for about 8 s.
+    /// sheet): the chat closes, its row leaves the lists, and "Chat Deleted · Undo" shows over the list for about 5 s.
     /// The delete (a running reply stopped, then `DELETE`) is sent only when the toast ends without Undo
     /// (`DeferredDelete`); a failure puts the row back and says why. Quitting while the toast shows deletes nothing.
     private func delete(_ actions: ChatSessionMoreActions) {

@@ -104,12 +104,12 @@ final class PromptsPageModel {
     func delete(_ prompt: SavedPrompt) { delete(ids: [prompt.id]) }
     func delete(at offsets: IndexSet) { delete(ids: Set(offsets.map { prompts[$0].id })) }
 
-    /// Every delete (hold menu, swipe, Edit) goes at once and offers "Deleted “Title” · Undo" for 8 s, which puts the
+    /// Every delete (hold menu, swipe, Edit) goes at once and offers "Deleted “Title” · Undo" for 5 s, which puts the
     /// prompts back where they were.
     private func delete(ids: Set<UUID>) {
         let gone = library.delete(ids)
         guard !gone.isEmpty else { return }
-        UndoPill.show(label: Self.deletedLabel(gone), duration: 8, in: host?.navigationController ?? host) { [library] in
+        UndoPill.show(label: Self.deletedLabel(gone), duration: 5, in: host?.navigationController ?? host) { [library] in
             library.restore(gone)
         }
     }
