@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="website/assets/chat-wing.png" alt="InkBot" width="88" />
+<img src="App/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png" alt="InkBot" width="88" />
 
 # InkBot
 
