@@ -145,15 +145,13 @@ final class SettingsRootModel {
     var haptics = Haptics.isOn
 
     static func searchRowShown(_ entry: SettingsSearchEntry) -> Bool {
-        if !DeviceWord.isMac && ["app:tips", "app:session-strip", "app:message-reactions", "app:swipe-left"].contains(entry.id) { return false }
+        if !DeviceWord.isMac && ["app:tips", "app:message-reactions", "app:swipe-left"].contains(entry.id) { return false }
         return (entry.id != "app:new-chat-project" || NewChatKeyBot.mode == .session)
             && (entry.id != "app:desktop-model-sync" || DeviceWord.isMac)
     }
 
     /// [app-icons] The icon the app wears (Appearance › App Icon's value).
     var appIconTitle = AppIcons.wornTitle
-    /// [session-strip] Other Chats at the Top (opt-in; on on the Mac): the bot's other chats as pills under a chat's bar.
-    var sessionStrip = SessionStripPref.isOn
     /// Message Reactions (default Off): Tapbacks in a message's menu.
     var messageReactions = MessageReactionsPref.isOn
     /// [links-browser] Open Links In: the browsers on this device, and the one web links open in.
@@ -341,6 +339,14 @@ final class SettingsRootModel {
             }
         }
         #if targetEnvironment(macCatalyst)
+        entries.append(.init(id: "more:keyboard-shortcuts", label: String(localized: "Keyboard Shortcuts"),
+                             context: String(localized: "Preferences"), keywords: ["keyboard", "shortcut", "快捷键"],
+                             target: .root("more:keyboard-shortcuts"), isPage: true))
+        if (services as? any GatewaySettingsServices)?.settingsAPI?.client != nil {
+            entries.append(.init(id: "more:usage", label: String(localized: "Usage & Limits"),
+                                 context: String(localized: "Preferences"), keywords: ["quota", "tokens", "subscription", "订阅", "用量", "余额", "余量"],
+                                 target: .root("more:usage"), isPage: true))
+        }
         if let account = services.account, MainTabController.current?.pages?.account?.id == account.id {
             entries += SettingsRootView.movedFromMore().map { row in
                 let keywords = MorePages.keywords(for: row.id) + (MoreSearch.pageKeywords[row.id] ?? [])

@@ -15,8 +15,8 @@ extension AppModel: ChatMenuHosting {
         guard botEditing != nil, let bot = botStore?.bot(named: chat.profile) else { return nil }
         return (bot.name, { [weak self, weak screen] in
             guard let self, let screen, screen.presentedViewController == nil else { return }
-            #if !targetEnvironment(macCatalyst)
             if screen is InkAgentSpaceController { return }
+            #if !targetEnvironment(macCatalyst)
             if let chat = screen as? ChatViewController, chat.inkSpaceSourceView != nil,
                chat.menus?.isTaskChat != true, let open = chat.onInkAgentSpace {
                 open()
@@ -264,11 +264,19 @@ extension AppModel: ChatMenuHosting {
         })
         page.navigationItem.backButtonDisplayMode = .minimal
         SheetStyle.apply(navigation, from: presenter, detents: [.medium(), .large()])
+        #if targetEnvironment(macCatalyst)
+        SheetStyle.macPage(navigation, width: 720, from: presenter)
+        if let window = presenter.viewIfLoaded?.window {
+            navigation.preferredContentSize = CGSize(width: min(550, max(320, window.bounds.width - 64)),
+                                                     height: min(630, SheetStyle.macTallHeight(window)))
+        }
+        #else
         if let sheet = navigation.sheetPresentationController {
             sheet.selectedDetentIdentifier = .medium
             sheet.inkBotPreferLargeAtAccessibilitySizes()
             sheet.inkBotGlassPage()
         }
+        #endif
         presenter.present(navigation, animated: !InkBotMotion.reduced)
     }
 }

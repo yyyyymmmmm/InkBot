@@ -561,13 +561,7 @@ nonisolated struct ThemeStore: @unchecked Sendable {
     func reset() { Key.all.forEach(defaults.removeObject(forKey:)) }
 }
 
-/// iPhone and iPad always use native controls. Catalyst also supports the desktop interface.
+/// Keep reading older preference records, but render one native interface on every device.
 nonisolated enum ThemeFeature {
-    static var desktopLook: Bool {
-        #if targetEnvironment(macCatalyst)
-        true
-        #else
-        false
-        #endif
-    }
+    static let desktopLook = false
 }

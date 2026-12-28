@@ -290,7 +290,8 @@ import SwiftUI
 
     func updateTalkButton() {
         guard let screen, screen.isViewLoaded else { return }
-        composer?.talkAvailable = screen.traitCollection.userInterfaceIdiom == .phone && allowsTalk && !questionShown && !isLiveHere
+        let supportsVoiceButton = DeviceWord.isMac || screen.traitCollection.userInterfaceIdiom == .phone
+        composer?.talkAvailable = supportsVoiceButton && allowsTalk && !questionShown && !isLiveHere
     }
 
     func refresh(animated: Bool) {

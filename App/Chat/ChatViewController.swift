@@ -125,7 +125,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
     var onInkAgentSpace: (() -> Void)? {
         didSet {
-            guard isViewLoaded, UIDevice.current.userInterfaceIdiom == .phone else { return }
+            guard isViewLoaded, DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone else { return }
             refreshInkIdentity()
             syncTitleMenu()
             updateSessionTitle()
@@ -135,7 +135,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
     }
     private var usesAgentSpace: Bool {
-        UIDevice.current.userInterfaceIdiom == .phone && onInkAgentSpace != nil &&
+        (DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone) && onInkAgentSpace != nil &&
             titleOverride == nil && titleMenu == nil && shownName == nil && !titleHidesFace &&
             !startPage && menus?.isTaskChat != true && !(session is ChatRoomSurface)
     }
@@ -156,10 +156,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let button = InkBotPhoneChatTitle(frame: .zero)
         // The capsule moves with the navigation transition. Register the actual
         // glass and label with UIKit before the bar adopts the destination scroll.
+        #if !targetEnvironment(macCatalyst)
         let edge = UIScrollEdgeElementContainerInteraction()
         edge.edge = .top
         edge.scrollView = edgeHost
         button.addInteraction(edge)
+        #endif
         button.peerTitles = { [weak self] in
             guard let self, !self.inkSpaceUsesAgentName else { return [] }
             return self.inkSpacePeers?() ?? []
@@ -186,7 +188,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let viewport = view.bounds.width - safe.left - safe.right
         let extra = (navigationItem.rightBarButtonItems?.count ?? 0) > 1 || navigationItem.leftBarButtonItems?.isEmpty == false
         let reserve: CGFloat = extra ? 212 : 136
-        let width = InkTitleFit.maxWidth(in: viewport, available: max(44, viewport - reserve))
+        let width = DeviceWord.isMac
+            ? max(44, min(InkTitleFit.desktopMaximum, floor(viewport * 0.46), viewport - reserve))
+            : InkTitleFit.maxWidth(in: viewport, available: max(44, viewport - reserve))
         if spaceTitle.available != width {
             spaceTitle.available = width
             if navigationItem.titleView === spaceTitle { sizeTitle() }
@@ -229,8 +233,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// [mac-layout] The Chat Info rows for the Mac's inspector (set where the Info sheet is made).
     var makeInfoContent: (() -> UIViewController?)?
     /// [preview-tab] Toggles the collaborative In-App Browser beside/over this chat.
-    var onToggleInAppBrowser: (() -> Void)? { didSet { updateMoreButton() } }
-    /// [preview-tab] Whether this chat's collaborative In-App Browser is currently visible (for toolbar active tint).
+    var onToggleInAppBrowser: (() -> Void)?
+    /// [preview-tab] Whether this chat's collaborative In-App Browser is currently visible (for the menu action).
     var isInAppBrowserOpen: (() -> Bool)?
     /// [preview-links] Installed only for chats that have a viewer. A link is opened exclusively by the user.
     var onOpenPreviewSuggestion: ((String) -> Void)? {
@@ -246,10 +250,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     func refreshInAppBrowserButton() {
         #if targetEnvironment(macCatalyst)
-        guard let item = navigationItem.rightBarButtonItems?.first(where: { $0.accessibilityIdentifier == "chat.in-app-browser" }) else { return }
-        let open = isInAppBrowserOpen?() == true
-        // [mac-polish-1209] Closed, it keeps the header glyphs' quiet ink (nil put back the bar's full white/black).
-        item.tintColor = open ? ChatPalette.tint : Self.headerInk
+        if isViewLoaded, view.window != nil { refreshVisibleMoreMenu() }
         #endif
     }
     /// MENUS: Find in chat, made on first use (App/Chat/Find/ChatFindController.swift).
@@ -388,7 +389,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     private func updateIdentityMark(phase: String?) {
-        guard !DeviceWord.isMac else { return }
+        guard !DeviceWord.isMac || usesAgentSpace else { return }
         let work = Self.identityActivity(for: session, phase: phase, helpers: identityHelpersRunning)
         titleView.identityActivity = inkHeader == nil && !usesAgentSpace ? work : nil
         if inkActivity != work {
@@ -2559,8 +2560,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func followTitleOverhang() {
         guard DeviceWord.isMac else { return }
         var reach: CGFloat = 0
-        if titleInBar, titleView.window != nil, !titleView.isHidden {
-            let bottom = titleView.convert(titleView.bounds, to: view).maxY
+        if titleInBar, nativeChatTitle.window != nil, !nativeChatTitle.isHidden {
+            let bottom = nativeChatTitle.convert(nativeChatTitle.bounds, to: view).maxY
             let barBottom = view.safeAreaInsets.top - additionalSafeAreaInsets.top
             reach = max(0, (bottom - barBottom).rounded(.up))
         }
@@ -2725,7 +2726,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func pinBarStyle() {
         guard let window = view.window else { return }
         let style = window.traitCollection.userInterfaceStyle
-        let pinned: [UIView] = [titleView, statusPill, noticeToast]
+        let pinned: [UIView] = [nativeChatTitle, statusPill, noticeToast]
         // Owner 2026-11-17, a fourth photo of the foot of the chat gone black, under a green voice memo this time: "Any
         // color behind the text input makes the whole thing go black." The message box is no longer the transcript's
         // edge element (viewDidLoad), which was what the system redrew; the box and everything that floats at it are
@@ -2780,7 +2781,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         }
         if edgeHost.contentSize != edgeHost.bounds.size { edgeHost.contentSize = edgeHost.bounds.size }
         #if targetEnvironment(macCatalyst)
-        keepHeaderTips()   // [Mac UI check 2026-11-13] V24
+        if usesAgentSpace { updateSpaceWidth() }
+        syncMacListButton()
+        keepHeaderTips()
         pinBarStyle()      // [Mac AAA 2026-11-17]
         if pendingReadingSpot != nil { goToReadingSpot() }   // [tab-memory] held on its row while rows settle
         // [Mac AAA 2026-11-16] The title's room follows the window (`ChatTitleView.maxWidth`): measured before the chat
@@ -2909,6 +2912,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         layoutInkIdentity()
         if usesAgentSpace { installSpaceTitle() }
         if usesSystemChatEdges { restorePhoneScrollEdges() }
+        #else
+        syncMacListButton()
+        if usesAgentSpace { installSpaceTitle() }
         #endif
         syncKeyboardGuideConstraints()
         if let make = makeTopStrip {   // [session-strip]
@@ -3333,31 +3339,51 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private(set) var titleReinstalls = 0
 
     #if targetEnvironment(macCatalyst)
-    /// [mac-layout] ◨ at the bar's trailing end: the inspector shown or hidden (⌘I).
-    private func makeInspectorButton() -> UIBarButtonItem {
-        let item = UIBarButtonItem(image: Self.headerImage("sidebar.trailing"), primaryAction: UIAction { [weak self] _ in
-            guard let self else { return }
-            if let inspector = MacInspector.beside(self) { inspector.toggle() } else { self.menus?.perform(.info) }
-        })
-        item.accessibilityLabel = String(localized: "Inspector")
-        item.accessibilityIdentifier = "chat.inspector"
-        return item
+    /// Use this chat's split only, never the most recently active window.
+    var macChatSplit: RootSplitController? {
+        var owner = parent
+        while let current = owner {
+            if let split = current as? RootSplitController { return split }
+            owner = current.parent
+        }
+        return nil
     }
 
-    /// [browser-dock] Globe button beside the inspector: toggles the unified Browser pane beside chat (⌥⌘B).
-    private func makeInAppBrowserButton() -> UIBarButtonItem {
-        let item = UIBarButtonItem(image: Self.headerImage("globe"), primaryAction: UIAction { [weak self] _ in
-            self?.onToggleInAppBrowser?()
+    private lazy var macListButton: UIBarButtonItem = {
+        let item = UIBarButtonItem(image: Self.headerImage("sidebar.leading"), primaryAction: UIAction { [weak self] _ in
+            guard let split = self?.macChatSplit else { return }
+            if split.canToggleList { split.toggleList() }
+            else { split.toggleInkBotNavigation() }
         })
-        item.accessibilityLabel = String(localized: "Browser")
-        item.accessibilityIdentifier = "chat.in-app-browser"
-        if isInAppBrowserOpen?() == true { item.tintColor = ChatPalette.tint }
+        item.accessibilityIdentifier = "chat.listToggle"
+        item.tintColor = Self.headerInk
         return item
+    }()
+
+    /// Keep system Back for pushed details and auxiliary windows. Only the
+    /// split's root chat owns the list toggle, including after a pane move.
+    private func syncMacListButton() {
+        let split = macChatSplit
+        let host = split?.detail.viewControllers.first === self && menus?.isTaskChat != true
+        let left = navigationItem.leftBarButtonItems ?? []
+        let installed = left.contains { $0 === macListButton }
+        let wanted = host && (left.isEmpty || installed)
+        if wanted != installed {
+            let rest = left.filter { $0 !== macListButton }
+            navigationItem.leftBarButtonItems = wanted ? [macListButton] : (rest.isEmpty ? nil : rest)
+        }
+        guard wanted, let split else { return }
+        let label = split.canToggleList
+            ? (split.isListCollapsedForUser ? String(localized: "Show List") : String(localized: "Hide List"))
+            : (split.inkBotNavigationVisible ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar"))
+        if macListButton.accessibilityLabel != label {
+            macListButton.accessibilityLabel = label
+            macListButton.title = label
+        }
     }
     #endif
 
-    /// The bar's ⋯, where Share and Delete Chat were picked: their sheet and question point at it. [mac] Mac polish #82:
-    /// the Mac's bar puts the Inspector button first, so `rightBarButtonItem` was that, not the ⋯.
+    /// Source for popovers opened from the conversation menu.
     var moreBarItem: UIBarButtonItem? {
         navigationItem.rightBarButtonItems?.first { $0.accessibilityIdentifier == "chat.more" } ?? navigationItem.rightBarButtonItem
     }
@@ -3378,6 +3404,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     static func headerImage(_ name: String) -> UIImage? {
         #if targetEnvironment(macCatalyst)
         let config = MacGlyph.bar(weight: .regular).applying(UIImage.SymbolConfiguration(scale: .medium))
+        if name == "ellipsis", let glyph = InkGlyph.chatImage(name, size: 20) { return glyph }
         return UIImage(systemName: name, withConfiguration: config)
         #else
         return InkGlyph.image(name, size: InkGlyph.barSize) ?? barImage(name)
@@ -3411,14 +3438,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             let items = [item]
             #if targetEnvironment(macCatalyst)
             readAloudButtonShown = showsReadAloudButton
-            let browserItem = onToggleInAppBrowser != nil ? [makeInAppBrowserButton()] : []
-            let readAloudItem = readAloudButtonShown ? [makeReadAloudButton()] : []
-            let headerItems = [makeInspectorButton()] + browserItem + items + readAloudItem
-            // [mac-polish-1209] The header's own glyphs read in the secondary ink in both looks (the iOS look drew
-            // them in full white, louder than the bot's name; only the Desktop Look's bar tint quietened them). Set
-            // before they join the bar, so the Desktop Look's resize leaves them at `headerImage`'s size. An item
-            // with its own tint (the open Browser's accent) keeps it. Still flat glyphs, no plate.
-            for headerItem in headerItems where headerItem.tintColor == nil { headerItem.tintColor = Self.headerInk }
+            // Active speech keeps a visible off switch. Browser, inspector
+            // and workspace controls live in the uncached conversation menu.
+            let headerItems = readAloudButtonShown ? items + [makeReadAloudButton()] : items
+            for headerItem in headerItems { headerItem.tintColor = Self.headerInk }
             navigationItem.rightBarButtonItems = headerItems
             tipHeader()
             #else
@@ -3669,7 +3692,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             }
         }
         walk(bar)
-        let middle = titleView.window != nil ? titleView.convert(titleView.bounds, to: bar).maxX : bar.bounds.midX
+        let middle = nativeChatTitle.window != nil ? nativeChatTitle.convert(nativeChatTitle.bounds, to: bar).maxX : bar.bounds.midX
         return buttons.map { ($0, $0.convert($0.bounds, to: bar).midX) }.filter { $0.1 > middle }
             .sorted { $0.1 > $1.1 }.map(\.0)
     }
@@ -4666,11 +4689,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             let name = room?.roomName ?? botName.trimmingCharacters(in: .whitespaces)
             if room?.replyTarget != nil {
                 composer.setPlaceholder(String(localized: "Reply in thread…"))
-            } else if room == nil, !DeviceWord.isMac {
+            } else if room == nil {
                 composer.setPlaceholder(String(localized: "Write a message…"),
                                         fieldLabel: name.isEmpty ? message : String(localized: "Message \(name)"))
-            } else if name.isEmpty && room == nil {
-                composer.setPlaceholder(message)
             } else {
                 composer.setPlaceholder(String(localized: "Message \(name)"), compact: message)
             }
@@ -4785,18 +4806,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         if let room = session as? ChatRoomSurface { subtitle = room.roomStatusLine }   // [groups] who is replying, else the members
         var modelBadge: ChatModelBadge?
         #if targetEnvironment(macCatalyst)
-        // [mac-layout] The Mac's bar says what the bot is up to under its name: Working… while a turn runs, otherwise
-        // the model (with its proper provider logo) after any bot/project subtitle.
-        if !(session is ChatRoomSurface), titleOverride == nil {
-            if session.isRunning {
-                var parts = [subtitle].compactMap { $0 }
-                parts.append(String(localized: "Working…"))
-                subtitle = parts.joined(separator: " · ")
-            } else if let state = (session as? ChatModelControlling)?.modelState, !state.model.isEmpty {
-                let shortName = ModelNames.headerBadgeName(state.model, provider: state.provider)
-                modelBadge = ChatModelBadge(providerSlug: state.provider, modelId: state.model, name: shortName)
-            }
-        }
+        // Non-agent pages may need a task or room subtitle, never a second
+        // model line. The current model is available from the menu.
+        if !(session is ChatRoomSurface), titleOverride == nil, !showsProjectSubtitle { subtitle = nil }
         #else
         // [compact-composer] In Compact mode the full-capsule header pill shows the proper provider logo and an
         // ultra-compact model badge (no effort text, no verbose/noisy suffixes) right under the bot/chat name.
@@ -8152,27 +8164,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// no bot of its own (a group room).
     var makeChatsPanel: (() -> BotChatsPanel?)?
 
-    /// [bot-chat-back] Owner 2026-11-19: a chat opened from a bot's own chat (a tab, the Chats list, New Chat) takes
-    /// the bot chat's place in the pane. While the Mac session tab bar is on (`SessionStripPref.isOn`), the pinned Bot
-    /// Chat tab replaces the `<` chevron so the header stays steady, while ⌘[ and Escape's last step still return to
-    /// Bot Chat; turning the strip off restores `<` in the bar.
-    var backToBotChat: (() -> Void)? {
-        didSet { updateBackToBotChatButton() }
-    }
-
-    func updateBackToBotChatButton() {
-        let had = navigationItem.leftBarButtonItems?.filter { $0.accessibilityIdentifier != Self.backToBotChatID } ?? []
-        let besideProject = (topAccessory as? SessionStripController)?.besideOwnProject == true
-        guard backToBotChat != nil, !SessionStripPref.isOn || besideProject else {
-            navigationItem.leftBarButtonItems = had.isEmpty ? nil : had
-            return
-        }
-        let item = UIBarButtonItem(image: Self.barImage("chevron.backward"), primaryAction: UIAction { [weak self] _ in self?.backToBotChat?() })
-        item.accessibilityIdentifier = Self.backToBotChatID
-        item.accessibilityLabel = String(localized: "Back to Bot Chat")
-        item.title = String(localized: "Back to Bot Chat")   // the Mac shows a bar button's title as its tip
-        navigationItem.leftBarButtonItems = [item] + had
-    }
+    /// A navigation path retained for the keyboard and the workspace menu.
+    var backToBotChat: (() -> Void)?
     #endif
     static let backToBotChatID = "chat.back-to-bot"
 

@@ -110,8 +110,14 @@ struct PaneLayoutTests {
         #expect(ReadableColumn.fit(pane: 448).width == 448)
         #expect(ReadableColumn.fit(pane: 448).margin == 0)
         #expect(ReadableColumn.fit(pane: 760).width == 760)
+        #if targetEnvironment(macCatalyst)
+        let limit = MacIdiom.on ? CGFloat(927) : 1204
+        #expect(ReadableColumn.fit(pane: limit + 231).width == limit)
+        #expect(ReadableColumn.fit(pane: limit + 231).margin == 115)
+        #else
         #expect(ReadableColumn.fit(pane: 991).width == 760)
         #expect(ReadableColumn.fit(pane: 991).margin == 115)
+        #endif
     }
 }
 

@@ -117,13 +117,13 @@ nonisolated enum ChatFixtures {
     }
 
     static func data(_ name: String) throws -> Data {
-        let local = url(name)
-        if let d = try? Data(contentsOf: local) { return d }
+        // Prefer the test bundle. Reading the source directory first can prompt
+        // the Catalyst runner for permission to the developer's Documents folder.
         final class Marker {}
         if let bundled = Bundle(for: Marker.self).url(forResource: (name as NSString).deletingPathExtension, withExtension: "json") {
             return try Data(contentsOf: bundled)
         }
-        throw CocoaError(.fileNoSuchFile)
+        return try Data(contentsOf: url(name))
     }
 
     static func json(_ name: String) throws -> JSONValue { try ChatJSON.parse(data(name)) }

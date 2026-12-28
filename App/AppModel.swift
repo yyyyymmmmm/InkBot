@@ -1979,7 +1979,7 @@ final class AppModel: AppServices {
     func makeChatScreen(_ model: any ChatSessionModel) -> UIViewController {
         AppLog.note("screen", "open chat (\(model.messages.count) messages)")
         let screen = ChatViewController(session: model)
-        if UIDevice.current.userInterfaceIdiom == .phone, !(model is ChatRoomSurface), let live = model as? LiveChatSession {
+        if (DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone), !(model is ChatRoomSurface), let live = model as? LiveChatSession {
             screen.inkSpaceUsesAgentName = live.isBotChat
             screen.inkSpacePeers = { [weak self, weak live] in
                 guard let self, let live, live.account.id == self.account?.id else { return [] }

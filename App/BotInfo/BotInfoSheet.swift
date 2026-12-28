@@ -46,7 +46,7 @@ enum BotInfoStart { case info, editBot, face }
                         tab: BotInfoTab = .about) {
         guard let settings = services as? SettingsServices, settings.botEditing != nil else { return }
         BotFaces.shared.refresh(bot.id)       // [photoheads] another device may have changed this bot's picture
-        if case .info = start, UIDevice.current.userInterfaceIdiom == .phone, let app = services as? AppModel {
+        if case .info = start, UIDevice.current.userInterfaceIdiom == .phone || DeviceWord.isMac, let app = services as? AppModel {
             if tab == .settings {
                 InkAgentSpace.presentSettings(app: app, bot: bot, from: presenter)
                 return

@@ -477,11 +477,10 @@ nonisolated enum MacMessageBox {
         ChatPalette.label.resolvedColor(with: traits).withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.22 : 0.24)
     }
 
-    /// The box's filled circle (Talk, Send, Stop): the iPhone's 36 pt circle in its 44 pt bar, here in a 54 pt row.
-    static let circle: CGFloat = MacIdiom.pt(36)
-    /// [mac-talk-glyph] Talk's waveform, the iPhone's symbol (17 pt in its 36 pt circle), a little larger because the
-    /// Mac draws the app at 77 %.
-    static let talkSymbol: CGFloat = MacIdiom.pt(19)
+    /// 40 pt at the native Mac scale, centered inside a 48 pt hit target.
+    static let circle: CGFloat = MacIdiom.pt(52)
+    /// The shared waveform uses a 1.3× canvas, about 25 pt across on Mac.
+    static let talkSymbol: CGFloat = MacIdiom.pt(25)
 
     /// `a` with `share` of `b` laid over it, opaque.
     static func mix(_ a: UIColor, _ b: UIColor, _ share: CGFloat) -> UIColor {

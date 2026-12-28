@@ -133,15 +133,13 @@ nonisolated enum ChatMetrics {
     static var composerRadius: CGFloat { dp(CGFloat(ThemeTable.composerCorners)) }
     /// Talk's bar where it stands in for the text box in the Desktop Look: the look's field corner.
     static var talkBarRadius: CGFloat { InkBotShape.desktopRadius(.field) }
-    /// Sand prose bubble padding (7×12 pt on Mac, 16×13 pt on iOS — OneDay's, for sleeker, roomier pill proportions).
-    static let bubblePadV: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 7 : 9) : 13
-    /// Sand horizontal bubble padding (12 pt on Mac, 16 pt on iOS).
-    static let bubblePadH: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 12 : 16) : 16
-    /// [mac] 560 pt max bubble width on Mac (exact Sand `min(80%, 560px)`).
-    static let userMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : 360
-    /// [mac] Replies cap at 560 pt inside the centered 960 pt transcript column.
+    /// The desktop window reserves a wider reading measure for long replies,
+    /// keeping the same short-message rhythm as the mobile conversation.
+    static let bubblePadV: CGFloat = DeviceWord.isMac ? MacIdiom.pt(14) : 13
+    static let bubblePadH: CGFloat = DeviceWord.isMac ? MacIdiom.pt(21) : 16
+    static let userMaxWidth: CGFloat = DeviceWord.isMac ? MacIdiom.pt(830) : 360
     static var replyMaxWidth: CGFloat { standardReplyMaxWidth }
-    private static let standardReplyMaxWidth: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 560 : 728) : .greatestFiniteMagnitude
+    private static let standardReplyMaxWidth: CGFloat = DeviceWord.isMac ? MacIdiom.pt(870) : .greatestFiniteMagnitude
     static let userMaxFraction: CGFloat = 0.84
     /// Bubbled replies stop at 94% of the column (OneDay's assistant cap: 348 pt on a 402 pt screen), leaving
     /// conversational breathing room on the opposite edge while Hermes Look, plain replies and accessibility text
@@ -151,8 +149,7 @@ nonisolated enum ChatMetrics {
     /// change of speaker takes 10 pt (`turnGap`, OneDay's `chatTurnGap`) — the 2.5× step is what reads as a new turn.
     static let runGap: CGFloat = 4
     static let turnGap: CGFloat = MacIdiom.on ? 10 : MacIdiom.pt(10)
-    /// [calm-chat] Clear breathing room between speakers (Sand `--cursor-spacing-3`: 12–14 pt).
-    static let speakerGap: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 14 : 18) : 14
+    static let speakerGap: CGFloat = DeviceWord.isMac ? MacIdiom.pt(25) : 14
     static let runSeconds: TimeInterval = 300
     static let dayGapSeconds: TimeInterval = 1800
     /// Time inside a bubble: 12 pt from the trailing edge, 7 pt from the bottom.
@@ -247,7 +244,7 @@ nonisolated enum ChatMetrics {
     static var control: CGFloat {
         let state = ThemeTable.current.state
         guard DeviceWord.isMac else { return state.boxComposer ? 40 : 44 }
-        return MacIdiom.pt(state.boxComposer ? 51 : 54)
+        return MacIdiom.pt(state.boxComposer ? 51 : 62)
     }
     // The standard iOS composer follows the message column with or without the keyboard.
     // The Desktop Look's box draws 4 pt outside the row.
@@ -265,8 +262,7 @@ nonisolated enum ChatMetrics {
         if Theme.boxComposer { return 11 }
         return DeviceWord.isMac ? 12 : sideInset
     }
-    /// [mac] Exact Sand 16 pt margin above the window's foot.
-    static let composerBottomDown: CGFloat = DeviceWord.isMac ? (MacIdiom.on ? 16 : 21) : 29
+    static let composerBottomDown: CGFloat = DeviceWord.isMac ? MacIdiom.pt(29) : 29
     @MainActor static var composerBottomUp: CGFloat { Theme.boxComposer ? 14 : 8 }
     static let composerGap: CGFloat = MacIdiom.on ? 6 : MacIdiom.pt(6)
     /// [mac] Exact Sand 18 pt composer radius.

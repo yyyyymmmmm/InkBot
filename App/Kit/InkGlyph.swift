@@ -16,8 +16,19 @@ import UIKit
     }
 
     static func image(_ symbol: String, size: CGFloat) -> UIImage? {
-        guard UIDevice.current.userInterfaceIdiom == .phone, let mark = InkMark(symbol),
-              size.isFinite, size > 0, size <= 128 else { return nil }
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return nil }
+        return render(symbol, size: size)
+    }
+
+    /// Only chat controls opt into the shared artwork on Mac. Keep platform
+    /// symbols on the iPad and everywhere else in the desktop app.
+    static func chatImage(_ symbol: String, size: CGFloat) -> UIImage? {
+        guard DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone else { return nil }
+        return render(symbol, size: size)
+    }
+
+    private static func render(_ symbol: String, size: CGFloat) -> UIImage? {
+        guard let mark = InkMark(symbol), size.isFinite, size > 0, size <= 128 else { return nil }
         let traits = UITraitCollection.current
         let bold = traits.accessibilityContrast == .high || InkBotAccessibility.boldText
         let key = "\(mark.rawValue):\(size):\(traits.displayScale):\(bold)" as NSString

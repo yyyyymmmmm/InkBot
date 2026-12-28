@@ -1050,7 +1050,7 @@ struct ChatScreenLifecycleTests {
         let spy = SpyChatSession()
         let chat = ChatViewController(session: spy)
         chat.loadViewIfNeeded()
-        let prompt = DeviceWord.isMac ? "Message Spy" : "Write a message…"
+        let prompt = String(localized: "Write a message…")
         #expect(chat.composer.placeholder == prompt)
         #expect(chat.composer.textView.accessibilityLabel == "Message Spy")
         #expect(chat.composer.isEnabled)

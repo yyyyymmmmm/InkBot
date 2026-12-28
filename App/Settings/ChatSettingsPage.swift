@@ -18,7 +18,6 @@ enum ChatSettingsRows {
     static let shortcutDefaultBot = "row:shortcut-default-bot"
     static let resumeLastChat = "row:resume-last-chat"
     static let tips = "row:tips"
-    static let sessionStrip = "row:session-strip"
     static let messageReactions = "row:message-reactions"
     static let swipeLeft = "row:swipe-left"
 
@@ -30,7 +29,7 @@ enum ChatSettingsRows {
         switch row {
         case dictationShortcut, workSummary, showFileChanges, newChatAsksProject, desktopModelSync, attachmentLimit,
              sendWhileBusy, openLinksIn, newChatMode, newChatKey, newChatProject, shortcutDefaultBot,
-             resumeLastChat, tips, sessionStrip, messageReactions, swipeLeft:
+             resumeLastChat, tips, messageReactions, swipeLeft:
             true
         default:
             false
@@ -198,16 +197,7 @@ struct ChatSections: View {
 
     private var toolbarAndNavigationSection: some View {
         Section {
-            #if targetEnvironment(macCatalyst)
-            Toggle(isOn: Binding(get: { model.sessionStrip }, set: { on in
-                model.sessionStrip = on
-                SessionStripPref.isOn = on
-            })) {
-                SettingsRowLabel(title: String(localized: "Other Chats at the Top"), systemImage: "capsule")
-            }
-            .accessibilityIdentifier("settings.session-strip")
-            .revealRow(ChatSettingsRows.sessionStrip, revealed)
-            #else
+            #if !targetEnvironment(macCatalyst)
             sendMenu
             #endif
             let linkChoice = Binding(get: { model.linkChoice }, set: { (value: LinkBrowserChoice) in

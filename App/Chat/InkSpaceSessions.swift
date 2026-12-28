@@ -50,7 +50,9 @@ final class InkSpaceSessions {
         guard let app = owner else { return }
         changed = onChange
         let center = NotificationCenter.default
-        for name in [SessionStrip.listChanged, LiveChatSession.turnCompleted, UIApplication.didBecomeActiveNotification] {
+        var events = [SessionStrip.listChanged, LiveChatSession.turnCompleted, UIApplication.didBecomeActiveNotification]
+        if DeviceWord.isMac { events.append(TasksHub.listDidChange) }
+        for name in events {
             observations.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.invalidate() }
             })
@@ -239,6 +241,49 @@ final class InkSpaceSessions {
     func rows(filter: String) -> [InkSpaceItem] {
         guard let app = owner else { return [] }
         return chats(entries(app), filter: filter.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// One recent entry per chat, task or file. Include only tasks the gateway
+    /// has already attributed to this exact profile, with no fallback to a default agent.
+    func activityRows(files: [(Date, InkSpaceItem)]) -> [InkSpaceItem] {
+        guard let app = owner else { return [] }
+        var feed = files
+        let recent = entries(app).filter { $0.date != nil || $0.work != nil }
+            .sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        for (index, entry) in recent.prefix(40).enumerated() {
+            let date = entry.date ?? Date()
+            let art = topic(for: entry, index: index)
+            let item = InkSpaceItem(section: "", title: entry.title, detail: entry.status ?? String(localized: "Chat"),
+                                    meta: ListTime.string(entry.date), icon: art.icon, topic: art,
+                                    artKey: entry.artKey, id: "activity.chat.\(index)") { [weak self] in
+                self?.open(entry, process: entry.work != nil)
+            }
+            feed.append((date, item))
+        }
+        if let context = MorePages.context, context.account.id == accountID, context.client === app.client,
+           let tasks = TasksHub.loadedTasks(in: context) {
+            for task in tasks where task.bot == profile {
+                guard let date = TodoDates.moment(task.updatedAt) ?? TodoDates.moment(task.createdAt) else { continue }
+                let item = InkSpaceItem(section: "", title: task.title,
+                                        detail: task.isDone ? String(localized: "Completed") : String(localized: "Task"),
+                                        meta: ListTime.string(date), icon: "checklist", topic: .checklist,
+                                        artKey: "task:" + task.id, id: "activity.task") { [weak self, id = task.id] in
+                    guard let self, let app = self.owner, let host = self.host, let space = self.space,
+                          let root = AppRoot.tabs(host.viewIfLoaded?.window), root.services === app else { return }
+                    space.dismiss(animated: !InkBotMotion.reduced) { [weak root, weak app, profile = self.profile] in
+                        guard let root, let app, root.services === app, let current = MorePages.context,
+                              current.account.id == app.account?.id, current.client === app.client,
+                              TasksHub.loadedTasks(in: current)?.contains(where: { $0.id == id && $0.bot == profile }) == true else { return }
+                        _ = TasksHub.open(taskID: id, root: root)
+                    }
+                }
+                feed.append((date, item))
+            }
+        }
+        return feed.sorted { $0.0 > $1.0 }.prefix(60).map { date, row in
+            InkSpaceItem(section: dateLabel(date), title: row.title, detail: row.detail, meta: row.meta, icon: row.icon,
+                         fileName: row.fileName, topic: row.topic, artKey: row.artKey, id: row.id, action: row.action)
+        }
     }
 
     var canCreate: Bool {

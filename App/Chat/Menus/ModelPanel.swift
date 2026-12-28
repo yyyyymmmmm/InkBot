@@ -156,7 +156,10 @@ final class ModelPanelView: UIView {
         let sheet = ModelCardSheet(panel: panel)
         panel.sheetHost = sheet
         chip.isSelected = true
-        screen.present(sheet, animated: true)
+        #if targetEnvironment(macCatalyst)
+        sheet.fitMacWindow(of: screen)
+        #endif
+        screen.present(sheet, animated: !InkBotMotion.reduced)
         return panel
     }
 

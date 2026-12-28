@@ -117,6 +117,14 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
         click.delegate = shared
         click.name = "hq.mac.titleBarDoubleClick"
         window.addGestureRecognizer(click)
+        // With the tab strip gone, the blank parts of the pane headers are the drag handle.
+        let drag = UIPanGestureRecognizer(target: shared, action: #selector(dragWindow(_:)))
+        drag.name = "inkbot.mac.headerDrag"
+        drag.allowedScrollTypesMask = []
+        drag.cancelsTouchesInView = false
+        drag.maximumNumberOfTouches = 1
+        drag.delegate = shared
+        window.addGestureRecognizer(drag)
         _ = suppressAppKitTitleBarDoubleClick(in: window)
     }
 
@@ -124,6 +132,11 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
         if let attached = note.object as? UIWindow {
             _ = Self.suppressAppKitTitleBarDoubleClick(in: attached)
         }
+    }
+
+    @objc private func dragWindow(_ pan: UIPanGestureRecognizer) {
+        guard pan.state == .began else { return }
+        MacGlassShell.beginWindowDrag(for: pan.view?.window)
     }
 
     @objc private func doubleClicked(_ click: UITapGestureRecognizer) {
@@ -134,6 +147,19 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let window = gestureRecognizer.view as? UIWindow else { return false }
         let point = touch.location(in: window)
+        if gestureRecognizer is UIPanGestureRecognizer {
+            // Leave the native title strip, resize handles, and scrolling content alone.
+            guard window.rootViewController is RootSplitController,
+                  point.y >= Self.titleStrip(window), point.y <= Self.chromeTop(in: window) + Self.gap else { return false }
+            var ancestor = touch.view
+            while let view = ancestor {
+                if view is UINavigationBar || view is MacWorkspaceBar {
+                    return Self.isWindowTop(touch.view, at: point, in: window)
+                }
+                ancestor = view.superview
+            }
+            return false
+        }
         // Own the entire top bar once AppKit's titlebar double-click recognizer is suppressed; otherwise leave
         // `y < titleStrip` to AppKit so the window never double-toggles.
         let ownsStrip = Self.suppressAppKitTitleBarDoubleClick(in: window)

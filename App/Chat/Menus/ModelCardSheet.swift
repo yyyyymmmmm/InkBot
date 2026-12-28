@@ -32,13 +32,30 @@ import UIKit
     init(panel: ModelPanelView) {
         self.panel = panel
         super.init(nibName: nil, bundle: nil)
-        modalPresentationStyle = .pageSheet
+        modalPresentationStyle = DeviceWord.isMac ? .formSheet : .pageSheet
         if let sheet = sheetPresentationController {
             sheet.detents = [.large()]
             sheet.prefersGrabberVisible = false   // [popup-consistency] none, as Commands and every ChatSheet
             sheet.delegate = self
         }
     }
+
+    #if targetEnvironment(macCatalyst)
+    func fitMacWindow(of presenter: UIViewController) {
+        guard let window = presenter.viewIfLoaded?.window else { return }
+        let width = min(510, max(320, window.bounds.width - 64))
+        preferredContentSize = CGSize(width: width, height: min(SheetStyle.macTallHeight(window),
+                                                                ceil(estimatedHeight(width: width))))
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(cancelPanel))]
+    }
+
+    @objc private func cancelPanel() {
+        if presentedViewController == nil { panel.close() }
+    }
+    #endif
 
     func estimatedHeight(width: CGFloat) -> CGFloat {
         panel.sheetHeight(width: width > 0 ? width : 390)
@@ -63,17 +80,23 @@ import UIKit
             embeddedFitHandler(height)
             return
         }
+        #if targetEnvironment(macCatalyst)
+        if let window = viewIfLoaded?.window, preferredContentSize.width > 0 {
+            let next = min(SheetStyle.macTallHeight(window), ceil(height))
+            if abs(preferredContentSize.height - next) > 0.5 { preferredContentSize.height = next }
+        }
+        #else
         guard let sheet = sheetPresentationController else { return }
         let fitted = UISheetPresentationController.Detent.custom(identifier: .init("fit")) { context in
             min(height, context.maximumDetentValue)
         }
         if shown { sheet.animateChanges { sheet.detents = [fitted] } } else { sheet.detents = [fitted] }
+        #endif
     }
 
     override func viewIsAppearing(_ animated: Bool) {
         super.viewIsAppearing(animated)
         let activeSheet = navigationController?.sheetPresentationController ?? sheetPresentationController
-        guard let sheet = activeSheet else { return }
         if !watchesStyle {
             watchesStyle = true
             registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self, GlassSheetTrait.self]) { (page: ModelCardSheet, _) in
@@ -86,7 +109,7 @@ import UIKit
             panel.sheetAppearing()
         }
         // On the app's glass, plain as Commands' ([popup-consistency] owner 2026-11-19: no page-colour wash in Dark).
-        sheet.inkBotGlassPage()
+        activeSheet?.inkBotGlassPage()
     }
 
     /// The drive's sky goes in the sheet's own container: over the dimmed chat, right behind the sheet, as it sat right

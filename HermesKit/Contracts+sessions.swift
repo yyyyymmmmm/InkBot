@@ -43,11 +43,7 @@ nonisolated struct SessionsViewPrefs: Codable, Hashable, Sendable {
     /// ([sessions-shape]). Project Chats in Recent only means something while it is on.
     var showProjects = false
     /// Explicitly saved choices override the default, including an opt-out.
-    #if targetEnvironment(macCatalyst)
-    var recentPreview = false
-    #else
     var recentPreview = true
-    #endif
     /// [project-pills] What the pills under the bar are: the bots, or under Group By Project the projects. Owner
     /// 2026-11-15: "the pills at the top are the projects so that you can filter by project", and then "I want this to
     /// replace the Projects view": Group By › Project is the project pills and their project pages. A project pill is

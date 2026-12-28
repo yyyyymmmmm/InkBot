@@ -99,6 +99,12 @@ import UIKit
         return words.joined(separator: " ")
     }
 
+    static func settingsPage() -> UIViewController {
+        let page = KeyShortcutsList(sections: sections())
+        page.title = String(localized: "Shortcuts")
+        return page
+    }
+
     static func present(tries: Int = 8) {
         // [mac] Mac polish #12: over the window in front (File, Settings, or main window), never hidden behind it.
         let keyRoot = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

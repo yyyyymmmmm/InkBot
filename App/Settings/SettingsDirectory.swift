@@ -49,7 +49,12 @@ struct SettingsDirectory {
     }
 
     init(hasConfig: Bool, moreIDs: [String] = []) {
-        let preferences: [SettingsDestination] = [.appearance, .chat, .notifications]
+        var preferences: [SettingsDestination] = [.appearance, .chat, .notifications]
+        #if targetEnvironment(macCatalyst)
+        for id in ["mac-general", "usage", "keyboard-shortcuts"] where moreIDs.contains(id) {
+            preferences.append(.more(id))
+        }
+        #endif
         var groups = [Group(String(localized: "Preferences"), preferences)]
         var children: [SettingsDestination: [SettingsDestination]] = [:]
         let agent = String(localized: "Agent")
@@ -76,7 +81,7 @@ struct SettingsDirectory {
             groups.append(Group(privacy, localPrivacy + [.deviceAccess]))
         }
         // Mac-only bot/channel management belongs to the active connection.
-        children[.gateway, default: []] += moreIDs.filter { !Self.retiredTool($0) }.map(SettingsDestination.more)
+        children[.gateway, default: []] += moreIDs.filter { !Self.retiredTool($0) && !preferences.contains(.more($0)) }.map(SettingsDestination.more)
         groups.append(Group(String(localized: "Help & Support"), [.help, .feedback, .about]))
         self.groups = groups
         self.children = children

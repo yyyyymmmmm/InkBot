@@ -169,18 +169,34 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             case .tiles: out.append(tiles(state))
             case .model:
                 if let row = newChatRow() { out.append(row) }
-                if let screen, let strip = screen.topAccessory as? SessionStripController, strip.besideOwnProject {
-                    let chats = UIAction(title: String(localized: "Chats with \(screen.botName)"), image: UIImage(systemName: "bubble.left.and.bubble.right")) { [weak strip] _ in
-                        strip?.showAll()
+                if switcher != nil, !isTaskChat, screen?.inkSpaceSourceView != nil {
+                    let model = UIAction(title: String(localized: "Model"), image: UIImage(systemName: "cpu")) { [weak self] _ in
+                        self?.presentModelPanel()
                     }
-                    chats.accessibilityIdentifier = "chat.more.bot-chats"
-                    out.append(chats)
+                    model.accessibilityIdentifier = "chat.more.model"
+                    out.append(model)
+                }
+                if let screen, screen.backToBotChat != nil {
+                    let back = UIAction(title: String(localized: "Back to Bot Chat"), image: UIImage(systemName: "chevron.backward")) { [weak screen] _ in
+                        screen?.backToBotChat?()
+                    }
+                    back.accessibilityIdentifier = ChatViewController.backToBotChatID
+                    out.append(back)
+                }
+                if let workspace = screen?.macChatSplit?.macWorkspaceBar.workspaceMenu() {
+                    out.append(workspace)
                 }
             case .tools: out += toolRows()
             case .pin: if actions != nil, let row = rows.first(where: { $0.id == .pin }) { out.append(menuAction(row)) }
             case .unread: if actions != nil, let row = rows.first(where: { $0.id == .unread }) { out.append(menuAction(row)) }
             case .rename: if session is ChatSessionActions, let row = rows.first(where: { $0.id == .rename }) { out.append(menuAction(row)) }
             case .more:
+                if let screen, let inspector = MacInspector.beside(screen) {
+                    let item = UIAction(title: String(localized: "Inspector"), image: UIImage(systemName: "sidebar.trailing"),
+                                        state: inspector.isVisible ? .on : .off) { [weak inspector] _ in inspector?.toggle() }
+                    item.accessibilityIdentifier = "chat.inspector"
+                    out.append(item)
+                }
                 if actions != nil { out += ChatMenuModel.more(state).map(menuAction) }
                 if let history = screen?.activity.turnHistoryAction() { out.append(history) }
                 out += slotItems[.more]?() ?? []
@@ -511,12 +527,6 @@ final class ChatMenus: NSObject, ModelSwitchUI {
     /// keys go down, the bar keeps its two rows (growing into them first when it was one), and the caret comes back when
     /// the panel closes (if it was in the field). The Desktop Look's bar has no bubble: the card rises in place.
     func presentModelPanel(from presenter: UIViewController? = nil, onModelChange: (() -> Void)? = nil) {
-        #if targetEnvironment(macCatalyst)
-        // Owner 2026-11-17: on the Mac this card "is not a good UX for Mac at all"; he chose design B, the Models list
-        // as the one selector with the card's settings at its foot (`presentMacModelPicker`). This reverses his
-        // 2026-11-08 ask for the card centred on the Mac. The card below stays the iPhone's and iPad's.
-        if DeviceWord.isMac { presentMacModelPicker(query: nil); return }
-        #endif
         if let quickThinking {
             quickThinking.close { [weak self, weak presenter] in
                 self?.presentModelPanel(from: presenter, onModelChange: onModelChange)
@@ -556,7 +566,7 @@ final class ChatMenus: NSObject, ModelSwitchUI {
         AppLog.trace("chatui", "model panel opened \(AppLog.tag(logScope))")
         // [model-sheet] Owner 2026-11-18: on the iPhone the card is a sheet from the bottom, as the +'s Add context is.
         // The iPad keeps the card over the message box.
-        if presenter != nil || screen.traitCollection.userInterfaceIdiom == .phone {
+        if DeviceWord.isMac || presenter != nil || screen.traitCollection.userInterfaceIdiom == .phone {
             modelPanel = ModelPanelView.presentSheet(over: presenter ?? screen, from: composer.modelChip,
                                                      face: (screen.session.head, screen.session.profile), actions: actions)
             if modelPanel == nil { composer.holdsRows = false }
@@ -1118,23 +1128,25 @@ final class ChatMenus: NSObject, ModelSwitchUI {
 
     /// More Models… (spec 1x §6); `query` fills its search field (`/model <query>`).
     func presentModelSheet(query: String?, from presenter: UIViewController? = nil, onModelChange: (() -> Void)? = nil) {
-        #if targetEnvironment(macCatalyst)
-        // [mac-popups] A pop-over hung off the composer's ☰, not a window-tall form sheet; the caret goes back to the
-        // field when it closes, whichever way.
-        // [Mac UI check 2026-11-13] V22: off the box's model pill when it shows (the model is what it picks), else the ☰.
-        // [Mac model selector] Owner 2026-11-17 (design B): this list is the Mac's one model selector now, with the
-        // model card's settings at its foot; ☰ › Models and `/model <query>` open it as the name in the box does.
-        presentMacModelPicker(query: query)
-        #else
         guard let context, let switcher, let screen else { return }
         if presenter == nil {
             screen.stowKeys()
+            #if !targetEnvironment(macCatalyst)
             let anchor: UIView = screen.composer.plusAnchor ?? screen.composer
             PanePopover.hangNext(on: anchor, arrow: .down, from: screen)
+            #endif
         }
+        var subscriptions = screen.chatSubscriptions?.modelPickerStore
+        #if targetEnvironment(macCatalyst)
+        // Mac has no persistent chat quota button. A temporary store is scoped to this
+        // exact chat for the lifetime of the catalog and reuses the shared quota cache.
+        if !isTaskChat, let live, let services = host as? any AppServices, services.account?.id == live.account.id {
+            subscriptions = SubscriptionStore(services: services, chat: live, menus: self)
+        }
+        #endif
         let bot = host?.botInfo(for: screen.session, over: screen)?.name
         let sheet = ModelSheetViewController.make(context: context, query: query, bot: bot,
-                                                  subscriptions: screen.chatSubscriptions?.modelPickerStore,
+                                                  subscriptions: subscriptions,
                                                   fromPanel: presenter != nil,
                                                   onAccountChange: { [weak self] in
                                                       self?.modelPanel?.refresh()
@@ -1149,6 +1161,17 @@ final class ChatMenus: NSObject, ModelSwitchUI {
                 onModelChange?()
             }
         }
+        #if targetEnvironment(macCatalyst)
+        guard let owner = presenter ?? MenusSheet.top(screen), owner.presentedViewController == nil,
+              !(owner is UIAlertController), owner.viewIfLoaded?.window != nil else { return }
+        // Search, the provider rail and the selected model stay in one stable window.
+        SheetStyle.macPage(sheet, width: 720, from: owner)
+        if let window = owner.viewIfLoaded?.window {
+            sheet.preferredContentSize = CGSize(width: min(550, max(320, window.bounds.width - 64)),
+                                                height: min(630, SheetStyle.macTallHeight(window)))
+        }
+        owner.present(sheet, animated: !InkBotMotion.reduced)
+        #else
         if let presenter {
             guard presenter.presentedViewController == nil else { return }
             sheet.sheetPresentationController?.detents = [.large()]

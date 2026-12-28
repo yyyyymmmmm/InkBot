@@ -19,6 +19,9 @@ enum ListsDemo {
                             effort: ModelNames.effortLabel(UserDefaults.standard.string(forKey: "InkBotDebugModelChipEffort") ?? "medium"))
         }
         chat.composer.micAvailable = true
+        #if targetEnvironment(macCatalyst)
+        chat.composer.talkAvailable = true
+        #endif
         chat.composer.onDictate = {}
     }
 
@@ -45,6 +48,10 @@ enum ListsDemo {
             let head = HeadView(side: 34)
             head.configure(raw: model.head, profile: model.profile)
             chat.titleAccessoryView = head
+            #if targetEnvironment(macCatalyst)
+            // Use the same compact title in the offline window tour. No live profile is attached.
+            chat.onInkAgentSpace = { [weak chat] in chat?.menus?.perform(.info) }
+            #endif
             ChatMenus.install(on: chat, account: nil) {}
             // `-InkBotDemoComposerControls YES`: the message box holds what a live chat's does (+, the model's
             // name and effort, the mic, Talk in the circle), so a capture shows the whole card. Nothing is behind them.

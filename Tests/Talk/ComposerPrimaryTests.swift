@@ -170,9 +170,27 @@ struct ComposerPrimaryTests {
         composer.talkAvailable = true
         composer.layoutIfNeeded()
         let frame = composer.primaryView.accessibilityFrame
-        #expect(composer.primaryView.bounds.width == 44, "the circle's slot is the bar's height (the circle is drawn 36 in it)")
+        #expect(composer.primaryView.bounds.width == ChatMetrics.control, "the circle's slot follows the platform's control height")
         #expect(frame.width >= 44 && frame.height >= 44, "\(frame)")
     }
+
+    #if targetEnvironment(macCatalyst)
+    @MainActor @Test func macKeepsDictationBesideVoiceAndSend() {
+        let composer = ComposerView(frame: CGRect(x: 0, y: 0, width: 720, height: 64))
+        composer.micAvailable = true
+        composer.talkAvailable = true
+        for draft in ["", "Draft", ""] {
+            composer.text = draft
+            composer.layoutIfNeeded()
+            let action = draft.isEmpty ? "composer.talk" : "composer.send"
+            #expect(composer.primaryView.accessibilityIdentifier == action)
+            #expect(!composer.mic.isHidden)
+            #expect(composer.mic.frame.maxX <= composer.primaryView.frame.minX)
+        }
+        #expect(InkGlyph.chatImage("mic", size: 24) != nil)
+        #expect(InkGlyph.chatImage("waveform", size: 25) != nil)
+    }
+    #endif
 
     /// The wiring on a real chat screen: any card leaving the composer's place (the voice dock on End, a notice on
     /// Done, an answered question) makes the mic and the circle quiet for a moment, and only for a moment.

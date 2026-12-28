@@ -83,11 +83,11 @@ nonisolated enum PaneLayout: Equatable, Sendable {
 
 /// The widest a chat's column of text gets in a wide pane (§4.6): prose past this is hard to read.
 nonisolated enum ReadableColumn {
-    /// [mac] 1280 on the Mac: Grok Bot's chat column, 960 pt on the screen at 77 % (owner 2026-10-27). Replies still
-    /// stop at today's 728 (`ChatMetrics.replyMaxWidth`); your messages and the composer reach the column's edges.
+    /// Mac width includes the paired reading insets. The input and bubble
+    /// edges leave about 888 pt of readable content at the native Mac scale.
     static var maxWidth: CGFloat {
         #if targetEnvironment(macCatalyst)
-        MacIdiom.pt(1280)
+        MacIdiom.pt(1204)
         #else
         760
         #endif

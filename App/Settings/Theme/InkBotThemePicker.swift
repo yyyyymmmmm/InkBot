@@ -14,6 +14,10 @@ extension InkBotTheme {
 }
 
 struct InkBotThemePicker: View {
+    let inline: Bool
+
+    init(inline: Bool = false) { self.inline = inline }
+
     @Environment(\.colorScheme) private var scheme
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.layoutDirection) private var direction
@@ -36,7 +40,7 @@ struct InkBotThemePicker: View {
         guard id != selected else { return }
         let target = InkBotThemeGroup.category(of: id)
         if group != target { group = target }
-        Haptics.play(.selection)
+        if !DeviceWord.isMac { Haptics.play(.selection) }
         Theme.shared.choosePalette(id)
     }
 
@@ -46,6 +50,58 @@ struct InkBotThemePicker: View {
 
     var body: some View {
         let _ = Theme.touch()
+        #if targetEnvironment(macCatalyst)
+        if inline {
+            inlineGallery
+        } else {
+            fullGallery
+        }
+        #else
+        fullGallery
+        #endif
+    }
+
+    #if targetEnvironment(macCatalyst)
+    /// The surrounding Settings list owns scrolling. Keep the preview, controls
+    /// and all swatches in one row so changing category never nests two lists.
+    private var inlineGallery: some View {
+        VStack(spacing: 10) {
+            chatPreview(height: 134)
+                .focusable()
+                .onKeyPress(.leftArrow) { step(direction == .leftToRight ? -1 : 1); return .handled }
+                .onKeyPress(.rightArrow) { step(direction == .leftToRight ? 1 : -1); return .handled }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    categories.fixedSize()
+                    Spacer(minLength: 6)
+                    selectionTitle.fixedSize()
+                }
+                VStack(spacing: 6) {
+                    categories
+                    selectionTitle
+                }
+            }
+            ThemeCardLayout(minimumWidth: typeSize.isAccessibilitySize ? 172 : 98, maxColumns: 5, spacing: 12) {
+                ForEach(gallery.filter { InkBotThemeGroup.category(of: $0.id) == group }) { skin in
+                    card(skin)
+                }
+            }
+            .accessibilityIdentifier("themes.grid")
+        }
+        .padding(.vertical, 10)
+        .tint(accent)
+        .onChange(of: selected) { _, id in group = InkBotThemeGroup.category(of: id) }
+    }
+
+    private var categories: some View {
+        InkBotSegmentedPicker(String(localized: "Theme"), options: InkBotThemeGroup.allCases.map { ($0.title, $0) },
+                              selection: $group, ticks: false, keepsLabelsWhole: true)
+            .labelsHidden()
+            .accessibilityIdentifier("themes.categories")
+    }
+    #endif
+
+    private var fullGallery: some View {
         GeometryReader { proxy in
             let wide = proxy.size.width >= 640 && !typeSize.isAccessibilitySize
             let height = proxy.size.height
@@ -77,45 +133,53 @@ struct InkBotThemePicker: View {
 
     private func preview(height: CGFloat) -> some View {
         VStack(spacing: 0) {
-            ThemePager(ids: gallery.map(\.id), index: index, step: step)
-                .frame(height: height)
-                .clipShape(.rect(cornerRadius: 24))
-                .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color(uiColor: palette.line.uiColor),
-                                                                         lineWidth: InkBotShape.hairline))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Chat Preview"))
-                .accessibilityValue(name)
-                .accessibilityIdentifier("themes.preview")
-                .accessibilityAdjustableAction { change in
-                    switch change {
-                    case .increment: step(1)
-                    case .decrement: step(-1)
-                    @unknown default: break
-                    }
-                }
-            HStack(spacing: 0) {
-                arrow(forward: false)
-                HStack(spacing: 8) {
-                    Text(name)
-                        .font(Font.inkBot(.subheadline, weight: .semibold))
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.82)
-                    if !typeSize.isAccessibilitySize {
-                        Text(verbatim: "\(index + 1) / \(gallery.count)")
-                            .font(Font.inkBot(.footnote))
-                            .monospacedDigit()
-                            .foregroundStyle(Color(uiColor: palette.settingsHint.uiColor))
-                            .fixedSize()
-                    }
-                }
-                .frame(maxWidth: 190)
-                .contentTransition(.opacity)
-                .animation(InkBotMotion.sandEase(), value: selected)
-                arrow(forward: true)
-            }
+            chatPreview(height: height)
+            selectionTitle
         }
         .padding(.horizontal, 4)
+    }
+
+    private func chatPreview(height: CGFloat) -> some View {
+        ThemePager(ids: gallery.map(\.id), index: index, step: step)
+            .frame(height: height)
+            .clipShape(.rect(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(Color(uiColor: palette.line.uiColor),
+                                                                     lineWidth: InkBotShape.hairline))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Chat Preview"))
+            .accessibilityValue(name)
+            .accessibilityIdentifier("themes.preview")
+            .accessibilityAdjustableAction { change in
+                switch change {
+                case .increment: step(1)
+                case .decrement: step(-1)
+                @unknown default: break
+                }
+            }
+    }
+
+    private var selectionTitle: some View {
+        HStack(spacing: 0) {
+            arrow(forward: false)
+            HStack(spacing: 8) {
+                Text(name)
+                    .font(Font.inkBot(.subheadline, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.82)
+                if !inline && !typeSize.isAccessibilitySize {
+                    Text(verbatim: "\(index + 1) / \(gallery.count)")
+                        .font(Font.inkBot(.footnote))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(uiColor: palette.settingsHint.uiColor))
+                        .fixedSize()
+                }
+            }
+            .frame(maxWidth: 190)
+            .contentTransition(.opacity)
+            .animation(InkBotMotion.sandEase(), value: selected)
+            arrow(forward: true)
+        }
     }
 
     private func arrow(forward: Bool) -> some View {
@@ -177,20 +241,20 @@ struct InkBotThemePicker: View {
 
     private func card(_ skin: Skin) -> some View {
         let picked = selected == skin.id
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: inline ? 11 : 18, style: .continuous)
         return Button {
             select(skin.id)
         } label: {
             VStack(spacing: 8) {
                 Color.clear
-                    .aspectRatio(1.32, contentMode: .fit)
+                    .aspectRatio(inline ? 2.0 : 1.32, contentMode: .fit)
                     .fixedSize(horizontal: false, vertical: true)
                     .overlay { InkBotThemeSample(id: skin.id, miniature: true) }
                     .clipShape(shape)
                     .overlay(shape.strokeBorder(picked ? accent : Color(uiColor: palette.line.uiColor),
                                                 lineWidth: picked ? 2 : InkBotShape.hairline))
                     .overlay(alignment: .topTrailing) {
-                        if picked {
+                        if picked && !inline {
                             Image(systemName: "checkmark")
                                 .font(Font.inkBotSystem(size: 12, weight: .bold))
                                 .foregroundStyle(Color(uiColor: palette.onAccent.uiColor))
@@ -202,7 +266,7 @@ struct InkBotThemePicker: View {
                         }
                     }
                 Text(label(skin))
-                    .font(Font.inkBot(.subheadline, weight: picked ? .semibold : .medium))
+                    .font(Font.inkBot(inline ? .footnote : .subheadline, weight: picked ? .semibold : .medium))
                     .foregroundStyle(picked ? accent : Color(uiColor: palette.seeds.foreground.uiColor))
                     .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)

@@ -641,9 +641,9 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         // the options are kept while the look is off; High Contrast stops applying, UI Scale doesn't ([density])
         store.setUIScale(150); store.setDesktopLook(false)
         let off = store.load()
-        #expect(!off.desktopLook && off.highContrast && off.uiScalePercent == 150 && off.scale == 1.5 && !off.contrastApplies)
+        #expect(!off.desktopLook && off.highContrast && off.uiScalePercent == 150 && off.scale == 1.5 * ThemeState.macBase(desktopLook: false) && !off.contrastApplies)
         store.setDesktopLook(true)
-        #expect(store.load().scale == 1.5 && store.load().contrastApplies)
+        #expect(store.load().scale == 1.5 * ThemeState.macBase(desktopLook: true) && store.load().contrastApplies)
     }
 
     @Test func switchingDesktopLayoutKeepsTheChosenTheme() {
@@ -1006,8 +1006,6 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
     }
 
     @Test func searchWordsFollowWhatTheAppearancePageShows() throws {
-        let look = SettingsSearch.appRows.first { $0.id == "app:desktop-look" }
-        #expect((look != nil) == ThemeFeature.desktopLook)
         let mode = try #require(SettingsSearch.appRows.first { $0.id == "app:appearance" })
         #expect(mode.target == .root("row:appearance"))
         #expect(!SettingsSearch.appRows.contains { $0.id == "app:theme" })
@@ -1022,6 +1020,25 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
 }
 
 @MainActor @Suite struct ThemeTabsTests {
+    #if targetEnvironment(macCatalyst)
+    @Test func macSettingsRetainsNestedRoutesAndStablePrimaryDestinations() {
+        let primary = ["mac-general", "usage", "keyboard-shortcuts"]
+        for connected in [false, true] {
+            let directory = SettingsDirectory(hasConfig: connected, moreIDs: primary + ["messaging"])
+            for key in primary {
+                let item = SettingsDestination.more(key)
+                #expect(directory.contains(item))
+                #expect(directory.owner(of: item) == item)
+                #expect(SettingsDestination(storageKey: item.storageKey) == item)
+            }
+            #expect(directory.owner(of: .more("messaging")) == .gateway)
+            #expect(directory.owner(of: .sounds) == .notifications)
+            #expect(directory.contains(.chat))
+            #expect(directory.contains(.appearance))
+        }
+    }
+    #endif
+
     @Test func searchOpensVisibleControlsDirectly() {
         func find(_ words: String) -> [SettingsSearchEntry] { SettingsSearch.results(words, in: SettingsSearch.appRows) }
         #expect(find("chat background").first?.target == .root("background:app"))
@@ -1030,8 +1047,10 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
             #expect(!find(query).contains { $0.target == .root("background:app") || $0.target == .root("appearance") })
         }
         #expect(find("白天").first?.target == .root("row:appearance"))
-        #expect(AppearanceRows.contains(AppearanceRows.desktopLook) == DeviceWord.isMac)
-        for retired in ["row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {
+        #expect(AppearanceRows.contains(AppearanceRows.windowTransparency) == DeviceWord.isMac)
+        #expect(!ChatSettingsRows.contains("row:session-strip"))
+        for retired in ["row:desktop-look", "row:desktop-radius", "row:high-contrast", "row:session-strip",
+                        "row:reply-bubbles", "row:density", "tab-order", "tab-order:kanban", "backgrounds", "chat-bubbles", "row:top-edge", "row:working-ring", "row:thinking-drive"] {
             #expect(!SettingsSearch.appRows.contains { $0.target == .root(retired) })
             #expect(!AppearanceRows.contains(retired))
         }
@@ -1057,7 +1076,7 @@ private let allStates: [ThemeState] = SkinCatalog.all.flatMap { skin in
         let state = store.loadAppearance()
         #expect(state.colors.paper == .theme && state.messageColour == .theme)
         #expect(state.bubbleStyle == .solid && state.bubbleCorners == ThemeState.defaultBubbleCorners)
-        #expect(state.desktopLook == DeviceWord.isMac)
+        #expect(!state.desktopLook)
         #expect(state.topEdge == .soft)
         #expect(!state.plainReplies && state.appliedDensity == .standard)
         #expect(stored.plainReplies && stored.density == .compact)

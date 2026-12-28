@@ -1047,8 +1047,10 @@ enum InkBotIdentityActivity: Equatable {
         let phoneRow = phone && compact
         // In a regular chat, reserve room for Back (including its unread badge)
         // and More. A second action on either side needs the full list margin.
-        let singleChatAction = phoneRow && listAccessories == nil && !extraChatAction
-        let sideMargin = singleChatAction ? inset + 60 : inset + action * (phone ? 2 : 3) + 4
+        // A narrow Mac chat pane has the same one or two controls per side
+        // as a phone chat. Reserving all three list buttons hides its labels.
+        let chatRow = compact && listAccessories == nil && (phone || DeviceWord.isMac)
+        let sideMargin = chatRow ? inset + (extraChatAction ? 92 : 60) : inset + action * (phone ? 2 : 3) + 4
         let centered = width - 2 * sideMargin
         let available = compact ? max(action, min(phoneRow ? 200 : 220, centered)) : min(160, max(action, width - 2 * inset))
         let active = phaseLabel != nil
@@ -1128,11 +1130,11 @@ enum InkBotIdentityActivity: Equatable {
     }
 
     private enum Metrics {
-        static let visualHeight: CGFloat = 34
-        static let face: CGFloat = 24
-        static let leading: CGFloat = 5
+        static let visualHeight: CGFloat = DeviceWord.isMac ? 38 : 34
+        static let face: CGFloat = DeviceWord.isMac ? 28 : 24
+        static let leading: CGFloat = DeviceWord.isMac ? 7 : 5
         static let gap: CGFloat = 6
-        static let trailing: CGFloat = 11
+        static let trailing: CGFloat = DeviceWord.isMac ? 15 : 11
         static let chrome = leading + face + gap + trailing
     }
 
@@ -1142,6 +1144,9 @@ enum InkBotIdentityActivity: Equatable {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        #if targetEnvironment(macCatalyst)
+        inkBotPad()
+        #endif
         accessibilityIdentifier = "inkbot.chat.title"
         accessibilityHint = String(localized: "inkbot.space.open", defaultValue: "Open agent space")
         isAccessibilityElement = true
@@ -1181,7 +1186,7 @@ enum InkBotIdentityActivity: Equatable {
     }
 
     private func updateTitle() {
-        let limit = min(InkTitleFit.maximum, available)
+        let limit = min(DeviceWord.isMac ? InkTitleFit.desktopMaximum : InkTitleFit.maximum, available)
         preferredText = fitted(to: limit)
         let measured = (preferredText as NSString).size(withAttributes: [.font: topicLabel.font as UIFont]).width
         preferredWidth = max(InkBotHeaderMetrics.action, min(ceil(measured) + Metrics.chrome, limit))
@@ -1206,6 +1211,9 @@ enum InkBotIdentityActivity: Equatable {
         let title = showOwner ? owner : (subject.isEmpty ? String(localized: "New Chat") : subject)
         if title != fullTitle {
             fullTitle = title
+            #if targetEnvironment(macCatalyst)
+            toolTip = title
+            #endif
             largeContentTitle = title
             accessibilityLabel = title
             updateTitle()
@@ -1246,7 +1254,9 @@ enum InkBotIdentityActivity: Equatable {
         }
         plate.frame = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
-        let side = min(Metrics.face, max(0, min(height, width) - 2 * Metrics.leading))
+        // The Mac capsule has a wider horizontal gutter. Reserve five points
+        // above and below the face independently of the leading margin.
+        let side = max(0, min(Metrics.face, height - 10, width - 2 * Metrics.leading))
         let leading = rtl ? width - Metrics.leading - side : Metrics.leading
         face.frame = CGRect(x: leading, y: (height - side) / 2, width: side, height: side)
         ring.frame = face.frame.insetBy(dx: -2, dy: -2)

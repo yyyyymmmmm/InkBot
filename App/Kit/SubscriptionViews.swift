@@ -302,7 +302,7 @@ struct SubscriptionSheet: View {
 
 private struct SubscriptionSelection: Hashable { let id: String }
 
-private struct SubscriptionStatus: View {
+struct SubscriptionStatus: View {
     let store: SubscriptionStore
 
     @ViewBuilder var body: some View {
@@ -348,7 +348,7 @@ private struct SubscriptionIdentity: View {
     }
 }
 
-private struct SubscriptionSummary: View {
+struct SubscriptionSummary: View {
     let account: SubscriptionAccount
     let stale: Bool
 
@@ -444,7 +444,7 @@ private struct SubscriptionAllowance: View {
     }
 }
 
-private struct SubscriptionDetail: View {
+struct SubscriptionDetail: View {
     let store: SubscriptionStore
     let accountID: String
     let close: () -> Void

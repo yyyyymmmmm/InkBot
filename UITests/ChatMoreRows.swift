@@ -12,10 +12,10 @@ extension XCUIApplication {
         return rows.first { $0.isHittable } ?? anyChatMoreRow
     }
 
-    /// Phone chat actions live directly in ⋯. Larger layouts retain their information sheet.
+    /// Chat actions for the shared phone and Mac title live directly in ⋯.
     @MainActor func chatMoreRow(_ id: String, timeout: TimeInterval = 4) -> XCUIElement {
         let row = descendants(matching: .any).matching(identifier: "chat.more.\(id)").firstMatch
-        if UIDevice.current.userInterfaceIdiom == .phone, buttons["inkbot.chat.title"].firstMatch.exists {
+        if buttons["inkbot.chat.title"].firstMatch.exists {
             _ = row.waitForExistence(timeout: timeout)
             return row
         }

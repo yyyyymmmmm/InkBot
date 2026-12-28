@@ -9,18 +9,13 @@ import UIKit
 /// chrome strips, and exact traffic-light geometry alignment.
 @MainActor
 enum MacGlassShell {
-    /// Inset between the floating content canvas card and the window's trailing/bottom edges (app pts; ≈ 7.7 screen pts).
-    /// [mac-polish-1209] Owner, after build 1630: keep this lip. The canvas sits a little inside the see-through window
-    /// on every side; running it flush to the right and bottom edges (choice B, 1630) was undone.
-    static let canvasInset: CGFloat = MacIdiom.pt(10)
-    /// Continuous corner radius of the floating content canvas card (app pts; ≈ 11.5 screen pts, concentric with macOS window corners).
-    static let canvasCornerRadius: CGFloat = MacCanvas.cornerRadius
-    /// Top safe-area inset inside `macCanvas` so navigation bars (which UIKit otherwise pins at y = 10 pt) breathe
-    /// cleanly below the 15 pt top corner border while keeping left list, chat, and inspector headers level (app pts).
-    static let canvasTopInset: CGFloat = MacCanvas.topInset
+    /// Use the full content rect. Only the outer window owns corners and a border.
+    static let canvasInset: CGFloat = 0
+    static let canvasCornerRadius: CGFloat = 0
+    static let canvasTopInset: CGFloat = 0
     /// Unified leading inset for list-pane titles inside `macCanvas` (matches `ListGutter.side` so titles and rows share one rail).
     static let canvasTitleLeading: CGFloat = MacCanvas.leading
-    /// Height of the unified top chrome / workspace tab bar aligned dead-center with the traffic lights (app pts; ≈ 35.4 screen pts).
+    /// The traffic-light band, reserved above the panes only when the rail cannot contain it.
     static let topBarHeight: CGFloat = MacIdiom.pt(46)
 
     /// UserDefaults key for opting out of Mac window translucency (defaults to `true` when unset).

@@ -35,6 +35,8 @@ import UIKit
         // `contextMenuInteraction` takes `updateVisibleMenu`. Bots has the same button, so the two pages' Filters sit in
         // the same place (owner 2026-10-24: Bots' plain bar item sat 2.7 pt left of Sessions' button).
         var filterLabel = String(localized: "Filter")
+        /// Keep the native search field mounted below the title instead of showing a magnifier.
+        var persistentSearch = false
         // [/sessions-m9]
     }
 
@@ -150,7 +152,7 @@ import UIKit
     func install() {
         guard let host else { return }
         host.definesPresentationContext = true          // an active search stays with its page across tab changes
-        let items = [filterItem, searchItem, composeItem].compactMap { $0 }
+        let items = [filterItem, configuration.persistentSearch ? nil : searchItem, composeItem].compactMap { $0 }
         if DeviceWord.isMac {
             sizeMacGlyphs()
             host.registerForTraitChanges([ThemeGenerationTrait.self]) { [weak self] (_: UIViewController, _: UITraitCollection) in
@@ -161,6 +163,12 @@ import UIKit
         host.navigationItem.rightBarButtonItems = (host.navigationItem.rightBarButtonItems ?? []) + items.reversed()
         host.navigationItem.hidesSearchBarWhenScrolling = false
         host.navigationItem.preferredSearchBarPlacement = .stacked
+        if configuration.persistentSearch, let search = configuration.search {
+            search.hidesNavigationBarDuringPresentation = false
+            host.navigationItem.searchBarPlacementAllowsToolbarIntegration = false
+            host.navigationItem.searchController = search
+            fitFieldFont()
+        }
     }
 
     // MARK: - Filter
@@ -242,8 +250,10 @@ import UIKit
     func foldSearch() {
         guard let host, let search = configuration.search, host.navigationItem.searchController === search else { return }
         if search.isActive { search.isActive = false }
-        host.navigationItem.searchController = nil
-        InkBotHeader.searchChanged(on: host)
+        if !configuration.persistentSearch {
+            host.navigationItem.searchController = nil
+            InkBotHeader.searchChanged(on: host)
+        }
         updateSearchState()
     }
 

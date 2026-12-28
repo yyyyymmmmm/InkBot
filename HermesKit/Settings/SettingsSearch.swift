@@ -122,12 +122,7 @@ nonisolated enum SettingsSearch {
         .init(id: "app:device-lock", label: String(localized: "Device Lock"), context: String(localized: "Privacy & Data"),
               keywords: ["face id", "faceid", "touch id", "touchid", "面容", "面容 ID", "人脸", "指纹", "应用锁", "设备锁", "解锁", "app lock"],
               target: .root("device-lock")),
-    ]) + (ThemeFeature.desktopLook ? [
-        // [appearance-groups] A row of Appearance's Look group (it headed Theme).
-        .init(id: "app:desktop-look", label: String(localized: "Hermes Look"), context: String(localized: "Appearance"), keywords: ["native", "look", "desktop look", "desktop app", "square corners", "flat"], target: .root("row:desktop-look")),
-        .init(id: "app:high-contrast", label: String(localized: "High Contrast"), context: String(localized: "Appearance"), keywords: ["contrast", "borders", "crisp", "hermes look", "desktop look"], target: .root("row:high-contrast")),
-        .init(id: "app:desktop-radius", label: String(localized: "Corners"), context: String(localized: "Appearance"), keywords: ["border radius", "corner radius", "corners", "rounded", "boxy", "square", "hermes look", "desktop look"], target: .root("row:desktop-radius")),
-    ] : [])
+    ])
 
     private static func busySendKeywords() -> [String] {
         ["steer", "queue", "send mode", "busy", "while running", "interrupt", "busy input mode", "command return",
@@ -189,8 +184,6 @@ nonisolated enum SettingsSearch {
         .init(id: "app:app-icon", label: String(localized: "App Icon"), context: String(localized: "Appearance"), keywords: ["icon", "home screen", "dock", "alternate icon", "feather", "original", "pearl", "black and white", "hermes", "winged", "god", "shapes", "matrix", "robot", "change icon"], target: .root("app-icon")),
         .init(id: "app:haptics", label: String(localized: "Haptics"), context: soundsSection, keywords: ["震动", "振动", "触感反馈", "vibration", "taptic", "taps", "buzz", "feedback"], target: .root("row:haptics")),
         .init(id: "app:attachment-limit", label: String(localized: "Largest Attachment"), context: String(localized: "Personalization & Memory"), keywords: ["chat behavior", "megabytes", "size", "file size", "limit", "mb", "upload"], target: .root("attachment-limit")),
-        // [session-strip]
-        .init(id: "app:session-strip", label: String(localized: "Other Chats at the Top"), context: String(localized: "Chat"), keywords: ["session strip", "sessions", "chats", "switch chats", "pills", "top bar", "move between chats", "other sessions"], target: .root("row:session-strip")),
         .init(id: "app:message-reactions", label: String(localized: "Message Reactions"), context: String(localized: "Chat"), keywords: ["reactions", "tapback", "tapbacks", "emoji", "react", "like", ChatRowNotes.messageReactions], target: .root("row:message-reactions")),
         .init(id: "app:completion-sound", label: String(localized: "Completion Sound"), context: soundsSection, keywords: ["sound", "chime", "cue", "reply finished"], target: .root("row:completion-sound")),
         .init(id: "app:sound", label: String(localized: "Sound"), context: soundsSection, keywords: ["chime", "preset", "preview", "tone"], target: .root("sound-picker")),

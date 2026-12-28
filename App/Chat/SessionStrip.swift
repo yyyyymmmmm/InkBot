@@ -35,14 +35,17 @@ enum SessionStripPref {
     static let key = "hqn.sessionStrip"
     static let didChange = Notification.Name("hqn.sessionStrip.changed")
 
-    /// Until it is chosen: off on the iPhone and iPad (opt-in), on on the Mac ([bot-chat-sessions]).
-    static var standard: Bool { DeviceWord.isMac }
+    /// Optional on iPad. The Mac has a session column and a workspace menu.
+    static var standard: Bool { false }
 
     static var isOn: Bool {
         // `bool(forKey:)` also reads a launch argument's "NO" (a string in the argument domain).
-        get { UserDefaults.standard.object(forKey: key) == nil ? standard : UserDefaults.standard.bool(forKey: key) }
+        get {
+            guard !DeviceWord.isMac else { return false }
+            return UserDefaults.standard.object(forKey: key) == nil ? standard : UserDefaults.standard.bool(forKey: key)
+        }
         set {
-            guard newValue != isOn else { return }
+            guard !DeviceWord.isMac, newValue != isOn else { return }
             if newValue == standard { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set(newValue, forKey: key) }
             AppLog.note("settings", "Other Chats at the Top set to \(newValue)")
             NotificationCenter.default.post(name: didChange, object: nil)
@@ -361,8 +364,10 @@ extension SessionStripRules {
     /// Preserve the selected row’s title when an agent and a session share a live chat.
     static func configurePhoneEntry(_ page: UIViewController, agent: Bool, services: any AppServices,
                                     selectedTitle: String? = nil) {
-        guard UIDevice.current.userInterfaceIdiom == .phone, let chat = page as? ChatViewController else { return }
+        guard DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone,
+              let chat = page as? ChatViewController else { return }
         chat.inkSpaceUsesAgentName = agent
+        chat.inkSpaceSessionTitle = nil
         guard !agent, let live = chat.session as? LiveChatSession, live.isBotChat else { return }
         if let selectedTitle {
             chat.inkSpaceSessionTitle = selectedTitle
@@ -376,17 +381,7 @@ extension SessionStripRules {
     /// Offers the strip to a chat screen as it is made (`AppModel.makeChatScreen`). It takes the slot under the bar
     /// when the chat first appears, so a task's page, which puts its own panel there, keeps it.
     static func offer(to screen: ChatViewController, model: any ChatSessionModel, app: AppModel) {
-        guard let live = model as? LiveChatSession, !(model is ChatRoomSurface) else { return }
-        // Phones switch sessions in the agent space. Don't mount either the legacy
-        // tab strip or the edge gesture: both compete with the conversation.
-        guard UIDevice.current.userInterfaceIdiom != .phone else { return }
-        // On Mac all eligible chats have tabs. iPad offers the strip on the bot's own chat.
-        let wanted = DeviceWord.isMac || live.isBotChat
-        if wanted { screen.makeTopStrip = { [weak screen, weak app] in
-            // A task keeps its one chat: none over the Mac's task pane either (a chat with no panel of the task's on it).
-            guard let screen, let app, screen.menus?.isTaskChat != true else { return nil }
-            return SessionStripController(screen: screen, app: app)
-        } }
+        guard model is LiveChatSession, !(model is ChatRoomSurface) else { return }
         #if targetEnvironment(macCatalyst)
         // [bot-chat-sessions] The inspector's Chats tab beside this chat: every chat of its bot's.
         screen.makeChatsPanel = { [weak screen, weak app] in
@@ -394,6 +389,13 @@ extension SessionStripRules {
             return BotChatsPanel(screen: screen, app: app)
         }
         #else
+        guard UIDevice.current.userInterfaceIdiom != .phone else { return }
+        if (model as? LiveChatSession)?.isBotChat == true {
+            screen.makeTopStrip = { [weak screen, weak app] in
+                guard let screen, let app, screen.menus?.isTaskChat != true else { return nil }
+                return SessionStripController(screen: screen, app: app)
+            }
+        }
         // Right-edge slide-over drawer listing the bot's main chat and all eligible chats owned by this bot.
         screen.makeBotChatsDrawer = { [weak screen, weak app] in
             guard let screen, let app, screen.menus?.isTaskChat != true else { return nil }
@@ -1322,7 +1324,6 @@ final class SessionStripController: UIViewController, UIScrollViewDelegate {
         let besideProject = projectPaneMatches
         if besideOwnProject != besideProject {
             besideOwnProject = besideProject
-            screen.updateBackToBotChatButton()
         }
         let enabled = SessionStripPref.isOn && !besideOwnProject
         #else

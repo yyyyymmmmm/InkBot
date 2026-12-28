@@ -9,7 +9,11 @@ import UIKit
 
 final class SessionsTests: XCTestCase {
     @MainActor func sessionTitle(_ app: XCUIApplication) -> XCUIElement {
+        #if targetEnvironment(macCatalyst)
+        let identifier = "inkbot.chat.title"
+        #else
         let identifier = UIDevice.current.userInterfaceIdiom == .phone ? "inkbot.chat.title" : "chat.title"
+        #endif
         return app.descendants(matching: .any)[identifier].firstMatch
     }
 

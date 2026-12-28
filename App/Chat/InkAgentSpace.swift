@@ -46,8 +46,8 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     private var closed = false
     private var groups: [[InkSpaceItem]] = []
     // Each presentation belongs to one account and agent. Never persist these anchors.
-    private var visibleTab = 0
-    private var positions: [Int: ReadingPosition] = [:]
+    private var visibleTab: InkSpaceTab = .chats
+    private var positions: [InkSpaceTab: ReadingPosition] = [:]
 
     private struct ReadingPosition {
         let key: String?
@@ -96,7 +96,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     private let heading = UILabel()
     private let create = UIButton(type: .system)
     private let find = UIButton(type: .system)
-    private var queries: [Int: String] = [:]
+    private var queries: [InkSpaceTab: String] = [:]
     private var searchingChats = false
     private var canEdit: Bool {
         valid && agent != nil && app?.botEditing?.isReadOnly == false && app?.account != nil
@@ -165,7 +165,8 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         page.onActivity = { [weak self] in self?.sessions.openActivity() }
         page.onTab = { [weak self] in self?.changeTab($0) }
         sessions.start { [weak self] in self?.reload() }
-        changeTab(0)
+        if searchVisible && page.selectedTab != .chats { page.selectTab(.chats) }
+        else { changeTab(page.selectedTab) }
         page.show(from: host)
     }
 
@@ -196,7 +197,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         find.setImage(InkGlyph.barImage("magnifyingglass", size: 21), for: .normal)
         find.accessibilityIdentifier = "inkbot.space.find"
         find.addAction(UIAction { [weak self] _ in
-            guard let self, self.valid, self.visibleTab == 0 else { return }
+            guard let self, self.valid, self.visibleTab == .chats else { return }
             self.searchingChats = true
             self.installToolbar()
             self.search.becomeFirstResponder()
@@ -214,8 +215,8 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
 
     private func installToolbar() {
         guard let table = space?.tableView else { return }
-        guard visibleTab < 2 else { table.tableHeaderView = nil; return }
-        let chats = visibleTab == 0
+        guard visibleTab == .chats || visibleTab == .files else { table.tableHeaderView = nil; return }
+        let chats = visibleTab == .chats
         search.placeholder = chats ? String(localized: "inkbot.space.search", defaultValue: "Search chats") : String(localized: "Search Files")
         search.text = queries[visibleTab]
         find.accessibilityLabel = search.placeholder
@@ -226,18 +227,18 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         table.tableHeaderView = header
     }
 
-    private func changeTab(_ tab: Int) {
+    private func changeTab(_ tab: InkSpaceTab) {
         guard let table = space?.tableView else { return }
         if tab != visibleTab {
             positions[visibleTab] = position(in: table)
             search.resignFirstResponder()
         }
         visibleTab = tab
-        sessions.showHistory(tab == 0)
+        sessions.showHistory(tab == .chats || tab == .activity)
         installToolbar()
-        if tab == 1 {
+        if tab == .files {
             files.start { [weak self] in
-                guard self?.space?.selectedTab == 1 else { return }
+                guard self?.space?.selectedTab == .files else { return }
                 self?.reload()
             }
         }
@@ -245,15 +246,15 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     }
 
     func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
-        if visibleTab == 1 { searchBar.setShowsCancelButton(true, animated: !InkBotMotion.reduced) }
+        if visibleTab == .files { searchBar.setShowsCancelButton(true, animated: !InkBotMotion.reduced) }
     }
 
     func searchBarTextDidEndEditing(_ searchBar: UISearchBar) {
-        if visibleTab == 1 { searchBar.setShowsCancelButton(false, animated: !InkBotMotion.reduced) }
+        if visibleTab == .files { searchBar.setShowsCancelButton(false, animated: !InkBotMotion.reduced) }
     }
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
-        guard visibleTab < 2 else { return }
+        guard visibleTab == .chats || visibleTab == .files else { return }
         queries[visibleTab] = searchText
         positions[visibleTab] = nil
         reload(changingTab: true)
@@ -261,7 +262,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
 
     func searchBarCancelButtonClicked(_ searchBar: UISearchBar) {
         search.resignFirstResponder()
-        if visibleTab == 0 { searchingChats = false }
+        if visibleTab == .chats { searchingChats = false }
         queries[visibleTab] = nil
         positions[visibleTab] = nil
         installToolbar()
@@ -284,13 +285,15 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         let modelName: String?
         if let bot, let app { modelName = InkSpaceModel.name(app: app, bot: bot, chat: chat) }
         else { modelName = chat?.menus?.composerModelCard()?.name }
-        space.setModel(modelName, inChat: chat != nil)
+        // The Mac keeps a single identity line. The model lives in Profile and the overflow menu.
+        space.setModel(DeviceWord.isMac ? nil : modelName, inChat: chat != nil)
         var entries: [InkSpaceItem]
         switch space.selectedTab {
-        case 1: entries = files.rows(filter: queries[1] ?? "")
-        case 2: entries = capabilityRows()
-        default:
-            entries = sessions.rows(filter: queries[0] ?? "")
+        case .files: entries = files.rows(filter: queries[.files] ?? "")
+        case .profile: entries = profileRows(modelName: modelName) + capabilityRows()
+        case .activity: entries = sessions.activityRows(files: files.recentActivity())
+        case .chats:
+            entries = sessions.rows(filter: queries[.chats] ?? "")
             heading.text = entries.first?.section ?? String(localized: "inkbot.space.chats", defaultValue: "Chats")
             create.isHidden = !sessions.canCreate
         }
@@ -298,12 +301,12 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         let anchor = changingTab ? positions[visibleTab] : position(in: table)
         table.tableFooterView = nil
         if entries.isEmpty {
-            if space.selectedTab == 1, files.isLoading {
+            if space.selectedTab == .files, files.isLoading {
                 let spinner = UIActivityIndicatorView(style: .medium)
                 spinner.frame.size.height = 90
                 spinner.startAnimating()
                 table.tableFooterView = spinner
-            } else if space.selectedTab == 1, let message = files.problem {
+            } else if space.selectedTab == .files, let message = files.problem {
                 entries = [InkSpaceItem(section: "", title: message, detail: String(localized: "Try Again"),
                                         icon: "arrow.clockwise", id: "retry") { [weak self] in self?.files.refresh() }]
             } else {
@@ -312,8 +315,9 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
                 empty.font = InkBotFont.preferred(.subheadline)
                 empty.textAlignment = .center
                 switch space.selectedTab {
-                case 0: empty.text = String(localized: "inkbot.space.noChats", defaultValue: "No matching chats")
-                case 1: empty.text = files.rows().isEmpty ? String(localized: "inkbot.space.noFiles", defaultValue: "No files yet") : String(localized: "No Results")
+                case .activity: empty.text = String(localized: "inkbot.space.quiet", defaultValue: "No recent activity")
+                case .chats: empty.text = String(localized: "inkbot.space.noChats", defaultValue: "No matching chats")
+                case .files: empty.text = files.rows().isEmpty ? String(localized: "inkbot.space.noFiles", defaultValue: "No files yet") : String(localized: "No Results")
                 default: empty.text = String(localized: "Agent")
                 }
                 table.tableFooterView = empty
@@ -331,11 +335,37 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         }
     }
 
+    private func profileRows(modelName: String?) -> [InkSpaceItem] {
+        guard DeviceWord.isMac else { return [] }
+        let section = String(localized: "Agent")
+        var result: [InkSpaceItem] = []
+        if let bot = agent {
+            result.append(InkSpaceItem(section: section, title: String(localized: "Name"), meta: bot.name,
+                                       icon: "person", id: "renameAgent") { [weak self] in self?.nameTapped() })
+        }
+        if let modelName {
+            let title = chat == nil ? String(localized: "Default Model") : String(localized: "inkbot.space.sessionModel", defaultValue: "Chat model")
+            result.append(InkSpaceItem(section: section, title: title, meta: modelName, icon: "square.stack.3d.up",
+                                       id: "model") { [weak self] in self?.space?.onModel?() })
+        }
+        if let bot = agent {
+            let muted = BotMuteCenter.shared.mute(of: bot.id) != nil
+            result.append(InkSpaceItem(section: section, title: String(localized: "Notifications"),
+                                       meta: muted ? String(localized: "Muted") : String(localized: "On"),
+                                       icon: muted ? "bell.slash" : "bell", id: "notifications") { [weak self] in
+                guard let self, valid, let bot = agent else { return }
+                BotExtras.setMute(bot, BotMuteCenter.shared.mute(of: bot.id) == nil ? .always : .off)
+                reload()
+            })
+        }
+        return result
+    }
+
     private func capabilityRows() -> [InkSpaceItem] {
         guard let app, let bot = agent else { return [] }
         let online = app.connection == .ready
         let computer = String(localized: "Computer")
-        let agentTitle = String(localized: "Agent")
+        let agentTitle = DeviceWord.isMac ? String(localized: "inkbot.space.capabilities", defaultValue: "Capabilities") : String(localized: "Agent")
         var result: [InkSpaceItem] = []
         // Re-resolve all services at tap time. Reconnecting can replace the client while
         // the space stays open. A terminal must never use another window's MorePages context.
@@ -401,7 +431,9 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
             item.accessibilityIdentifier = "inkbot.space." + id
             actions.append(item)
         }
-        if let title = space?.collapsedModelTitle {
+        if DeviceWord.isMac, agent != nil || chat?.menus?.canChooseModel == true {
+            add(String(localized: "Model"), "square.stack.3d.up", "model.compact") { $0.space?.onModel?() }
+        } else if let title = space?.collapsedModelTitle {
             add(title, "cpu", "model.compact") { $0.space?.onModel?() }
         }
         if canEdit {
@@ -426,6 +458,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
             add(muted ? String(localized: "Unmute") : String(localized: "Mute"), muted ? "bell" : "bell.slash", "mute") { owner in
                 guard let bot = owner.agent else { return }
                 BotExtras.setMute(bot, muted ? .off : .always)
+                owner.reload()
             }
             add(String(localized: "Agent Settings"), "gearshape", "settings") { $0.manage() }
         }
@@ -497,7 +530,7 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
         firstHeaderInToolbar(section) || groups[section][0].section.isEmpty ? .leastNormalMagnitude : UITableView.automaticDimension
     }
     private func firstHeaderInToolbar(_ section: Int) -> Bool {
-        visibleTab == 0 && section == 0 && !searchingChats
+        visibleTab == .chats && section == 0 && !searchingChats
     }
     func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
         if firstHeaderInToolbar(section) { return nil }
@@ -522,8 +555,8 @@ final class InkAgentSpace: NSObject, UITableViewDataSource, UITableViewDelegate,
     }
     func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: "entry", for: path) as! SpaceCell
-        cell.configure(groups[path.section][path.row], opensDetail: space?.selectedTab == 2,
-                       last: path.row == groups[path.section].count - 1)
+        cell.configure(groups[path.section][path.row], opensDetail: space?.selectedTab == .profile,
+                       first: path.row == 0, last: path.row == groups[path.section].count - 1)
         return cell
     }
     func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
@@ -594,6 +627,10 @@ private final class SpaceCell: UITableViewCell {
     private let tile = UIImageView()
     private var artwork: InkSpaceArt?
     private let hairline = UIView()
+    #if targetEnvironment(macCatalyst)
+    private let lead = UIView()
+    private let trail = UIView()
+    #endif
     private let title = UILabel()
     private let detail = UILabel()
     private let time = UILabel()
@@ -609,6 +646,13 @@ private final class SpaceCell: UITableViewCell {
         tile.contentMode = .scaleAspectFit
         hairline.backgroundColor = InkBotPalette.separator
         contentView.addSubview(hairline)
+        #if targetEnvironment(macCatalyst)
+        for line in [lead, trail] {
+            line.backgroundColor = InkBotPalette.separator
+            line.translatesAutoresizingMaskIntoConstraints = false
+            contentView.addSubview(line)
+        }
+        #endif
         words.axis = .vertical
         words.spacing = 3
         words.alignment = .fill
@@ -640,6 +684,18 @@ private final class SpaceCell: UITableViewCell {
             stack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -11),
             stack.centerYAnchor.constraint(equalTo: contentView.centerYAnchor), minimum
         ])
+        #if targetEnvironment(macCatalyst)
+        NSLayoutConstraint.activate([
+            lead.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            trail.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            lead.widthAnchor.constraint(equalToConstant: 1),
+            trail.widthAnchor.constraint(equalToConstant: 1),
+            lead.topAnchor.constraint(equalTo: contentView.topAnchor),
+            lead.bottomAnchor.constraint(equalTo: tile.topAnchor, constant: -3),
+            trail.topAnchor.constraint(equalTo: tile.bottomAnchor, constant: 3),
+            trail.bottomAnchor.constraint(equalTo: contentView.bottomAnchor)
+        ])
+        #endif
         isAccessibilityElement = true
         accessibilityTraits = .button
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self]) { (cell: SpaceCell, _) in
@@ -663,17 +719,28 @@ private final class SpaceCell: UITableViewCell {
         title.numberOfLines = large || accessibilityIdentifier == "inkbot.space.current" ? 0 : 2
         detail.numberOfLines = large ? 0 : 1
     }
-    func configure(_ item: InkSpaceItem, opensDetail: Bool, last: Bool) {
+    func configure(_ item: InkSpaceItem, opensDetail: Bool, first: Bool, last: Bool) {
         accessibilityIdentifier = item.id
         accessibilityLabel = [item.title, item.detail, item.meta].compactMap { $0 }.joined(separator: ", ")
-        time.setContentCompressionResistancePriority(item.id == "inkbot.space.renameAgent" ? .defaultLow : .required, for: .horizontal)
+        time.setContentCompressionResistancePriority((item.id == "inkbot.space.renameAgent" || item.id == "inkbot.space.model") ? .defaultLow : .required, for: .horizontal)
         title.text = item.title
         title.lineBreakMode = item.id.hasPrefix("inkbot.space.file.") ? .byTruncatingMiddle : .byTruncatingTail
         detail.text = item.detail
         detail.isHidden = item.detail?.isEmpty != false
         time.text = item.meta
         time.isHidden = item.meta?.isEmpty != false
+        #if targetEnvironment(macCatalyst)
+        let timeline = item.id.hasPrefix("inkbot.space.activity.")
+        if (words.arrangedSubviews.first === detail) != timeline {
+            words.removeArrangedSubview(detail)
+            words.insertArrangedSubview(detail, at: timeline ? 0 : 1)
+        }
+        lead.isHidden = !timeline || first
+        trail.isHidden = !timeline || last
+        hairline.isHidden = timeline || last
+        #else
         hairline.isHidden = last
+        #endif
         tile.contentMode = .scaleAspectFit
         tile.tintColor = InkBotPalette.tint
         if opensDetail {

@@ -601,7 +601,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // to two rows, before the field has moved, and the recorder's circle drew 22 pt above its row.
         let y = bounds.height - ChatMetrics.control / 2 - controlPad
         if Self.oneBox {
-            let step: CGFloat = Self.macPlainBox ? dp(44) : dp(36)
+            let step: CGFloat = Self.macPlainBox ? max(44, ChatMetrics.control) : dp(36)
             return CGPoint(x: primaryButton.frame.midX - step, y: y)
         }
         return CGPoint(x: primaryButton.frame.midX - (pairedVoiceControls ? voiceControlStep : 0), y: y)
@@ -724,14 +724,9 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// [composer-voice] The mic takes its place and its look.
     private func syncMicPlacement() {
         let placement = micPlacement
-        let macCompactDisc = Self.macPlainBox
         if mic.placement != placement {
             mic.placement = placement
             mic.onDisc = placement == .disc
-            setNeedsLayout()
-        }
-        if mic.compactBoxDisc != macCompactDisc {
-            mic.compactBoxDisc = macCompactDisc
             setNeedsLayout()
         }
     }
@@ -1331,11 +1326,8 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             glassContainer.effect = container
         }
         desktopBox.isHidden = !desktop
-        // [refine 2026-12-08] Owner: the Mac "should look and feel the same quality" as the reference chat apps. The
-        // Mac's message box draws no drop shadow in either look: the 2026-11-11 recipe above was already "one faint
-        // line all round ... and no shadow", and the box stands off the page by its fill and its line. The iPhone's
-        // Desktop text box keeps its shadow.
-        desktopBoxShadow.isHidden = !desktop || DeviceWord.isMac
+        // One shadow under the entire composer, with a cached rounded path.
+        desktopBoxShadow.isHidden = !desktop || (DeviceWord.isMac && UIAccessibility.isReduceTransparencyEnabled)
         // ☰ and + never draw glass of their own: they sit on the bar or in the box. [desktoplook3] A leading button that
         // holds its glass inside (the + circle) is flattened too.
         let leadingGlass = leadingAccessories.flatMap { view -> [UIVisualEffectView] in
@@ -1373,16 +1365,16 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             // The text box's own corner (`ChatMetrics.composerRadius`).
             let cornerR = Theme.isDesktop
                 ? min(ChatMetrics.composerRadius, box.height / 2)
-                : min(box.height / 2, dp(32))
+                : min(box.height / 2, plainBox ? 29 : dp(32))
             desktopBox.layer.cornerRadius = cornerR
             desktopBox.layer.cornerCurve = .continuous
             let border = InkBotShape.pixel(traitCollection.displayScale)
             desktopBox.layer.borderWidth = border
-            if !desktopBoxShadow.isHidden {   // [refine 2026-12-08] never on the Mac
+            if !desktopBoxShadow.isHidden {
                 let dark = traitCollection.userInterfaceStyle == .dark
                 desktopBoxShadow.frame = box
                 desktopBoxShadow.layer.shadowColor = UIColor.black.cgColor
-                desktopBoxShadow.layer.shadowOpacity = dark ? 0.34 : 0.085
+                desktopBoxShadow.layer.shadowOpacity = plainBox ? (dark ? 0.15 : 0.05) : (dark ? 0.34 : 0.085)
                 desktopBoxShadow.layer.shadowRadius = dark ? 10 : 8
                 desktopBoxShadow.layer.shadowOffset = CGSize(width: 0, height: dark ? 3 : 2)
                 if desktopBoxShadow.bounds != lastShadowBounds || abs(cornerR - lastShadowRadius) > 0.1 {
@@ -1481,7 +1473,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// [desktoplook] VOICE: the text view's trailing inset grows while the mic shows.
     private var micInset: CGFloat {
         guard micShown else { return 0 }
-        return Self.macPlainBox ? dp(38) : dp(20)
+        return Self.macPlainBox ? max(40, ChatMetrics.control - 4) : dp(20)
     }
 
     /// [desktoplook] The primary slot moves 4 pt in so its smaller circle sits as far from the box's edge as ☰ does.
@@ -1510,11 +1502,11 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     /// From one leading button (+, ☰) to the next. [desktoplook] 32 pt apart, close like the
     /// desktop's composer icons (24 px, 4 px apart; owner 2026-10-15), and the field starts one step after the last.
-    /// [compact-composer] On Mac Compact, + wears a 36 pt disc inside the pill, so the field begins clear of its rim.
+    /// The Mac field keeps the leading glyph and text separated even at narrow widths.
     /// [composer-expand] On their discs (in one row or two) they stand 8 pt apart, a 44 pt step.
     private var leadingStep: CGFloat {
         guard Self.oneBox else { return barScaled(44) }
-        return Self.macPlainBox ? dp(44) : dp(32)
+        return Self.macPlainBox ? max(44, ChatMetrics.control) : dp(32)
     }
 
     /// Where the text starts in a field `fieldW` wide and how wide it is. [composer-bar] It starts 10 pt past the last
@@ -2448,7 +2440,7 @@ final class PrimaryButton: UIControl {
         if !showsLargeContentViewer, largeContentViewer.view != nil { removeInteraction(largeContentViewer) }
         largeContentTitle = accessibilityLabel
         let name = showsSaveCheck ? "checkmark" : Self.largeSymbol(kind)
-        let largeGlyph = kind == .talk || name == "paperplane.fill" ? InkGlyph.image(name, size: 44) : nil
+        let largeGlyph = kind == .talk || name == "paperplane.fill" ? InkGlyph.chatImage(name, size: 44) : nil
         largeContentImage = largeGlyph ?? UIImage(systemName: name)
         if kind == .talk && onOptions != nil {
             accessibilityCustomActions = [UIAccessibilityCustomAction(name: String(localized: "Voice options")) { [weak self] _ in self?.onOptions?(); return true }]
@@ -2638,7 +2630,7 @@ final class PrimaryButton: UIControl {
     private static func cachedWaveform(pointSize: CGFloat, bold: Bool, scale: CGFloat) -> (image: CGImage, size: CGSize)? {
         // InkGlyph already caches by contrast and display scale. Use its alpha
         // directly so the mask doesn't rasterize a second time at another scale.
-        if let wave = InkGlyph.image("waveform", size: (pointSize * 1.3).rounded()), let mask = wave.cgImage {
+        if let wave = InkGlyph.chatImage("waveform", size: (pointSize * 1.3).rounded()), let mask = wave.cgImage {
             return (mask, wave.size)
         }
         let key = WaveformCacheKey(pointSize: Int((pointSize * 10).rounded()), bold: bold, scale: Int((scale * 10).rounded()))
@@ -2691,19 +2683,19 @@ final class PrimaryButton: UIControl {
                 symbolMask.contentsScale = scale
             }
         } else if kind == .stop {
-            let side: CGFloat = desk ? dp(9) : dp(12)
+            let side: CGFloat = macTalk ? 12 : (desk ? dp(9) : dp(12))
             glyph.path = CGPath(roundedRect: CGRect(x: (s - side) / 2, y: (s - side) / 2, width: side, height: side),
                                 cornerWidth: dp(2), cornerHeight: dp(2), transform: nil)
             glyph.lineWidth = 0
         } else if kind == .stopDictation || showsSaveCheck {
             // A 20 pt tick (15 in the look), drawn like the arrow: a 24-unit path at stroke 2.6.
-            let glyphSize: CGFloat = desk ? dp(15) : dp(20), scale = glyphSize / 24
+            let glyphSize: CGFloat = macTalk ? 20 : (desk ? dp(15) : dp(20)), scale = glyphSize / 24
             var t = CGAffineTransform(translationX: (s - glyphSize) / 2, y: (s - glyphSize) / 2).scaledBy(x: scale, y: scale)
             glyph.path = Self.checkGlyphBasePath.copy(using: &t)
             glyph.lineWidth = 2.6 * scale
         } else {
             // A 20 pt arrow (15 in the look): the 24-unit path at stroke 2.6, scaled to it.
-            let glyphSize: CGFloat = desk ? dp(15) : dp(20), scale = glyphSize / 24
+            let glyphSize: CGFloat = macTalk ? 22 : (desk ? dp(15) : dp(20)), scale = glyphSize / 24
             var t = CGAffineTransform(translationX: (s - glyphSize) / 2, y: (s - glyphSize) / 2).scaledBy(x: scale, y: scale)
             glyph.path = Self.arrowGlyphBasePath.copy(using: &t)
             glyph.lineWidth = 2.6 * scale

@@ -75,7 +75,11 @@ struct SessionRowView: View {
     /// On Mac the action occupies the same space before and during hover, keeping the timestamp anchored.
     var onMore: (() -> Void)? = nil
     var phoneList = false
-    /// nil outside the phone list. Keep the session's actual title for
+    #if targetEnvironment(macCatalyst)
+    var macTopics: InkSpaceIntelligence?
+    var macAccount = ""
+    #endif
+    /// nil outside the main list. Keep the session's actual title for
     /// VoiceOver, search, comparison with previews, and all editing.
     var titlePeers: [String]? = nil
     var turnFailure: String? = nil
@@ -132,6 +136,7 @@ struct SessionRowView: View {
     }
 
     private var rowMeasurementFont: UIFont {
+        if usesMacRow { return InkBotFont.preferred(.body).pagesWeight(rowNews ? .semibold : .medium) }
         if usesPhoneRow {
             let base = InkBotFont.preferred(InkBotListStyle.compact ? .subheadline : .body)
             let heading = InkBotTheme.byID[Theme.shared.state.skinID]?.heading
@@ -241,8 +246,20 @@ struct SessionRowView: View {
                               unread: session.unread, title: displayTitle)
     }
 
+    private var usesMacRow: Bool {
+        #if targetEnvironment(macCatalyst)
+        macTopics != nil && !large
+        #else
+        false
+        #endif
+    }
+
     @ViewBuilder private var rowBody: some View {
-        if usesPhoneRow {
+        if usesMacRow {
+            #if targetEnvironment(macCatalyst)
+            macRow
+            #endif
+        } else if usesPhoneRow {
             phoneRow
         } else if onProjectPage && session.status == .needsInput && !codingProject {
             projectQuestion
@@ -317,6 +334,85 @@ struct SessionRowView: View {
         }
         return (result, .inkBotLabel2)
     }
+
+    #if targetEnvironment(macCatalyst)
+    /// Regular Mac rows use agent space artwork and the phone's preview rules.
+    /// Project trees, large type and coding rows keep their dedicated layouts.
+    private var macRow: some View {
+        let summary = phoneSummary
+        let snippet = session.searchSnippet?.isEmpty == false
+        let hasLine = snippet || summary != nil || showOwnerInline || projectLabel != nil
+        let side = Density.ios(40, 34)
+        let weight: Font.Weight = rowNews ? .semibold : .medium
+        let titleFont = InkBotTheme.byID[Theme.shared.state.skinID]?.titleFont(.body, weight: weight)
+            ?? Font.inkBot(.body, weight: weight)
+        return HStack(spacing: dp(12)) {
+            if faces, let macTopics {
+                MacSessionTopicIcon(topics: macTopics, account: macAccount, profile: session.profile,
+                                    key: "session:" + session.id, title: displayTitle,
+                                    detail: detail.contains(.preview) && !session.previewFromUser && session.pending == nil ? outcomeLine : nil,
+                                    infer: !snippet && work == nil && !busy)
+                    .frame(width: side, height: side)
+                    .accessibilityHidden(true)
+            }
+            VStack(alignment: .leading, spacing: dp(4)) {
+                SessionTitleLine {
+                    HStack(spacing: dp(4)) {
+                        if let origin { PlatformMark(source: origin, size: dp(17)) }
+                        rowTitle.font(titleFont).foregroundStyle(titleInk).lineLimit(1)
+                        if let color = session.color {
+                            Circle().fill(Color(uiColor: SessionsOrganizer.uiColor(color)))
+                                .frame(width: dp(9), height: dp(9))
+                        }
+                    }
+                    HStack(spacing: dp(5)) {
+                        if !hasLine, session.unread, !busy { macUnread }
+                        rowTrailing(showUnread: false)
+                            .frame(minWidth: dp(30), alignment: .trailing)
+                            .opacity(showsHover ? 0 : 1)
+                            .overlay(alignment: .trailing) {
+                                if showsHover, let onMore { SessionRowMoreButton(action: onMore) }
+                            }
+                    }
+                }
+                if hasLine {
+                    HStack(spacing: dp(5)) {
+                        if !needsTrailingMark { workMark }
+                        if snippet {
+                            secondLine
+                        } else {
+                            macSummary(summary).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if session.unread, !busy { macUnread }
+                    }
+                    .font(MacType.valueFont)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, ListGutter.side)
+        .padding(.vertical, Density.ios(10, 7))
+        .frame(minHeight: Density.ios(72, 60))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAddTraits(.isButton)
+        .opacity(busy ? 0.45 : 1)
+    }
+
+    private var macUnread: some View {
+        Circle().fill(Color.inkBotTint).frame(width: dp(9), height: dp(9))
+    }
+
+    private func macSummary(_ summary: (words: String, color: Color)?) -> Text {
+        let metadata = showOwnerInline ? ownerName : projectLabel
+        let context = Text(metadata ?? "").foregroundStyle(Color.inkBotLabel2)
+        guard let summary else { return context }
+        let text = Text(summary.words).foregroundStyle(summary.color)
+        guard metadata?.isEmpty == false else { return text }
+        return Text("\(context)\(Text(" · ").foregroundStyle(Color.inkBotLabel2))\(text)")
+    }
+    #endif
 
     private var phoneRow: some View {
         let summary = phoneSummary
@@ -1034,7 +1130,7 @@ struct SessionRowView: View {
                     }
                     if showUnread { unreadBadge.fixedSize() }
                 }
-                if let onMore {
+                if let onMore, !usesMacRow {
                     SessionRowMoreButton(action: onMore)
                         .placeOnly(!showsHover)
                 }
@@ -2111,3 +2207,59 @@ struct SessionPRPill: View {
         .lineLimit(1).fixedSize()
     }
 }
+
+#if targetEnvironment(macCatalyst)
+/// Reuse the on-device topic queue without reloading the collection on every prediction.
+private struct MacSessionTopicIcon: UIViewRepresentable {
+    let topics: InkSpaceIntelligence
+    let account: String
+    let profile: String
+    let key: String
+    let title: String
+    let detail: String?
+    let infer: Bool
+
+    final class Tile: UIImageView {
+        var source: MacSessionTopicIcon?
+        private var art: InkSpaceArt?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            contentMode = .scaleAspectFit
+            registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self, UITraitDisplayScale.self]) {
+                (tile: Tile, _) in tile.redraw()
+            }
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { refresh() }
+        }
+
+        func refresh(allowInference: Bool = true) {
+            guard let source else { return }
+            let topic = source.topics.topic(account: source.account, profile: source.profile, id: source.key,
+                                            title: source.title, detail: source.detail,
+                                            infer: allowInference && window != nil && source.infer) { [weak self] in
+                // Look up the current source, not the row that started this job.
+                self?.refresh(allowInference: false)
+            }
+            let next = InkSpaceArt(topic: topic, icon: topic.icon, key: source.key)
+            guard art != next else { return }
+            art = next
+            redraw()
+        }
+
+        private func redraw() { image = art?.image(in: traitCollection) }
+    }
+
+    func makeUIView(context: Context) -> Tile { Tile(frame: .zero) }
+
+    func updateUIView(_ view: Tile, context: Context) {
+        view.source = self
+        view.refresh()
+    }
+}
+#endif

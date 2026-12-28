@@ -4,6 +4,7 @@ import UIKit
 /// label and the long-press menu, including when the bar is temporarily narrow.
 @MainActor enum InkTitleFit {
     static let maximum: CGFloat = 184
+    static let desktopMaximum: CGFloat = 350
 
     static func maxWidth(in viewport: CGFloat, available: CGFloat) -> CGFloat {
         max(InkBotHeaderMetrics.action, min(maximum, floor(viewport / 2), available))

@@ -865,38 +865,21 @@ final class ComposerPlusButton: UIView {
         }
     }
 
-    /// [compact-composer] On Mac Compact, + wears a quiet circular disc inside the Grok pill.
-    private let macBoxDisc: UIView = {
-        let view = UIView()
-        view.isUserInteractionEnabled = false
-        view.isHidden = true
-        return view
-    }()
-    private var usesMacBoxDisc: Bool { ComposerView.macPlainBox }
-
     private var glyphImage: UIImage? {
-        ComposerGlassButton.image("plus")
+        if DeviceWord.isMac, let mark = InkGlyph.chatImage("plus", size: 24) { return mark }
+        return ComposerGlassButton.image("plus")
     }
-    private var glyphColor: UIColor {
-        usesMacBoxDisc ? ChatPalette.label : ChatPalette.composerGlyph
-    }
+    private var glyphColor: UIColor { ChatPalette.composerGlyph }
 
     func refreshComposerStyle() {
         button.configuration?.image = glyphImage
         button.configuration?.baseForegroundColor = glyphColor
-        updateMacBoxDisc()
         setNeedsLayout()
-    }
-
-    private func updateMacBoxDisc() {
-        macBoxDisc.isHidden = !usesMacBoxDisc
-        macBoxDisc.backgroundColor = ChatPalette.fill3
     }
 
     override init(frame: CGRect) {
         super.init(frame: CGRect(x: 0, y: 0, width: ChatMetrics.control, height: ChatMetrics.control))
         addSubview(glass)
-        glass.contentView.addSubview(macBoxDisc)
         glass.contentView.addSubview(pressedCircle)
         var config = UIButton.Configuration.plain()
         config.image = glyphImage
@@ -913,19 +896,14 @@ final class ComposerPlusButton: UIView {
         // [a11y] A hold at the accessibility text sizes shows the + large, named (the menu opens on a tap).
         button.showsLargeContentViewer = true
         button.largeContentTitle = String(localized: "Attach")
-        button.largeContentImage = InkGlyph.image("plus", size: 44) ?? UIImage(systemName: "plus")
+        button.largeContentImage = InkGlyph.chatImage("plus", size: 44) ?? UIImage(systemName: "plus")
         button.scalesLargeContentImage = true
         button.addInteraction(UILargeContentViewerInteraction())
         glass.contentView.addSubview(button)
-        updateMacBoxDisc()
         PointerEffects.outline(button) { [weak self] in
             guard let self else { return nil }
             let box = self.button.bounds
             guard box.width > 0, box.height > 0 else { return nil }
-            if self.usesMacBoxDisc {
-                let frame = self.button.convert(self.macBoxDisc.frame, from: self.glass.contentView)
-                return PointerEffects.Outline(rect: frame, radius: frame.height / 2)
-            }
             let side = min(dp(30), min(box.width, box.height))
             let rect = CGRect(x: box.midX - side / 2, y: box.midY - side / 2, width: side, height: side)
             return PointerEffects.Outline(rect: rect, radius: InkBotShape.radius(side / 2, .control))
@@ -948,10 +926,6 @@ final class ComposerPlusButton: UIView {
         button.frame = glass.contentView.bounds
         pressedCircle.frame = glass.contentView.bounds.insetBy(dx: dp(4), dy: dp(4))
         pressedCircle.layer.cornerRadius = pressedCircle.bounds.width / 2
-        let macSide = MacMessageBox.circle
-        macBoxDisc.isHidden = !usesMacBoxDisc
-        macBoxDisc.frame = CGRect(x: (bounds.width - macSide) / 2, y: (bounds.height - macSide) / 2, width: macSide, height: macSide)
-        macBoxDisc.layer.cornerRadius = macSide / 2
         PointerEffects.outlineDidLayout(button)
     }
 

@@ -69,6 +69,44 @@ final class SidebarUsageStore {
 
     var rows: (rows: [SidebarUsageRow], more: Int) { SidebarUsage.rows(blocks) }
 
+    /// The provider belongs to this conversation, not the most recently fetched catalog.
+    /// Keep pooled accounts distinct. Until the server confirms a route the ring shows
+    /// their count, never a percentage taken from an arbitrary login.
+    func compactRow(provider: String?, useProfileDefault: Bool) -> SidebarUsageRow? {
+        var provider = provider?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // SidebarUsageEngine deliberately leaves every block unselected. Outside a chat,
+        // resolve the actual profile default, just like the mobile subscription store.
+        if provider.isEmpty, useProfileDefault, let services, let account = services.account {
+            let bot = services.bots.first { SidebarUsage.normalizeProfile($0.id) == engine.profileKey }
+            let editor = (services as? any SettingsServices)?.botEditing
+            let key = ModelCatalogCache.Key(account: account.id, profile: bot?.id ?? engine.profileKey, scope: "global")
+            provider = bot.flatMap { editor?.defaultModel($0).provider } ?? ModelCatalogCache.shared.cached(key)?.provider ?? ""
+        }
+        #if DEBUG
+        // The demo gateway has no provider identity. Only explicit usage fixtures can
+        // supply a default here, and never a real gateway's credentials.
+        if let demoOverride { provider = demoOverride.blocks.first?.provider ?? "" }
+        #endif
+        // Use an exact slug before resolving aliases (an API route and a subscription
+        // can share a display name).
+        let available = blocks
+        if !provider.isEmpty, !available.contains(where: { $0.provider == provider }), let id = services?.account?.id {
+            let options = ModelCatalogCache.shared.quotaSnapshot(account: id, profile: engine.profileKey)?.options
+            if options?.providers.contains(where: { $0.slug == provider }) != true {
+                provider = options?.row(matching: provider)?.slug ?? provider
+            }
+        }
+        let candidates = available.filter { provider.isEmpty ? $0.current : $0.provider == provider }
+        var result = SidebarUsage.rows(candidates).rows.first
+        if result == nil {
+            guard !rows.rows.isEmpty || services?.account != nil else { return nil }
+            return SidebarUsageRow(id: "summary", title: String(localized: "Usage"),
+                                   accountCount: 1, gauges: [], note: String(localized: "Quota unavailable"), all: [])
+        }
+        if result?.id == "openai-codex" || result?.id == "codex" { result?.title = "ChatGPT" }
+        return result
+    }
+
     private init() {
         engine.isShown = { Self.shown }
         engine.isAppActive = { UIApplication.shared.applicationState == .active }
@@ -273,7 +311,7 @@ final class MacSidebarUsage: UIView {
     /// own steps). The sidebar's own ink while fine, not the accent: nothing here asks to be looked at until it should.
     fileprivate static func ink(_ gauge: UsageGauge) -> UIColor {
         switch SidebarUsage.level(gauge) {
-        case .fine: InkBotPalette.label.withAlphaComponent(0.56)
+        case .fine: InkBotPalette.tint
         case .warning: InkBotPalette.orange
         case .low: InkBotPalette.red
         }
@@ -407,8 +445,7 @@ private final class UsageRing: UIControl {
 
     init(row: SidebarUsageRow) {
         let chrome = MacSidebar.chrome
-        // 38 pt outer ring with 2.5 pt stroke leaves 33 pt inner diameter — plenty of room for "100%" without clipping.
-        side = (38 * chrome).rounded()
+        side = (46 * chrome).rounded()
         left = row.tightest?.left ?? 0
         ink = row.tightest.map(MacSidebarUsage.ink) ?? InkBotPalette.orange
         super.init(frame: .zero)
@@ -417,7 +454,7 @@ private final class UsageRing: UIControl {
         ringHost.translatesAutoresizingMaskIntoConstraints = false
         addSubview(ringHost)
 
-        let line = max(2.5, (2.5 * chrome).rounded())
+        let line = max(2.5, (3.5 * chrome).rounded())
         for shape in [trackLayer, ringLayer] {
             shape.fillColor = UIColor.clear.cgColor
             shape.lineWidth = line
@@ -435,13 +472,24 @@ private final class UsageRing: UIControl {
         }
         let value = UILabel()
         let text = row.ringText
-        let valueSize: CGFloat = text.count >= 4 ? 9 : 10.5
+        let valueSize: CGFloat = text.count >= 4 ? 11 : 12.5
         value.font = InkBotFont.monoDigit(ofSize: (valueSize * chrome).rounded(), weight: .semibold)
         let warn = row.tightest.map { SidebarUsage.level($0) != .fine } ?? !neutral
         value.textColor = warn ? ink : InkBotPalette.label.withAlphaComponent(0.8)
         // [breathing-room] The % sign smaller than the figure (as the battery ring does), so "41%" doesn't fill the
         // ring's inside edge to edge.
-        if text.hasSuffix("%"), let font = value.font {
+        if row.id == "summary" {
+            let chart = UIImageView(image: UIImage(systemName: "chart.bar"))
+            chart.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: (24 * chrome).rounded(), weight: .regular)
+            chart.tintColor = InkBotPalette.label2
+            chart.translatesAutoresizingMaskIntoConstraints = false
+            ringHost.backgroundColor = .clear
+            ringHost.addSubview(chart)
+            NSLayoutConstraint.activate([
+                chart.centerXAnchor.constraint(equalTo: ringHost.centerXAnchor),
+                chart.centerYAnchor.constraint(equalTo: ringHost.centerYAnchor),
+            ])
+        } else if text.hasSuffix("%"), let font = value.font {
             let figure = NSMutableAttributedString(string: text, attributes: [.font: font])
             let sign = InkBotFont.monoDigit(ofSize: (font.pointSize * 0.72).rounded(), weight: .semibold)
             figure.addAttribute(.font, value: sign, range: NSRange(location: (text as NSString).length - 1, length: 1))
@@ -461,7 +509,7 @@ private final class UsageRing: UIControl {
 
         let caption = UILabel()
         caption.text = row.title
-        caption.font = MacSidebar.font(10.5, weight: .medium)
+        caption.font = MacSidebar.font(14, weight: .medium)
         caption.textColor = InkBotPalette.label2
         caption.textAlignment = .center
         caption.numberOfLines = 1
@@ -570,21 +618,57 @@ private final class UsageBarView: UIView {
 
 @MainActor
 enum SidebarUsagePanel {
-    /// The panel hung from `source`: every plan and allowance with its reset time, and the way on to the open chat's
-    /// Usage & Limits page when a chat is on show.
-    static func present(from source: UIView, in host: UIViewController, openPage: (() -> Void)?) {
-        let store = SidebarUsageStore.shared
-        store.refresh(reason: .click)
-        let switchAccount = accountAction(in: host)
-        let page = UIHostingController(rootView: SidebarUsagePanelView(
-            openPage: openPage.map { open in
-                { [weak host] in host?.dismiss(animated: !InkBotMotion.reduced) { open() } }
-            },
-            switchAccount: switchAccount
-        ))
+    /// A popover or settings page may retain the store for the duration of its presentation.
+    /// Never switch a profile default when a chat is present but cannot change models.
+    static func subscriptions(in tabs: MainTabController) -> SubscriptionStore? {
+        guard let account = tabs.services.account?.id else { return nil }
+        if let screen = tabs.split?.detail.viewControllers.last as? ChatViewController {
+            guard let menus = screen.menus, menus.canChooseModel, !menus.isTaskChat,
+                  let live = menus.live, live.account.id == account,
+                  let services = menus.host as? any AppServices, services.account?.id == account else { return nil }
+            return SubscriptionStore(services: services, chat: live, menus: menus)
+        }
+        return SubscriptionStore(services: tabs.services, profile: InkBotHeader.currentBot(in: tabs.services)?.id)
+    }
+
+    static func present(from source: UIView, in tabs: MainTabController) {
+        let host = tabs.split ?? tabs as UIViewController
+        guard host.presentedViewController == nil, source.window != nil, let account = tabs.services.account?.id else { return }
+        let screen = tabs.split?.detail.viewControllers.last as? ChatViewController
+        let settingsAvailable = InkBotToolLink.row("usage", account: account) != nil
+        let openSettings: () -> Void = { [weak tabs, weak host] in
+            host?.dismiss(animated: !InkBotMotion.reduced) {
+                guard let tabs, tabs.services.account?.id == account,
+                      InkBotToolLink.row("usage", account: account) != nil else { return }
+                MacSettingsWindow.open(section: .more("usage"))
+            }
+        }
+        let openChatUsage: (() -> Void)? = screen?.menus.map { menus in
+            { [weak menus, weak host, weak tabs, weak screen] in
+                host?.dismiss(animated: !InkBotMotion.reduced) {
+                    guard let screen, screen === tabs?.split?.detail.viewControllers.last,
+                          tabs?.services.account?.id == account, screen.menus === menus else { return }
+                    menus?.presentUsage()
+                }
+            }
+        }
+        let page: UIViewController
+        if let store = subscriptions(in: tabs), store.gateway != nil {
+            let content = MacSubscriptionPopover(store: store, openSettings: settingsAvailable ? openSettings : nil,
+                                                 openChatUsage: openChatUsage)
+            page = UIHostingController(rootView: InkBotScaledRoot(content))
+            let count = max(1, store.accounts.count)
+            let height = min(620, max(370, 210 + 122 * CGFloat(count)))
+            page.preferredContentSize = CGSize(width: MacIdiom.pt(460), height: MacIdiom.pt(height))
+        } else {
+            // Task chats and unsupported gateways retain read-only access to all reported windows.
+            SidebarUsageStore.shared.refresh(reason: .click)
+            let open = settingsAvailable ? openSettings : openChatUsage
+            page = UIHostingController(rootView: SidebarUsagePanelView(openPage: open))
+            page.preferredContentSize = CGSize(width: SidebarUsagePanelView.width,
+                                               height: SidebarUsagePanelView.height(button: open != nil))
+        }
         page.modalPresentationStyle = .popover
-        let height = SidebarUsagePanelView.height(button: openPage != nil, allowsSwitch: switchAccount != nil)
-        page.preferredContentSize = CGSize(width: SidebarUsagePanelView.width, height: height)
         page.view.backgroundColor = .clear
         if let popover = page.popoverPresentationController {
             popover.sourceView = source
@@ -593,41 +677,135 @@ enum SidebarUsagePanel {
         }
         host.present(page, animated: !InkBotMotion.reduced)
     }
+}
 
-    /// The Mac sidebar is shared between conversations. Resolve the actual chat again
-    /// after dismissing the popover so a switch cannot target a different conversation.
-    private static func accountAction(in host: UIViewController) -> (() -> Void)? {
-        guard let split = host as? RootSplitController,
-              let screen = split.detail.viewControllers.last as? ChatViewController,
-              let menus = screen.menus, menus.canChooseModel, !menus.isTaskChat,
-              let live = menus.live, !live.isRunning,
-              let services = menus.host as? any AppServices, services.account?.id == live.account.id,
-              (services as? any GatewaySettingsServices)?.isReadOnlyGateway != true,
-              let options = ModelCatalogCache.shared.quotaSnapshot(account: live.account.id, profile: live.profile)?.options,
-              SubscriptionAccount.build(options, provider: live.modelState.provider, selected: [:]).count > 1
-        else { return nil }
-        return { [weak split, weak screen, weak menus, weak live] in
-            guard let split, let screen, let menus, let live else { return }
-            split.dismiss(animated: !InkBotMotion.reduced) {
-                guard split.detail.viewControllers.last === screen, screen.menus === menus,
-                      menus.live === live, !live.isRunning, menus.canChooseModel, !menus.isTaskChat,
-                      screen.viewIfLoaded?.window != nil, screen.presentedViewController == nil,
-                      let services = menus.host as? any AppServices, services.account?.id == live.account.id,
-                      (services as? any GatewaySettingsServices)?.isReadOnlyGateway != true else { return }
-                menus.closeModelPanel()
-                screen.stowKeys()
-                let store = SubscriptionStore(services: services, chat: live, menus: menus)
-                store.start()
-                let sheet = SubscriptionSheet.make(store: store, openUsage: { [weak menus] in menus?.presentUsage() })
-                screen.present(sheet, animated: !InkBotMotion.reduced)
+/// The same subscription and switching rules as mobile, in a compact Mac popover.
+/// Only opening the popover requests current-account routing for pooled credentials.
+private struct MacSubscriptionPopover: View {
+    let store: SubscriptionStore
+    let openSettings: (() -> Void)?
+    let openChatUsage: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @State private var loaded = false
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Subscription quota").font(.inkBot(.headline))
+                    Spacer()
+                    if store.refreshing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button {
+                            Task { await store.refresh() }
+                        } label: {
+                            Image(systemName: "arrow.clockwise").frame(width: 28, height: 28)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Refresh")
+                        .accessibilityLabel("Refresh")
+                        .accessibilityIdentifier("mac-sidebar.usage.refresh")
+                    }
+                }
+                .padding(.horizontal, dp(20))
+                .padding(.top, dp(12))
+                ScrollView {
+                    VStack(alignment: .leading, spacing: dp(6)) {
+                        if let error = store.errorText {
+                            Text(error).font(.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                        } else if store.stale {
+                            Text("Last known quota").font(.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                        }
+                        if store.accounts.isEmpty {
+                            if !loaded || store.refreshing {
+                                ProgressView().frame(maxWidth: .infinity, minHeight: dp(90))
+                            } else if store.errorText == nil {
+                                Text("Quota unavailable").foregroundStyle(Color.inkBotLabel2)
+                                    .frame(maxWidth: .infinity, minHeight: dp(90))
+                            }
+                        }
+                        ForEach(store.accounts) { account in
+                            NavigationLink(value: account.id) {
+                                MacSubscriptionRow(store: store, account: account)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("mac-sidebar.usage.account")
+                        }
+                    }
+                    .padding(.horizontal, dp(10))
+                    .padding(.vertical, dp(6))
+                }
+                if openSettings != nil || openChatUsage != nil {
+                    Divider()
+                    HStack {
+                        if let openSettings {
+                            Button(action: openSettings) {
+                                Label(String(localized: "inkbot.drawer.usage", defaultValue: "Usage Statistics"),
+                                      systemImage: "chart.bar")
+                            }
+                            .accessibilityIdentifier("mac-sidebar.usage.open-page")
+                        }
+                        Spacer()
+                        if let openChatUsage { Button("Chat usage", action: openChatUsage) }
+                    }
+                    .font(.inkBot(.subheadline))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.inkBotTintText)
+                    .padding(dp(18))
+                }
+            }
+            .navigationDestination(for: String.self) { id in
+                SubscriptionDetail(store: store, accountID: id, close: { dismiss() })
+                    .navigationTitle(String(localized: "Subscription details"))
+                    .navigationBarTitleDisplayMode(.inline)
             }
         }
+        .task {
+            store.start()
+            await store.opened()
+            loaded = true
+        }
+        .onDisappear {
+            store.stop()
+            NotificationCenter.default.post(name: SidebarUsageStore.changed, object: nil)
+        }
+        .interactiveDismissDisabled(store.switching)
+        .accessibilityIdentifier("mac-sidebar.usage.panel")
+    }
+}
+
+struct MacSubscriptionRow: View {
+    let store: SubscriptionStore
+    let account: SubscriptionAccount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: dp(6)) {
+            HStack(spacing: dp(8)) {
+                SubscriptionSummary(account: account, stale: store.stale)
+                if account.isCurrent {
+                    Image(systemName: "checkmark").foregroundStyle(Color.inkBotTintText)
+                        .accessibilityLabel(store.isChat ? String(localized: "For this chat") : String(localized: "New chat default"))
+                }
+            }
+            if let gauge = account.tightest {
+                UsageBar(left: gauge.left, elapsed: nil, height: dp(6),
+                         tint: store.stale ? Color.inkBotLabel2 : Color(uiColor: MacSidebarUsage.ink(gauge)))
+                if let reset = gauge.resetsAt, reset > Date() {
+                    Text(String(localized: "Resets \(UsageLimitsModel.clock(reset, now: Date()))"))
+                        .font(.inkBot(.caption)).foregroundStyle(Color.inkBotLabel2)
+                }
+            }
+        }
+        .padding(dp(12))
+        .background(account.isCurrent ? Color.inkBotTintText.opacity(0.10) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: dp(15), style: .continuous))
+        .contentShape(Rectangle())
     }
 }
 
 private struct SidebarUsagePanelView: View {
     var openPage: (() -> Void)?
-    var switchAccount: (() -> Void)?
     @State private var blocks = SidebarUsageStore.shared.blocks
     @State private var updated = SidebarUsageStore.shared.updatedAt
     @State private var refreshing = SidebarUsageStore.shared.isRefreshing
@@ -640,9 +818,9 @@ private struct SidebarUsagePanelView: View {
 
     /// The panel's own height for what the store holds now (a guessed one left a strip of empty glass under the
     /// button), up to a cap past which it scrolls.
-    static func height(button: Bool, allowsSwitch: Bool) -> CGFloat {
+    static func height(button: Bool) -> CGFloat {
         let probe = UIHostingController(rootView: SidebarUsagePanelView(
-            openPage: button ? {} : nil, switchAccount: allowsSwitch ? {} : nil, scrolls: false
+            openPage: button ? {} : nil, scrolls: false
         ))
         let fit = probe.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
         return min(560, max(80, fit.height.rounded(.up)))
@@ -739,19 +917,10 @@ private struct SidebarUsagePanelView: View {
                     .font(Font.inkBot(.subheadline))
                     .accessibilityIdentifier("mac-sidebar.usage.grok")
                 }
-                if openPage != nil || switchAccount != nil {
-                    HStack {
-                        if let openPage {
-                            Button("Open Usage & Limits…", action: openPage)
-                                .accessibilityIdentifier("mac-sidebar.usage.open-page")
-                        }
-                        if let switchAccount {
-                            Spacer()
-                            Button("Switch account", action: switchAccount)
-                                .accessibilityIdentifier("mac-sidebar.usage.switch")
-                        }
-                    }
-                    .font(Font.inkBot(.subheadline))
+                if let openPage {
+                    Button("Open Usage & Limits…", action: openPage)
+                        .font(Font.inkBot(.subheadline))
+                        .accessibilityIdentifier("mac-sidebar.usage.open-page")
                 }
             }
             .padding(dp(20))

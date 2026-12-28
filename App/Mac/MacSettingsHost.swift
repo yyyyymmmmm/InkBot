@@ -15,12 +15,12 @@ final class MacSettingsNavigationController: UINavigationController {
     private let isSidebar: Bool
     private var paneDelegate: MacSettingsPaneDelegate?
 
-    init(solidSurface: UIColor = InkBotPalette.groupedPage, isSidebar: Bool = false, onClose: (() -> Void)? = nil) {
+    init(solidSurface: UIColor = InkBotPalette.groupedPage, isSidebar: Bool = false) {
         self.solidSurface = solidSurface
         self.isSidebar = isSidebar
         super.init(nibName: nil, bundle: nil)
         if !isSidebar {
-            let proxy = MacSettingsPaneDelegate(onClose: onClose)
+            let proxy = MacSettingsPaneDelegate()
             self.paneDelegate = proxy
             self.delegate = proxy
         }
@@ -90,65 +90,18 @@ final class MacSettingsNavigationController: UINavigationController {
     }
 }
 
-/// Forwards `paneStack` delegate callbacks to `PushedPageTitles.shared` while keeping a consistent "Done" close
-/// button in the top-right corner of every root and pushed Settings page inside the modal sheet.
+/// Pushed pages keep their own toolbar actions. The close button lives in the fixed sidebar.
 @MainActor
 private final class MacSettingsPaneDelegate: NSObject, UINavigationControllerDelegate {
-    private let onClose: (() -> Void)?
-    private static let closeID = "mac-settings.close"
-
-    init(onClose: (() -> Void)?) {
-        self.onClose = onClose
-    }
-
     func navigationController(_ navigationController: UINavigationController, willShow viewController: UIViewController, animated: Bool) {
         PushedPageTitles.shared.navigationController(navigationController, willShow: viewController, animated: animated)
-        installCloseButton(on: viewController)
     }
 
     func navigationController(_ navigationController: UINavigationController, didShow viewController: UIViewController, animated: Bool) {
         PushedPageTitles.shared.navigationController(navigationController, didShow: viewController, animated: animated)
-        installCloseButton(on: viewController)
         if let nav = navigationController as? MacSettingsNavigationController {
             nav.applyBarAppearance()
         }
-    }
-
-    private func installCloseButton(on page: UIViewController) {
-        let existing = page.navigationItem.rightBarButtonItems ?? []
-        if existing.contains(where: { $0.accessibilityIdentifier == Self.closeID }) { return }
-        // [mac-polish-1209] A plain "Done" where a grey ✕ disc stood: Mac sheets close with a word (docs/mac.md,
-        // "Controls drawn the Mac way"). Unconfigured, so the Mac draws bare words, no push-button bezel.
-        // Custom, not system: a system button took the window's dimmed tint and drew the word mid-grey (112 on 13).
-        let button = UIButton(type: .custom).inkBotPad()
-        button.setTitle(String(localized: "Done"), for: .normal)
-        button.titleLabel?.font = MacSidebar.font(MacSidebar.placeSize, weight: .medium)
-        button.setTitleColor(InkBotPalette.tintText, for: .normal)
-        button.setTitleColor(InkBotPalette.tintText.withAlphaComponent(0.56), for: .highlighted)
-        button.isPointerInteractionEnabled = true
-        button.accessibilityIdentifier = Self.closeID
-        button.accessibilityLabel = "Close Settings"
-        button.toolTip = String(localized: "Close Settings (Esc)")
-        let closeAction = onClose
-        button.addAction(UIAction { _ in closeAction?() }, for: .touchUpInside)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        // Whole points, so the word's box lands on whole pixels at 1x.
-        let fit = button.intrinsicContentSize
-        let width = (fit.width + dp(8)).rounded(.up), height = max(dp(28), fit.height).rounded(.up)
-        let box = UIView(frame: CGRect(x: 0, y: 0, width: width, height: height))
-        box.addSubview(button)
-        NSLayoutConstraint.activate([
-            box.widthAnchor.constraint(equalToConstant: width),
-            box.heightAnchor.constraint(equalToConstant: height),
-            button.widthAnchor.constraint(equalToConstant: width),
-            button.heightAnchor.constraint(equalToConstant: height),
-            button.centerXAnchor.constraint(equalTo: box.centerXAnchor),
-            button.centerYAnchor.constraint(equalTo: box.centerYAnchor),
-        ])
-        let item = UIBarButtonItem(customView: box)
-        item.accessibilityIdentifier = Self.closeID
-        item.accessibilityLabel = "Close Settings"
-        page.navigationItem.rightBarButtonItems = [item] + existing
     }
 }
 
@@ -201,10 +154,7 @@ final class MacSettingsModalController: UIViewController {
     private var themeToken: NSObjectProtocol?
     private var lastShadowBounds: CGRect = .zero
 
-    static let sidebarSurface = UIColor { @Sendable traits in
-        let dark = traits.userInterfaceStyle == .dark
-        return dark ? UIColor(rgb: 0x1E1E20) : UIColor(rgb: 0xF3F3F1)
-    }
+    static let sidebarSurface = InkBotPalette.drawer
 
     init(sidebarNav: MacSettingsNavigationController, paneStack: MacSettingsNavigationController, onDismiss: @escaping () -> Void) {
         self.sidebarNav = sidebarNav
@@ -238,7 +188,7 @@ final class MacSettingsModalController: UIViewController {
 
         cardView.autoresizingMask = []
         cardView.clipsToBounds = true
-        cardView.layer.cornerRadius = 16
+        cardView.layer.cornerRadius = 22
         cardView.layer.cornerCurve = .continuous
         cardView.accessibilityIdentifier = "mac-settings.card"
         MacTitleBarClick.markInteractive(cardView)
@@ -313,11 +263,11 @@ final class MacSettingsModalController: UIViewController {
         if cardView.frame != cardBounds { cardView.frame = cardBounds }
         if lastShadowBounds != cardBounds {
             lastShadowBounds = cardBounds
-            cardShadow.layer.shadowPath = UIBezierPath(roundedRect: cardBounds, cornerRadius: 16).cgPath
+            cardShadow.layer.shadowPath = UIBezierPath(roundedRect: cardBounds, cornerRadius: cardView.layer.cornerRadius).cgPath
         }
 
         let pixel = InkBotShape.pixel(traitCollection.displayScale)
-        let preferredSidebar: CGFloat = 244
+        let preferredSidebar: CGFloat = 226
         let sidebarWidth = min(preferredSidebar, cardBounds.width * 0.4, max(206, (cardBounds.width * 0.28).rounded()))
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let (menuRect, rest) = cardBounds.divided(atDistance: min(sidebarWidth, cardBounds.width), from: rtl ? .maxXEdge : .minXEdge)
@@ -376,15 +326,13 @@ final class MacSettingsController {
         var resultHandler: ((SettingsSearchEntry.Target) -> Void)?
         var closeHandler: (() -> Void)?
 
-        let paneStack = MacSettingsNavigationController(solidSurface: InkBotPalette.groupedPage, isSidebar: false) {
-            closeHandler?()
-        }
+        let paneStack = MacSettingsNavigationController(solidSurface: InkBotPalette.groupedPage, isSidebar: false)
         self.paneStack = paneStack
 
         let sidebarView = MacSettingsSidebarView(
             model: model,
             state: state,
-            router: router,
+            onClose: { closeHandler?() },
             onSelect: { selectHandler?($0) },
             onOpenResult: { resultHandler?($0) }
         )
@@ -506,7 +454,24 @@ final class MacSettingsController {
     }
 
     func refreshMoreRows() {
-        let next = SettingsRootView.movedFromMore()
+        var next = SettingsRootView.movedFromMore()
+        next.append(MoreRow(id: "mac-general", title: String(localized: "General"),
+                            symbol: "gearshape", tile: InkBotPalette.tintText, make: { [weak self] in
+            self?.generalPage()
+        }))
+        next.append(MoreRow(id: "usage", title: String(localized: "Subscriptions & Usage"),
+                            symbol: "chart.bar", tile: InkBotPalette.tintText, make: { [weak self] in
+            guard let self else { return nil }
+            if let usage = MacSettingsUsage.make(services: self.model.services, router: self.router) { return usage }
+            return SettingsPageController(title: String(localized: "Subscriptions & Usage"),
+                ContentUnavailableView {
+                    Label("Quota unavailable", systemImage: "chart.bar")
+                } actions: {
+                    Button("Try Again") { [weak self] in self?.select(.more("usage")) }
+                })
+        }))
+        next.append(MoreRow(id: "keyboard-shortcuts", title: String(localized: "Shortcuts"),
+                            symbol: "keyboard", tile: InkBotPalette.tintText, make: { KeyShortcutsSheet.settingsPage() }))
         if next.map(\.id) != state.moreRows.map(\.id) {
             state.moreRows = next
         }
@@ -552,6 +517,9 @@ final class MacSettingsController {
             let parent = makeRootController(for: owner, reveal: nil)
             parent.navigationItem.largeTitleDisplayMode = .never
             stack.insert(parent, at: 0)
+        }
+        if !MacSettingsHome.sections.contains(owner) {
+            stack.insert(generalPage(), at: 0)
         }
         paneStack.setViewControllers(stack, animated: false)
         MacWindow.pageBar(vc)
@@ -724,6 +692,15 @@ final class MacSettingsController {
         SettingsDestination(storageKey: id)
     }
 
+    private func generalPage() -> UIViewController {
+        let page = SettingsPageController(title: String(localized: "General"),
+            MacSettingsHome(model: model, state: state) { [weak self] item in self?.select(item) })
+        page.navigationItem.largeTitleDisplayMode = .never
+        page.navigationItem.backButtonTitle = String(localized: "General")
+        page.view.accessibilityIdentifier = "settings.general"
+        return page
+    }
+
     private func makeRootController(for section: MacSettingsSection, reveal: String?) -> UIViewController {
         switch section {
         case .gateway:
@@ -780,17 +757,135 @@ final class MacSettingsController {
     }
 }
 
+/// Keep the workspace navigation short, with every existing destination still available
+/// through General, search and deep links.
+private struct MacSettingsHome: View {
+    static let sections: [MacSettingsSection] = [.appearance, .more("mac-general"), .more("usage"), .more("keyboard-shortcuts")]
+    @Bindable var model: SettingsRootModel
+    @Bindable var state: MacSettingsState
+    let onSelect: (MacSettingsSection) -> Void
+
+    var body: some View {
+        let directory = SettingsDirectory(services: model.services, moreRows: state.moreRows)
+        InkBotSettingsList {
+            ForEach(directory.groups) { group in
+                Section {
+                    if group.items.contains(.appearance) {
+                        if model.configStore != nil {
+                            Toggle(isOn: Binding(get: { model.resumeLastSession }, set: { model.setResumeLastSession($0) })) {
+                                SettingsRowLabel(title: String(localized: "Resume Last Chat"), systemImage: "arrow.counterclockwise")
+                            }
+                        }
+                        NavRow(title: String(localized: "Gateway"), systemImage: "server.rack", value: model.gatewayName) {
+                            onSelect(.gateway)
+                        }
+                        .accessibilityHint(model.statusLine)
+                        .accessibilityIdentifier("settings.gateway-card")
+                    }
+                    ForEach(group.items.filter { !Self.sections.contains($0) }) { item in
+                        let issue = item == .capabilities ? CapabilitiesIssues.moreStatus()?.text : nil
+                        NavRow(title: item.title(services: model.services, moreRows: state.moreRows),
+                               systemImage: item.symbol(moreRows: state.moreRows), value: issue, valueIsIssue: issue != nil) {
+                            onSelect(item)
+                        }
+                        .accessibilityIdentifier("settings.nav." + item.storageKey)
+                    }
+                } header: { InkBotSectionLabel { Text(group.title) } }
+            }
+            SettingsDocumentLinks { model.openResult?($0) }
+        }
+    }
+}
+
+/// Account selection remains scoped to the chat (or the default agent), while
+/// history always describes the gateway. Neither opens a second Settings window.
+private struct MacSettingsUsage: View {
+    let subscriptions: SubscriptionStore
+    let history: UsagePageModel
+    let router: SettingsRouter
+
+    static func make(services: any AppServices, router: SettingsRouter) -> UIViewController? {
+        guard let client = (services as? any GatewaySettingsServices)?.settingsAPI?.client,
+              client.account.id == services.account?.id else { return nil }
+        let store: SubscriptionStore
+        if let tabs = MainTabController.current, tabs.services.account?.id == client.account.id,
+           let scoped = SidebarUsagePanel.subscriptions(in: tabs), scoped.gateway === client {
+            store = scoped
+        } else {
+            store = SubscriptionStore(services: services, profile: InkBotHeader.currentBot(in: services)?.id)
+        }
+        let history = UsagePage.history(client: client)
+        let page = SettingsPageController(title: String(localized: "Subscriptions & Usage"),
+                                          Self(subscriptions: store, history: history, router: router))
+        page.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .refresh, primaryAction: UIAction { _ in
+            guard !store.switching, !store.refreshing, !history.busy, store.gateway === client else { return }
+            Task { await store.refresh() }
+            Task { await history.read() }
+        })
+        page.onDisappear = { store.stop() }
+        return page
+    }
+
+    var body: some View {
+        InkBotSettingsList {
+            Section {
+                SubscriptionStatus(store: subscriptions)
+                if subscriptions.accounts.isEmpty && subscriptions.errorText == nil {
+                    if subscriptions.refreshing {
+                        ProgressView().frame(maxWidth: .infinity)
+                    } else {
+                        Text("Quota unavailable").foregroundStyle(Color.inkBotLabel2)
+                    }
+                }
+                ForEach(subscriptions.accounts) { account in
+                    accountRow(account)
+                }
+            } header: {
+                InkBotSectionLabel { Text("Subscription quota") }
+            }
+
+            if case .failed(let reason) = history.load {
+                Section {
+                    MoreErrorState(title: String(localized: "Couldn’t Load \(CommandCenterNames.usage)"),
+                                   reason: reason) { history.retry() }
+                }
+            } else {
+                UsageSections(model: history, showProgress: true, embedded: true)
+            }
+        }
+        .accessibilityIdentifier("settings.usage")
+        .onAppear { subscriptions.start(); history.appear() }
+        .task { await subscriptions.opened() }
+    }
+
+    private func accountRow(_ account: SubscriptionAccount) -> some View {
+        Button {
+            let detail = SubscriptionDetail(store: subscriptions, accountID: account.id) {
+                [weak nav = router.navigation, weak origin = router.navigation?.topViewController] in
+                guard let nav, let origin, nav.viewControllers.dropLast().last === origin else { return }
+                nav.popViewController(animated: !InkBotMotion.reduced)
+            }
+            let page = SettingsPageController(title: String(localized: "Subscription details"), detail)
+            page.view.accessibilityIdentifier = "settings.subscription-detail"
+            router.push(page)
+        } label: {
+            MacSubscriptionRow(store: subscriptions, account: account)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(account.isCurrent ? .isSelected : [])
+        .accessibilityIdentifier("settings.subscription")
+    }
+}
+
 // MARK: - Sidebar View
 
 /// In-canvas Settings navigation menu (mounted as the leading column inside `macCanvas` beside the active
 /// Settings page, leaving the far-left `MacSidebar` completely untouched).
-/// Supports both **Hermes Look** (monochrome outline symbols) and
-/// **Native Look** (colored rounded icon tiles matching iOS), with capsule search, in-menu live filtering,
-/// and 1-click grouped navigation.
+/// The leading column uses the same palette and selection treatment as the workspace.
 private struct MacSettingsSidebarView: View {
     @Bindable var model: SettingsRootModel
     @Bindable var state: MacSettingsState
-    let router: SettingsRouter
+    let onClose: () -> Void
     let onSelect: (MacSettingsSection) -> Void
     let onOpenResult: (SettingsSearchEntry.Target) -> Void
 
@@ -804,19 +899,33 @@ private struct MacSettingsSidebarView: View {
     private var isSearching: Bool { !model.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     private var subtitleInk: Color { Color.inkBotLabel.opacity(scheme == .dark ? 0.72 : 0.66) }
-    private var rowMinHeight: CGFloat { max(MacSidebar.openRowHeight, (38 * MacSidebar.chrome).rounded()) }
+    private var rowMinHeight: CGFloat { max(MacSidebar.openRowHeight, 44) }
 
     var body: some View {
         let _ = Theme.touch()
         VStack(alignment: .leading, spacing: 0) {
-            Text("Settings")
-                .font(Font(Self.titleFont))
-                .tracking(ThemeChrome.titleAttributes(Self.titleFont)[.kern] as? CGFloat ?? 0)
-                .foregroundStyle(Color.inkBotLabel)
-                .padding(.horizontal, MacSidebar.inset + dp(2))
-                .padding(.top, dp(20))
-                .padding(.bottom, dp(10))
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: dp(8)) {
+                Text("Settings")
+                    .font(Font(Self.titleFont))
+                    .tracking(ThemeChrome.titleAttributes(Self.titleFont)[.kern] as? CGFloat ?? 0)
+                    .foregroundStyle(Color.inkBotLabel)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(Font(MacSidebar.font(14, weight: .medium)))
+                        .foregroundStyle(Color.inkBotLabel2)
+                        .frame(width: dp(30), height: dp(30))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Close Settings"))
+                .accessibilityIdentifier("mac-settings.close")
+                .help(Text("Close Settings (Esc)"))
+            }
+            .padding(.horizontal, MacSidebar.inset + dp(2))
+            .padding(.top, dp(18))
+            .padding(.bottom, dp(10))
             searchField
                 .padding(.horizontal, MacSidebar.inset)
                 .padding(.bottom, dp(12))
@@ -825,7 +934,6 @@ private struct MacSettingsSidebarView: View {
                     if isSearching {
                         searchResultsList
                     } else {
-                        gatewayRow
                         groupedNavigation
                     }
                 }
@@ -837,7 +945,7 @@ private struct MacSettingsSidebarView: View {
         .background(Color.clear)
     }
 
-    // MARK: Capsule Search
+    // MARK: Search
 
     private var searchField: some View {
         HStack(spacing: dp(8)) {
@@ -884,118 +992,46 @@ private struct MacSettingsSidebarView: View {
         .padding(.horizontal, dp(12))
         .frame(minHeight: (36 * MacSidebar.chrome).rounded())
         .background {
-            Capsule().fill(Color.inkBotLabel.opacity(scheme == .dark ? 0.10 : 0.065))
+            RoundedRectangle(cornerRadius: dp(10), style: .continuous).fill(Color.inkBotLabel.opacity(scheme == .dark ? 0.10 : 0.055))
         }
         .overlay {
-            Capsule().strokeBorder(Color.inkBotLabel.opacity(scheme == .dark ? 0.16 : 0.12), lineWidth: InkBotShape.hairline)
+            RoundedRectangle(cornerRadius: dp(10), style: .continuous).strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline)
         }
     }
-
-    // MARK: Gateway Row
-
-    private var gatewayRow: some View {
-        let on = model.gatewayMarked
-        // Let an unusually long engine version wrap after the engine name as a last resort.
-        let facts = model.factPieces.map { $0.replacingOccurrences(of: "\u{00A0}", with: " ") }
-        let dotSide = (8 * MacSidebar.chrome).rounded()
-        let cardShape = RoundedRectangle(cornerRadius: dp(10), style: .continuous)
-        let cardFill: Color = on
-            ? Color.inkBotTint.opacity(scheme == .dark ? 0.22 : 0.13)
-            : (scheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.92))
-        let cardBorder: Color = on
-            ? Color.inkBotTint.opacity(scheme == .dark ? 0.42 : 0.30)
-            : (scheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08))
-        return Button { onSelect(.gateway) } label: {
-            VStack(alignment: .leading, spacing: dp(2)) {
-                Text(model.gatewayName.isEmpty ? "Gateway" : model.gatewayNameForWrapping)
-                    .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: .semibold)))
-                    .foregroundStyle(on ? Color.inkBotTintText : Color.inkBotLabel)
-                // Only the connection row shares its width with the dot and disclosure.
-                HStack(spacing: dp(6)) {
-                    Circle().fill(model.dotColor).frame(width: dotSide, height: dotSide)
-                    Text(model.stateWords)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(Font(MacSidebar.font(12, weight: .semibold)))
-                        .foregroundStyle(on ? Color.inkBotTintText.opacity(0.8) : Color.inkBotLabel3)
-                        .fixedSize()
-                }
-                if !facts.isEmpty {
-                    DotSeparatedText(pieces: facts)
-                }
-            }
-            .font(Font(MacSidebar.font(14.5)))
-            .foregroundStyle(subtitleInk)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, MacSidebar.iconLeading)
-            .padding(.vertical, dp(10))
-            .background(cardFill, in: cardShape)
-            .overlay(cardShape.strokeBorder(cardBorder, lineWidth: InkBotShape.hairline))
-            .inkBotPointerFill(dp(10), on: !on)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(SettingsWords.gatewayCardLabel(name: model.gatewayName.isEmpty ? "Gateway" : model.gatewayName,
-                                                           status: model.statusLine, host: model.host))
-        .accessibilityHint(SettingsWords.gatewayCardHint)
-        .accessibilityAddTraits(on ? [.isSelected] : [])
-        .accessibilityIdentifier("settings.gateway-card")
-        .padding(.bottom, dp(4))
-    }
-
-    // MARK: Grouped Navigation
 
     private var groupedNavigation: some View {
-        ForEach(SettingsDirectory(services: model.services, moreRows: state.moreRows).groups) { group in
-            sectionGroup(group)
-        }
-    }
-
-    private func sectionGroup(_ group: SettingsDirectory.Group) -> some View {
-        VStack(alignment: .leading, spacing: dp(4)) {
-            // [mac-polish-1209] The main sidebar's group heading (`MacSidebarHeading`: 11 medium, label 2): at 15.5
-            // semibold it outweighed the rows under it.
-            Text(group.title)
-                .font(Font(MacSidebar.headingFont))
-                .foregroundStyle(Color(uiColor: MacSidebar.headingInk))
-                .padding(.horizontal, MacSidebar.iconLeading)
-                .padding(.top, dp(16))
-                .padding(.bottom, dp(6))
-            ForEach(group.items) { item in
-                navRow(item)
-            }
-            if group.items.contains(.about) {
-                SettingsDocumentLinks(open: onOpenResult)
-            }
+        let available = SettingsDirectory(services: model.services, moreRows: state.moreRows)
+        return ForEach(MacSettingsHome.sections.filter { available.contains($0) }) { item in
+            navRow(item)
         }
     }
 
     private func navRow(_ item: MacSettingsSection) -> some View {
-        let on = SettingsDirectory(services: model.services, moreRows: state.moreRows).owner(of: state.selected) == item
+        let owner = SettingsDirectory(services: model.services, moreRows: state.moreRows).owner(of: state.selected)
+        let on = item == (MacSettingsHome.sections.contains(owner) ? owner : .more("mac-general"))
         let title = item.title(services: model.services, moreRows: state.moreRows)
         let symbol = item.symbol(moreRows: state.moreRows)
-        let capIssue = item == .capabilities ? CapabilitiesIssues.moreStatus() : nil
+        let general = item == .more("mac-general")
         return Button { onSelect(item) } label: {
             HStack(spacing: dp(10)) {
                 sidebarIcon(symbol: symbol, selected: on)
                 Text(title)
                     // [mac-polish-1209] Regular at rest, medium when chosen (was medium/semibold): one step, as the main sidebar.
                     .font(Font(MacSidebar.font(MacSidebar.placeSize, weight: on ? .medium : .regular)))
-                    .foregroundStyle(on && !Theme.isDesktop ? Color.inkBotTintText : Color(uiColor: MacSidebar.nameInk(marked: on)))
+                    .foregroundStyle(on ? Color.inkBotTintText : Color.inkBotLabel)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .truncationMode(.tail)
                     .padding(.vertical, InkBotSpacing.titleGap)
                 Spacer(minLength: 4)
-                if let capIssue {
+                if general, let capIssue = CapabilitiesIssues.moreStatus() {
                     Text(capIssue.text)
                         .font(Font(MacSidebar.font(14.5, weight: .semibold)))
                         .foregroundStyle(Color.inkBotRed)
                         .padding(.horizontal, dp(8))
                         .padding(.vertical, dp(2))
                         .background(Color.inkBotRed.opacity(0.18), in: Capsule())
-                } else if item == .capabilities, PluginUpdateReminder.shared.hubValue != nil {
+                } else if general, PluginUpdateReminder.shared.hubValue != nil {
                     CountBadgeView(count: PluginUpdateReminder.shared.count)
                 }
             }
@@ -1015,7 +1051,7 @@ private struct MacSettingsSidebarView: View {
         Image(systemName: SettingsRowLabel.outline(symbol, dark: scheme == .dark))
             .symbolRenderingMode(.monochrome)
             .font(Font(MacSidebar.font(MacSidebar.scheme.icon, weight: .regular)))
-            .foregroundStyle(selected ? Color.inkBotLabel : Color.inkBotLabel.opacity(scheme == .dark ? 0.80 : 0.72))
+            .foregroundStyle(selected ? Color.inkBotTintText : Color.inkBotLabel2)
             .frame(width: MacSidebar.iconColumn, height: MacSidebar.iconColumn)
     }
 

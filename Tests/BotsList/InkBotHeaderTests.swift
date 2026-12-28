@@ -479,7 +479,13 @@ struct InkBotHeaderTests {
                     #expect(source.frame.midX == width / 2)
                     #expect(detail.identity.frame.midX == source.frame.midX)
                     let phoneRow = compact && UIDevice.current.userInterfaceIdiom == .phone
-                    if !phoneRow {
+                    if DeviceWord.isMac && compact {
+                        // The Mac list reserves three actions. Chat only needs Back and More.
+                        let room = min(220, width - 2 * (InkBotSpacing.inset(width) + 60))
+                        #expect(detail.identity.frame.width >= source.frame.width)
+                        #expect(detail.identity.frame.width <= room)
+                        #expect(detail.identity.frame.minX >= InkBotSpacing.inset(width) + 60)
+                    } else if !phoneRow {
                         #expect(detail.identity.frame.width == source.frame.width)
                     }
                     #expect(detail.identity.frame.height == source.frame.height)
@@ -574,6 +580,10 @@ struct InkBotChatHeadingTests {
         let name = String(repeating: "Weekly review ", count: 14) + "0729"
         space.update(name: name, raw: nil, profile: "ivy", accountId: nil, activity: nil)
         space.view.layoutIfNeeded()
+        #if targetEnvironment(macCatalyst)
+        // Catalyst doesn't always invoke its controller's layout callback off-window.
+        space.viewDidLayoutSubviews()
+        #endif
         let controls = space.view.subviews.flatMap { $0.subviews }
         let button = try #require(controls.first { $0.accessibilityIdentifier == "inkbot.space.name" })
         let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
@@ -611,6 +621,10 @@ struct InkBotChatHeadingTests {
         space.onModel = { taps += 1 }
         space.setModel(name, inChat: true)
         space.view.layoutIfNeeded()
+        #if targetEnvironment(macCatalyst)
+        // Catalyst doesn't always invoke its controller's layout callback off-window.
+        space.viewDidLayoutSubviews()
+        #endif
         let chatLabel = model.accessibilityLabel
         #expect(chatLabel?.contains(name) == true)
         #expect(model.frame.width <= 320 && model.frame.height >= 44)
@@ -716,16 +730,23 @@ struct InkBotChatHeadingTests {
 
     #if DEBUG
     @Test func phoneRouteOpensSpaceFromOneStableNativeTitle() throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        guard DeviceWord.isMac || UIDevice.current.userInterfaceIdiom == .phone else { return }
         final class Chat: FakeChatSession {
             override var botName: String { "Ivy" }
         }
         let model = Chat(count: 0, title: "Project brief")
         let chat = ChatViewController(session: model)
         chat.loadViewIfNeeded()
+        #if targetEnvironment(macCatalyst)
+        chat.view.frame = CGRect(x: 0, y: 0, width: 1024, height: 700)
+        #endif
         var taps = 0
         chat.onInkAgentSpace = { taps += 1 }
         let title = try #require(chat.inkSpaceSourceView as? InkBotPhoneChatTitle)
+        #if targetEnvironment(macCatalyst)
+        #expect(title.available == 350)
+        #expect(!SessionStripPref.isOn)
+        #endif
         #expect(chat.navigationItem.titleView === title)
         #expect(title.face === chat.inkSpaceAvatarSource)
         #expect(title.accessibilityLabel == model.title)
@@ -768,9 +789,14 @@ struct InkBotChatHeadingTests {
             #expect(!header.barTarget.isAccessibilityElement && header.barTarget.bounds.size == button.bounds.size)
             #expect(!button.ring.isHidden && button.mark.isHidden)
             let plate = try #require(button.subviews.compactMap { $0 as? UIVisualEffectView }.first)
+            #if targetEnvironment(macCatalyst)
+            #expect(plate.bounds.height == 38)
+            #expect(button.face.bounds.size == CGSize(width: 28, height: 28))
+            #else
             #expect(plate.bounds.height == 34)
-            #expect(plate.frame.midY == button.bounds.midY)
             #expect(button.face.bounds.size == CGSize(width: 24, height: 24))
+            #endif
+            #expect(plate.frame.midY == button.bounds.midY)
             let content = try #require(button.face.superview)
             let labels = content.subviews.compactMap { $0 as? UILabel }
             let title = try #require(labels.first)

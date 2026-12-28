@@ -16,10 +16,36 @@ private final class AgentSpaceTable: UITableView {
     }
 }
 
+enum InkSpaceTab {
+    case activity, chats, files, profile
+
+    static var available: [Self] {
+        #if targetEnvironment(macCatalyst)
+        [.activity, .chats, .files, .profile]
+        #else
+        [.chats, .files, .profile]
+        #endif
+    }
+
+    var title: String {
+        switch self {
+        case .activity: String(localized: "inkbot.space.activity", defaultValue: "Activity")
+        case .chats: String(localized: "inkbot.space.chats", defaultValue: "Chats")
+        case .files: String(localized: "inkbot.space.files", defaultValue: "Files")
+        case .profile:
+            #if targetEnvironment(macCatalyst)
+            String(localized: "inkbot.space.profile", defaultValue: "Profile")
+            #else
+            String(localized: "inkbot.space.capabilities", defaultValue: "Capabilities")
+            #endif
+        }
+    }
+}
+
 /// A single surface for the current agent, presented above the conversation that owns the draft.
 @MainActor final class InkAgentSpaceController: UIViewController {
     var owner: AnyObject?
-    var onTab: ((Int) -> Void)?
+    var onTab: ((InkSpaceTab) -> Void)?
     var onPhoto: (() -> Void)?
     var onName: (() -> Void)?
     var menuItems: (() -> [UIMenuElement])?
@@ -27,7 +53,8 @@ private final class AgentSpaceTable: UITableView {
     var onActivity: (() -> Void)?
     var onClose: (() -> Void)?
     var onAppear: (() -> Void)?
-    private(set) var selectedTab = 0
+    private var selectedIndex = 0
+    var selectedTab: InkSpaceTab { InkSpaceTab.available[selectedIndex] }
 
     private let list = AgentSpaceTable(frame: .zero, style: .grouped)
     var tableView: UITableView { list }
@@ -44,11 +71,7 @@ private final class AgentSpaceTable: UITableView {
     private let modelButton = UIButton(type: .system)
     private let dotPlate = UIView()
     private let wave = WorkingDotsLayerView(dot: 5, gap: 3, ink: InkBotPalette.tint)
-    private let titles = [
-        String(localized: "inkbot.space.chats", defaultValue: "Chats"),
-        String(localized: "inkbot.space.files", defaultValue: "Files"),
-        String(localized: "inkbot.space.capabilities", defaultValue: "Capabilities")
-    ]
+    private let titles = InkSpaceTab.available.map(\.title)
     private lazy var tabs = InkBotSegmentedControl(items: titles)
     private let tabMenu = UIButton(type: .system)
     private var adjustingList = false
@@ -80,9 +103,17 @@ private final class AgentSpaceTable: UITableView {
         let nav = UINavigationController(rootViewController: self)
         NavigationFeedback.install(on: nav)
         nav.setNavigationBarHidden(true, animated: false)
-        nav.modalPresentationStyle = .fullScreen
         let chat = screen as? ChatViewController
         chat?.stowKeys()
+        #if targetEnvironment(macCatalyst)
+        nav.modalPresentationStyle = .formSheet
+        if let window = screen.viewIfLoaded?.window {
+            nav.preferredContentSize = CGSize(width: min(700, max(320, window.bounds.width - 64)),
+                                               height: min(740, SheetStyle.macTallHeight(window)))
+        }
+        SheetEditGuard.install(on: nav)
+        #else
+        nav.modalPresentationStyle = .fullScreen
         if !InkBotMotion.reduced, (source ?? chat?.inkSpaceSourceView)?.window != nil {
             let options = UIViewController.Transition.ZoomOptions()
             options.alignmentRectProvider = { [weak self] context in
@@ -102,7 +133,8 @@ private final class AgentSpaceTable: UITableView {
         } else {
             nav.modalTransitionStyle = .crossDissolve
         }
-        screen.present(nav, animated: true)
+        #endif
+        screen.present(nav, animated: !InkBotMotion.reduced)
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -128,6 +160,19 @@ private final class AgentSpaceTable: UITableView {
             onClose?()
         }
     }
+
+    #if targetEnvironment(macCatalyst)
+    override var keyCommands: [UIKeyCommand]? {
+        [UIKeyCommand(input: UIKeyCommand.inputEscape, modifierFlags: [], action: #selector(closeSpace))]
+    }
+
+    @objc private func closeSpace() {
+        guard presentedViewController == nil, navigationController?.topViewController === self,
+              !switchingChat, !dismissing else { return }
+        if list.tableHeaderView?.isFirstResponder == true { list.endEditing(true); return }
+        dismiss(animated: !InkBotMotion.reduced)
+    }
+    #endif
 
     override func accessibilityPerformEscape() -> Bool {
         dismiss(animated: true)
@@ -173,13 +218,18 @@ private final class AgentSpaceTable: UITableView {
         modelButton.setTitle(title, for: .normal)
     }
 
-    func selectTab(_ index: Int) {
-        guard titles.indices.contains(index), selectedTab != index else { return }
-        selectedTab = index
+    func selectTab(_ tab: InkSpaceTab) {
+        guard let index = InkSpaceTab.available.firstIndex(of: tab) else { return }
+        selectTab(index)
+    }
+
+    private func selectTab(_ index: Int) {
+        guard titles.indices.contains(index), selectedIndex != index else { return }
+        selectedIndex = index
         tabs.selectedSegmentIndex = index
         configureTabMenu()
         list.endEditing(true)
-        onTab?(index)
+        onTab?(selectedTab)
         if list.window != nil && !InkBotMotion.reduced {
             list.alpha = 0.65
             UIView.animate(withDuration: InkBotMotion.quick, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
@@ -211,6 +261,11 @@ private final class AgentSpaceTable: UITableView {
             button.isAccessibilityElement = true
             button.tintColor = InkBotPalette.label
         }
+        #if targetEnvironment(macCatalyst)
+        for button in [closeButton, moreButton, photoButton, nameButton, activityButton, tabMenu] {
+            button.isPointerInteractionEnabled = true
+        }
+        #endif
         closeButton.accessibilityIdentifier = "inkbot.space.close"
         closeButton.accessibilityLabel = String(localized: "Close")
         closeButton.addAction(UIAction { [weak self] _ in self?.dismiss(animated: true) }, for: .primaryActionTriggered)
@@ -259,7 +314,7 @@ private final class AgentSpaceTable: UITableView {
         activityButton.isHidden = activityButton.accessibilityLabel?.isEmpty != false
 
         tabs.accessibilityIdentifier = "inkbot.space.tabs"
-        tabs.selectedSegmentIndex = selectedTab
+        tabs.selectedSegmentIndex = selectedIndex
         tabs.addAction(UIAction { [weak self] _ in
             guard let self else { return }
             Haptics.play(.selection)
@@ -304,20 +359,24 @@ private final class AgentSpaceTable: UITableView {
 
     private func configureTabMenu() {
         var config = UIButton.Configuration.inkBot(.secondary, glass: true)
-        config.title = titles[selectedTab]
+        config.title = titles[selectedIndex]
         config.image = UIImage(systemName: "chevron.up.chevron.down")
         config.imagePlacement = .trailing
         config.imagePadding = 8
         config.titleLineBreakMode = .byTruncatingTail
         tabMenu.configuration = config
         tabMenu.menu = UIMenu(options: .singleSelection, children: titles.enumerated().map { index, title in
-            UIAction(title: title, state: index == selectedTab ? .on : .off) { [weak self] _ in self?.selectTab(index) }
+            UIAction(title: title, state: index == selectedIndex ? .on : .off) { [weak self] _ in self?.selectTab(index) }
         })
     }
 
+    // A Catalyst form sheet can receive its first size before the safe-area guide has a frame.
+    // Use the current bounds and insets for both the list and the collapsing header.
+    private var availableArea: CGRect { view.bounds.inset(by: view.safeAreaInsets) }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let area = view.safeAreaLayoutGuide.layoutFrame
+        let area = availableArea
         guard area.width > 0, area.height > 0, !adjustingList else { return }
         adjustingList = true
         let tabWidth = max(0, area.width - 2 * InkBotSpacing.inset(area.width))
@@ -356,7 +415,7 @@ private final class AgentSpaceTable: UITableView {
 
     private func layoutBanner() {
         guard !adjustingList, compactHeight > 0, isViewLoaded else { return }
-        let area = view.safeAreaLayoutGuide.layoutFrame
+        let area = availableArea
         let range = expandedHeight - compactHeight
         let visible = min(range, max(0, -list.contentOffset.y))
         guard visible != lastVisible else { return }

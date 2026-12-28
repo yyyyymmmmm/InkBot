@@ -57,14 +57,16 @@ final class MacSidebar: UIView {
     /// sheet opening) gave the strip the rail's width while its rows were still the open sidebar's: names cut to "I"
     /// and "…" behind Bot Info. The strip's width and the rows it holds now always come from the same state.
     /// [slim-rail] One-time default migration to the slim Places rail (Chats + Bots on rail, list column open inside macCanvas).
-    private static let slimRailDefaultsKey = "InkBotMacSlimRailLayoutV2"
+    private static let slimRailDefaultsKey = "InkBotMacSlimRailLayoutV3"
     private static let didMigrateSlimRailDefaults: Bool = {
         let defaults = UserDefaults.standard
         if !defaults.bool(forKey: slimRailDefaultsKey) {
-            if defaults.object(forKey: collapsedKey) == nil { defaults.set(false, forKey: collapsedKey) }
+            // Migrate the old two-sidebar arrangement once. Preserve the user's saved
+            // expanded width, tab customizations and explicit list visibility.
+            defaults.set(true, forKey: collapsedKey)
             defaults.set(false, forKey: botsInSidebarKey)
             defaults.set(false, forKey: railNamedKey)
-            defaults.set(false, forKey: RootSplitController.listHiddenKey)
+            if defaults.object(forKey: RootSplitController.listHiddenKey) == nil { defaults.set(false, forKey: RootSplitController.listHiddenKey) }
             defaults.set(true, forKey: slimRailDefaultsKey)
         }
         return true
@@ -213,12 +215,12 @@ final class MacSidebar: UIView {
     }
     static var rowHeight: CGFloat { isCollapsed ? (48 * chrome).rounded() : openRowHeight }
     /// [rail-names] A place at the named rail's foot: its icon with its name under it.
-    static var namedRowHeight: CGFloat { (62 * chrome).rounded() }
+    static var namedRowHeight: CGFloat { (70 * chrome).rounded() }
     /// The tab icons: 16 pt beside their names (Mail's). [mac] Owner 2026-10-29 on 452: "when the sidebar is minimized,
     /// the icons are too small": folded, the icon is all the row has, so it is drawn at the size of the bars' own
     /// buttons (22 pt) in a taller row.
     /// [mac-polish-1209] On a whole point: 18 × 0.77 drew the icons at 13.86 pt, their strokes split over two pixels.
-    static func iconSize(folded: Bool) -> CGFloat { glyphPoints((folded ? 22 : sized(16, scheme.icon)) * chrome) }   // [sidebar-size] beside 15 pt names
+    static func iconSize(folded: Bool) -> CGFloat { glyphPoints((folded ? 28 : sized(16, scheme.icon)) * chrome) }   // [sidebar-size] beside 15 pt names
     /// [mac] Mac polish #53: the open sidebar's icon column and where its names start after it, which the bots' rows
     /// share (`MacRailHead`): the bots' names started about 4 pt further in than the places' below them.
     /// [breathing-room] 12 inside the row (was 10): a face sat 6 pt inside the selected row's pill on the screen.
@@ -309,7 +311,7 @@ final class MacSidebar: UIView {
     /// .selectionInset`), was 10: the pill stood 8 pt from the window's edge on the screen.
     static let inset: CGFloat = MacCanvas.selectionInset
     /// Clear of the window's close, minimise and zoom buttons, which sit over the top-left corner.
-    static let topRoom: CGFloat = MacIdiom.pt(60)
+    static let topRoom: CGFloat = MacGlassShell.topBarHeight + MacIdiom.pt(28)
     /// [rail-top] Search and New Chat start `topRoom` down from the sidebar's own top, not its safe area: the Mac's safe
     /// area starts 41 pt down (the window's title strip), which left an empty dark band above the top head (owner
     /// 2026-11-03: "there is black bar that prevents it"). [Mac UI check 2026-11-13] They no longer scroll: the rows'
@@ -470,7 +472,8 @@ final class MacSidebar: UIView {
     private var unifiedRoster: UnifiedGatewayRoster?
     private var settingsSize: [NSLayoutConstraint] = []
     private var settingsBesideAdd: [NSLayoutConstraint] = []
-    private var settingsAboveToggle: [NSLayoutConstraint] = []
+    private var foldedFooter: [NSLayoutConstraint] = []
+    private var gatewayHeight: NSLayoutConstraint!
     private var footAboveSettings: NSLayoutConstraint!
     /// [mac-sidebar] Where a dragged row would land.
     private let dropLine = UIView()
@@ -571,7 +574,14 @@ final class MacSidebar: UIView {
         }
         footOutline(toggle)
         toggle.accessibilityIdentifier = "mac-sidebar.toggle"
-        toggle.addAction(UIAction { [weak self] _ in self?.toggleCollapsed() }, for: .touchUpInside)
+        toggle.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            if Self.isCollapsed {
+                AppearanceSetting.current = self.traitCollection.userInterfaceStyle == .dark ? .light : .dark
+            } else {
+                self.toggleCollapsed()
+            }
+        }, for: .touchUpInside)
         addSubview(toggle)
         addButton.translatesAutoresizingMaskIntoConstraints = false
         addButton.isPointerInteractionEnabled = true
@@ -593,8 +603,8 @@ final class MacSidebar: UIView {
         settingsButton.isPointerInteractionEnabled = true
         footOutline(settingsButton)
         settingsButton.accessibilityIdentifier = "mac-sidebar.settings"
-        settingsButton.accessibilityLabel = "Settings"
-        settingsButton.toolTip = KeyCommands.tooltip("Settings", for: KeyCommands.settings)
+        settingsButton.accessibilityLabel = String(localized: "Settings")
+        settingsButton.toolTip = KeyCommands.tooltip(String(localized: "Settings"), for: KeyCommands.settings)
         settingsButton.addAction(UIAction { _ in MacSettingsWindow.toggle() }, for: .touchUpInside)
         addSubview(settingsButton)
         gatewayDot.translatesAutoresizingMaskIntoConstraints = false
@@ -720,16 +730,20 @@ final class MacSidebar: UIView {
         footBottom = usage.bottomAnchor.constraint(equalTo: toggle.topAnchor, constant: -dp(12))
         usageGap = footScroll.bottomAnchor.constraint(equalTo: usage.topAnchor)
         usageEmpty = usage.heightAnchor.constraint(equalToConstant: 0)
-        // The gear: beside the + open, centred above the toggle folded (the foot's rows then end above the gear).
+        // Keep the gear at the foot, with a quick day/night action immediately above it.
         settingsBesideAdd = [settingsButton.trailingAnchor.constraint(equalTo: addButton.leadingAnchor, constant: -dp(4)),
                              settingsButton.centerYAnchor.constraint(equalTo: toggle.centerYAnchor)]
-        settingsAboveToggle = [settingsButton.centerXAnchor.constraint(equalTo: toggle.centerXAnchor),
-                               settingsButton.bottomAnchor.constraint(equalTo: toggle.topAnchor, constant: -dp(2))]
+        foldedFooter = [
+            settingsButton.centerXAnchor.constraint(equalTo: toggle.centerXAnchor),
+            settingsButton.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -Self.contentInset),
+            toggle.bottomAnchor.constraint(equalTo: settingsButton.topAnchor, constant: -dp(8)),
+        ]
+        gatewayHeight = railGatewayButton.heightAnchor.constraint(equalToConstant: dp(26))
         railGatewayActive = [
             railGatewayButton.centerXAnchor.constraint(equalTo: toggle.centerXAnchor),
-            railGatewayButton.bottomAnchor.constraint(equalTo: settingsButton.topAnchor, constant: -dp(2)),
+            railGatewayButton.bottomAnchor.constraint(equalTo: toggle.topAnchor, constant: -dp(3)),
             railGatewayButton.widthAnchor.constraint(equalToConstant: dp(30)),
-            railGatewayButton.heightAnchor.constraint(equalToConstant: dp(26)),
+            gatewayHeight,
         ]
         footAboveSettings = usage.bottomAnchor.constraint(equalTo: railGatewayButton.topAnchor, constant: -dp(4))
         // Mac polish #5: the foot is drawn whole when it fits (its own height, short of required), and the bots keep
@@ -804,7 +818,7 @@ final class MacSidebar: UIView {
             }
         })
         // [sidebar-usage] The plans' numbers changed, or Settings › Tabs turned the block on or off.
-        for name in [SidebarUsageStore.changed, SidebarUsageStore.shownChanged] {
+        for name in [SidebarUsageStore.changed, SidebarUsageStore.shownChanged, ModelPrefs.didChange] {
             sceneTokens.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.showUsage(animated: true) }
             })
@@ -884,7 +898,8 @@ final class MacSidebar: UIView {
         foot.arrangedSubviews.forEach { $0.removeFromSuperview() }
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let folded = Self.isCollapsed
-        let named = folded && Self.railNamed   // [rail-names] each place with its name under it
+        let named = folded
+        stack.spacing = folded && !showsBots ? dp(9) : Self.rowGap
         clearHeads()   // made again below: UI Scale, a theme or the fold may have changed their sizes
         // [mac-layout] Owner 2026-11-03 (the layout study): Search and New Chat first, then the places, then the bots, in
         // both widths: nothing that matters at the bottom corner (Apple: "avoid putting critical information or actions
@@ -895,9 +910,7 @@ final class MacSidebar: UIView {
         self.openHeader = nil
         scrollTop?.isActive = false
         if folded {
-            // [rail-top-bar] Owner 2026-11-28: Search and New Chat no longer stand side by side at the rail's top ("now
-            // we have more room on the top that maybe something could go to"): Search leads the bar over the page
-            // (`MacWorkspaceBar`), where New Chat already is (its +). The rail starts with its places or bots.
+            // Keep the traffic lights and a window-drag area above the first destination.
             let top = scroll.topAnchor.constraint(equalTo: topAnchor, constant: Self.topRoom)
             scrollTop = top
             top.isActive = true
@@ -916,7 +929,6 @@ final class MacSidebar: UIView {
                 top,
             ])
         }
-        tabs.split?.macWorkspaceBar.setNeedsLayout()   // [rail-top-bar] Search is in the bar only while this is the rail
         var placeRows: [Row] = []
         var toolRows: [Row] = []
         let places = tabs.placedTabs   // [mac-sidebar] every place, the ones the tab controller doesn't hold now too
@@ -1183,9 +1195,15 @@ final class MacSidebar: UIView {
     private func addTools(_ toolRows: [Row], folded: Bool, into stack: UIStackView) {
         foldedTools = nil
         guard !toolRows.isEmpty else { return }
+        if folded && !Self.railNamed {
+            // Keep hidden destinations routable via the rail context menu and shortcuts.
+            // The compact rail only contains primary destinations and explicitly pinned pages.
+            toolRows.forEach { $0.isHidden = true; stack.addArrangedSubview($0) }
+            return
+        }
         if folded {
             // A row of its own (marked while a tool is on show), with a menu button over it that lists the tools.
-            let item = UITabBarItem(title: "All Tools", image: UIImage(systemName: "square.grid.2x2"), tag: -1)
+            let item = UITabBarItem(title: String(localized: "All Tools"), image: UIImage(systemName: "square.grid.2x2"), tag: -1)
             // Named as the places above it are, in the rail that shows names.
             let named = Self.railNamed
             let row = Row(item: item, shortcut: nil, folded: true, named: named)
@@ -1847,22 +1865,20 @@ final class MacSidebar: UIView {
 
     // MARK: Plan usage ([sidebar-usage])
 
-    /// The sidebar's height under which the usage block is left out (in the sidebar's own points, 77 % of them on the
-    /// screen; the smallest window is 600 tall there, about 780 here). Open, the bars take a bot or two's room, so
-    /// they go under about 640 pt of window; the rail's rings are small and stay to the smallest window.
-    static var usageLeastHeight: CGFloat { ((isCollapsed ? 700 : 830) * max(MacIdiom.design, chrome)).rounded() }
-    /// The folded rail has room for fewer plans than the open sidebar.
-    static let usageRings = 2
+    /// A single ring fits at the minimum window height. Expanded bars still yield to the list.
+    static var usageLeastHeight: CGFloat { ((isCollapsed ? 420 : 830) * max(MacIdiom.design, chrome)).rounded() }
 
-    /// The plans' block at the foot: bars open, rings folded; gone when turned off, when no plan reports an
-    /// allowance, and in a short window.
     private func showUsage(animated: Bool = false) {
         let folded = Self.isCollapsed
         let store = SidebarUsageStore.shared
         store.setVisible(usageFits && window != nil)
         var listed = SidebarUsageStore.shown && usageFits ? store.rows : (rows: [], more: 0)
-        if folded, listed.rows.count > Self.usageRings {
-            listed = (Array(listed.rows.prefix(Self.usageRings)), listed.more + listed.rows.count - Self.usageRings)
+        if folded, let tabs, SidebarUsageStore.shown, usageFits {
+            let screen = tabs.split?.detail.viewControllers.last as? ChatViewController
+            let selected = screen?.menus?.context?.current().provider ?? ""
+            let provider = selected.isEmpty ? screen?.menus?.live?.modelState.provider : selected
+            let row = store.compactRow(provider: provider, useProfileDefault: screen == nil)
+            listed = (row.map { [$0] } ?? [], 0)
         }
         let was = usage.isEmpty
         usage.show(listed.rows, more: listed.more, folded: folded)
@@ -1881,15 +1897,17 @@ final class MacSidebar: UIView {
         } else if let openHead, !openHead.hasPrefix(MacBotsRail.Item.roomKey("")) {
             let botId = openHead.split(separator: "\u{1F}", maxSplits: 1).first.map(String.init) ?? openHead
             SidebarUsageStore.shared.setProfile(botId)
+        } else if let tabs {
+            SidebarUsageStore.shared.setProfile(InkBotHeader.currentBot(in: tabs.services)?.id)
         }
+        // A new conversation may use another provider under the same profile.
+        if Self.isCollapsed { showUsage() }
     }
 
     /// A click on a plan: every plan in full, hung from it, with the way on to the open chat's Usage & Limits.
-    private func openUsage(from source: UIView) {
+    private func openUsage(from _: UIView) {
         guard let tabs else { return }
-        let host = tabs.split ?? tabs as UIViewController
-        let chat = tabs.split?.detail.viewControllers.last as? ChatViewController
-        SidebarUsagePanel.present(from: source, in: host, openPage: chat?.menus.map { menus in { menus.presentUsage() } })
+        SidebarUsagePanel.present(from: usage, in: tabs)
     }
 
     /// [sidebar-tidy] The foot's gateway line: the current gateway's name and a dot for the connection (green
@@ -1923,6 +1941,9 @@ final class MacSidebar: UIView {
         let address = twin && switching == nil ? currentRow.map { " (" + GatewayNaming.host($0.account.baseURL, port: true) + ")" } ?? "" : ""
         let tip = "\(AccountView.status(state)): \(title)\(address)"
         if folded {
+            // A healthy single gateway has no action. Keep the switcher and errors accessible.
+            railGatewayButton.isHidden = !switcher && state == .ready
+            gatewayHeight.constant = railGatewayButton.isHidden ? 0 : dp(26)
             railGatewayDot.backgroundColor = ring ? .clear : dotColour
             railGatewayDot.layer.borderColor = dotColour.cgColor
             railGatewayDot.layer.borderWidth = ring ? InkBotShape.line(1.5) : 0
@@ -2239,40 +2260,55 @@ final class MacSidebar: UIView {
 
     private func placeToggle() {
         let folded = Self.isCollapsed
-        let size = ((folded ? 38 : 32) * Self.chrome).rounded()
-        toggle.setImage(UIImage(systemName: "sidebar.left"), for: .normal)
+        let size = ((folded ? 42 : 32) * Self.chrome).rounded()
+        let dark = traitCollection.userInterfaceStyle == .dark
+        let appearance = dark ? AppearanceSetting.light : .dark
+        let symbol = folded ? (dark ? "sun.max" : "moon") : "sidebar.left"
+        toggle.accessibilityIdentifier = folded ? "mac-sidebar.appearance" : "mac-sidebar.toggle"
+        toggle.setImage(UIImage(systemName: symbol), for: .normal)
         // [mac-polish-1209] Symbol sizes on whole points (15 × 0.77 was 11.55 pt: soft strokes).
-        toggle.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints((folded ? 19 : 15) * Self.chrome), weight: .regular), forImageIn: .normal)
-        toggle.accessibilityLabel = folded ? "Show Sidebar" : "Hide Sidebar"
-        toggle.toolTip = KeyCommands.tooltip(folded ? "Show Sidebar" : "Hide Sidebar", for: KeyCommands.toggleSidebar)
+        toggle.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints((folded ? 23 : 15) * Self.chrome), weight: .regular), forImageIn: .normal)
+        toggle.accessibilityLabel = folded ? appearance.title : String(localized: "Hide Sidebar")
+        toggle.toolTip = folded ? appearance.title : KeyCommands.tooltip(String(localized: "Hide Sidebar"), for: KeyCommands.toggleSidebar)
         NSLayoutConstraint.deactivate(toggleSize + [toggleLeading, toggleCentre])
         toggleSize = [toggle.widthAnchor.constraint(equalToConstant: size), toggle.heightAnchor.constraint(equalToConstant: size)]
         NSLayoutConstraint.activate(toggleSize + [folded ? toggleCentre : toggleLeading])
-        // [mac-sidebar] The + across the foot from the toggle, at its size; folded, the rail keeps the toggle alone (a
-        // right click on it still offers Add to Sidebar ▸).
+        // The compact rail keeps customization in its context menu.
         addButton.setImage(UIImage(systemName: "plus"), for: .normal)
         addButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints(15 * Self.chrome), weight: .regular), forImageIn: .normal)
         addButton.isHidden = folded
         NSLayoutConstraint.deactivate(addSize)
         addSize = [addButton.widthAnchor.constraint(equalToConstant: size), addButton.heightAnchor.constraint(equalToConstant: size)]
         NSLayoutConstraint.activate(addSize)
-        // The gear at the toggle's size and weight: beside the + open, above the toggle on the folded rail.
+        // The gear at the toggle's size and weight: beside the + open, below the appearance switch when folded.
         settingsButton.setImage(UIImage(systemName: "gearshape"), for: .normal)
-        settingsButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints((folded ? 19 : 15) * Self.chrome), weight: .regular), forImageIn: .normal)
+        settingsButton.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: Self.glyphPoints((folded ? 23 : 15) * Self.chrome), weight: .regular), forImageIn: .normal)
         NSLayoutConstraint.deactivate(settingsSize)
         NSLayoutConstraint.deactivate(settingsBesideAdd)
-        NSLayoutConstraint.deactivate(settingsAboveToggle)
+        NSLayoutConstraint.deactivate(foldedFooter + [toggleBottom])
         NSLayoutConstraint.deactivate(railGatewayActive)
         NSLayoutConstraint.deactivate([footBottom, footAboveSettings])
         settingsSize = [settingsButton.widthAnchor.constraint(equalToConstant: size), settingsButton.heightAnchor.constraint(equalToConstant: size)]
         NSLayoutConstraint.activate(settingsSize)
+        settingsButton.accessibilityCustomActions = nil
         if folded {
-            NSLayoutConstraint.activate(settingsAboveToggle)
+            var actions = [UIAccessibilityCustomAction(name: String(localized: "Show Sidebar")) { [weak self] _ in
+                self?.toggleCollapsed()
+                return true
+            }]
+            if rows.contains(where: { $0.isTool }) {
+                actions.append(UIAccessibilityCustomAction(name: String(localized: "All Tools")) { [weak self] _ in
+                    self?.showTools()
+                    return true
+                })
+            }
+            settingsButton.accessibilityCustomActions = actions
+            NSLayoutConstraint.activate(foldedFooter)
             NSLayoutConstraint.activate(railGatewayActive)
             NSLayoutConstraint.activate([footAboveSettings])
         } else {
             NSLayoutConstraint.activate(settingsBesideAdd)
-            NSLayoutConstraint.activate([footBottom])
+            NSLayoutConstraint.activate([footBottom, toggleBottom])
         }
         layoutSettingsDot()
     }
@@ -2594,10 +2630,10 @@ final class MacSidebar: UIView {
     }
 
     private func recolor() {
-        // Transparent over the unified behind-window frosted glass shell (`MacGlassShell`); no hard divider wall
-        // because the floating rounded content canvas card beside the sidebar provides clean spatial separation.
-        backgroundColor = .clear
-        isOpaque = false
+        // This strip sits outside the content canvas. Use the mobile drawer surface so that
+        // an inactive window or an exposed dark desktop cannot wash out its text and icons.
+        backgroundColor = InkBotPalette.drawer
+        isOpaque = true
         let iconInk = InkBotPalette.label.withAlphaComponent(traitCollection.userInterfaceStyle == .dark ? 0.68 : 0.62)
         toggle.tintColor = iconInk
         addButton.tintColor = iconInk
@@ -2845,6 +2881,16 @@ extension MacSidebar: UIContextMenuInteractionDelegate, UIDragInteractionDelegat
         return UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self, weak bots] _ in
             if let hit { return SidebarEditing.rowMenu(for: hit.choice) }
             var lead: [UIMenuElement] = []
+            if Self.isCollapsed {
+                lead.append(UIAction(title: String(localized: "Show Sidebar"), image: UIImage(systemName: "sidebar.left")) { [weak self] _ in
+                    self?.toggleCollapsed()
+                })
+                if self?.rows.contains(where: { $0.isTool }) == true {
+                    lead.append(UIAction(title: String(localized: "All Tools"), image: UIImage(systemName: "square.grid.2x2")) { [weak self] _ in
+                        self?.showTools()
+                    })
+                }
+            }
             if let gateways { lead.append(UIMenu(title: "Gateways", image: UIImage(systemName: "network"), children: gateways.menu([]).children)) }
             if let bots, case let arrange = bots.arrangeMenus(changed: { self?.botsChanged() }), !arrange.isEmpty {
                 // [chats-under] And Chats Under Bots, from the same Filter menu.
@@ -3223,7 +3269,7 @@ private final class Row: UIControl {
         icon.contentMode = .center
         // The tab bar's drawn glyphs (Bots, Kanban) are sized for its 23.5 pt symbols; here they match the row's.
         let drawn = MacSidebar.rowIcon(item.image, folded: folded)
-        icon.icon = drawn.image
+        icon.icon = Self.image(item, folded: folded)
         let iconSize = MacSidebar.iconSize(folded: folded)
         // Always, as the Desktop Look bar does: the idle Jobs icon is a drawn image whose stand-in here is the plain
         // `calendar.badge.clock` symbol, so a test on the tab's own image left it at the default size, a size jump
@@ -3367,7 +3413,14 @@ private final class Row: UIControl {
         doubleClickAction?()
     }
 
-    private static func image(_ item: UITabBarItem, folded: Bool) -> UIImage? { MacSidebar.rowIcon(item.image, folded: folded).image }
+    private static func image(_ item: UITabBarItem, folded: Bool) -> UIImage? {
+        // Match the mobile tab silhouettes, while retaining the live running-job animation.
+        if folded, let tab = InkBotTab(rawValue: item.tag), item.image !== TabIcons.jobsRunning,
+           let icon = TabIcons.primary(tab, size: Int(MacSidebar.iconSize(folded: true))) {
+            return icon
+        }
+        return MacSidebar.rowIcon(item.image, folded: folded).image
+    }
 
     func imageChanged() { icon.icon = Self.image(item, folded: folded); showBadge() }   // "N running" comes with it
 
@@ -3470,7 +3523,18 @@ private final class Row: UIControl {
         } else {
             backgroundColor = MacSelection.fill(selected: isMarked, pressed: isHighlighted || pendingSingleTap != nil, in: .sidebar) ?? (hovered ? MacSidebar.rowHover : .clear)
         }
-        layer.cornerRadius = MacSelection.radius
+        if named {
+            layer.cornerRadius = (19 * MacSidebar.chrome).rounded()
+            let ink = isMarked ? InkBotPalette.tintText : InkBotPalette.label2
+            label.textColor = ink
+            icon.tintColor = ink
+            if isMarked {
+                let strength: CGFloat = MacSelection.windowActive ? 1 : 0.76
+                backgroundColor = InkBotPalette.tint.withAlphaComponent((dark ? 0.16 : 0.11) * strength)
+            }
+        } else {
+            layer.cornerRadius = MacSelection.radius
+        }
         accessibilityTraits = isMarked ? [.button, .selected] : .button
     }
 

@@ -222,6 +222,10 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        #if targetEnvironment(macCatalyst)
+        subscriptions?.start()
+        updateAccounts()
+        #endif
         if let initialQuery, !initialQuery.isEmpty { MenusSheet.expand(self) }
         positionOnce()
         shownOffline = context.offline
@@ -243,6 +247,9 @@ final class ModelSheetViewController: UIViewController, UITableViewDataSource, U
         offlineWatch?.invalidate()
         offlineWatch = nil
         if isBeingDismissed || navigationController?.isBeingDismissed == true {
+            #if targetEnvironment(macCatalyst)
+            subscriptions?.stop()
+            #endif
             loadTask?.cancel()
             clearRefreshNotice?.cancel()
             prefsObservers.forEach(NotificationCenter.default.removeObserver)

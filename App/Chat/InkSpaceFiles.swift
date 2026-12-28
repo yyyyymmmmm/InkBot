@@ -177,9 +177,9 @@ import UIKit
 
     // Read the attachment cards that the conversation already rendered. This includes
     // replies delivered after the last library pass, with no new history request.
-    private func chatFiles(_ screen: ChatViewController, accountID: String) -> [ArtifactRecord] {
+    private func chatFiles(_ screen: ChatViewController, accountID: String, recentOnly: Bool = false) -> [ArtifactRecord] {
         var result: [ArtifactRecord] = []
-        for row in screen.rows {
+        for row in screen.rows.suffix(recentOnly ? 48 : screen.rows.count) {
             guard case .bubble(let bubble) = row.kind, !bubble.mine, !bubble.streaming else { continue }
             for file in bubble.files {
                 guard let scope = file.context ?? bubble.mediaContext ?? screen.mediaContext,
@@ -192,6 +192,33 @@ import UIKit
             }
         }
         return result
+    }
+
+    /// The timeline uses only previously rendered files and already indexed results.
+    /// Opening it does not fetch a transcript, start an index pass or change the library's scope.
+    func recentActivity() -> [(Date, InkSpaceItem)] {
+        guard current, let accountID, let app, let host else { return [] }
+        let hidden = ArtifactHidden.of(accountId: accountID)
+        let tabs = host.tabBarController as? MainTabController ?? MainTabController.current(for: app)
+        var records = (host as? ChatViewController).map { chatFiles($0, accountID: accountID, recentOnly: true) } ?? []
+        if let library = store ?? tabs?.pages?.artifactsStore,
+           library.account.id == accountID, library.client === app.client {
+            records += library.artifacts.prefix(100)
+        }
+        let available = records.filter { Self.owner($0.profile) == profile && $0.kind != .link
+            && $0.timestamp.isFinite && $0.timestamp > 0 && ArtifactFiles.isGatewayFile($0) && !hidden.isHidden($0) }
+        return ArtifactCollector.unique(available).prefix(16).compactMap { record in
+            let pin = ArtifactPin(record)
+            guard let path = pin.gatewayPath, !path.isEmpty else { return nil }
+            let name = MediaStore.fileName(record.label, path: path)
+            let date = Date(timeIntervalSince1970: record.timestamp / 1000)
+            let item = InkSpaceItem(section: "", title: name, detail: String(localized: "File"), meta: ListTime.string(date),
+                                    icon: "doc.text", fileName: name, artKey: pin.id, id: "activity.file") { [weak self] in
+                guard let self, current, let app = self.app, let space = self.space, !hidden.isHidden(record) else { return }
+                Self.open(record, name: name, path: path, in: space, app: app)
+            }
+            return (date, item)
+        }
     }
 
     private func rebuild() {

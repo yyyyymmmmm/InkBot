@@ -264,12 +264,13 @@ import UIKit
         let rig = try PaneRouterTests.rig()
         defer { rig.close() }
         #if targetEnvironment(macCatalyst)
-        // The opening size excludes the sidebar, workspace bar, canvas lip, list and divider.
+        // The rail absorbs the window controls on wide windows. Compact layouts reserve their own band.
         let pixel = InkBotShape.pixel(rig.split.traitCollection.displayScale)
         for size in [CGSize(width: 1024, height: 768), CGSize(width: 1366, height: 1024)] {
             rig.split.setDebugSize(width: size.width, height: size.height)
             let canvas = CGSize(width: size.width - (size.width >= 1060 ? MacSidebar.width : 0) - MacGlassShell.canvasInset,
-                                height: size.height - MacGlassShell.topBarHeight - MacGlassShell.canvasInset)
+                                height: size.height - (size.width >= 1060 ? 0 : MacGlassShell.topBarHeight) - MacGlassShell.canvasInset)
+            #expect(rig.split.macWorkspaceBar.isHidden == (size.width >= 1060))
             #expect(rig.split.macCanvas.bounds.size == canvas)
             #expect(rig.split.layout == .double(sidebar: 320))
             let opening = try #require(ChatViewController.openingSize)

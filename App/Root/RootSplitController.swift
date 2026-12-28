@@ -265,9 +265,7 @@ final class RootSplitController: UIViewController {
     private var dragWidth: CGFloat?
     private var boardDragWidth: CGFloat?
     private var draggingBoardPanel = false
-    /// [mac] Stress test 2026-10-28 #63: below this window width (a laptop's ~1000 pt window is 1299 here) a 440 pt
-    /// list left the chat the smallest share, so the list starts at the narrowest (320) there, and a drag in a window
-    /// that narrow is kept apart from the wide one's (`narrowListWidthKey`).
+    /// Narrow and wide windows remember independent list widths.
     static let narrowWindow: CGFloat = MacIdiom.pt(1400)
     static let narrowListWidthKey = MacSavedWidth.key("InkBotListPaneWidthNarrow")
     /// [mac-tools] A task's panel beside Kanban's board: its narrowest and widest.
@@ -276,22 +274,18 @@ final class RootSplitController: UIViewController {
         if let dragWidth { return dragWidth }
         let narrow = window < Self.narrowWindow
         let saved = UserDefaults.standard.double(forKey: narrow ? Self.narrowListWidthKey : Self.listWidthKey)
-        // Keep the 3-column Sessions Queue comfortably legible (320-360pt on Mac) instead of collapsing to 246pt.
-        let floor: CGFloat = MacIdiom.on ? 320 : PaneLayout.narrowSidebar
-        let fallback: CGFloat = narrow ? max(330, floor) : 360
+        // Let the conversation keep the extra space. User-resized panes take precedence.
+        let floor: CGFloat = PaneLayout.narrowSidebar
+        let fallback: CGFloat = MacIdiom.on ? (narrow ? 280 : 294) : (narrow ? 330 : 360)
         return saved > 0 ? max(floor, saved) : fallback
     }
     /// [mac] The tabs, down the window's leading edge (App/Mac/MacSidebar.swift); the panes share what is left.
     private(set) lazy var macSidebar = MacSidebar(tabs: tabs)
     /// [mac] Translucent frosted-glass backdrop behind the sidebar, top bar, and floating canvas card.
     private let macBackdrop = MacShellBackdrop()
-    /// [mac] Unified top navigation & workspace tab bar aligned with the traffic lights.
+    /// [mac] Recent chats and navigation recovery when the rail is hidden.
     private(set) lazy var macWorkspaceBar = MacWorkspaceBar(split: self, tabs: tabs)
-    /// [mac] Rounded, clipped card holding the list, detail, and inspector panes.
-    /// [refine 2026-12-08] Its drop shadow and the host view that carried it are gone: the shadow spilled above the
-    /// card's top edge and fell away under the tab row, a dark fringe outside the rim. The card reads by its own
-    /// tone and one hairline (`MacGlassShell.canvasBorderColor`), inside the window's see-through lip
-    /// (`MacGlassShell.canvasInset`; owner after 1630: keep the lip).
+    /// Shared surface for list, detail and inspector. The rail owns the leading divider.
     let macCanvas = UIView()
     /// [mac-settings-in-window] In-window Settings mode: swaps the sidebar to the Settings nav and `macCanvas` to
     /// the Settings detail stack, keeping the user's chats/tabs/inspector untouched underneath.
@@ -538,18 +532,25 @@ final class RootSplitController: UIViewController {
     }
 
     #if targetEnvironment(macCatalyst)
+    /// Keep the content aligned with the traffic lights when the leading rail is present.
+    /// The system window controls stay on the left in RTL, so reserve their band there too.
+    private func macControlBand(sidebar: CGFloat) -> CGFloat {
+        let rtl = viewIfLoaded?.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        return sidebar > 0 && !rtl ? 0 : MacGlassShell.topBarHeight
+    }
+
     private func macShellFrames(_ rect: CGRect, sidebarWidthOverride: CGFloat? = nil) -> (sidebar: CGRect, topBar: CGRect, canvas: CGRect) {
         let rightToLeft = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
         let sw = sidebarWidthOverride ?? macSidebarWidth
         let (strip, rightArea) = rect.divided(atDistance: min(sw, rect.width), from: rightToLeft ? .maxXEdge : .minXEdge)
         let inset = MacGlassShell.canvasInset
-        let topH = MacGlassShell.topBarHeight
+        let topH = macControlBand(sidebar: sw)
         let x = rightToLeft ? rightArea.minX + inset : rightArea.minX
         let w = max(0, rightArea.width - inset)
         let topBar = CGRect(x: x, y: rightArea.minY, width: w, height: topH)
         let canvas = CGRect(x: x, y: rightArea.minY + topH, width: w, height: max(0, rightArea.height - topH - inset))
         // The native window controls remain above content when navigation is hidden.
-        let leading = sw > 0 ? 0 : min(w, MacSidebar.compactRailWidth)
+        let leading = min(w, MacSidebar.compactRailWidth)
         let controls = topBar.divided(atDistance: leading, from: .minXEdge).remainder
         let overlay = rect.divided(atDistance: topH, from: .minYEdge).remainder
         let shown = sw > 0 ? strip : overlay.divided(atDistance: min(rect.width, MacSidebar.width), from: rightToLeft ? .maxXEdge : .minXEdge).slice
@@ -562,8 +563,7 @@ final class RootSplitController: UIViewController {
         macCanvas.traitOverrides[MacGlassCanvasTrait.self] = glass
         macCanvas.isOpaque = !glass
         macCanvas.backgroundColor = MacGlassShell.canvasSurfaceColor
-        macCanvas.layer.borderWidth = InkBotShape.pixel(traitCollection.displayScale)
-        macCanvas.layer.borderColor = MacGlassShell.canvasBorderColor.resolvedColor(with: traitCollection).cgColor
+        macCanvas.layer.borderWidth = 0
         hairline.backgroundColor = dark ? UIColor(white: 1, alpha: 0.08) : UIColor(white: 0, alpha: 0.06)
         macBackdrop.refresh()
     }
@@ -647,7 +647,7 @@ final class RootSplitController: UIViewController {
     private func panesSize(_ window: CGSize) -> CGSize {
         #if targetEnvironment(macCatalyst)
         CGSize(width: max(0, window.width - macSidebarWidth - MacGlassShell.canvasInset),
-               height: max(0, window.height - MacGlassShell.topBarHeight - MacGlassShell.canvasInset))
+               height: max(0, window.height - macControlBand(sidebar: macSidebarWidth) - MacGlassShell.canvasInset))
         #else
         CGSize(width: max(0, window.width - pinnedWidth), height: max(0, window.height - tabletTopInset))
         #endif
@@ -787,18 +787,18 @@ final class RootSplitController: UIViewController {
         // Frame the outer shell & `macCanvas` BEFORE placing child panes inside `macCanvas` so child bounds always
         // resolve against the final canvas size.
         let shell = macShellFrames(windowRect)
-        // [mac-glass] Give `macCanvas`'s children (tabs, detail, inspector) breathing room below the 15 pt top corner border
-        // without cropping full-bleed scroll fades, keeping both panes' navigation bars and inspector header level.
+        // The content panes share a single safe area, including during compact-window transitions.
         let baseTop = view.safeAreaInsets.top - additionalSafeAreaInsets.top
         let wantTop = max(0, shell.canvas.minY + MacGlassShell.canvasTopInset - baseTop)
         if abs(additionalSafeAreaInsets.top - wantTop) > 0.5 { additionalSafeAreaInsets.top = wantTop }
         if macBackdrop.frame != windowRect { macBackdrop.frame = windowRect }
         if macSidebar.frame != shell.sidebar { macSidebar.frame = shell.sidebar }
+        macWorkspaceBar.isHidden = shell.topBar.isEmpty
         if macWorkspaceBar.frame != shell.topBar { macWorkspaceBar.frame = shell.topBar }
         if macCanvas.frame != shell.canvas { macCanvas.frame = shell.canvas }
         let canvasBounds = CGRect(origin: .zero, size: shell.canvas.size)   // the panes' own space, inside the card
         macSidebar.isHidden = !inkBotNavigationVisible
-        macSidebar.backgroundColor = overlayNavigation ? InkBotPalette.page : .clear
+        macSidebar.backgroundColor = InkBotPalette.drawer
         navigationShade.frame = windowRect
         navigationShade.isHidden = !overlayNavigation
         macCanvas.accessibilityElementsHidden = overlayNavigation
@@ -1194,7 +1194,7 @@ final class RootSplitController: UIViewController {
         applyListFold(animated: animated)
     }
 
-    /// Keeps the single list-column toggle in `macWorkspaceBar` synced (the duplicate chat-bar toggle has been removed).
+    /// Refresh keyboard and menu destinations when the list folds.
     private func syncListToggle() {
         guard isViewLoaded else { return }
         macWorkspaceBar.sync()

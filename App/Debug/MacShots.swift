@@ -122,16 +122,20 @@ enum MacShots {
                 // Exercise the visible control in the demo, including the ordinary draft and Tools actions.
                 if UserDefaults.standard.bool(forKey: "InkBotDemoLists"),
                    let id = UserDefaults.standard.string(forKey: "InkBotDebugMacShotsPress"),
-                   ["mac-sidebar.tools-menu", "chat.intro.starter.0"].contains(id) {
-                    @MainActor func button(in view: UIView) -> UIButton? {
+                   ["mac-sidebar.tools-menu", "chat.intro.starter.0", "mac-sidebar.usage", "chat.listToggle"].contains(id) {
+                    @MainActor func button(in view: UIView) -> UIControl? {
                         guard !view.isHidden, view.alpha > 0 else { return nil }
-                        if view.accessibilityIdentifier == id { return view as? UIButton }
+                        if let control = view as? UIControl,
+                           view.accessibilityIdentifier == id ||
+                            (id == "mac-sidebar.usage" && view.accessibilityIdentifier?.hasPrefix("mac-sidebar.usage.") == true) {
+                            return control
+                        }
                         for child in view.subviews {
                             if let match = button(in: child) { return match }
                         }
                         return nil
                     }
-                    button(in: window)?.sendActions(for: .primaryActionTriggered)
+                    button(in: window)?.sendActions(for: id == "mac-sidebar.usage" ? .touchUpInside : .primaryActionTriggered)
                 }
                 try? await Task.sleep(for: .seconds(max(wait, 1)))
                 // [glass-audit] `-InkBotDebugTourScroll <pt>`: the top sheet's (else the window's) biggest list scrolled

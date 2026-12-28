@@ -8,7 +8,7 @@ import UIKit
 @testable import InkBot
 
 @MainActor @Suite struct ModelPanelSheetTests {
-    private let widths: [CGFloat] = [320, 375, 402, 440]
+    private let widths: [CGFloat] = [320, 375, 402, 440] + (DeviceWord.isMac ? [510] : [])
 
     /// Top down: the close disc, name and face on one line; Thinking on its card; the facts; the rows.
     @Test func thePageReadsInTheSheetsOrder() {
@@ -20,8 +20,16 @@ import UIKit
                 Issue.record("a piece is missing at \(width)")
                 continue
             }
+            #if targetEnvironment(macCatalyst)
+            // The Mac idiom uses whole-point design tokens for both margins and the close disc.
+            let margin = MacIdiom.pt(16)
+            let side = MacIdiom.pt(44)
+            #expect(own.close == CGRect(x: margin, y: margin, width: side, height: side))
+            #expect(face.maxX == width - margin)
+            #else
             #expect(own.close.minX >= 16 && own.close.width >= 44 && own.close.height >= 44, "the close disc is a full tap target")
             #expect(face.maxX <= width - 16 + 0.5)
+            #endif
             #expect(name.minX >= own.close.maxX && name.maxX <= face.minX, "the name sits between the disc and the face at \(width)")
             #expect(abs(own.close.midY - face.midY) < 1, "one line")
             #expect(own.thinkingCard.minY >= max(own.close.maxY, face.maxY), "Thinking's card is under the header")
@@ -36,7 +44,11 @@ import UIKit
             #expect(facts.minY >= own.thinkingCard.maxY && settings.minY >= facts.maxY, "then the facts, then the rows")
             #expect(settings.maxY <= height && height < 620, "the page is the sheet's height (\(height) at \(width))")
             for frame in [own.thinkingCard, facts, settings] {
+                #if targetEnvironment(macCatalyst)
+                #expect(frame.minX == margin && frame.maxX == width - margin, "aligned with the Mac close disc and avatar at \(width)")
+                #else
                 #expect(frame.minX >= 16 - 0.5 && frame.maxX <= width - 16 + 0.5, "inside the sheet's margins at \(width)")
+                #endif
             }
             #expect(pieces["tag"] == nil, "the tag follows the name in words; no pill in the header")
         }

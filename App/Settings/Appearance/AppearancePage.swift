@@ -6,9 +6,6 @@ import UIKit
 /// The rows a search result can land on that Appearance draws (`row:<id>`).
 enum AppearanceRows {
     static let lightOrDark = "row:appearance"
-    static let desktopLook = "row:desktop-look"
-    static let highContrast = "row:high-contrast"
-    static let desktopRadius = "row:desktop-radius"
     static let windowTransparency = "row:window-transparency"
     static let palette = "row:color-theme"
     static let uiScale = "row:ui-scale"
@@ -16,7 +13,7 @@ enum AppearanceRows {
     static func contains(_ row: String) -> Bool {
         switch row {
         case lightOrDark, palette, uiScale: true
-        case desktopLook, highContrast, desktopRadius, windowTransparency: DeviceWord.isMac
+        case windowTransparency: DeviceWord.isMac
         default: false
         }
     }
@@ -86,17 +83,6 @@ struct AppearancePageView: View {
 
 /// Appearance's groups, as list sections.
 struct AppearanceSections: View {
-    enum Part: String {
-        case look, display
-
-        var title: String {
-            switch self {
-            case .look: String(localized: "Interface Style")
-            case .display: String(localized: "Display")
-            }
-        }
-    }
-
     @Bindable var model: SettingsRootModel
     let router: SettingsRouter
     /// The row a search result marks.
@@ -106,90 +92,60 @@ struct AppearanceSections: View {
     @AppStorage(MacGlassShell.transparencyKey) private var windowTransparency = true
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     #endif
-    @Environment(\.colorSchemeContrast) private var systemContrast
-
-    private var increaseContrast: Bool { systemContrast == .increased || InkBotAccessibility.overrides.contrast }
-
     var body: some View {
         let _ = Theme.touch()
         let _ = Backdrop.app.revision
         let state = Theme.shared.state
-        AppearanceModeSection(revealed: revealed)
+        #if targetEnvironment(macCatalyst)
         Section {
+            AppearanceModeSection(revealed: revealed)
+        }
+        Section {
+            InkBotThemePicker(inline: true)
+                .accessibilityIdentifier("settings.palette-row")
+                .revealRow(AppearanceRows.palette, revealed)
+        }
+        #else
+        AppearanceModeSection(revealed: revealed)
+        #endif
+        Section {
+            #if !targetEnvironment(macCatalyst)
             NavRow(title: String(localized: "Theme"), systemImage: "paintpalette", value: state.skin.label) {
                 router.push(AppearancePage.themeGallery(style: router.navigation?.traitCollection.userInterfaceStyle ?? .unspecified))
             }
             .accessibilityIdentifier("settings.palette-row")
             .revealRow(AppearanceRows.palette, revealed)
+            #endif
             textSize(state)
                 .revealRow(AppearanceRows.uiScale, revealed)
+            #if targetEnvironment(macCatalyst)
+            windowTransparencyRow
+            #endif
             if AppIcons.canChange {
                 NavRow(title: String(localized: "App Icon"), systemImage: "app.badge", value: model.appIconTitle) {
                     SettingsNavigator.openRoot("app-icon", router: router)
                 }
                 .accessibilityIdentifier("settings.app-icon")
             }
-            if !state.desktopLook {
-                NavRow(title: BackdropWords.title(.app), systemImage: "photo.on.rectangle", value: BackdropWords.value(.app)) {
-                    router.push(BackgroundPageController.make(.app))
-                }
-                .accessibilityIdentifier("settings.backgrounds-row")
+            NavRow(title: BackdropWords.title(.app), systemImage: "photo.on.rectangle", value: BackdropWords.value(.app)) {
+                router.push(BackgroundPageController.make(.app))
             }
-        } header: { header(.display) }
-        #if targetEnvironment(macCatalyst)
-        look(state)
-        #endif
-    }
-
-    private func header(_ part: Part) -> some View { InkBotSectionLabel { Text(part.title) } }
-
-    // MARK: Notes
-
-    private func lookNote(_ state: ThemeState) -> String? {
-        #if targetEnvironment(macCatalyst)
-        let macTransparencyNote: String? = (systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency)
-            ? String(localized: "Window Transparency is off while Reduce Transparency is enabled in System Settings.")
-            : nil
-        #else
-        let macTransparencyNote: String? = nil
-        #endif
-        let parts = [
-            state.desktopLook ? ThemeContrast.switchNote(state, increaseContrast: increaseContrast) : nil,
-            macTransparencyNote,
-        ].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
-    }
-
-    // MARK: Look
-
-    @ViewBuilder private func look(_ state: ThemeState) -> some View {
-        Section {
-            if ThemeFeature.desktopLook {
-                LookModePicker(state: state) { on in
-                    guard on != state.desktopLook else { return }
-                    Haptics.play(.selection)
-                    Theme.shared.setDesktopLook(on)
-                }
-                .revealRow(AppearanceRows.desktopLook, revealed)
-            }
-            #if targetEnvironment(macCatalyst)
-            windowTransparencyRow(state)
+            .accessibilityIdentifier("settings.backgrounds-row")
+        } header: {
+            #if !targetEnvironment(macCatalyst)
+            InkBotSectionLabel { Text("Display") }
             #endif
-            if state.desktopLook {
-                highContrastRow(state)
-                HermesCornersRow(stored: state.desktopRadius, symbol: "rectangle.roundedtop") { points in
-                    Theme.shared.setDesktopRadius(points)
-                    AppLog.trace("settings", "hermes corners \(points) pt")
-                }
-                .revealRow(AppearanceRows.desktopRadius, revealed)
+        } footer: {
+            #if targetEnvironment(macCatalyst)
+            if systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency {
+                InkBotSectionFooter { Text("Window Transparency is off while Reduce Transparency is enabled in System Settings.") }
             }
-        } header: { header(.look) } footer: {
-            if let note = lookNote(state) { InkBotSectionFooter { Text(note) } }
+            #endif
         }
     }
 
     #if targetEnvironment(macCatalyst)
-    private func windowTransparencyRow(_ state: ThemeState) -> some View {
+    private var windowTransparencyRow: some View {
         let forcedOff = systemReduceTransparency || InkBotAccessibility.overrides.reduceTransparency
         return Toggle(isOn: Binding(get: { !forcedOff && windowTransparency }, set: { on in
             windowTransparency = on
@@ -205,22 +161,9 @@ struct AppearanceSections: View {
     }
     #endif
 
-    private func highContrastRow(_ state: ThemeState) -> some View {
-        Toggle(isOn: Binding(get: { ThemeContrast.switchOn(state, increaseContrast: increaseContrast) }, set: { on in
-            Haptics.play(.selection)
-            Theme.shared.setHighContrast(on)
-        })) {
-            SettingsRowLabel(title: String(localized: "High Contrast"), systemImage: "circle.righthalf.filled")
-        }
-        .tint(Color(uiColor: InkBotPalette.toggleOn))
-        .disabled(increaseContrast)
-        .accessibilityIdentifier("theme.highContrast")
-        .revealRow(AppearanceRows.highContrast, revealed)
-    }
-
     @ViewBuilder private func textSize(_ state: ThemeState) -> some View {
         if DeviceWord.isMac {
-            UIScaleRow(state: state, symbol: "textformat.size")
+            UIScaleRow(state: state, symbol: "textformat.size", previewScale: $previewScale)
         } else {
             VStack(spacing: dp(8)) {
                 HStack {
@@ -238,80 +181,7 @@ struct AppearanceSections: View {
     }
 }
 
-/// Visual two-card Look switcher (`Native` | `Hermes`) in Settings › Appearance.
-private struct LookModePicker: View {
-    var state: ThemeState
-    var pick: (Bool) -> Void
-    @Environment(\.fontResolutionContext) private var context
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// The card behind each look's picture. [mac-ui-audit 2026-12-04] On the Mac's see-through card the grouped page
-    /// drew two solid near-black slabs over the glass: there it is a faint lit sheet, as the rows' cards are.
-    static let cardFill = UIColor { @Sendable traits in
-        #if targetEnvironment(macCatalyst)
-        if MacGlassShell.clearCanvas(traits) {
-            return traits.userInterfaceStyle == .dark ? UIColor(white: 1, alpha: 0.06) : UIColor(white: 1, alpha: 0.56)
-        }
-        #endif
-        return InkBotPalette.groupedPage.resolvedColor(with: traits)
-    }
-
-    var body: some View {
-        let font = Font.inkBot(.subheadline, weight: .semibold).resolve(in: context).ctFont as UIFont
-        let width = (SkinCatalog.lookShortName as NSString).size(withAttributes: [.font: font]).width
-        let minimum = max(dp(112), ceil(width + font.pointSize * 1.2) + dp(20))
-        ThemeCardLayout(minimumWidth: minimum, maxColumns: typeSize.isAccessibilitySize ? 1 : 2, spacing: dp(10)) {
-            card(title: String(localized: "Native"), isDesktop: false)
-            card(title: SkinCatalog.lookShortName, isDesktop: true)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-        .inkBotRowPadding(4)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("theme.desktopLook")
-    }
-
-    private func card(title: String, isDesktop: Bool) -> some View {
-        let selected = state.desktopLook == isDesktop
-        let preview = ThemeStore.previewLook(isDesktop, from: state, skinBeforeLook: nil)
-        let cardPad = dp(7)
-        let corner = InkBotShape.radius(dp(12), .card)
-        let miniCorner = max(dp(3), InkBotShape.concentric(outer: corner, inset: cardPad))
-        return Button { pick(isDesktop) } label: {
-            VStack(alignment: .leading, spacing: dp(8)) {
-                ThemeCardPreview(state: preview, radius: miniCorner)
-                    .frame(height: dp(54))
-                HStack(spacing: dp(4)) {
-                    Text(title)
-                        .font(Font.inkBot(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.inkBotLabel)
-                    Spacer(minLength: 0)
-                    if selected {
-                        Image(systemName: "checkmark")
-                            .font(Font.inkBot(.caption, weight: .bold))
-                            .symbolRenderingMode(.monochrome)
-                            .foregroundStyle(Color.inkBotLabel)
-                            .accessibilityHidden(true)
-                    }
-                }
-            }
-            .padding(cardPad)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: Self.cardFill), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(selected ? Color.inkBotSelectionRing : Color.inkBotStroke, lineWidth: selected ? InkBotShape.line(2) : InkBotShape.hairline))
-            .contentShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(title) Look")
-        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier(isDesktop ? "theme.desktopLook.desktop" : "theme.desktopLook.ios")
-    }
-}
-
-// MARK: - Controls (they were the Theme page's)
-
-/// UI Scale's presets: the app's text size, in both looks.
+/// Shared scale presets, committed once at the end of a drag.
 struct UIScaleRow: View {
     var state: ThemeState
     var symbol: String?
@@ -324,53 +194,37 @@ struct UIScaleRow: View {
         _previewScale = previewScale
     }
 
-    /// [segments] The one segmented control in both looks (the desktop strip draws the Desktop Look's presets).
-    private var picker: some View {
-        InkBotSegmentedPicker(String(localized: "UI Scale"), options: ThemeState.scalePresets.map { ("\($0)%", $0) },
-                          selection: Binding(get: { state.uiScalePercent }, set: { percent in
-                              guard percent != state.uiScalePercent else { return }
-                              Haptics.play(.selection)
-                              Theme.shared.setUIScale(percent)
-                          }), ticks: false, wholeLabels: DeviceWord.isMac,
-                          segmentIdentifier: { "theme.uiScale.\($0)" })
-            .labelsHidden()
-            .accessibilityIdentifier("theme.uiScale")
+    var body: some View {
+        if let symbol {
+            HStack(spacing: dp(12)) {
+                SettingsRowLabel(title: String(localized: "Text Size"), systemImage: symbol)
+                Spacer(minLength: dp(6))
+                slider.frame(maxWidth: dp(200))
+                Text(verbatim: "\(previewScale ?? state.uiScalePercent)%")
+                    .font(Font.inkBot(.subheadline)).monospacedDigit()
+                    .foregroundStyle(Color(uiColor: InkBotPalette.settingsHint))
+                    .fixedSize()
+                    .accessibilityIdentifier("appearance.scalePercent")
+            }
+        } else {
+            slider
+        }
     }
 
-    var body: some View {
-        if DeviceWord.isMac {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: dp(12)) {
-                    AppearanceControlTitle(title: String(localized: "UI Scale"), symbol: symbol)
-                    Spacer(minLength: dp(8))
-                    picker.frame(minWidth: InkBotFont.scaled(276)).fixedSize()
-                }
-                VStack(alignment: .leading, spacing: dp(10)) {
-                    HStack(spacing: 0) {
-                        AppearanceControlTitle(title: String(localized: "UI Scale"), symbol: symbol)
-                        Spacer(minLength: 0)
-                    }
-                    picker
-                }
-                .inkBotRowPadding(4)
-            }
-        } else if state.desktopLook {
-            picker.inkBotRowPadding(4)
-        } else {
-            Slider(value: sliderIndex, in: 0...Double(ThemeState.scalePresets.count - 1), step: 1) {
-                Text("Text Size")
-            } minimumValueLabel: {
-                Text(verbatim: "A").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
-            } maximumValueLabel: {
-                Text(verbatim: "A").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotLabel2)
-            } onEditingChanged: { editing in
-                dragging = editing
-                if !editing { finishScale() }
-            }
-            .onDisappear { dragging = false; finishScale() }
-            .accessibilityValue(Text(verbatim: "\(previewScale ?? state.uiScalePercent)%"))
-            .accessibilityIdentifier("theme.uiScale")
+    private var slider: some View {
+        Slider(value: sliderIndex, in: 0...Double(ThemeState.scalePresets.count - 1), step: 1) {
+            Text("Text Size")
+        } minimumValueLabel: {
+            Text(verbatim: "A").font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+        } maximumValueLabel: {
+            Text(verbatim: "A").font(Font.inkBot(.title3)).foregroundStyle(Color.inkBotLabel2)
+        } onEditingChanged: { editing in
+            dragging = editing
+            if !editing { finishScale() }
         }
+        .onDisappear { dragging = false; finishScale() }
+        .accessibilityValue(Text(verbatim: "\(previewScale ?? state.uiScalePercent)%"))
+        .accessibilityIdentifier("theme.uiScale")
     }
 
     /// Use the app's original percent presets so the desktop picker and slider always agree.
@@ -399,148 +253,5 @@ struct UIScaleRow: View {
         guard let percent = previewScale else { return }
         previewScale = nil
         if percent != Theme.shared.state.uiScalePercent { Theme.shared.setUIScale(percent) }
-    }
-}
-
-/// [desktop-radius] Appearance › Look › Corners: edits the Hermes Look's app-wide border radius with a live preview
-/// strip, continuous slider (0–20 pt), Reset back to 4 pt, and tappable preset ticks.
-struct HermesCornersRow: View {
-    var stored: Int
-    var symbol: String?
-    var commit: (Int) -> Void
-    @State private var draft: Double?
-    @State private var dragging = false
-
-    private static let range = ThemeState.desktopRadiusRange
-    private static let ticks = [0, 4, 8, 12, 16, 20]
-
-    var body: some View {
-        let points = Int((draft ?? Double(stored)).rounded())
-        let cardR = InkBotShape.desktopRadius(.card, base: CGFloat(points))
-        let controlR = InkBotShape.desktopRadius(.control, base: CGFloat(points))
-        let pillR = InkBotShape.desktopRadius(.capsule, base: CGFloat(points))
-        VStack(alignment: .leading, spacing: dp(10)) {
-            HStack(alignment: .firstTextBaseline, spacing: dp(8)) {
-                AppearanceControlTitle(title: String(localized: "Corners"), symbol: symbol)
-                Spacer(minLength: 8)
-                Text("\(points) pt").monospacedDigit().foregroundStyle(Color.inkBotLabel2)
-                if points != ThemeState.defaultDesktopRadius {
-                    Button("Reset") {
-                        Haptics.play(.selection)
-                        draft = nil
-                        commit(ThemeState.defaultDesktopRadius)
-                    }
-                    .font(Font.inkBot(.footnote, weight: .medium))
-                    .foregroundStyle(Color.inkBotTintText)
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("theme.desktopRadiusReset")
-                }
-            }
-
-            // Live miniature showing a Hermes card, primary + outlined button, pill chip, and bubble morphing together.
-            HStack(spacing: dp(8)) {
-                Text("Primary")
-                    .font(Font.inkBot(.caption, weight: .semibold))
-                    .foregroundStyle(Color.inkBotOnTintFill)
-                    .padding(.horizontal, dp(10))
-                    .padding(.vertical, dp(6))
-                    .background(Color.inkBotTintFill, in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
-                Text("Button")
-                    .font(Font.inkBot(.caption))
-                    .foregroundStyle(Color.inkBotLabel)
-                    .padding(.horizontal, dp(10))
-                    .padding(.vertical, dp(6))
-                    .background(Color(uiColor: InkBotPalette.card), in: RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: min(controlR, 13), style: .continuous)
-                        .strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
-                Text("Tag")
-                    .font(Font.inkBot(.caption2, weight: .medium))
-                    .foregroundStyle(Color.inkBotLabel2)
-                    .padding(.horizontal, dp(8))
-                    .padding(.vertical, dp(4))
-                    .background(Color.inkBotFill3, in: RoundedRectangle(cornerRadius: min(pillR, 11), style: .continuous))
-                Spacer(minLength: 0)
-                Text("Hi!")
-                    .font(Font.inkBot(.caption))
-                    .foregroundStyle(Color.inkBotMeText)
-                    .padding(.horizontal, dp(10))
-                    .padding(.vertical, dp(4))
-                    .background(Color.inkBotMeBubble, in: RoundedRectangle(cornerRadius: min(cardR, 13), style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: min(cardR, 13), style: .continuous)
-                        .strokeBorder(Color(uiColor: ChatPalette.meBorder), lineWidth: InkBotShape.hairline))
-            }
-            .padding(dp(10))
-            .frame(maxWidth: .infinity)
-            .background(Color(uiColor: InkBotPalette.groupedPage), in: RoundedRectangle(cornerRadius: cardR, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: cardR, style: .continuous)
-                .strokeBorder(Color.inkBotStroke, lineWidth: InkBotShape.hairline))
-            .accessibilityHidden(true)
-
-            VStack(spacing: dp(2)) {
-                Slider(value: Binding(get: { draft ?? Double(stored) }, set: { value in
-                    if Int(value.rounded()) != points { Haptics.play(.selection) }
-                    draft = value
-                    if !dragging { finish() }
-                }), in: Double(Self.range.lowerBound)...Double(Self.range.upperBound)) {
-                    Text("\(SkinCatalog.lookShortName) Corners")
-                } minimumValueLabel: {
-                    Image(systemName: "square").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
-                } maximumValueLabel: {
-                    Image(systemName: "capsule").foregroundStyle(Color.inkBotLabel2).accessibilityHidden(true)
-                } onEditingChanged: { editing in
-                    dragging = editing
-                    if !editing { finish() }
-                }
-                .tint(Color.inkBotTintFill)
-                .accessibilityValue("\(points) points")
-                .accessibilityIdentifier("theme.desktopRadius")
-
-                HStack {
-                    ForEach(Self.ticks, id: \.self) { tick in
-                        Button {
-                            guard tick != points else { return }
-                            Haptics.play(.selection)
-                            draft = nil
-                            commit(tick)
-                        } label: {
-                            Text("\(tick)")
-                                .font(Font.inkBot(.caption2, weight: tick == points ? .semibold : .regular))
-                                .monospacedDigit()
-                                .foregroundStyle(tick == points ? Color.inkBotLabel : Color.inkBotLabel3)
-                                .padding(.vertical, dp(2))
-                                .padding(.horizontal, dp(4))
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(tick) points")
-                        .accessibilityIdentifier("theme.desktopRadius.\(tick)")
-                        if tick != Self.ticks.last { Spacer(minLength: 0) }
-                    }
-                }
-                .padding(.horizontal, dp(24))
-            }
-        }
-        .inkBotRowPadding(4)
-    }
-
-    private func finish() {
-        guard let draft else { return }
-        self.draft = nil
-        let points = Int(draft.rounded())
-        if points != stored { commit(points) }
-    }
-}
-
-/// A control row's title: with the row's symbol in a card whose rows have one, else the words alone.
-private struct AppearanceControlTitle: View {
-    var title: String
-    var symbol: String?
-
-    var body: some View {
-        if let symbol {
-            SettingsRowLabel(title: title, systemImage: symbol)
-        } else {
-            Text(title).foregroundStyle(Color.inkBotLabel).fixedSize()
-        }
     }
 }
