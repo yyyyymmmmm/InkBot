@@ -16,6 +16,17 @@ struct InkSpaceItem {
     let id: String
     let action: () -> Void
 
+    #if targetEnvironment(macCatalyst)
+    var isActivity: Bool { id.hasPrefix("inkbot.space.activity.") }
+
+    var activityGlyph: UIImage? {
+        guard isActivity else { return nil }
+        let mark = icon.hasPrefix("InkSpace") ? UIImage(named: icon)
+            : UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18))
+        return mark?.withRenderingMode(.alwaysTemplate)
+    }
+    #endif
+
     init(section: String, title: String, detail: String? = nil, meta: String? = nil,
          icon: String, fileName: String? = nil,
          topic: InkSpaceTopic? = nil, artKey: String? = nil, id: String, enabled: Bool = true, action: @escaping () -> Void) {
@@ -730,7 +741,8 @@ private final class SpaceCell: UITableViewCell {
         time.text = item.meta
         time.isHidden = item.meta?.isEmpty != false
         #if targetEnvironment(macCatalyst)
-        let timeline = item.id.hasPrefix("inkbot.space.activity.")
+        let timeline = item.isActivity
+        if timeline && item.fileName != nil { title.lineBreakMode = .byTruncatingMiddle }
         if (words.arrangedSubviews.first === detail) != timeline {
             words.removeArrangedSubview(detail)
             words.insertArrangedSubview(detail, at: timeline ? 0 : 1)
@@ -740,6 +752,23 @@ private final class SpaceCell: UITableViewCell {
         hairline.isHidden = timeline || last
         #else
         hairline.isHidden = last
+        #endif
+        configureArtwork(item, opensDetail: opensDetail)
+        accessibilityTraits = item.enabled ? .button : .staticText
+        selectionStyle = item.enabled ? .default : .none
+        accessoryType = opensDetail && item.enabled ? .disclosureIndicator : .none
+        typography()
+    }
+
+    private func configureArtwork(_ item: InkSpaceItem, opensDetail: Bool) {
+        #if targetEnvironment(macCatalyst)
+        if let glyph = item.activityGlyph {
+            artwork = nil
+            tile.contentMode = .center
+            tile.tintColor = InkBotPalette.label2
+            tile.image = glyph
+            return
+        }
         #endif
         tile.contentMode = .scaleAspectFit
         tile.tintColor = InkBotPalette.tint
@@ -755,9 +784,5 @@ private final class SpaceCell: UITableViewCell {
             artwork = art
             tile.image = art.image(in: traitCollection)
         }
-        accessibilityTraits = item.enabled ? .button : .staticText
-        selectionStyle = item.enabled ? .default : .none
-        accessoryType = opensDetail && item.enabled ? .disclosureIndicator : .none
-        typography()
     }
 }

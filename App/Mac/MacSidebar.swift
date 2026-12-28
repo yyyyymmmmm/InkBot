@@ -1919,7 +1919,11 @@ final class MacSidebar: UIView {
             let screen = tabs.split?.detail.viewControllers.last as? ChatViewController
             let selected = screen?.menus?.context?.current().provider ?? ""
             let provider = selected.isEmpty ? screen?.menus?.live?.modelState.provider : selected
-            let row = store.compactRow(provider: provider, useProfileDefault: screen == nil)
+            let hasUsageDestination = rows.contains {
+                !$0.isTool && !$0.isHidden && $0.superview != nil && TabChoice(tag: $0.item.tag) == .page("usage")
+            }
+            let row = store.compactRow(provider: provider, useProfileDefault: screen == nil,
+                                       hasUsageDestination: hasUsageDestination)
             listed = (row.map { [$0] } ?? [], 0)
         }
         let was = usage.isEmpty
@@ -2158,14 +2162,18 @@ final class MacSidebar: UIView {
 
     /// [rail-names] The rail's edge follows the pointer between a little narrower than the faces alone and a little
     /// wider than the names; past halfway the names come (or go) at once, and let go it settles on the nearer width.
-    @objc private func railDragged(_ pan: UIPanGestureRecognizer) {
+    @objc private func railDragged(_ pan: MacGripPan) {
+        let travel = pan.travel(in: self)
+        let moved = effectiveUserInterfaceLayoutDirection == .rightToLeft ? -travel.x : travel.x
+        pan.trackPane(moved) { [weak self] in self?.railDrag($0, moved: $1) }
+    }
+
+    private func railDrag(_ state: UIGestureRecognizer.State, moved: CGFloat) {
         // Open, every state of the drag is the open sidebar's (Mac 915 sent all but the first to the rail's code
         // below, which rebuilt the sidebar on each move: the drag all but froze, owner 2026-11-09).
-        let travel = (pan as? MacGripPan)?.travel(in: self) ?? pan.translation(in: self)
-        let moved = effectiveUserInterfaceLayoutDirection == .rightToLeft ? -travel.x : travel.x
-        guard Self.isCollapsed else { return openDragged(pan.state, moved: moved) }
+        guard Self.isCollapsed else { return openDragged(state, moved: moved) }
         let compact = Self.compactRailWidth, named = Self.namedRailWidth
-        switch pan.state {
+        switch state {
         case .began:
             railDragStart = Self.railWidth
         case .changed:
@@ -2175,13 +2183,12 @@ final class MacSidebar: UIView {
             MacWindow.cursor("resizeLeftRightCursor")
             if wasNamed != Self.railNamed { rebuild() }
             superview?.setNeedsLayout()
-            superview?.layoutIfNeeded()
         default:
             // Preview only while dragging. Cancellation restores the saved rail; a quick release
             // can supply the final travel without an intervening .changed event.
             let wasNamed = Self.railNamed
             Self.railDragWidth = nil
-            let finalWidth = pan.state == .ended ? railDragStart + moved : nil
+            let finalWidth = state == .ended ? railDragStart + moved : nil
             let named = Self.railSnap.names(width: finalWidth, saved: Self.railNamed)
             if named != Self.railNamed { Self.railNamed = named }
             if named != wasNamed { rebuild() }
@@ -2203,7 +2210,6 @@ final class MacSidebar: UIView {
             Self.openDragWidth = railDragStart + moved
             MacWindow.cursor("resizeLeftRightCursor")
             superview?.setNeedsLayout()
-            superview?.layoutIfNeeded()
         default:
             let asked = railDragStart + moved
             Self.openDragWidth = nil

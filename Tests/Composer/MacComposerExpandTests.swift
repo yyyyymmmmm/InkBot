@@ -5,6 +5,28 @@ import Testing
 @testable import InkBot
 
 struct MacComposerExpandTests {
+    #if targetEnvironment(macCatalyst)
+    @MainActor @Test func resizeCoalescesTravelAndAppliesReleaseBeforeSnap() {
+        let grip = MacComposerResizeGrip(frame: .zero)
+        var heights: [CGFloat] = []
+        var snapped: [CGFloat] = []
+        grip.onDragChanged = { heights.append($0) }
+        grip.onDragEnded = { _ in snapped = heights }
+        grip.handleDrag(.began)
+        grip.handleDrag(.changed, deltaUp: 28)
+        grip.handleDrag(.changed, deltaUp: 36)
+        #expect(heights.isEmpty)
+        grip.flushDrag()
+        grip.flushDrag()
+        #expect(heights == [36])
+        grip.handleDrag(.changed, deltaUp: 40)
+        grip.handleDrag(.ended, deltaUp: 44)
+        #expect(snapped == [36, 44])
+        grip.flushDrag()
+        #expect(heights == snapped)
+    }
+    #endif
+
     @Test func offersExpandOnlyForLongerDraftsOrWhenExpanded() {
         let line: CGFloat = 22
         let insets: CGFloat = 32

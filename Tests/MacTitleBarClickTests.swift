@@ -64,6 +64,49 @@ struct MacTitleBarClickTests {
     }
 
     #if targetEnvironment(macCatalyst)
+    @Test func transparentBarOnlyClaimsEmptySpaceWithinItsFrame() {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 900, height: 600))
+        let pane = UIViewController()
+        let scroll = UIScrollView(frame: window.bounds)
+        let table = ChatTableView(frame: scroll.bounds, style: .plain)
+        table.transform = CGAffineTransform(scaleX: 1, y: -1)
+        table.addGestureRecognizer(UITapGestureRecognizer()) // Chat's blank-space dismissal
+        scroll.addSubview(table)
+        pane.view = scroll
+        let navigation = UINavigationController(rootViewController: pane)
+        window.addSubview(navigation.view)
+        navigation.view.frame = window.bounds
+        navigation.view.layoutIfNeeded()
+        let bar = navigation.navigationBar
+        bar.frame = CGRect(x: 0, y: MacTitleBarClick.chromeTop(in: window), width: 900, height: 36)
+        let point = bar.convert(CGPoint(x: 100, y: 12), to: window)
+        func accepts(_ location: CGPoint) -> Bool {
+            let hit = navigation.view.hitTest(navigation.view.convert(location, from: window), with: nil)
+            return MacTitleBarClick.isWindowTop(hit, at: location, in: window)
+        }
+        #expect(accepts(point))
+        #expect(MacTitleBarClick.isWindowTop(table, at: point, in: window))
+        #expect(!accepts(CGPoint(x: point.x, y: point.y + 30)))
+        let cell = UITableViewCell()
+        scroll.addSubview(cell)
+        #expect(!MacTitleBarClick.isWindowTop(cell.contentView, at: point, in: window))
+        #expect(!MacTitleBarClick.isWindowTop(cell.contentView, at: CGPoint(x: 100, y: 12), in: window))
+        bar.isHidden = true
+        #expect(!MacTitleBarClick.isWindowTop(scroll, at: point, in: window))
+        scroll.addGestureRecognizer(UITapGestureRecognizer())
+        #expect(MacTitleBarClick.answersClicks(scroll))
+        let other = UITableView()
+        other.transform = table.transform
+        other.addGestureRecognizer(UITapGestureRecognizer())
+        #expect(MacTitleBarClick.answersClicks(other))
+    }
+
+    @Test func dividerPanAloneExcludesWindowGestures() {
+        let grip = UIView()
+        grip.addGestureRecognizer(MacGripPan(target: nil, action: nil))
+        #expect(MacTitleBarClick.answersClicks(grip))
+    }
+
     @Test func answersClicksSkipsTabControllerContainerAndFlagsControls() {
         let button = UIButton(type: .system)
         #expect(MacTitleBarClick.answersClicks(button))

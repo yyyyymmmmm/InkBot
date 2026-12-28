@@ -343,9 +343,8 @@ struct SessionRowView: View {
         let snippet = session.searchSnippet?.isEmpty == false
         let hasLine = snippet || summary != nil || showOwnerInline || projectLabel != nil
         let side = Density.ios(40, 34)
-        let weight: Font.Weight = rowNews ? .semibold : .medium
-        let titleFont = InkBotTheme.byID[Theme.shared.state.skinID]?.titleFont(.body, weight: weight)
-            ?? Font.inkBot(.body, weight: weight)
+        // Navigation uses the same scaled body face as InkTitleFit, not the skin's heading design.
+        let titleFont = Font(rowMeasurementFont as CTFont)
         return HStack(spacing: dp(12)) {
             if faces, let macTopics {
                 MacSessionTopicIcon(topics: macTopics, account: macAccount, profile: session.profile,

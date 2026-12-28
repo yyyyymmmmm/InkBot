@@ -209,6 +209,8 @@ final class MacComposerResizeGrip: UIView {
     private let pill = UIView()
     private var hovering = false
     private var dragging = false
+    private var pendingDeltaUp: CGFloat?
+    private var dragLink: CADisplayLink?
     private lazy var pan = MacGripPan(target: self, action: #selector(dragged(_:)))
 
     override init(frame: CGRect) {
@@ -273,24 +275,57 @@ final class MacComposerResizeGrip: UIView {
     }
 
     @objc private func dragged(_ recognizer: MacGripPan) {
-        switch recognizer.state {
+        handleDrag(recognizer.state, deltaUp: -recognizer.travel(in: window).y,
+                   velocityY: recognizer.velocity(in: window).y)
+    }
+
+    func handleDrag(_ state: UIGestureRecognizer.State, deltaUp: CGFloat = 0, velocityY: CGFloat = 0) {
+        switch state {
         case .began:
             dragging = true
             updateCursor()
             updatePill(animated: true)
             onDragBegan?()
         case .changed:
-            let dy = recognizer.travel(in: window).y
-            onDragChanged?(-dy)
+            guard dragging else { return }
+            // Absolute travel: only the newest sample needs to lay out the transcript this frame.
+            pendingDeltaUp = deltaUp
+            scheduleDrag()
         case .ended, .cancelled, .failed:
-            let velocityY = recognizer.velocity(in: window).y
+            guard dragging else { return }
             dragging = false
+            stopDragLink()
+            if state == .ended { onDragChanged?(deltaUp) }
             updateCursor()
             updatePill(animated: true)
             onDragEnded?(velocityY)
         default:
             break
         }
+    }
+
+    func flushDrag() {
+        guard let delta = pendingDeltaUp else { return }
+        pendingDeltaUp = nil
+        onDragChanged?(delta)
+    }
+
+    private func scheduleDrag() {
+        guard dragLink == nil else { return }
+        let proxy = InkBotDisplayLinkProxy(owner: self) { grip, _ in
+            guard grip.pendingDeltaUp != nil else { grip.stopDragLink(); return }
+            grip.flushDrag()
+        }
+        let link = CADisplayLink(target: proxy, selector: #selector(InkBotDisplayLinkProxy.tick(_:)))   // motion-ok: direct pointer tracking
+        link.preferredFrameRateRange = InkBotMotion.interactiveFrameRate
+        link.add(to: .main, forMode: .common)
+        dragLink = link
+    }
+
+    private func stopDragLink() {
+        dragLink?.invalidate()
+        dragLink = nil
+        pendingDeltaUp = nil
     }
 
     @objc private func doubleTapped() {
@@ -300,6 +335,7 @@ final class MacComposerResizeGrip: UIView {
     override var isHidden: Bool {
         didSet {
             if isHidden, hovering || dragging {
+                stopDragLink()
                 hovering = false
                 dragging = false
                 MacWindow.cursor("arrowCursor")

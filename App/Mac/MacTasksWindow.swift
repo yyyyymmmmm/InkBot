@@ -206,6 +206,7 @@ final class MacTasksWindowController: UIViewController {
     private let divider = MacPaneDivider(side: .leadingPane)
 
     private var wantedListWidth: CGFloat
+    private var previewListWidth: CGFloat?
     private var dragStartWidth: CGFloat = TasksWindowLayout.defaultListWidth
     private var themeToken: NSObjectProtocol?
 
@@ -257,11 +258,16 @@ final class MacTasksWindowController: UIViewController {
         }
         divider.onDragDelta = { [weak self] delta in
             guard let self else { return }
-            self.wantedListWidth = TasksWindowLayout.clampedListWidth(self.dragStartWidth + delta, totalWidth: self.view.bounds.width)
-            self.layoutPanes()
+            self.previewListWidth = TasksWindowLayout.clampedListWidth(self.dragStartWidth + delta, totalWidth: self.view.bounds.width)
+            self.view.setNeedsLayout()
+        }
+        divider.onDragCancelled = { [weak self] in
+            self?.previewListWidth = nil
+            self?.view.setNeedsLayout()
         }
         divider.onDragEnded = { [weak self] delta in
             guard let self else { return }
+            self.previewListWidth = nil
             self.wantedListWidth = TasksWindowLayout.clampedListWidth(self.dragStartWidth + delta, totalWidth: self.view.bounds.width)
             UserDefaults.standard.set(Double(self.wantedListWidth), forKey: Self.listWidthKey)
             self.layoutPanes()
@@ -304,7 +310,7 @@ final class MacTasksWindowController: UIViewController {
         let panes = TasksWindowLayout.panes(
             bounds: view.bounds,
             hasDetail: hasDetail,
-            wantedListWidth: wantedListWidth,
+            wantedListWidth: previewListWidth ?? wantedListWidth,
             rtl: rtl,
             scale: scale
         )

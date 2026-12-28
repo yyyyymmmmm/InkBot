@@ -344,6 +344,17 @@ import UIKit
         #expect(chat.debugLayouts.flatMap(pieces).contains { $0.0.string.contains("let x") })
     }
 
+    @Test func paneDragOnlyMeasuresVisiblePendingRowsUntilRelease() {
+        var pending = IndexSet(integersIn: 0..<100_000)
+        let visible = IndexSet(integersIn: 8900...8903)
+        pending.remove(8901)
+        let batch = ChatViewController.layoutBatch(pending, around: 8902, limit: 12, visible: visible)
+        #expect(batch == [8902, 8903, 8900])
+        for i in batch { pending.remove(i) }
+        #expect(ChatViewController.layoutBatch(pending, around: 8902, limit: 12, visible: visible).isEmpty)
+        #expect(ChatViewController.layoutBatch(pending, around: 8902, limit: 2) == [8904, 8899])
+    }
+
     @Test func resizeStartsAtReaderAndWorksOutward() {
         var pending = IndexSet(integersIn: 0..<10_000)
         let batch = ChatViewController.layoutBatch(pending, around: 8900, limit: 5)

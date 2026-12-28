@@ -72,7 +72,7 @@ final class SidebarUsageStore {
     /// The provider belongs to this conversation, not the most recently fetched catalog.
     /// Keep pooled accounts distinct. Until the server confirms a route the ring shows
     /// their count, never a percentage taken from an arbitrary login.
-    func compactRow(provider: String?, useProfileDefault: Bool) -> SidebarUsageRow? {
+    func compactRow(provider: String?, useProfileDefault: Bool, hasUsageDestination: Bool = false) -> SidebarUsageRow? {
         var provider = provider?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         // SidebarUsageEngine deliberately leaves every block unselected. Outside a chat,
         // resolve the actual profile default, just like the mobile subscription store.
@@ -97,9 +97,15 @@ final class SidebarUsageStore {
             }
         }
         let candidates = available.filter { provider.isEmpty ? $0.current : $0.provider == provider }
+        return Self.compactRow(candidates: candidates, hasUsage: services?.account != nil || !rows.rows.isEmpty,
+                               hasUsageDestination: hasUsageDestination)
+    }
+
+    static func compactRow(candidates: [UsageBlock], hasUsage: @autoclosure () -> Bool,
+                           hasUsageDestination: Bool) -> SidebarUsageRow? {
         var result = SidebarUsage.rows(candidates).rows.first
         if result == nil {
-            guard !rows.rows.isEmpty || services?.account != nil else { return nil }
+            guard !hasUsageDestination, hasUsage() else { return nil }
             return SidebarUsageRow(id: "summary", title: String(localized: "Usage"),
                                    accountCount: 1, gauges: [], note: String(localized: "Quota unavailable"), all: [])
         }

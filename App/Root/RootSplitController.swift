@@ -264,6 +264,7 @@ final class RootSplitController: UIViewController {
     private var dragStart: CGFloat = 0
     private var dragWidth: CGFloat?
     private var boardDragWidth: CGFloat?
+    private var wasResizingPane = false
     private var draggingBoardPanel = false
     /// Narrow and wide windows remember independent list widths.
     static let narrowWindow: CGFloat = MacIdiom.pt(1400)
@@ -446,7 +447,7 @@ final class RootSplitController: UIViewController {
         inspector.onWidthChange = { [weak self] in   // [mac-ui-issues] its edge dragged: follow the pointer, no glide
             guard let self, !self.applyingLayout else { return }
             self.view.setNeedsLayout()
-            self.view.layoutIfNeeded()
+            if !self.inspector.dragging { self.view.layoutIfNeeded() }
         }
         inspector.onShownChange = { [weak self] in
             guard let self else { return }
@@ -485,6 +486,14 @@ final class RootSplitController: UIViewController {
         super.viewWillLayoutSubviews()
         // In the same pass as the size change, before the children lay out: no frame shows a half state.
         applyLayout()
+        #if targetEnvironment(macCatalyst)
+        let resizing = view.window.map { MacGripPan.isResizingPane(in: $0) } ?? false
+        if wasResizingPane && !resizing {
+            // A clamped or stationary final frame still needs the chat's full layout pass.
+            detail.topViewController?.viewIfLoaded?.setNeedsLayout()
+        }
+        wasResizingPane = resizing
+        #endif
     }
 
     #if targetEnvironment(macCatalyst)
@@ -587,7 +596,7 @@ final class RootSplitController: UIViewController {
         // width, give the browser a comfortable ~54% share (clamped to browserDefaultWidth...browserWidest) so Chat
         // and Browser share the window evenly.
         var width: CGFloat
-        if inspector.isShowingBrowser, listFolded, !MacInspector.hasCustomBrowserWidth {
+        if inspector.isShowingBrowser, listFolded, !inspector.hasDragWidth, !MacInspector.hasCustomBrowserWidth {
             width = min(MacInspector.browserWidest, max(MacInspector.browserDefaultWidth, (panes.width * 0.54).rounded()))
         } else {
             width = inspector.activeChosenWidth
@@ -875,14 +884,17 @@ final class RootSplitController: UIViewController {
     #endif
 
     #if targetEnvironment(macCatalyst)
-    @objc private func dragged(_ pan: UIPanGestureRecognizer) {
+    @objc private func dragged(_ pan: MacGripPan) {
+        pan.trackPane(pan.travel(in: macCanvas).x) { [weak self] in self?.dragPane($0, moved: $1) }
+    }
+
+    private func dragPane(_ state: UIGestureRecognizer.State, moved: CGFloat) {
         let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
-        switch pan.state {
+        switch state {
         case .began:
             draggingBoardPanel = placedBoardPanel
             dragStart = draggingBoardPanel ? detail.view.frame.width : layout.sidebar
         case .changed:
-            let moved = (pan as? MacGripPan)?.travel(in: macCanvas).x ?? pan.translation(in: macCanvas).x
             if draggingBoardPanel {
                 let delta = rtl ? moved : -moved
                 boardDragWidth = max(Self.boardNarrowest, min(Self.boardWidest, dragStart + delta))
@@ -891,29 +903,34 @@ final class RootSplitController: UIViewController {
             }
             MacWindow.cursor("resizeLeftRightCursor")
             view.setNeedsLayout()
-            view.layoutIfNeeded()
         default:
-            let moved = (pan as? MacGripPan)?.travel(in: macCanvas).x ?? pan.translation(in: macCanvas).x
             let wasBoard = draggingBoardPanel
             draggingBoardPanel = false
             MacWindow.cursor("arrowCursor")
+            boardDragWidth = nil
+            dragWidth = nil
+            view.setNeedsLayout()
+            guard state == .ended else { return }
             if wasBoard {
                 let asked = dragStart + (rtl ? moved : -moved)
-                boardDragWidth = nil
-                if pan.state == .ended, asked <= Self.boardNarrowest - MacPaneDivider.collapseOvershoot {
+                if asked <= Self.boardNarrowest - MacPaneDivider.collapseOvershoot {
                     closeDetail(animated: true)
                     return
                 }
+                boardDragWidth = max(Self.boardNarrowest, min(Self.boardWidest, asked))
+                view.layoutIfNeeded()
+                boardDragWidth = nil
                 let finalWidth = max(Self.boardNarrowest, min(Self.boardWidest, detail.view.frame.width))
                 UserDefaults.standard.set(Double(finalWidth), forKey: Self.boardPanelWidthKey)
-                view.setNeedsLayout()
             } else {
                 let asked = dragStart + (rtl ? -moved : moved)
-                dragWidth = nil
-                if pan.state == .ended, canToggleList, asked <= PaneLayout.narrowSidebar - MacPaneDivider.collapseOvershoot {
+                if canToggleList, asked <= PaneLayout.narrowSidebar - MacPaneDivider.collapseOvershoot {
                     setListHidden(true, animated: true)
                     return
                 }
+                dragWidth = asked
+                view.layoutIfNeeded()
+                dragWidth = nil
                 let key = windowRect.width < Self.narrowWindow ? Self.narrowListWidthKey : Self.listWidthKey   // [mac] #63
                 if layout.isDouble { UserDefaults.standard.set(Double(layout.sidebar), forKey: key) }
             }

@@ -5,6 +5,21 @@ import UIKit
 
 @MainActor
 struct MacSidebarResizeTests {
+    @Test func paneFramesKeepOnlyLatestTravelAndDiscardPendingPreviewOnFinish() {
+        var frames = MacPaneFrames()
+        frames.change(3)
+        frames.change(-9)
+        #expect(frames.take() == -9)
+        #expect(frames.take() == nil)
+        frames.change(20)
+        #expect(frames.finish(25) == 25)
+        #expect(frames.take() == nil)
+        frames.change(45)
+        #expect(frames.finish(nil) == nil)
+        #expect(frames.take() == nil)
+        #expect(frames.finish(-60) == -60)
+    }
+
     @Test func settingsColumnsKeepADesktopReadingWidth() {
         let wide = MacSettingsColumns(available: 1400)
         #expect(wide.sidebar == 212)

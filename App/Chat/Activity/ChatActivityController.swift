@@ -1526,6 +1526,7 @@ import UIKit
             piece.header.set(words: String(localized: "Tasks"), value: ActivityShelfView.taskProgress(done: done, total: todos.count),
                              spoken: DeviceWord.isMac ? nil : TodoRules.chipWords(todos, previous: false),
                              spinner: spinning ? ChatPalette.label2 : nil)
+            piece.header.spinner?.mark = .ring(done: done, total: todos.count)
             tasksBody.update(todos, historical: false)
         }
         if !shown.isEmpty {
@@ -1542,7 +1543,8 @@ import UIKit
                 piece.header.set(words: live.count == 1 && done == 0 ? String(localized: "Helper") : String(localized: "Helpers"),
                                  value: Self.helperCounts(live: live.map(\.status), done: done),
                                  spoken: summary,
-                                 spinner: GlyphFrames.purple)
+                                 spinner: ChatPalette.tintText)
+                piece.header.spinner?.mark = .robot
             }
             if let sel = selectedSubagent, !shown.contains(where: { $0.id == sel }) { selectedSubagent = nil }
             // Wide (the Mac, iPad): the list and a page side by side, so one is always open (a running one first).

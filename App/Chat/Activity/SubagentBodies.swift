@@ -415,6 +415,8 @@ final class SubagentRowView: ShelfRowControl {
             return child.stream.last?.text ?? (child.status == .queued ? String(localized: "Queued") : String(localized: "Waiting for activity"))
         }()
         if subtitle.text != line { subtitle.text = line }
+        spinner.mark = .robot
+        spinner.frozen = true
         spinner.isHidden = child.status != .running
         if let name = SubagentLook.symbol(child.status) {
             mark.image = SubagentLook.image(name, size: InkBotFont.symbolSize(14, like: .footnote, cap: 22))

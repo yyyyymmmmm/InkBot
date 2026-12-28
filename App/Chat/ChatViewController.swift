@@ -1529,7 +1529,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var repairingLayouts = false
 
     /// Nearest outstanding indices, without walking the gap left by previous batches.
-    nonisolated static func layoutBatch(_ pending: IndexSet, around center: Int, limit: Int) -> [Int] {
+    nonisolated static func layoutBatch(_ pending: IndexSet, around center: Int, limit: Int,
+                                        visible: IndexSet? = nil) -> [Int] {
+        let pending = visible.map { pending.intersection($0) } ?? pending
         var left = pending.integerLessThan(center)
         var right = pending.integerGreaterThanOrEqualTo(center)
         var batch: [Int] = []
@@ -1551,7 +1553,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard isViewLoaded, viewOnScreen, !repairingLayouts, !pendingLayouts.isEmpty else { return }
         let center = following ? 0 : (readingPlace()?.index ?? tableView.indexPathsForVisibleRows?.max()?.row ?? 0)
         let saving = PowerState.shared.isWarmOrSaving
-        let indices = Self.layoutBatch(pendingLayouts, around: center, limit: saving ? 12 : 96)
+        var visible: IndexSet?
+        #if targetEnvironment(macCatalyst)
+        if draggingPane { visible = IndexSet(tableView.indexPathsForVisibleRows?.map(\.row) ?? []) }
+        #endif
+        let indices = Self.layoutBatch(pendingLayouts, around: center, limit: saving ? 12 : 96, visible: visible)
+        guard !indices.isEmpty else { return }
         let width = layoutWidth, style = style, generation = fillGeneration
         let work = UncheckedSendable(indices.map { ($0, rows[$0]) })
         repairingLayouts = true
@@ -1565,17 +1572,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             let result = ready
             DispatchQueue.main.async {
                 guard let self else { return }
-                defer {
-                    // Yield between batches, especially during an extended resize. A live delta
-                    // can use the layout queue before another history batch is submitted.
-                    if self.pendingLayouts.isEmpty { self.repairingLayouts = false }
-                    else {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + (saving ? 0.04 : 0.008)) { [weak self] in
-                            self?.repairingLayouts = false
-                            self?.repairLayouts()
-                        }
-                    }
-                }
+                defer { self.resumeLayoutRepair(saving: saving) }
                 guard self.viewOnScreen, generation == self.fillGeneration, width == self.layoutWidth else { return }
                 let valid = result.filter { i, layout in
                     self.pendingLayouts.contains(i) && self.rows.indices.contains(i) &&
@@ -1606,6 +1603,29 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                 }
                 self.revealIfNeeded()
             }
+        }
+    }
+
+    private func resumeLayoutRepair(saving: Bool, yielded: Bool = false) {
+        #if targetEnvironment(macCatalyst)
+        if paneWidthQueued {
+            paneWidthQueued = false
+            repairingLayouts = false
+            view.setNeedsLayout()
+            return
+        }
+        let immediate = draggingPane || yielded
+        #else
+        let immediate = yielded
+        #endif
+        // Yield to live deltas between history batches. A drag can begin during the yield.
+        if pendingLayouts.isEmpty || immediate {
+            repairingLayouts = false
+            if !pendingLayouts.isEmpty { repairLayouts() }
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (saving ? 0.04 : 0.008)) { [weak self] in
+            self?.resumeLayoutRepair(saving: saving, yielded: true)
         }
     }
 
@@ -2874,7 +2894,18 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             startCards.place(below: box, in: view.safeAreaLayoutGuide.layoutFrame)
         }
         #endif
-        if abs(column.width - layoutWidth) > 0.5 && tableView.bounds.width > 0, let shown = presentedViewController,
+        #if targetEnvironment(macCatalyst)
+        // The last grip pass can have exactly the same readable width as the preceding one.
+        let wasDragging = draggingPane
+        let previousWidth = layoutWidth
+        draggingPane = view.window.map { MacGripPan.isResizingPane(in: $0) } ?? false
+        if wasDragging && !draggingPane {
+            lastWidthChange = -.infinity
+            paneWidthQueued = false
+        }
+        #endif
+        let widthChanged = abs(column.width - layoutWidth) > 0.5 && tableView.bounds.width > 0
+        if widthChanged, let shown = presentedViewController,
            shown.isBeingPresented || shown.isBeingDismissed {
             // Owner 2026-11-01: a photo's zoom in and out lays the chat out at another width for a moment (402 → 440 →
             // 402 on an iPhone 17 Pro); the full relayout that took put the chat back at its newest end, so closing a
@@ -2886,7 +2917,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                     self?.view.setNeedsLayout()
                 }
             }
-        } else if abs(column.width - layoutWidth) > 0.5 && tableView.bounds.width > 0 && !holdsWidthRelayout() {
+        } else if widthChanged && !holdsWidthRelayout() {
             // [diagnostics] log study 2026-10-28: the Mac did 34 of these on opening a chat; the widths say why.
             let was = layoutWidth
             layoutWidth = column.width
@@ -2901,6 +2932,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         updateInsets()
         if let beforeResize { _ = restore(beforeResize) }
         repairLayouts()   // first pass now knows the actual column width
+        #if targetEnvironment(macCatalyst)
+        if !draggingPane && (wasDragging || previousWidth != layoutWidth) { startFill() }
+        #endif
         updateBottomEdge()
         if promptDock != nil { updateJumpButton() }   // [questions] a dock that grew may leave it no room
         voice.layout()   // VOICE: the recorder's circle rides the keyboard
@@ -5665,6 +5699,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var lastWidthChange: CFTimeInterval = 0
     private var widthSettled = false
     private var widthHeldOffScreen = false
+    private var draggingPane = false
+    private var paneWidthQueued = false
     #endif
 
     /// [mac-audit #4] Owner 2026-11-02: dragging the Mac window's edge stalled it 0.3–0.9 s, each step of the live
@@ -5678,6 +5714,14 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard let window = view.window else {
             widthHeldOffScreen = true
             return true
+        }
+        // Let one visible batch land before sampling the latest width. Invalidating it on
+        // every pointer event would starve slower rows for the entire drag.
+        if draggingPane {
+            widthSettle?.cancel()
+            widthSettle = nil
+            paneWidthQueued = repairingLayouts
+            return paneWidthQueued
         }
         let now = CACurrentMediaTime()
         let resizing = window.windowScene?.effectiveGeometry.isInteractivelyResizing == true
@@ -5986,6 +6030,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// utility job at a time. Nothing here touches the table: rows are shown by `revealIfNeeded` as the reader nears
     /// them, so the fill never lands on the main thread in big applies.
     private func startFill() {
+        #if targetEnvironment(macCatalyst)
+        guard !draggingPane else { return }
+        #endif
         guard didAppear, isViewLoaded, viewOnScreen, !fillInFlight else { return }
         // Keep enough measured rows for a fast scroll. Paging and Find can reveal farther on demand.
         if model.measuredHidden >= Self.fillBatch * 2 && pendingFindRow == nil { return }
@@ -6111,7 +6158,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         #endif
         let span = MainTrail.begin("chat.relayout")       // [diagnostics] build 292
         defer { MainTrail.end(span) }
-        let place = readingPlace()   // [mac-feel] before anything moves
+        let place = widthOnly ? nil : readingPlace()   // Width repairs sample the reader at commit time.
         endLift()
         fillGeneration += 1
         let height = view.bounds.height > 0 ? view.bounds.height : 874
@@ -6121,8 +6168,10 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             // heights as estimates instead of rebuilding down to a distant reading place.
             model.invalidateHiddenMeasurements()
             pendingLayouts = IndexSet(rows.indices)
+            #if !targetEnvironment(macCatalyst)
             repairLayouts()
             startFill()
+            #endif
             return
         }
         model.rebuildAll(input(), syncMessages: Self.openingMessageCount(session.messages, height: height), oldestShown: place?.messageId)

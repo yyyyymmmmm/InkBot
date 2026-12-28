@@ -8,10 +8,44 @@ import Testing
 import UIKit
 @testable import InkBot
 
+#if targetEnvironment(macCatalyst) && DEBUG
+@MainActor private final class BubbleDragSession: NSObject, @MainActor UIDragSession {
+    var point = CGPoint.zero
+    var items: [UIDragItem] = []
+    var localContext: Any?
+    var allowsMoveOperation: Bool { false }
+    var isRestrictedToDraggingApplication: Bool { false }
+    func location(in view: UIView) -> CGPoint { point }
+    func hasItemsConforming(toTypeIdentifiers typeIdentifiers: [String]) -> Bool { false }
+    func canLoadObjects(ofClass aClass: any NSItemProviderReading.Type) -> Bool { false }
+}
+#endif
+
 @Suite("Message selection: rules")
 @MainActor
 struct MessageSelectionRuleTests {
     let style = ChatStyle.make(category: .large)
+
+    #if targetEnvironment(macCatalyst) && DEBUG
+    @Test func onlySelectedWordsStartABubbleDrag() throws {
+        let message = ChatMessage(id: "sample", role: .assistant, parts: [.text("Select a few words here.")], timestamp: Date())
+        let row = try #require(ChatRowBuilder.build(.init(messages: [message], isRunning: false, botName: "Ivy",
+                                                         expanded: [], scope: "drag")).first { $0.isBubble })
+        let cell = ChatBubbleCell(style: .default, reuseIdentifier: nil)
+        cell.configure(row, layout: TextLayout.layout(row, width: 402, style: style))
+        let interaction = try #require(cell.debugBubble.interactions.compactMap { $0 as? UIDragInteraction }.first)
+        let session = BubbleDragSession()
+        #expect(cell.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
+        cell.debugSelect()
+        let block = try #require(cell.debugBlocks.first)
+        let rect = try #require(block.selectedTextRects.first)
+        #expect(cell.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
+        session.point = block.convert(CGPoint(x: rect.midX, y: rect.midY), to: cell.debugBubble)
+        #expect(cell.dragInteraction(interaction, itemsForBeginning: session).count == 1)
+        cell.endSelection()
+        #expect(cell.dragInteraction(interaction, itemsForBeginning: session).isEmpty)
+    }
+    #endif
 
     private func layout(_ string: String, width: CGFloat = 240) -> TextKitLayout {
         TextKitLayout(NSAttributedString(string: string, attributes: [.font: style.body]), width: width)

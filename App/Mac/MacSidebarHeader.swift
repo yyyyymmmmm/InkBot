@@ -38,10 +38,6 @@ final class MacSidebarHeader: UIView {
         // [mac-crisp] Follow the window buttons' middle once the NSWindow is found.
         NotificationCenter.default.addObserver(self, selector: #selector(chromeWindowAttached), name: MacGlassShell.didAttachWindow, object: nil)
 
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(handleDrag(_:)))
-        drag.delegate = self
-        addGestureRecognizer(drag)
-
         registerForTraitChanges([UITraitUserInterfaceStyle.self, ThemeGenerationTrait.self]) { (view: MacSidebarHeader, _) in
             view.recolor()
         }
@@ -87,23 +83,6 @@ final class MacSidebarHeader: UIView {
         searchButton.recolor()
         composeButton.recolor()
         setNeedsLayout()
-    }
-
-    @objc private func handleDrag(_ pan: UIPanGestureRecognizer) {
-        if pan.state == .began {
-            MacGlassShell.beginWindowDrag(for: window)
-        }
-    }
-}
-
-extension MacSidebarHeader: UIGestureRecognizerDelegate {
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        var v = touch.view
-        while let current = v, current !== self {
-            if current is UIControl { return false }
-            v = current.superview
-        }
-        return true
     }
 }
 

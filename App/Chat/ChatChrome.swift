@@ -1557,7 +1557,7 @@ final class ChatEdgeStandIn: UIView {
             blur.layer.mask = nil
             #if targetEnvironment(macCatalyst)
             let macGlass = traitCollection[MacGlassCanvasTrait.self] && MacGlassShell.isTransparencyEnabled
-            let page = (macGlass ? MacGlassShell.canvasBaseColor : (nativeSheet ? ChatPalette.page : InkBotPalette.barSurface)).resolvedColor(with: traitCollection)
+            let page = InkBotPalette.workspaceBase.resolvedColor(with: traitCollection)
             #else
             let macGlass = false
             let page = (nativeSheet ? ChatPalette.page : InkBotPalette.barSurface).resolvedColor(with: traitCollection)

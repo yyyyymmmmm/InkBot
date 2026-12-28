@@ -103,7 +103,8 @@ final class MacInspector: UIViewController {
     private let grip = UIView()
     private var dragStart: CGFloat = 0
     private var dragWidthOverride: CGFloat?
-    private var dragging = false
+    private(set) var dragging = false
+    var hasDragWidth: Bool { dragWidthOverride != nil }
     private var gripHovered = false
 
     private static let shownKey = "InkBotMacInspectorShown"
@@ -719,26 +720,29 @@ final class MacInspector: UIViewController {
 
     // MARK: Its width
 
-    @objc private func dragged(_ pan: UIPanGestureRecognizer) {
-        switch pan.state {
+    @objc private func dragged(_ pan: MacGripPan) {
+        let moved = pan.travel(in: view.superview).x
+        let wider = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? moved : -moved
+        pan.trackPane(wider) { [weak self] in self?.dragPane($0, wider: $1) }
+    }
+
+    private func dragPane(_ state: UIGestureRecognizer.State, wider: CGFloat) {
+        let asked = dragStart + wider
+        let cap = isShowingBrowser ? Self.browserWidest : Self.widest
+        switch state {
         case .began:
             dragStart = view.bounds.width
             dragging = true
         case .changed:
-            let moved = (pan as? MacGripPan)?.travel(in: view.superview).x ?? pan.translation(in: view.superview).x   // [rest-hands 2026-11-17]
-            let wider = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? moved : -moved
-            let cap = isShowingBrowser ? Self.browserWidest : Self.widest
-            dragWidthOverride = min(max(dragStart + wider, Self.narrowest), cap)
+            dragWidthOverride = min(max(asked, Self.narrowest), cap)
             MacWindow.cursor("resizeLeftRightCursor")
             onWidthChange?()
         default:
-            let moved = (pan as? MacGripPan)?.travel(in: view.superview).x ?? pan.translation(in: view.superview).x
-            let wider = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? moved : -moved
-            let asked = dragStart + wider
             dragWidthOverride = nil
             dragging = false
             MacWindow.cursor("arrowCursor")
-            if pan.state == .ended, asked <= Self.narrowest - MacPaneDivider.collapseOvershoot {
+            guard state == .ended else { onWidthChange?(); return }
+            if asked <= Self.narrowest - MacPaneDivider.collapseOvershoot {
                 if closeAgentPage() { return }
                 if isShowingBrowser {
                     closeBrowser()
@@ -749,6 +753,9 @@ final class MacInspector: UIViewController {
                 return
             }
             // What the window had room for, not a wider ask it never showed.
+            dragWidthOverride = min(max(asked, Self.narrowest), cap)
+            onWidthChange?()
+            dragWidthOverride = nil
             if view.bounds.width >= Self.narrowest {
                 if isShowingBrowser { Self.browserChosenWidth = view.bounds.width } else { Self.chosenWidth = view.bounds.width }
             }

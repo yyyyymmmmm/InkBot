@@ -388,12 +388,76 @@ extension AppDelegate {
     @objc func inkBotToggleSidebar(_ sender: Any?) { KeyCommands.root?.split?.toggleInkBotNavigation() }
 }
 
+struct MacPaneFrames {
+    private var pending: CGFloat?
+
+    mutating func change(_ travel: CGFloat) { pending = travel }
+
+    mutating func take() -> CGFloat? {
+        defer { pending = nil }
+        return pending
+    }
+
+    mutating func finish(_ release: CGFloat?) -> CGFloat? {
+        pending = nil
+        return release
+    }
+}
+
 /// [rest-hands 2026-11-17] A divider's drag (the sidebar's edge, the list's, the right-hand panel's), measured from where
 /// the button went down. A pan's own translation only counts from where it was recognised, a few points into the move,
 /// so the edge trailed the pointer by about 8 pt for the whole drag (measured with the real pointer: a 50 pt drag moved
 /// the edge 42).
 final class MacGripPan: UIPanGestureRecognizer {
     private var down: CGPoint?
+    private static let active = NSHashTable<MacGripPan>.weakObjects()
+    private weak var paneWindow: UIWindow?
+    private var frames = MacPaneFrames()
+    private var link: CADisplayLink?
+    private var applyPane: ((State, CGFloat) -> Void)?
+
+    static func isResizingPane(in window: UIWindow) -> Bool {
+        active.allObjects.contains { $0.paneWindow === window }
+    }
+
+    // Only horizontal pane grips opt in; the composer's vertical grip also uses travel(in:).
+    func trackPane(_ moved: CGFloat, apply: @escaping (State, CGFloat) -> Void) {
+        switch state {
+        case .began:
+            paneWindow = view?.window
+            Self.active.add(self)
+            applyPane = apply
+            apply(.began, moved)
+        case .changed:
+            guard applyPane != nil else { return }
+            frames.change(moved)
+            if link == nil {
+                let clock = CADisplayLink(target: self, selector: #selector(drawPane))
+                clock.add(to: .main, forMode: .common)
+                link = clock
+            }
+            link?.isPaused = false
+        case .ended: finishPane(moved)
+        case .failed, .cancelled: finishPane(nil)
+        default: break
+        }
+    }
+
+    @objc private func drawPane() {
+        link?.isPaused = true
+        if let moved = frames.take() { applyPane?(.changed, moved) }
+    }
+
+    private func finishPane(_ release: CGFloat?) {
+        guard let apply = applyPane else { return }
+        applyPane = nil
+        link?.invalidate()
+        link = nil
+        Self.active.remove(self)
+        paneWindow = nil
+        if let moved = frames.finish(release) { apply(.ended, moved) }
+        else { apply(.cancelled, 0) }
+    }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         if state == .possible, let touch = touches.first, let window = view?.window { down = touch.location(in: window) }
@@ -409,6 +473,7 @@ final class MacGripPan: UIPanGestureRecognizer {
     }
 
     override func reset() {
+        finishPane(nil)
         super.reset()
         down = nil
     }
@@ -433,6 +498,7 @@ final class MacPaneDivider: UIView {
     /// Signed width delta in points (+ widens the pane, - narrows it), already adjusted for `side` and RTL.
     var onDragDelta: ((CGFloat) -> Void)?
     var onDragEnded: ((CGFloat) -> Void)?
+    var onDragCancelled: (() -> Void)?
     var onReset: (() -> Void)?
 
     private let line = UIView()
@@ -483,20 +549,23 @@ final class MacPaneDivider: UIView {
         return side == .leadingPane ? towardTrailing : -towardTrailing
     }
 
-    @objc private func panned(_ pan: UIPanGestureRecognizer) {
-        switch pan.state {
+    @objc private func panned(_ pan: MacGripPan) {
+        pan.trackPane(signedDelta(for: pan)) { [weak self] in self?.drag($0, delta: $1) }
+    }
+
+    private func drag(_ state: UIGestureRecognizer.State, delta: CGFloat) {
+        switch state {
         case .began:
             dragging = true
             MacWindow.cursor("resizeLeftRightCursor")
             onDragBegan?()
         case .changed:
             MacWindow.cursor("resizeLeftRightCursor")
-            onDragDelta?(signedDelta(for: pan))
+            onDragDelta?(delta)
         default:
-            let delta = signedDelta(for: pan)
             dragging = false
             MacWindow.cursor(hovering ? "resizeLeftRightCursor" : "arrowCursor")
-            onDragEnded?(delta)
+            if state == .ended { onDragEnded?(delta) } else { onDragCancelled?() }
         }
     }
 

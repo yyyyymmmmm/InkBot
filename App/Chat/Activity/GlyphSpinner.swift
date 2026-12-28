@@ -43,13 +43,15 @@ final class GlyphTicker {
             MainActor.assumeIsolated { self?.appActive = false; self?.update() }
         })
         #endif
-        observers.append(center.addObserver(forName: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                for spinner in self.spinners.allObjects { spinner.resetFrame() }
-                self.update()
-            }
-        })
+        for name in [InkBotAccessibility.didChange, UIAccessibility.reduceMotionStatusDidChangeNotification] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    for spinner in self.spinners.allObjects { spinner.resetFrame() }
+                    self.update()
+                }
+            })
+        }
     }
 
     func add(_ spinner: GlyphSpinner) { spinners.add(spinner); setNeedsUpdate() }
@@ -68,11 +70,11 @@ final class GlyphTicker {
     }
 
     private func update() {
-        for style in [GlyphSpinner.Style.braille, .breathe] {
+        for style in [GlyphSpinner.Style.braille, .breathe, .work] {
             let wanted = appActive && !InkBotMotion.reduced
                 && spinners.allObjects.contains { $0.style == style && $0.isShowing }
             if wanted, timers[style] == nil {
-                let t = Timer(timeInterval: style == .braille ? 0.08 : 0.1, repeats: true) { [weak self] _ in
+                let t = Timer(timeInterval: style == .work ? 1.0 / 24 : (style == .braille ? 0.08 : 0.1), repeats: true) { [weak self] _ in
                     MainActor.assumeIsolated { self?.fire(style) }
                 }
                 t.tolerance = 0.015
@@ -100,20 +102,96 @@ final class GlyphTicker {
 }
 
 /// One spinner glyph. Fixed size: it never changes the width of what holds it.
+enum WorkMark: Equatable {
+    case breath, robot, ring(done: Int, total: Int)
+
+    @MainActor func draw(in bounds: CGRect, time t: CGFloat) {
+        guard let c = UIGraphicsGetCurrentContext() else { return }
+        let scale = min(bounds.width, bounds.height) / 100
+        c.saveGState()
+        defer { c.restoreGState() }
+        c.translateBy(x: bounds.midX, y: bounds.midY)
+        c.scaleBy(x: scale, y: scale)
+        ChatPalette.tintText.setFill()
+        ChatPalette.tintText.setStroke()
+        switch self {
+        case .breath:
+            let radius = 37 + 5 * sin(t * 1.85)
+            for i in 0..<44 {
+                let y = (CGFloat(i) + 0.5) / 22 - 1
+                let r = sqrt(1 - y * y)
+                let a = CGFloat(i) * 2.399963 + t * 0.72
+                let z = r * sin(a)
+                let dot = 3.6 + 1.35 * z
+                c.setAlpha(0.69 + 0.31 * z)
+                c.fillEllipse(in: CGRect(x: radius * r * cos(a) - dot, y: radius * y - dot, width: 2 * dot, height: 2 * dot))
+            }
+        case .robot:
+            c.translateBy(x: 0, y: 8 + 2 * sin(t * 2))
+            c.fill(CGRect(x: -3, y: -40, width: 6, height: 18))
+            c.fillEllipse(in: CGRect(x: -6, y: -46, width: 12, height: 12))
+            UIBezierPath(roundedRect: CGRect(x: -46, y: -9, width: 92, height: 20), cornerRadius: 7).fill()
+            UIBezierPath(roundedRect: CGRect(x: -38, y: -27, width: 76, height: 56), cornerRadius: 18).fill()
+            c.setBlendMode(.clear)
+            let height: CGFloat = 21 - 16 * pow(max(0, cos(t * 2.1 - 3)), 35)
+            for x: CGFloat in [-15, 15] {
+                let eye = CGRect(x: x - 6 + 2 * sin(t * 1.6), y: -height / 2, width: 12, height: height)
+                UIBezierPath(roundedRect: eye, cornerRadius: 6).fill()
+            }
+        case let .ring(done, total):
+            c.setLineWidth(10)
+            c.setLineCap(.round)
+            c.setAlpha(0.24)
+            c.strokeEllipse(in: CGRect(x: -39, y: -39, width: 78, height: 78))
+            c.setAlpha(1)
+            let fraction = CGFloat(min(total, max(done, 0))) / CGFloat(max(1, total))
+            if fraction > 0 {
+                let start = -CGFloat.pi / 2
+                c.addArc(center: .zero, radius: 39, startAngle: start, endAngle: start + 2 * .pi * fraction, clockwise: false)
+                c.strokePath()
+            }
+            if done < total {
+                c.addArc(center: .zero, radius: 14, startAngle: t * 3, endAngle: t * 3 + 4.36, clockwise: false)
+                c.strokePath()
+            } else if total > 0 {
+                c.addLines(between: [CGPoint(x: -14, y: 0), CGPoint(x: -4, y: 10), CGPoint(x: 15, y: -10)])
+                c.strokePath()
+            }
+        }
+    }
+}
+
 final class GlyphSpinner: UILabel {
-    enum Style { case braille, breathe }
-    let style: Style
+    enum Style { case braille, breathe, work }
+    private let originalStyle: Style
+    var style: Style { mark == nil ? originalStyle : .work }
+    var frozen = false { didSet { if oldValue != frozen { resetFrame(); GlyphTicker.shared.setNeedsUpdate() } } }
+    var mark: WorkMark? {
+        didSet {
+            guard oldValue != mark else { return }
+            resetFrame()
+            GlyphTicker.shared.setNeedsUpdate()
+        }
+    }
+
+    override func drawText(in rect: CGRect) {
+        guard let mark else { super.drawText(in: rect); return }
+        let phase = frozen || InkBotMotion.reduced ? 0 : CACurrentMediaTime().truncatingRemainder(dividingBy: 200 * .pi)
+        mark.draw(in: bounds, time: CGFloat(phase))
+    }
     private var index = 0
     private var frames: [String] { style == .braille ? GlyphFrames.braille : GlyphFrames.breathe }
 
     /// `prescaled`: `size` was read from a themed font, so UI Scale is already in it.
     init(style: Style = .braille, color: UIColor = GlyphFrames.purple, size: CGFloat = 15, prescaled: Bool = false) {
-        self.style = style
+        self.originalStyle = style
         super.init(frame: .zero)
         font = prescaled ? InkBotFont.monoFace(ofSize: size, weight: .regular) : InkBotFont.mono(ofSize: size, weight: .regular)
         textColor = color
         textAlignment = .center
         isAccessibilityElement = false
+        isOpaque = false
+        registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance + [ThemeGenerationTrait.self]) { (view: GlyphSpinner, _) in view.setNeedsDisplay() }
         text = InkBotMotion.reduced ? "⠿" : frames[0]
     }
 
@@ -125,7 +203,7 @@ final class GlyphSpinner: UILabel {
 
     /// In a visible window, and neither it nor any view above it hidden or fully transparent.
     var isShowing: Bool {
-        guard let window, AppVisibility.isWindowVisible(window) else { return false }
+        guard !frozen, let window, AppVisibility.isWindowVisible(window) else { return false }
         var view: UIView? = self
         while let v = view {
             if v.isHidden || v.alpha < 0.01 { return false }
@@ -136,6 +214,7 @@ final class GlyphSpinner: UILabel {
 
     /// Reduce Motion turned on or off: a still ⠿, or the first frame.
     func resetFrame() {
+        if mark != nil { setNeedsDisplay(); return }
         index = 0
         UIView.performWithoutAnimation { text = InkBotMotion.reduced ? "⠿" : frames[0] }
     }
@@ -151,6 +230,7 @@ final class GlyphSpinner: UILabel {
     }
 
     fileprivate func advance() {
+        if mark != nil { setNeedsDisplay(); return }
         guard !InkBotMotion.reduced else { return }
         index = (index + 1) % frames.count
         UIView.performWithoutAnimation { text = frames[index] }
@@ -407,8 +487,22 @@ final class SandShimmerLabel: UILabel {
     }
 }
 
-/// One render-server animation shared by chat, sessions and bot rows. No display link or timer.
+/// Session and project rings stay on Core Animation. Chat opts into the shared work ticker.
 final class WorkProgressOrb: UIView {
+    private var workGlyph: GlyphSpinner?
+    func useBreathingMark() {
+        guard workGlyph == nil else { return }
+        let glyph = GlyphSpinner()
+        glyph.mark = .breath
+        glyph.frame = bounds
+        glyph.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(glyph)
+        workGlyph = glyph
+        trackLayer.isHidden = true
+        arcLayer.isHidden = true
+        centerDot.isHidden = true
+        syncAnimation()
+    }
     static let spinKey = "hq.project-pill-spin"
     static let pulseKey = "inkbot.identity-pulse"
     /// Before an action starts, the identity quietly breathes. The same mark spins for a tool.
@@ -528,6 +622,11 @@ final class WorkProgressOrb: UIView {
 
     func syncAnimation(reduced: Bool = InkBotMotion.reduced) {
         let moving = active && !isHidden && window != nil && !reduced && AppVisibility.shared.isVisible
+        if let workGlyph {
+            arcLayer.removeAnimation(forKey: Self.spinKey)
+            workGlyph.frozen = !moving
+            return
+        }
         if !moving || !pulses { layer.removeAnimation(forKey: Self.pulseKey) }
         guard moving, !pulses else {
             arcLayer.removeAnimation(forKey: Self.spinKey)

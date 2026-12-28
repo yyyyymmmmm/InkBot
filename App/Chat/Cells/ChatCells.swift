@@ -935,7 +935,7 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         textSelector?.canReceive = { [weak self] touch in self?.replyShouldReceive(touch) ?? false }
         bubble.addInteraction(UIPointerInteraction(delegate: self))
         bubble.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(linkHover(_:))))
-        bubble.addInteraction(UIDragInteraction(delegate: self))   // [mac] #19: a selection, or the message, drags out
+        bubble.addInteraction(UIDragInteraction(delegate: self))   // [mac] Drag selected words only.
         #endif
     }
 
@@ -1501,23 +1501,10 @@ final class ChatBubbleCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         visiblePieces().contains { $0.convert($0.bounds, to: bubble).contains(point) }
     }
 
-    /// [mac] Stress test 2026-10-28 #19: the point (bubble coordinates) is on the selected words.
-    private func inSelection(_ point: CGPoint) -> Bool { textSelector?.isOnSelection(point) ?? false }
-
-    /// [mac] Stress test 2026-10-28 #19: what a drag out of the bubble carries, as in Messages and Mail: the selected
-    /// words from a press on them, the whole message from a press off its text (the bubble's edge, its time). A press
-    /// on unselected text selects instead (`ChatTextSelector`); photos and files drag on their own (`BubbleMediaView`).
+    /// Unselected words start selection. Photos and files have their own interactions in BubbleMediaView.
     func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: UIDragSession) -> [UIDragItem] {
-        let point = session.location(in: bubble)
-        let text: String?
-        if inSelection(point) {
-            text = selectedText
-        } else if onText(point) {
-            text = nil
-        } else {
-            text = copyText.isEmpty ? nil : copyText
-        }
-        guard let text else { return [] }
+        guard textSelector?.isOnSelection(session.location(in: bubble)) == true,
+              let text = selectedText, !text.isEmpty else { return [] }
         AppLog.trace("chatui", "message drag started (\(text.count) chars)")
         return [UIDragItem(itemProvider: NSItemProvider(object: text as NSString))]
     }
@@ -2439,6 +2426,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         rowButton.accessibilityValue = t.single ? nil : (t.expanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
         rowButton.accessibilityHint = t.single ? String(localized: "Shows the step’s details") : nil
         isGroup = t.group != nil
+        spinner.mark = t.group?.helperDetails == true ? .robot : .breath
         chevron.isHidden = isGroup
         rowButton.isEnabled = true
         rowButton.accessibilityTraits = .button
@@ -2743,7 +2731,7 @@ final class ChatToolCell: ChatBaseCell, UIContextMenuInteractionDelegate {
         if working {
             let progress = orb ?? {
                 let view = WorkProgressOrb(frame: .zero)
-                view.lineWidth = dp(2.4)
+                view.useBreathingMark()
                 rowButton.addSubview(view)
                 orb = view
                 return view
@@ -3381,7 +3369,7 @@ final class ChatWaitingCell: ChatBaseCell {
             }
             let progress = orb ?? {
                 let view = WorkProgressOrb(frame: .zero)
-                view.lineWidth = dp(2.4)
+                view.useBreathingMark()
                 contentView.addSubview(view)
                 orb = view
                 return view

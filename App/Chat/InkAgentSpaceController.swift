@@ -44,7 +44,13 @@ enum InkSpaceTab {
 
 /// A single surface for the current agent, presented above the conversation that owns the draft.
 @MainActor final class InkAgentSpaceController: UIViewController {
-    static var surface: UIColor { DeviceWord.isMac ? .systemBackground : InkBotPalette.page }
+    static var surface: UIColor {
+        #if targetEnvironment(macCatalyst)
+        InkBotPalette.workspaceBase
+        #else
+        InkBotPalette.page
+        #endif
+    }
     var owner: AnyObject?
     var onTab: ((InkSpaceTab) -> Void)?
     var onPhoto: (() -> Void)?
@@ -65,6 +71,13 @@ enum InkSpaceTab {
     private let moreButton = UIButton(type: .system)
     private let photoButton = UIButton(type: .custom)
     private let face = HeadView(side: 104)
+    #if targetEnvironment(macCatalyst)
+    private let expandedSide: CGFloat = 72
+    private let arc: CGFloat = 10
+    #else
+    private let expandedSide: CGFloat = 104
+    private let arc: CGFloat = 17
+    #endif
     private let nameButton = UIButton(type: .custom)
     private let namePlate = InkBotIdentityButton.makePlate()
     private let nameLabel = UILabel()
@@ -418,7 +431,7 @@ enum InkSpaceTab {
         // Landscape keeps the navigation row accessible and leaves the list enough space to read.
         let short = area.height < 440
         let extra: CGFloat = modelButton.isHidden ? 0 : 44
-        expandedHeight = short ? compactHeight : area.minY + 132 + nameHeight + extra + tabHeight
+        expandedHeight = short ? compactHeight : area.minY + expandedSide + 28 + nameHeight + extra + tabHeight
         let top = expandedHeight - compactHeight
         let keyboardY = view.keyboardLayoutGuide.layoutFrame.minY
         let maxY = keyboardY > compactHeight ? min(view.bounds.height, keyboardY) : view.bounds.height
@@ -480,7 +493,7 @@ enum InkSpaceTab {
         // navigation row, the inset, avatar, gap and trailing space total 46.
         let padding = 28 + 18 * p
         let plateWidth = min(maxWidth, max(44, ceil(nameWidth * textScale) + padding))
-        let plateY = (area.minY + 112) * (1 - p) + rowY * p
+        let plateY = (area.minY + expandedSide + 8) * (1 - p) + rowY * p
         nameButton.frame = CGRect(x: middle - plateWidth / 2, y: plateY, width: plateWidth, height: nameHeight)
         let plateHeight = max(36 - 2 * p, ceil(nameLabel.font.lineHeight * textScale) + 4)
         namePlate.frame = CGRect(x: 0, y: (nameHeight - plateHeight) / 2, width: plateWidth, height: plateHeight)
@@ -490,9 +503,9 @@ enum InkSpaceTab {
         nameLabel.transform = CGAffineTransform(scaleX: textScale, y: textScale)
 
         let shrink = 1 - (1 - p) * (1 - p)
-        let side = 104 - 80 * shrink
+        let side = expandedSide - (expandedSide - 24) * shrink
         let displacement = (plateWidth / 2 - 17) * shrink
-        let centerY = area.minY + 56 - 28 * p - 17 * sin(p * .pi)
+        let centerY = area.minY + 28 + (expandedSide - 48) / 2 * (1 - p) - arc * sin(p * .pi)
         let hit = max(44, side)
         // Once the face rests inside the plate, it is a single control.
         photoButton.isUserInteractionEnabled = p < 0.89

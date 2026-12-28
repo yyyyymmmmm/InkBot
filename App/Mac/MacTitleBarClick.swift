@@ -136,7 +136,7 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
 
     @objc private func dragWindow(_ pan: UIPanGestureRecognizer) {
         guard pan.state == .began else { return }
-        MacGlassShell.beginWindowDrag(for: pan.view?.window)
+        MacGlassShell.beginWindowDrag(for: pan.view as? UIWindow)
     }
 
     @objc private func doubleClicked(_ click: UITapGestureRecognizer) {
@@ -148,17 +148,11 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
         guard let window = gestureRecognizer.view as? UIWindow else { return false }
         let point = touch.location(in: window)
         if gestureRecognizer is UIPanGestureRecognizer {
-            // Leave the native title strip, resize handles, and scrolling content alone.
+            // Empty chrome can pass through to a pane. Classify the original hit, not the
+            // pointer's later position when the pan crosses its recognition threshold.
             guard window.rootViewController is RootSplitController,
-                  point.y >= Self.titleStrip(window), point.y <= Self.chromeTop(in: window) + Self.gap else { return false }
-            var ancestor = touch.view
-            while let view = ancestor {
-                if view is UINavigationBar || view is MacWorkspaceBar {
-                    return Self.isWindowTop(touch.view, at: point, in: window)
-                }
-                ancestor = view.superview
-            }
-            return false
+                  point.y >= Self.topEdgeInset, point.y <= Self.chromeTop(in: window) + Self.gap else { return false }
+            return Self.isWindowTop(touch.view, at: point, in: window)
         }
         // Own the entire top bar once AppKit's titlebar double-click recognizer is suppressed; otherwise leave
         // `y < titleStrip` to AppKit so the window never double-toggles.
@@ -177,16 +171,27 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
     /// A pane with no navigation bar (the sidebar top, inspector header, empty right pane) matches the navigation bar's
     /// band beside it.
     static func isWindowTop(_ hit: UIView?, at point: CGPoint, in window: UIWindow) -> Bool {
+        guard let hit, hit.window === window else { return false }
         var bar: UIView?
         var scrolls = false
         var inSidebar = false
-        var view = hit
+        var view: UIView? = hit
         while let current = view, current !== window {
+            if current is UITableViewCell || current is UICollectionViewCell { return false }
             if answersClicks(current) { return false }
             if current is MacWorkspaceBar || current is MacSidebarHeader { return true }
             if current is MacSidebar { inSidebar = true }
             if bar == nil, current is UINavigationBar { bar = current }
             if current is UIScrollView { scrolls = true }
+            // A transparent navigation bar need not be in the hit chain. Only use the
+            // hit pane's own visible bar, never a sibling pane or a guessed header height.
+            if bar == nil, scrolls, let pane = current.next as? UIViewController,
+               let nav = pane.navigationController, nav.topViewController === pane,
+               !nav.isNavigationBarHidden, nav.navigationBar.window === window,
+               !nav.navigationBar.isHidden, nav.navigationBar.alpha > 0.01,
+               nav.navigationBar.convert(nav.navigationBar.bounds, to: window).contains(point) {
+                bar = nav.navigationBar
+            }
             view = current.superview
         }
         let chromeTop = Self.chromeTop(in: window)
@@ -215,7 +220,10 @@ final class MacTitleBarClick: NSObject, UIGestureRecognizerDelegate {
     static func answersClicks(_ view: UIView) -> Bool {
         if objc_getAssociatedObject(view, &interactiveKey) != nil { return true }
         if view is UIControl || view is UITextView || view is UISearchBar { return true }
+        if view.gestureRecognizers?.contains(where: { $0 is MacGripPan }) == true { return true }
         if view.accessibilityTraits.contains(.button) || view.accessibilityTraits.contains(.link) { return true }
+        // Transcript hosts have a blank-space dismissal tap even when nothing is expanded.
+        if view is ChatTableView { return false }
         if MacTitleBarClickPolicy.isSystemContainerClassName(NSStringFromClass(type(of: view))) { return false }
         return view.gestureRecognizers?.contains { $0 is UITapGestureRecognizer && $0.isEnabled } ?? false
     }

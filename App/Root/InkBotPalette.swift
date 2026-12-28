@@ -52,6 +52,13 @@ nonisolated enum InkBotPalette {
     /// A list standing beside the chat on the Mac (Sessions, Bots): `panePage`.
     static let listPanel = panePage
     static let listPanelRows = panePage
+    #if targetEnvironment(macCatalyst)
+    /// Opaque counterpart of panePage for layers covering other inspector content or scrolling rows.
+    static let workspaceBase = UIColor { @Sendable traits in
+        let glass = traits[MacGlassCanvasTrait.self] && MacGlassShell.isTransparencyEnabled
+        return (glass ? MacGlassShell.canvasBaseColor : page).resolvedColor(with: traits)
+    }
+    #endif
     /// Grouped / inspector pane surface inside the Mac floating glass canvas: a subtle translucent tint over
     /// `macCanvas` when window transparency is active, instead of an opaque grey block; `InkBotPalette.groupedPage` elsewhere.
     static let paneGroupedPage = UIColor { @Sendable traits in

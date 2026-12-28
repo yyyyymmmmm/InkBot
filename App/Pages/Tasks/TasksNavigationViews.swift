@@ -978,6 +978,7 @@ final class TasksSidebarHost {
     /// A slide in or out is running: a layout pass in the middle of it leaves the pieces shown.
     private var sliding = 0
     private var dragStart: CGFloat = 0
+    private var wantedBeforeDrag: CGFloat = TasksNavigationLayout.defaultSidebarWidth
     private var drawnWidth: CGFloat = TasksNavigationLayout.defaultSidebarWidth
 
     /// The width wanted, in points at 100 % UI Scale.
@@ -1006,6 +1007,12 @@ final class TasksSidebarHost {
         line.onDragBegan = { [weak self] in
             guard let self else { return }
             self.dragStart = self.drawnWidth
+            self.wantedBeforeDrag = self.wantedWidth
+        }
+        line.onDragCancelled = { [weak self] in
+            guard let self else { return }
+            self.wantedWidth = self.wantedBeforeDrag
+            self.onChange?(false)
         }
         line.onDragDelta = { [weak self] delta in self?.dragged(by: delta, ended: false) }
         line.onDragEnded = { [weak self] delta in self?.dragged(by: delta, ended: true) }

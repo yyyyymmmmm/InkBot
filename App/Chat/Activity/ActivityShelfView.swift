@@ -343,7 +343,7 @@ final class ActivityShelfView: UIView {
         icon.layer.cornerRadius = dp(14)
         if job && backgroundOrb == nil {
             let orb = WorkProgressOrb()
-            orb.showsCenter = false
+            orb.useBreathingMark()
             orb.lineWidth = 1.5
             orb.frame = CGRect(x: 3, y: 3, width: 16, height: 16)
             icon.addSubview(orb)
@@ -355,7 +355,7 @@ final class ActivityShelfView: UIView {
         summaryHeader.label.textColor = job ? ChatPalette.label2 : ChatPalette.label
         if summaryHeader.isRow != row { summaryHeader.isRow = row }
         summaryHeader.requiresFullText = direct != nil || (expanded && summary.needsAttention)
-        let color: UIColor? = !row && summary.isRunning && !inDetail ? ChatPalette.label2 : nil
+        let color: UIColor? = !row && summary.isRunning && !expanded && !summary.needsAttention ? ChatPalette.tintText : nil
         let showsSummary = !inDetail || summary.needsAttention
         let words = !expanded || summary.needsAttention ? summary.words() : String(localized: "Activity")
         summaryHeader.set(words: words, value: job ? String(localized: "See") : nil, spinner: color)
@@ -364,6 +364,18 @@ final class ActivityShelfView: UIView {
             while segments > 1, summaryHeader.fittingWidth > width {
                 segments -= 1
                 summaryHeader.set(words: summary.words(maxSegments: segments), spinner: color)
+            }
+        }
+        let primary = summary.ordered.first { $0.isRunning && !$0.isHistorical }?.kind
+        let activeKind = detail?.kind ?? primary
+        for piece in visiblePieces {
+            piece.header.spinner?.frozen = !expanded || piece.kind != activeKind || summary.needsAttention
+        }
+        if let spinner = summaryHeader.spinner {
+            switch primary {
+            case .tasks: spinner.mark = pieces[.tasks]?.header.spinner?.mark ?? .breath
+            case .subagents: spinner.mark = .robot
+            default: spinner.mark = .breath
             }
         }
         // ⌄ turns to ⌃ as the shelf opens (the spring itself is the controller's), only when the state changes.
@@ -725,7 +737,12 @@ final class ShelfHeader: UIControl {
     let valueLabel = UILabel()
     let chevron = UIImageView()
     var chevronStyle = ChevronStyle.disclosure {
-        didSet { guard chevronStyle != oldValue else { return }; updateFonts(); setOpen(open, animated: false) }
+        didSet {
+            guard chevronStyle != oldValue else { return }
+            updateFonts()
+            setOpen(open, animated: false)
+            setNeedsLayout()
+        }
     }
     /// A category row inside the expanded shelf: its chevron sits at the trailing edge, as in a list.
     var isRow = false { didSet { setNeedsLayout() } }
@@ -836,6 +853,7 @@ final class ShelfHeader: UIControl {
         if let color {
             if spinner == nil {
                 let s = GlyphSpinner(style: .braille, color: color, size: label.font.pointSize, prescaled: true)
+                s.mark = .breath
                 s.isUserInteractionEnabled = false
                 addSubview(s)
                 spinner = s
@@ -935,7 +953,7 @@ final class ShelfHeader: UIControl {
         let labelH = wrapsNow ? ceil(label.sizeThatFits(CGSize(width: wordsW, height: .greatestFiniteMagnitude)).height) : ceil(label.font.lineHeight)
         label.frame = CGRect(x: x, y: (h - labelH) / 2, width: wordsW, height: labelH)
         // Sand luminous text-mask shimmer on live running steps (`--sand-shimmer`).
-        Shimmer.set(spinner != nil && window != nil && !isHidden, on: label, font: label.font, contentToken: labelToken)
+        Shimmer.set(false, on: label, font: label.font, contentToken: labelToken)
         guard chevronStyle != .back, chevronStyle != .hidden else { return }
         if valueLabel.isHidden && !isRow {
             chevron.frame = CGRect(x: label.frame.maxX + dp(6), y: (h - 16) / 2, width: chevW - 4, height: dp(16))
@@ -953,7 +971,7 @@ final class ShelfHeader: UIControl {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        Shimmer.set(spinner != nil && window != nil && !isHidden, on: label, font: label.font, contentToken: labelToken)
+        Shimmer.set(false, on: label, font: label.font, contentToken: labelToken)
     }
 
     override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }

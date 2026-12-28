@@ -6,6 +6,17 @@ import Testing
 /// the foot lists (`SidebarUsage`): one clean entry per provider (a count for multiple logins), crisp short provider names,
 /// normalized labels, clear ring text, and event-driven refresh gating.
 @Suite struct SidebarUsageTests {
+    #if targetEnvironment(macCatalyst)
+    @MainActor @Test func compactUsageKeepsQuotaButOnlyOneGenericDestination() {
+        let plan = block("codex", gauges: [gauge("Session", 0)])
+        let quota = SidebarUsageStore.compactRow(candidates: [plan], hasUsage: true, hasUsageDestination: true)
+        #expect(quota?.ringText == "0%")
+        #expect(SidebarUsageStore.compactRow(candidates: [], hasUsage: true, hasUsageDestination: true) == nil)
+        #expect(SidebarUsageStore.compactRow(candidates: [], hasUsage: true, hasUsageDestination: false)?.id == "summary")
+        #expect(SidebarUsageStore.compactRow(candidates: [], hasUsage: false, hasUsageDestination: false) == nil)
+    }
+    #endif
+
     private func gauge(_ title: String, _ left: Double, reset: String? = nil, resetsAt: Date? = nil) -> UsageGauge {
         UsageGauge(id: title, title: title, left: left, reset: reset, resetsAt: resetsAt)
     }

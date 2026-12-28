@@ -26,6 +26,47 @@ struct ActivityPillLayoutTests {
         shelf.pieces.values.forEach { $0.layoutIfNeeded() }
     }
 
+    @Test func workMarksRenderDistinctFramesAtChatSizes() {
+        for side: CGFloat in [16, 20, 24] {
+            let size = CGSize(width: side, height: side)
+            let renderer = UIGraphicsImageRenderer(size: size)
+            let glyph = GlyphSpinner()
+            glyph.frame = CGRect(origin: .zero, size: size)
+            glyph.frozen = true
+            var images = Set<Data>()
+            for mark: WorkMark in [.breath, .robot, .ring(done: 2, total: 5)] {
+                glyph.mark = mark
+                glyph.layoutIfNeeded()
+                images.insert(renderer.pngData { glyph.layer.render(in: $0.cgContext) })
+                let frames = [0.0, 1.43].map { phase in
+                    renderer.pngData { _ in mark.draw(in: glyph.bounds, time: CGFloat(phase)) }
+                }
+                #expect(frames[0] != frames[1])
+            }
+            #expect(images.count == 3)
+        }
+    }
+
+    @Test func foldedWorkFollowsLiveCategoryAndRealProgress() {
+        let shelf = makeShelf()
+        shelf.summary = ActivityPill(entries: [.init(kind: .subagents, words: "Helpers", isRunning: true)])
+        layout(shelf)
+        #expect(shelf.summaryHeader.spinner?.mark == .robot)
+        let tasks = shelf.pieces[.tasks]?.header
+        tasks?.set(words: "Tasks", spinner: .label)
+        tasks?.spinner?.mark = .ring(done: 2, total: 5)
+        shelf.summary.entries.append(.init(kind: .tasks, words: "Tasks", isRunning: true))
+        layout(shelf)
+        #expect(shelf.summaryHeader.spinner?.mark == .ring(done: 2, total: 5))
+        shelf.summary = ActivityPill(entries: [.init(kind: .background, words: "Work", isRunning: true)])
+        shelf.allowsBackgroundLine = false
+        layout(shelf)
+        #expect(shelf.summaryHeader.spinner?.mark == .breath)
+        shelf.summary.entries[0].isRunning = false
+        layout(shelf)
+        #expect(shelf.summaryHeader.spinner == nil)
+    }
+
     @Test func independentBackgroundLineHasAFullWidthTargetAndYieldsToCalls() {
         let shelf = makeShelf()
         shelf.allowsBackgroundLine = true
