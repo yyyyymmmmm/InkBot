@@ -1,11 +1,11 @@
 // The dock's state visual (docs/spec/3x-talk.md §6.1): five bars that follow the level while listening or speaking,
-// three dots that pulse in turn while waiting, the system spinner while transcribing, and a muted glyph. Drawn with
+// a breathing ring while connecting, dots for thinking, a spinner while transcribing, and a muted glyph. Drawn with
 // layers; a level update moves five bounds and lays nothing out.
 
 import UIKit
 
 final class TalkVisualView: UIView {
-    enum Mode: Equatable { case listening, speaking, dots, spinner, muted }
+    enum Mode: Equatable { case connecting, listening, speaking, dots, spinner, muted }
 
     /// The visual's sizes: the old dock's (44 × 32), the conversation bar's field (28 × 24) and End's indicator (the
     /// desktop's `ConversationIndicator`: five 2 pt bars, 12 pt tall).
@@ -28,6 +28,7 @@ final class TalkVisualView: UIView {
 
     private let bars: [CALayer] = (0..<5).map { _ in CALayer() }
     private let dots: [CALayer] = (0..<3).map { _ in CALayer() }
+    private let ring = CAShapeLayer()
     private let spinner = UIActivityIndicatorView(style: .medium)
     private let glyph = UIImageView()
     private(set) var mode: Mode = .dots
@@ -46,6 +47,13 @@ final class TalkVisualView: UIView {
             dot.cornerRadius = style.dot / 2
             layer.addSublayer(dot)
         }
+        ring.fillColor = nil
+        ring.lineCap = .round
+        ring.lineWidth = style.barWidth
+        ring.lineDashPattern = [0.1, NSNumber(value: Double(style.barWidth * 1.6))]
+        layer.addSublayer(ring)
+        NotificationCenter.default.addObserver(self, selector: #selector(refreshMotion(_:)),
+                                               name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         spinner.hidesWhenStopped = true
         addSubview(spinner)
         glyph.image = UIImage(systemName: "mic.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: style.glyph, weight: .medium))
@@ -71,14 +79,16 @@ final class TalkVisualView: UIView {
             apply(animated: false)     // layer animations do not survive leaving the window
         } else {
             for dot in dots { dot.removeAnimation(forKey: "pulse") }
+            ring.removeAnimation(forKey: "breath")
             spinner.stopAnimating()
         }
     }
 
     func set(_ mode: Mode) {
         guard mode != self.mode else { return }
+        let ready = self.mode == .connecting && !InkBotMotion.reduced
         self.mode = mode
-        apply(animated: false)
+        apply(animated: ready)
     }
 
     /// 0…1. Bars follow it with a 90 ms ease (none under Reduce Motion: they are information, so they still move).
@@ -118,6 +128,10 @@ final class TalkVisualView: UIView {
         spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
         glyph.frame = bounds
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        ring.frame = bounds
+        let radius = max(0, min(bounds.width, bounds.height) * 0.35)
+        ring.path = UIBezierPath(arcCenter: CGPoint(x: bounds.midX, y: bounds.midY), radius: radius,
+                                 startAngle: 0, endAngle: 2 * .pi, clockwise: true).cgPath
         let gap = style.dotGap, side = style.dot
         var x = (bounds.width - (side * 3 + gap * 2)) / 2
         for dot in dots {
@@ -133,14 +147,40 @@ final class TalkVisualView: UIView {
         let tint = tintColor.resolvedColor(with: traitCollection).cgColor
         for bar in bars { bar.backgroundColor = tint }
         let quiet = ChatPalette.label2.resolvedColor(with: traitCollection).cgColor
+        ring.strokeColor = quiet
         for dot in dots { dot.backgroundColor = quiet }
         CATransaction.commit()
     }
 
+    @objc private func refreshMotion(_ notification: Notification) { apply(animated: false) }
+
     private func apply(animated: Bool) {
         let showBars = mode == .listening || mode == .speaking
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        for bar in bars { bar.isHidden = !showBars }
+        ring.isHidden = mode != .connecting
+        ring.removeAnimation(forKey: "breath")
+        if mode == .connecting, window != nil, !InkBotMotion.reduced {
+            let breath = CABasicAnimation(keyPath: "transform.scale")
+            breath.fromValue = 0.927
+            breath.toValue = 1.073
+            breath.duration = TalkParticleOrb.loopPeriod / 4
+            breath.autoreverses = true
+            breath.repeatCount = .infinity
+            breath.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            breath.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+            ring.add(breath, forKey: "breath")
+        }
+        for bar in bars {
+            bar.isHidden = !showBars
+            bar.removeAnimation(forKey: "ready")
+            if animated && showBars && window != nil && !InkBotMotion.reduced {
+                let color = CABasicAnimation(keyPath: "backgroundColor")
+                color.fromValue = ring.strokeColor
+                color.toValue = bar.backgroundColor
+                color.duration = 0.3
+                bar.add(color, forKey: "ready")
+            }
+        }
         for dot in dots { dot.isHidden = mode != .dots }
         CATransaction.commit()
         glyph.isHidden = mode != .muted

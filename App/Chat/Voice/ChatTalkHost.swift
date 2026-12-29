@@ -141,13 +141,16 @@ import SwiftUI
         return TalkOrbScreen(name: name, avatar: avatar, phase: call.orbPhase, captions: call.captions,
                              muted: controller.isMuted, problem: controller.problem,
                              level: {
-                                 guard let owner = current(), let live = owner.live,
+                                 guard let owner = current(), let live = owner.live, live.state.connectionOpen,
                                        live.state.status == .speaking || (live.state.status == .listening && !owner.isMuted) else { return 0 }
                                  return owner.visualLevel
                              },
                              elapsed: controller.elapsed,
                              minimize: { [weak self] in self?.closeOrb() },
-                             mute: { current()?.toggleMute() }, interrupt: { current()?.interruptFromOrb() },
+                             mute: {
+                                 guard let owner = current(), owner.live?.orbPhase.awaitingVoiceConnection == false else { return }
+                                 owner.toggleMute()
+                             }, interrupt: { current()?.interruptFromOrb() },
                              end: { current()?.end() })
     }
 
@@ -302,7 +305,13 @@ import SwiftUI
             else { closeOrb() }
         }
         let animate = animated && isOnScreen
-        if isLiveHere, let view = controller.view {
+        if isLiveHere, var view = controller.view {
+            // Connection takes precedence over a retained mute or turn in the minimized bar too.
+            if let phase = controller.live?.orbPhase, phase.awaitingVoiceConnection, view.phase != phase {
+                view = TalkDockView(phase: phase, title: TalkOrbCaptions.status(phase),
+                                    hint: phase.connectionHint,
+                                    visual: .wait, center: .sendNow, centerEnabled: false)
+            }
             let card = dock ?? makeDock()
             noticeDock = nil
             card.render(view, muted: controller.live?.state.muted ?? false, problem: controller.problem, elapsed: controller.elapsed)

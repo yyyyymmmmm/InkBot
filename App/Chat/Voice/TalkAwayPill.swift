@@ -230,7 +230,14 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
     // MARK: Content
 
     private func refresh() {
-        let next = TalkController.shared.pillContent
+        let controller = TalkController.shared
+        var next = controller.pillContent
+        // The transport may still report the previous turn's status while reconnecting.
+        if case .live(_, false)? = next, let call = controller.live, call.orbPhase.awaitingVoiceConnection {
+            let status = TalkOrbCaptions.status(call.orbPhase)
+            let label = String(localized: "\(call.name) · \(status) · \(TalkDockState.formatElapsed(controller.elapsed))")
+            next = .live(label: label, problem: false)
+        }
         guard next != wanted else { return }
         wanted = next
         appear?.invalidate()
@@ -260,6 +267,8 @@ nonisolated enum TalkPillContent: Equatable, Sendable {
         switch content {
         case .live(_, let problem):
             dot.isHidden = problem
+            let waiting = TalkController.shared.live?.orbPhase.awaitingVoiceConnection == true
+            dot.backgroundColor = waiting ? ChatPalette.label2 : ChatPalette.green
             glyph.isHidden = !problem
             // The glyphs grow with the words (Subheadline, capped at 22) up to the same cap.
             glyph.image = UIImage(systemName: "exclamationmark.triangle.fill",

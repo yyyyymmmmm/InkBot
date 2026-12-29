@@ -214,7 +214,7 @@ nonisolated enum LiveTalkLoop {
             state.autoMuted = muted && auto
             state.silence.reset(now: now)
             state.silenceState = .ok
-            effects.append(.setMuted(muted))
+            if state.micReady, state.connectionOpen { effects.append(.setMuted(muted)) }
         }
         func clearDelegation() {
             live.delegationId = nil
@@ -353,6 +353,10 @@ nonisolated enum LiveTalkLoop {
         /// A delegation becomes a turn: `asked` is the request when the voice said it (Grok's tool argument), else
         /// everything the person said since the last one.
         func delegate(_ id: String, asked: String?) {
+            guard state.micReady, state.connectionOpen else {
+                effects.append(.think(delegationId: id, text: LiveVoiceWire.couldNotReach))
+                return
+            }
             let (lastTurn, exchange) = LiveVoiceWire.delegationPrompt(LiveVoiceWire.contextWindow(live.transcript))
             var context = exchange
             let request = asked.map(LiveVoiceWire.collapse) ?? LiveVoiceWire.spokenRequest(live.heard)
@@ -420,12 +424,12 @@ nonisolated enum LiveTalkLoop {
         case .sessionReady:
             guard state.started, !state.micReady, !live.readinessInvalidated else { break }
             state.micReady = true
-            state.listened = true
+            state.listened = state.connectionOpen
             state.silence.reset(now: now)
             effects.append(.instruct(LiveVoiceWire.quietWhileWorking))
             if live.seeded { effects.append(.instruct(LiveVoiceWire.chatNote)) }
-            if state.muted { effects.append(.setMuted(true)) }
-            effects.append(.connectedChime)
+            if !state.inputOpen { effects.append(.setMuted(true)) }
+            if state.connectionOpen { effects.append(.connectedChime) }
             refreshStatus()
 
         case .sessionFailed(let title, let message, let detail):
@@ -571,7 +575,7 @@ nonisolated enum LiveTalkLoop {
             setMuted(muted, auto: false)
 
         case .sendNow:
-            guard state.micReady, !state.muted else { break }
+            guard state.inputOpen else { break }
             effects.append(.instruct(LiveVoiceWire.respondNow))
 
         case .stopOrInterrupt:
@@ -599,7 +603,16 @@ nonisolated enum LiveTalkLoop {
             end(.user)
 
         case .connection(let open):
+            guard state.connectionOpen != open else { break }
             state.connectionOpen = open
+            guard state.micReady, !live.readinessInvalidated else { break }
+            state.silence.reset(now: now)
+            state.silenceState = .ok
+            if !state.muted { effects.append(.setMuted(!open)) }
+            if open, !state.listened {
+                state.listened = true
+                effects.append(.connectedChime)
+            }
 
         case .tick:
             if let at = live.utteranceAt, now - at >= utteranceSettle {

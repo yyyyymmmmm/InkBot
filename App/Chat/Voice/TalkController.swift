@@ -34,6 +34,7 @@ import UIKit
         /// [gpt-live] the standard engine's microphone, or an inert stand-in while GPT-Live holds the real one
         var capture: any TalkCapturing
         let startedAt: TimeInterval
+        var readyAt: TimeInterval?
         var state: TalkLoopState
         var config = TalkConfig()
         var session: (any SpeechSession)?
@@ -74,6 +75,7 @@ import UIKit
         let captions = TalkOrbCaptions()
         var usesOrb = false
         var orbPhase: TalkDockView.Phase {
+            if readyAt == nil { return .starting }
             if !state.connectionOpen { return .reconnecting }
             // Muting the microphone does not silence a reply already playing.
             if state.status == .speaking { return .speaking }
@@ -121,6 +123,7 @@ import UIKit
     var makeWords: @MainActor (@escaping @MainActor (LiveWordsText) -> Void) -> (any LiveWordsListening)? = { LiveWords.listen(onText: $0) }
     // [gpt-live] What tests and the debug hooks swap.
     var playConnectedChime: @MainActor () -> Void = { VoiceConnectedChime.play() }
+    var playEndedChime: @MainActor () async -> Void = { await VoiceConnectedChime.playEnd() }
     var makeLiveTransport: @MainActor () -> any LiveVoiceTransport = { WebRTCLiveVoice() }
     // [grok-live] (docs/spec/3x-grok-live.md)
     var makeGrokTransport: @MainActor () -> any LiveVoiceTransport = { GrokLiveVoice() }
@@ -265,7 +268,7 @@ import UIKit
     var isMuted: Bool { live?.state.muted ?? false }
     func isLive(in chat: (any ChatVoiceTurns)?) -> Bool { chat != nil && live?.chat === chat }
     var view: TalkDockView? { live.map { $0.state.view(name: $0.name) } }
-    var elapsed: TimeInterval { live.map { now() - $0.startedAt } ?? 0 }
+    var elapsed: TimeInterval { live?.readyAt.map { now() - $0 } ?? 0 }
     var level: Double { live?.level ?? 0 }
     /// The live conversation's engine, for Read Aloud tapped during it (T13).
     var playbackHost: TalkPlaybackHost? { live?.capture.playbackHost }
@@ -472,7 +475,7 @@ import UIKit
         let capture = conversation.capture
         capture.onLevel = { [weak self, weak conversation] level in
             guard let self, let conversation, self.live === conversation else { return }
-            if conversation.state.muted {
+            if !conversation.state.inputOpen {
                 if conversation.level != 0 {
                     conversation.level = 0
                     if AppVisibility.shared.isVisible {
@@ -498,6 +501,7 @@ import UIKit
         }
         capture.onBargeSpeech = { [weak self, weak conversation] in
             guard let self, let conversation, self.live === conversation else { return }
+            guard conversation.state.inputOpen, conversation.state.bargeArmed else { return }
             // [live words] The interruption is heard from its first syllable (the capture hands over its pre-roll).
             if let words = self.listen(conversation) { conversation.capture.hearUtterance(words) }
             self.send(.bargeSpeech)
@@ -524,15 +528,18 @@ import UIKit
     // MARK: The person's controls
 
     func end() { send(.end) }
-    func toggleMute() { send(.muteToggled) }
+    func toggleMute() {
+        guard live?.orbPhase.awaitingVoiceConnection == false else { return }
+        send(.muteToggled)
+    }
     func setMuted(_ muted: Bool) {
-        guard live != nil else { return }
+        guard live?.orbPhase.awaitingVoiceConnection == false else { return }
         send(.setMuted(muted))
     }
 
     /// The centre button: Send Now while listening, Stop while thinking, Interrupt while speaking.
     func centerTapped() {
-        guard let view else { return }
+        guard live?.orbPhase.awaitingVoiceConnection == false, let view else { return }
         switch view.center {
         case .sendNow: send(.sendNow)
         case .stop, .interrupt: send(.stopOrInterrupt)
@@ -637,6 +644,13 @@ import UIKit
     private func send(_ input: TalkLoopInput) { enqueue(.standard(input)) }
     private func sendLive(_ input: LiveTalkInput) { enqueue(.live(input)) }
 
+    private func connected(_ conversation: Conversation) {
+        guard live === conversation, conversation.readyAt == nil, conversation.state.micReady,
+              conversation.state.connectionOpen, !conversation.state.ended else { return }
+        conversation.readyAt = now()
+        playConnectedChime()
+    }
+
     private func enqueue(_ input: Queued) {
         inputs.append(input)
         guard !draining else { return }
@@ -649,6 +663,7 @@ import UIKit
             case (.standard, .standard(let input)):
                 let effects = TalkLoop.reduce(&conversation.state, input, now: now(), app: MemoNotice.appName)
                 for effect in effects { perform(effect, in: conversation) }
+                if conversation.readyAt == nil { connected(conversation) }
             case (.gptLive, .standard(let input)), (.grokLive, .standard(let input)):
                 cleanUp(next)
                 guard let input = Self.liveInput(input) else { continue }
@@ -744,7 +759,14 @@ import UIKit
             Task { [weak self, weak conversation] in
                 // [live words] This device's words, else the gateway's transcription.
                 let result: Result<String, VoiceFailure>
-                if let said = await Self.phoneWords(heard) { result = .success(said) } else { result = await transcribe(chat, file) }
+                if let said = await Self.phoneWords(heard) {
+                    result = .success(said)
+                } else if let self, let conversation, self.live === conversation, conversation.state.connectionOpen {
+                    result = await transcribe(chat, file)
+                } else {
+                    // The connection may have disappeared while on-device recognition settled.
+                    result = .success("")
+                }
                 TalkCaptureCore.discard(file)
                 guard let self, let conversation, self.live === conversation else { return }
                 switch result {
@@ -819,9 +841,13 @@ import UIKit
 
     private func tearDown(_ conversation: Conversation, _ reason: TalkEnd) {
         guard live === conversation else { return }
+        let length = elapsed
         live = nil
         let chat = conversation.chat, scope = chat.memoScope
-        let length = now() - conversation.startedAt
+        // Close input synchronously, before the asynchronous transport teardown or any local cue.
+        if conversation.state.micReady { conversation.transport?.setMuted(true) }
+        VoiceConnectedChime.stop()
+        let endCue = reason.showsEndedCaption && conversation.readyAt != nil && isOnScreen()
         resumes[scope] = reason == .gone ? nil : conversation.liveState.unheardRequest.map { LiveTalkResume(request: $0, endedAt: now()) }
         conversation.replyTimer?.invalidate()
         chat.onVoiceChange = nil
@@ -873,6 +899,7 @@ import UIKit
         let previous = shuttingDown
         shuttingDown = Task {
             await previous?.value
+            if endCue, self.live == nil { await self.playEndedChime() }
             await transport?.close()
             await capture.shutDown()
         }
@@ -951,6 +978,7 @@ import UIKit
         let running = chat.isRunning, open = chat.connection == .ready
         if open != conversation.lastOpen {
             conversation.lastOpen = open
+            if !open, conversation.readyAt != nil { VoiceConnectedChime.stop() }
             send(.connection(open: open))
         }
         if running != conversation.lastRunning {
@@ -1039,6 +1067,7 @@ import UIKit
 
     private func publish(force: Bool) {
         if let live {
+            if !live.state.inputOpen { live.level = 0 }
             if live.state.problem == nil {
                 live.problemShown = false
             } else if front === live.chat {
@@ -1382,6 +1411,7 @@ extension TalkController {
         }
         transport.onMicLevel = { [weak self, weak conversation] level in
             guard let self, let conversation, self.live === conversation else { return }
+            guard conversation.state.inputOpen else { return }
             conversation.level = level
             self.sendLive(.level(level))
             NotificationCenter.default.post(name: Self.levelChanged, object: self)
@@ -1417,7 +1447,7 @@ extension TalkController {
             case .instruct(let text):
                 transport?.instruct(text)
             case .connectedChime:
-                playConnectedChime()
+                connected(conversation)
             case .answerQuestion(let id, let text):
                 AppLog.trace("talk", "\(conversation.engine.rawValue) answer to the bot's question: \(text.split(separator: " ").count) words")
                 conversation.chat.answerQuestion(id, spoken: text)

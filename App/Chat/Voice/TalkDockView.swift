@@ -6,6 +6,13 @@
 import AVFAudio
 import UIKit
 
+extension TalkDockView.Phase {
+    var awaitingVoiceConnection: Bool { self == .starting || self == .reconnecting }
+    var connectionHint: String {
+        self == .reconnecting ? String(localized: "Wait for the connection to resume.") : String(localized: "Wait for the tone before speaking.")
+    }
+}
+
 /// The glass card the notice is drawn on: radius 26, concentric with the screen's corners when it rests at the bottom.
 class TalkGlassCard: UIView {
     let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
@@ -304,6 +311,7 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             bar.centerLabel = String(localized: "Return to call")
             bar.centerTitle = bar.centerLabel
         }
+        muteButton.isEnabled = !shown.phase.awaitingVoiceConnection
         muteButton.configuration = iconConfig(bar.muteSymbol, color: muted ? ChatPalette.tint : ChatPalette.label, tinted: muted)
         muteButton.accessibilityLabel = bar.muteLabel
         muteButton.accessibilityTraits = muted ? [.button, .selected] : .button
@@ -754,7 +762,8 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
             if widthChanged { relayout() }
         }
         guard view != shown || muted != shownMuted || problem != shownProblem else { return }
-        let controlsChanged = shown.map { TalkDockState.bar($0, muted: shownMuted ?? false) } != TalkDockState.bar(view, muted: muted)
+        let controlsChanged = shown?.phase != view.phase ||
+            shown.map { TalkDockState.bar($0, muted: shownMuted ?? false) } != TalkDockState.bar(view, muted: muted)
         shown = view
         shownMuted = muted
         shownProblem = problem
@@ -762,19 +771,21 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
         titleLabel.text = TalkDockState.barStatus(view, firstHint: showsHint)
         // VoiceOver hears the state's name and its advice, whatever the row has room to show.
         titleLabel.accessibilityLabel = view.title
-        titleLabel.accessibilityHint = view.hint
+        titleLabel.accessibilityHint = view.phase.awaitingVoiceConnection
+            ? view.phase.connectionHint : view.hint
         notice = TalkDockState.barNotice(view, problem: problem)
         showNotice()
         switch view.visual {
         case .listen: visual.set(.listening)
         case .speak: visual.set(.speaking)
         case .muted: visual.set(.listening)
-        case .think, .wait: visual.set(view.center == .spinner ? .spinner : .dots)
+        case .wait: visual.set(.connecting)
+        case .think: visual.set(view.center == .spinner ? .spinner : .dots)
         }
         // Muted: the bars lie flat and faint (Mute itself shows the slashed mic; one is enough).
-        stillVisual = muted
-        visual.alpha = muted ? 0.4 : 1
-        if muted { visual.setLevel(0) }
+        stillVisual = muted || view.phase.awaitingVoiceConnection
+        visual.alpha = muted && !view.phase.awaitingVoiceConnection ? 0.4 : 1
+        if stillVisual { visual.setLevel(0) }
         if controlsChanged || muteButton.configuration == nil { redrawControls() }
         relayout()
         // Announced only when the title changes, and never over the bot's own voice (§6.1).
@@ -818,11 +829,13 @@ final class TalkBarView: UIView, ComposerRowDock, UIContextMenuInteractionDelega
     }
 
     @objc private func muteTapped() {
+        guard muteButton.isEnabled else { return }
         Haptics.play(.selection)
         onMute?()
     }
 
     @objc private func centerTapped() {
+        guard onExpand != nil || shown?.centerEnabled == true else { return }
         Haptics.play(shown?.center == .sendNow ? .light : .rigid)
         if let onExpand { onExpand() } else { onCenter?() }
     }

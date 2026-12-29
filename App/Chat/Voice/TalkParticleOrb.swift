@@ -6,7 +6,9 @@ import simd
 struct TalkParticleOrb: View {
     let level: (() -> Double)?
     var thinking = false
-    var quiet = false
+    var connecting = false
+    var muted = false
+    private var quiet: Bool { connecting || muted }
     var interrupt: (() -> Void)?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -20,11 +22,14 @@ struct TalkParticleOrb: View {
             if reduced || failed {
                 Circle()
                     .stroke(Color.inkBotTint, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [1, 8]))
+                    .grayscale(connecting ? 1 : 0)
+                    .animation(reduced || connecting ? nil : .linear(duration: 0.3), value: connecting)
                     .padding(geo.size.width * 0.23)
                     .contentShape(Circle())
                     .onTapGesture { interrupt?() }
             } else {
-                SphereSurface(stage: stage, failed: $failed, level: level, light: scheme == .light, thinking: thinking)
+                SphereSurface(stage: stage, failed: $failed, level: level, light: scheme == .light,
+                              thinking: thinking, connecting: connecting, muted: muted)
                     .frame(width: geo.size.width, height: geo.size.height)
                     .contentShape(Circle())
                     .gesture(
@@ -63,6 +68,7 @@ struct TalkParticleOrb: View {
                     )
             }
         }
+        .allowsHitTesting(!quiet)
         .onChange(of: touching) {
             if !touching { stage.pressing = false; lastDrag = .zero }
         }
@@ -123,6 +129,8 @@ struct TalkParticleOrb: View {
     /// Touch state shared between SwiftUI gestures and the renderer on the main thread.
     final class Stage {
         var light = false
+        var connecting = false
+        var readyAt: CFTimeInterval?
         var thinking = false
         var loudness = Spring(response: 0.16, zeta: 0.70)
         var morph = Spring(response: 0.92, zeta: 0.74)
@@ -158,7 +166,7 @@ struct TalkParticleOrb: View {
         float4 time;   // p, seconds, aspect(w/h), widthPx
         float4 voice;  // low, mid, high, energy
         float4 view;   // yaw, pitch, press, particleCount
-        float4 appearance; // light, thinking, reserved, reserved
+        float4 appearance; // light, thinking, saturation, connection breath
         float4 taps[4];
     };
 
@@ -225,6 +233,8 @@ struct TalkParticleOrb: View {
         float kick = 0.0;
         for (int i = 0; i < 4; i++) { float age = u.taps[i].w; kick += exp(-age * 4.0) * min(age * 8.0, 1.0) * step(age, 5.0); }
         float R = 1.0 + 0.16 * energy + 0.11 * low + 0.14 * kick + 0.012 * sin(TAU * p);
+        float pulse = sin(TAU * 2.0 * p);
+        R = mix(R, 1.0 + 0.073 * pulse, u.appearance.w);
         float breathe = 0.022 * sin(TAU * (p * k1 + a6));
         float kj = floor(5.0 + a8 * 9.0);
         float jit = (0.035 * low + 0.07 * mid + 0.08 * high) * sin(TAU * (p * kj + a7)) * (0.4 + 0.6 * a6);
@@ -255,7 +265,7 @@ struct TalkParticleOrb: View {
         o.pos = float4(c + off * pxToNdc, 0.0, 1.0);
         o.uv = q;
 
-        float3 idleCol = mix(float3(1.00, 0.95, 0.92), float3(0.86, 0.82, 1.00), a5);
+        float3 idleCol = mix(float3(.35,.74,1.), float3(.51,.48,1.), a5);
         float3 sc = mix(float3(0.34, 0.74, 1.00), float3(0.38, 0.40, 1.00), smoothstep(0.15, 0.85, a5));
         sc = mix(sc, float3(0.80, 0.93, 1.00), step(0.88, a4));
         float3 col = mix(idleCol, sc, smoothstep(0.05, 0.85, energy));
@@ -267,9 +277,12 @@ struct TalkParticleOrb: View {
             col = mix(cool, live, energy);
         }
         col = mix(col, day ? float3(.32,.24,.76) : float3(.60,.57,1.), u.appearance.y * .7);
+        float gray = dot(col, float3(.2126, .7152, .0722));
+        col = mix(float3(gray), col, u.appearance.z);
         float tw = 0.62 + 0.38 * sin(TAU * (p * floor(2.0 + a0 * 4.0) + a1));
         float edge = 1.0 - 0.35 * abs(g);
         float b = tw * edge * (0.74 + 0.22 * low) / sqrt(stretch);
+        b *= mix(1.0, 0.76 + 0.19 * pulse, u.appearance.w);
         o.col = float4(col, b * (day ? 1.78 : 1.35));
         return o;
     }
@@ -345,7 +358,7 @@ struct TalkParticleOrb: View {
             let p = (t / TalkParticleOrb.loopPeriod).truncatingRemainder(dividingBy: 1)
             // The original loop is preview-only. Use the shader's native press envelope for live audio.
             let v = stage.level == nil ? TalkParticleOrb.voiceAt(p) : Voice()
-            let sample = stage.level?() ?? 0
+            let sample = stage.connecting ? 0 : (stage.level?() ?? 0)
             let level = sample.isFinite ? min(1, max(0, sample)) : 0
             // Integrate Stringers' springs at 240 Hz. The actual call replaces the scripted syllables.
             var remaining = min(0.25, max(0, frameInterval))
@@ -374,7 +387,10 @@ struct TalkParticleOrb: View {
             var u = Uniforms()
             u.time = SIMD4<Float>(Float(p), Float(t.truncatingRemainder(dividingBy: 600)), Float(size.width / max(1, size.height)), Float(size.width))
             u.voice = SIMD4<Float>(Float(v.low), Float(v.mid), Float(v.high), Float(v.energy))
-            u.appearance = SIMD4<Float>(st.light ? 1 : 0, Float(st.morph.x), 0, 0)
+            // Only an actual phase change starts the fade, never an elapsed-time or caption refresh.
+            let fade = st.readyAt.map { Float(min(1, max(0, (now - $0) / 0.3))) } ?? 1
+            let color: Float = st.connecting ? 0 : fade
+            u.appearance = SIMD4<Float>(st.light ? 1 : 0, Float(st.morph.x), color, 1 - color)
             let input = max(Float(st.loudness.x), st.press, Float(st.touch.x) * 0.35)
             u.view = SIMD4<Float>(st.yaw, st.pitch, input, Float(particleCount))
             u.taps = (st.taps[0], st.taps[1], st.taps[2], st.taps[3])
@@ -395,7 +411,10 @@ struct TalkParticleOrb: View {
         let level: (() -> Double)?
         let light: Bool
         let thinking: Bool
+        let connecting: Bool
+        let muted: Bool
         final class Surface: MTKView {
+            var muted = false
             override func didMoveToWindow() {
                 super.didMoveToWindow()
                 let center = NotificationCenter.default
@@ -404,9 +423,10 @@ struct TalkParticleOrb: View {
                 guard let scene = window?.windowScene else { isPaused = true; return }
                 center.addObserver(self, selector: #selector(resumeDrawing), name: UIScene.didActivateNotification, object: scene)
                 center.addObserver(self, selector: #selector(pauseDrawing), name: UIScene.willDeactivateNotification, object: scene)
-                isPaused = scene.activationState != .foregroundActive
+                isPaused = muted || scene.activationState != .foregroundActive
+                if muted { setNeedsDisplay() }
             }
-            @objc private func resumeDrawing() { isPaused = false }
+            @objc private func resumeDrawing() { isPaused = muted }
             @objc private func pauseDrawing() { isPaused = true }
         }
         final class Coordinator { var renderer: Renderer? }
@@ -427,6 +447,16 @@ struct TalkParticleOrb: View {
             stage.level = level
             stage.light = light
             stage.thinking = thinking
+            if stage.connecting != connecting {
+                stage.connecting = connecting
+                stage.readyAt = connecting || muted ? nil : CACurrentMediaTime()
+            }
+            if let surface = uiView as? Surface, surface.muted != muted {
+                surface.muted = muted
+                surface.isPaused = muted || surface.window?.windowScene?.activationState != .foregroundActive
+                surface.enableSetNeedsDisplay = muted
+                if muted { stage.readyAt = nil; surface.setNeedsDisplay() }
+            }
         }
         static func dismantleUIView(_ view: MTKView, coordinator: Coordinator) {
             view.isPaused = true
@@ -569,14 +599,14 @@ struct TalkOrbScreen: View {
     }
 
     private var orb: some View {
-        let quiet = phase == .muted || phase == .reconnecting || phase == .starting
+        let silent = phase == .muted
         return GeometryReader { area in
             let side = min(480, area.size.width, area.size.height)
-            TalkParticleOrb(level: level, thinking: phase == .thinking, quiet: quiet,
+            TalkParticleOrb(level: level, thinking: phase == .thinking, connecting: phase.awaitingVoiceConnection, muted: silent,
                             interrupt: TalkOrbCaptions.canInterrupt(phase) ? interrupt : nil)
                 .frame(width: side, height: side)
-                .opacity(quiet ? 0.44 : 1)
-                .animation(reduced ? nil : .spring(response: 0.45, dampingFraction: 0.9), value: quiet)
+                .opacity(silent ? 0.55 : 1)
+                .animation(reduced ? nil : .linear(duration: 0.3), value: silent)
                 .position(x: area.size.width / 2, y: area.size.height / 2)
         }
     }
@@ -587,14 +617,20 @@ struct TalkOrbScreen: View {
         let isCaption = problem == nil && line != nil
         return VStack(spacing: InkBotSpacing.titleGap) {
             ScrollView(.vertical) {
-                Text(verbatim: text)
-                    .font(Font.inkBot(isCaption ? .title3 : .body, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("talk.orb.status")
+                VStack(spacing: InkBotSpacing.titleGap) {
+                    Text(verbatim: text)
+                        .font(Font.inkBot(isCaption ? .title3 : .body, weight: .medium))
+                        .accessibilityIdentifier("talk.orb.status")
+                    if phase.awaitingVoiceConnection && problem == nil {
+                        Text(phase.connectionHint)
+                            .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             }
-            .defaultScrollAnchor(.bottom)
+            .defaultScrollAnchor(phase.awaitingVoiceConnection ? .top : .bottom)
             .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
             .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -611,7 +647,7 @@ struct TalkOrbScreen: View {
             }
             .id(phase)
             .transition(.opacity)
-            if muted && phase != .muted {
+            if muted && phase != .muted && !phase.awaitingVoiceConnection {
                 Label(String(localized: "Muted"), systemImage: "mic.slash")
                     .font(Font.inkBot(.footnote)).foregroundStyle(Color.inkBotLabel2)
             }
@@ -624,6 +660,8 @@ struct TalkOrbScreen: View {
         HStack(alignment: .top, spacing: 0) {
             key(muted ? "mic.slash.fill" : "mic", muted ? String(localized: "Unmute") : String(localized: "Mute"),
                 "mute", selected: muted, action: mute)
+                .disabled(phase.awaitingVoiceConnection)
+                .opacity(phase.awaitingVoiceConnection ? 0.45 : 1)
             key("phone.down.fill", String(localized: "Hang Up"), "end", action: end)
             key(captions.enabled ? "captions.bubble.fill" : "captions.bubble",
                 String(localized: "Captions"), "captions", selected: captions.enabled) {

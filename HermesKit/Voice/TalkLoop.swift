@@ -76,9 +76,9 @@ nonisolated struct TalkLoopState: Sendable, Equatable {
     /// The loop muted itself for a question (it un-mutes itself when the question is answered).
     var autoMuted = false
     var connectionOpen = true
+    var inputOpen: Bool { micReady && connectionOpen && !muted && !ended }
     var lostSpeech = false
     var takeOpen = false
-    var takeTainted = false
     var forceSend = false
     var turnRunning = false
     var bargeArmed = false
@@ -158,15 +158,14 @@ nonisolated enum TalkLoop {
             state.awaitingBargeUtterance = false
             state.transcribingBarge = false
             if state.bargeArmed { state.bargeArmed = false; effects.append(.disarmBarge) }
-            guard !state.muted, state.micReady, !state.takeOpen else { return }
+            guard state.inputOpen, !state.takeOpen else { return }
             state.takeOpen = true
-            state.takeTainted = !state.connectionOpen
             state.forceSend = false
             state.listened = true
             effects.append(.beginTake)
         }
         func arm() {
-            guard state.bargeIn, !state.muted, !state.bargeArmed else { return }
+            guard state.bargeIn, state.inputOpen, !state.bargeArmed else { return }
             state.bargeArmed = true
             effects.append(.armBarge)
         }
@@ -252,7 +251,7 @@ nonisolated enum TalkLoop {
             let forced = state.forceSend
             state.forceSend = false
             if state.muted { effects.append(.discard(file: file)); break }
-            if state.takeTainted || !state.connectionOpen {
+            if !state.connectionOpen {
                 // Rule 4: said while the gateway was away. Never transcribed, never sent.
                 if heardSpeech || forced { state.lostSpeech = true }
                 effects.append(.discard(file: file))
@@ -452,10 +451,34 @@ nonisolated enum TalkLoop {
             end(.user)
 
         case .connection(let open):
+            guard open != state.connectionOpen else { break }
             state.connectionOpen = open
-            if !open, state.takeOpen { state.takeTainted = true }
+            guard state.micReady else { break }
+            state.silence.reset(now: now)
+            state.silenceState = .ok
+            if !open {
+                // Never let a take or barge-in span the gap. User mute is independent of this gate.
+                if state.takeOpen || state.awaitingBargeUtterance || state.bargeArmed {
+                    effects.append(.cancelTake)
+                }
+                if state.bargeArmed { effects.append(.disarmBarge) }
+                state.takeOpen = false
+                state.awaitingBargeUtterance = false
+                state.bargeArmed = false
+                state.forceSend = false
+                if state.pendingSubmit != nil {
+                    state.pendingSubmit = nil
+                    state.lostSpeech = true
+                    listen()
+                }
+            } else if state.status == .listening {
+                listen()
+            } else if state.status == .speaking || state.status == .thinking {
+                arm()
+            }
 
         case .tick:
+            guard state.connectionOpen else { break }
             if let text = state.pendingSubmit, now - state.pendingSince >= TalkClock.bargeSettle {
                 state.turnRunning = false
                 submit(text)

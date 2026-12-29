@@ -111,6 +111,8 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
     private var utteranceWords: (any LiveWordsListening)?
     private var playing = false
     private var preRoll = PreRoll()
+    /// Reject hardware buffers that started before this take or monitor was opened.
+    private var inputSince = TimeInterval.infinity
     private var nowMs = 0.0
     private var lastLevelMs = -1_000.0
     /// Samples ever fed: the stall watchdog compares it across two looks.
@@ -142,7 +144,7 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
     var isTakeOpen: Bool { lock.withLock { take != nil } }
 
     /// 16 kHz mono samples, in order. Called from the engine's tap (or the fixture's timer).
-    func feed(_ samples: UnsafeBufferPointer<Int16>) {
+    func feed(_ samples: UnsafeBufferPointer<Int16>, capturedAt: TimeInterval = .infinity) {
         guard !samples.isEmpty else { return }
         let ms = Double(samples.count) / 16
         let rms = TalkLevel.rms(samples)
@@ -151,6 +153,7 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
         var saves: [Save] = []
         var hearing: (any LiveWordsListening)?
         lock.lock()
+        guard capturedAt >= inputSince else { lock.unlock(); return }
         nowMs += ms
         fed += samples.count
         if nowMs - lastLevelMs >= 30 {
@@ -188,8 +191,6 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
             case nil:
                 monitor = watching
             }
-        } else {
-            preRoll.append(samples)
         }
         if let delivery {
             // The tap owns this pointer only until it returns. Queue a small copy
@@ -211,6 +212,7 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
     func beginTake(silenceMs: Int, words: (any LiveWordsListening)? = nil) {
         let dropped = lock.withLock { () -> [any LiveWordsListening] in
             let dropped = [takeWords, utteranceWords].compactMap { $0 }
+            inputSince = CACurrentMediaTime()
             takeWords = words
             utteranceWords = nil
             monitor = nil
@@ -280,6 +282,8 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
             guard take == nil else { return nil }
             defer { utteranceWords = nil }
             utterance = nil
+            inputSince = CACurrentMediaTime()
+            preRoll = PreRoll()
             monitor = BargeMonitor(multiplier: multiplier, silenceMs: Double(silenceMs))
             return utteranceWords
         }
@@ -392,6 +396,8 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
 
     let clock: TalkClock
     private(set) var core: TalkCaptureCore!
+    private let delivery = DispatchQueue(label: "hq.audio.take", qos: .userInitiated)
+    private var pendingCancellations = 0
     private var watchdog: Timer?
     private var lastFed = 0
     private var stalledSince: CFTimeInterval?
@@ -403,7 +409,6 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
 
     init(clock: TalkClock) {
         self.clock = clock
-        let delivery = DispatchQueue(label: "hq.audio.take", qos: .userInitiated)
         core = TalkCaptureCore(clock: clock, delivery: delivery) { [weak self] event in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -420,7 +425,7 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
     }
 
     private func deliver(_ event: TalkCaptureCore.Event) {
-        guard !isShutDown else { Self.discard(event); return }
+        guard !isShutDown, pendingCancellations == 0 else { Self.discard(event); return }
         switch event {
         case .level(let level): onLevel?(level)
         case .takeEnded(let take): onTakeEnded?(take)
@@ -445,6 +450,12 @@ nonisolated final class TalkCaptureCore: @unchecked Sendable {
 
     func cancelTake() {
         core.cancelTake()
+        // A WAV already writing must not complete the next take after a quick reconnect or unmute.
+        // This marker follows its event through the same two FIFOs and precedes the next take's events.
+        pendingCancellations += 1
+        delivery.async { [weak self] in
+            DispatchQueue.main.async { [weak self] in self?.pendingCancellations -= 1 }
+        }
         watchdog?.invalidate()
         watchdog = nil
         takeCancelled()
@@ -670,8 +681,9 @@ nonisolated final class TalkEngineBox: @unchecked Sendable {
         let player = AVAudioPlayerNode()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: AVAudioFormat(standardFormatWithSampleRate: 24_000, channels: 1))
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
-            tap.convert(buffer, into: core)
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, time in
+            guard time.isHostTimeValid else { return }
+            tap.convert(buffer, into: core, capturedAt: AVAudioTime.seconds(forHostTime: time.hostTime))
         }
         engine.prepare()
         do {
@@ -709,7 +721,7 @@ private nonisolated final class TapConverter: @unchecked Sendable {
         self.target = target
     }
 
-    func convert(_ buffer: AVAudioPCMBuffer, into core: TalkCaptureCore) {
+    func convert(_ buffer: AVAudioPCMBuffer, into core: TalkCaptureCore, capturedAt: TimeInterval) {
         guard buffer.frameLength > 0 else { return }
         let ratio = target.sampleRate / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 64
@@ -729,7 +741,7 @@ private nonisolated final class TapConverter: @unchecked Sendable {
             return nil
         }
         guard status != .error, out.frameLength > 0, let channels = out.int16ChannelData else { return }
-        core.feed(UnsafeBufferPointer(start: channels[0], count: Int(out.frameLength)))
+        core.feed(UnsafeBufferPointer(start: channels[0], count: Int(out.frameLength)), capturedAt: capturedAt)
     }
 }
 

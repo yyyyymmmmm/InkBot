@@ -33,6 +33,8 @@ extension GrokSeedTransport {
     private var urlSession: URLSession?
     private var audio: GrokLiveAudio?
     private var muted = false
+    // The first sample's time, not delivery time: a queued tap can straddle readiness or unmute.
+    private var inputSince = TimeInterval.infinity
     private var finished = false
     private var sessionGrant: Int?
     private var began = ContinuousClock.now
@@ -166,9 +168,14 @@ extension GrokSeedTransport {
         guard !startupFailed else { throw LiveVoiceError.failed(String(localized: "Grok Live setup failed.")) }
     }
 
-    private var heardHandler: @Sendable (Data, Double) -> Void {
-        { [weak self] pcm, level in
-            DispatchQueue.main.async { MainActor.assumeIsolated { self?.heard(pcm, level: level) } }
+    private var heardHandler: @Sendable (Data, Double, TimeInterval) -> Void {
+        { [weak self] pcm, level, capturedAt in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, capturedAt >= self.inputSince else { return }
+                    self.heard(pcm, level: level)
+                }
+            }
         }
     }
 
@@ -369,6 +376,7 @@ extension GrokSeedTransport {
         guard !finished, !startupFailed, !startedDelivered, !restarting, setupWritten, audioStarted, let event = pendingStarted else { return }
         pendingStarted = nil
         startedDelivered = true
+        inputSince = CACurrentMediaTime()
         onEvent?(event)
     }
 
@@ -391,6 +399,7 @@ extension GrokSeedTransport {
     /// Mute stops the appends; xAI hears nothing until it is lifted.
     func setMuted(_ muted: Bool) {
         if muted != self.muted { AppLog.trace("voice", "grok-live microphone \(muted ? "muted" : "unmuted")") }
+        if self.muted && !muted && startedDelivered { inputSince = CACurrentMediaTime() }
         self.muted = muted
     }
 
@@ -590,7 +599,7 @@ nonisolated final class GrokLiveAudio: @unchecked Sendable {
     }
 
     /// `heard` gets each piece of the microphone as PCM16 mono 24 kHz little-endian, with its level (0…1).
-    func start(heard: @escaping @Sendable (Data, Double) -> Void) throws {
+    func start(heard: @escaping @Sendable (Data, Double, TimeInterval) -> Void) throws {
         let engine = AVAudioEngine()
         let input = engine.inputNode
         var processing = "voice processing on"
@@ -612,8 +621,8 @@ nonisolated final class GrokLiveAudio: @unchecked Sendable {
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: voiceFormat)
         // About 100 ms a piece at the hardware's rate.
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) { buffer, _ in
-            guard buffer.frameLength > 0 else { return }
+        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(format.sampleRate / 10), format: format) { buffer, time in
+            guard buffer.frameLength > 0, time.isHostTimeValid else { return }
             let capacity = AVAudioFrameCount(Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate) + 64
             guard let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
             let once = BufferOnce(buffer)
@@ -625,7 +634,7 @@ nonisolated final class GrokLiveAudio: @unchecked Sendable {
             }
             guard status != .error, out.frameLength > 0, let channel = out.int16ChannelData else { return }
             let samples = UnsafeBufferPointer(start: channel[0], count: Int(out.frameLength))
-            heard(Data(buffer: samples), TalkLevel.level(rms: TalkLevel.rms(samples)))
+            heard(Data(buffer: samples), TalkLevel.level(rms: TalkLevel.rms(samples)), AVAudioTime.seconds(forHostTime: time.hostTime))
         }
         engine.prepare()
         do {
