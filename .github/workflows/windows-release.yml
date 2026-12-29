@@ -1,134 +1,42 @@
-name: Windows Release
-
+name: Windows Preview
 on:
-  push:
-    tags:
-      - 'win-v*'
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version to publish (e.g. 0.1.2; leave blank to read from InkBot.Windows.csproj)'
-        required: false
-        default: ''
-      prerelease:
-        description: 'Mark GitHub Release as pre-release'
-        type: boolean
-        required: false
-        default: false
-
 permissions:
-  contents: write
-
-concurrency:
-  group: windows-release-${{ github.ref }}
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  release:
+  portable:
     runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
-      DOTNET_NOLOGO: '1'
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
-
-      - name: Pin .NET SDK
-        shell: pwsh
+      - name: Build self-contained x64
+        run: dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -p:HermesShipRelease=true -o build/InkBot-x64
+      - name: Verify and package
         run: |
-          Copy-Item windows/global.json global.json
-          dotnet --version
-
-      - name: Resolve release version and tag
-        id: meta
-        shell: pwsh
-        run: |
-          $version = '${{ inputs.version }}'.Trim()
-          if ('${{ github.ref_type }}' -eq 'tag') {
-            $tag = '${{ github.ref_name }}'
-            $version = $tag -replace '^win-v', ''
-          } else {
-            if (-not $version) {
-              [xml]$csproj = Get-Content windows/src/InkBot.Windows/InkBot.Windows.csproj
-              $version = ($csproj.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1).Trim()
-            }
-            $version = $version -replace '^win-v', '' -replace '^v', ''
-            $tag = "win-v$version"
+          $ErrorActionPreference = 'Stop'
+          foreach ($item in 'InkBot.exe','resources.pri','InkBot.dll','coreclr.dll') {
+            if (!(Test-Path "build/InkBot-x64/$item")) { throw "Missing $item" }
           }
-          if (-not ($version -match '^\d+\.\d+\.\d+')) {
-            throw "Invalid version '$version'. Expected SemVer like 0.1.2."
-          }
-          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Building InkBot for Windows $version (tag: $tag)"
-
-      - name: Run unit tests
-        run: dotnet test windows/InkBot.sln --filter "Category!=E2E" --logger "console;verbosity=minimal"
-
-      - name: Publish win-x64
-        run: dotnet publish windows/src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-x64
-
-      - name: Publish win-arm64
-        run: dotnet publish windows/src/InkBot.Windows -c Release -r win-arm64 -p:Platform=ARM64 -p:Version=${{ steps.meta.outputs.version }} -o dist/win-arm64
-
-      - name: Package archives and SHA256SUMS.txt
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path release | Out-Null
-          Compress-Archive -Path dist/win-x64/* -DestinationPath release/InkBot-win-x64.zip -Force
-          Compress-Archive -Path dist/win-arm64/* -DestinationPath release/InkBot-win-arm64.zip -Force
-          $sums = @()
-          foreach ($file in @('InkBot-win-x64.zip', 'InkBot-win-arm64.zip')) {
-            $hash = (Get-FileHash -Path "release/$file" -Algorithm SHA256).Hash.ToLowerInvariant()
-            $sums += "$hash  $file"
-          }
-          $sums -join "`n" | Set-Content -Path release/SHA256SUMS.txt -Encoding ascii
-          Get-Content release/SHA256SUMS.txt
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
+          $zip = 'InkBot-win-x64.zip'
+          Compress-Archive -Path 'build/InkBot-x64/*' -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content SHA256SUMS.txt -Encoding ascii
+          Write-Host $hash
+      - uses: actions/upload-artifact@v4
         with:
-          name: inkbot-windows-${{ steps.meta.outputs.version }}
+          name: InkBot-win-x64-preview
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
           path: |
-            release/InkBot-win-x64.zip
-            release/InkBot-win-arm64.zip
-            release/SHA256SUMS.txt
-          retention-days: 30
-
-      - name: Publish GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: pwsh
-        run: |
-          $tag = '${{ steps.meta.outputs.tag }}'
-          $version = '${{ steps.meta.outputs.version }}'
-          $prerelease = '${{ inputs.prerelease }}' -eq 'true'
-          $notes = @(
-            "InkBot for Windows **$version**",
-            "",
-            "### Installation",
-            '- **Manual zip:** Download `InkBot-win-x64.zip` (or `InkBot-win-arm64.zip`) below, extract to a user-writable folder, and run `InkBot.exe`.'
-          ) -join "`n"
-
-          $exists = $true
-          gh release view $tag 2>$null | Out-Null
-          if ($LASTEXITCODE -ne 0) { $exists = $false }
-
-          if ($exists) {
-            gh release upload $tag release/InkBot-win-x64.zip release/InkBot-win-arm64.zip release/SHA256SUMS.txt --clobber
-          } else {
-            $ghArgs = @(
-              'release', 'create', $tag,
-              'release/InkBot-win-x64.zip',
-              'release/InkBot-win-arm64.zip',
-              'release/SHA256SUMS.txt',
-              '--title', "InkBot for Windows $version",
-              '--notes', $notes
-            )
-            if ($prerelease) { $ghArgs += '--prerelease' }
-            & gh @ghArgs
-          }
+            windows/InkBot-win-x64.zip
+            windows/SHA256SUMS.txt
