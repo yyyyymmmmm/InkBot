@@ -2,6 +2,24 @@ import UIKit
 
 /// The shelf header remains the only hit target and VoiceOver element. This layer only draws work.
 final class WorkCapsule: UIView {
+    enum Background: Equatable {
+        case none, running(Int, String), finished, failed, offline
+
+        var title: String? {
+            switch self {
+            case .none: return nil
+            case .running(let count, let name): return count == 1 ? name : String(localized: "\(count) background jobs")
+            case .finished: return String(localized: "Background task finished")
+            case .failed: return String(localized: "Background task failed")
+            case .offline: return String(localized: "Background connection lost")
+            }
+        }
+    }
+
+    private var background: Background = .none
+    private let jobs = UILabel()
+    private let jobDivider = UIView()
+    private let mist = CAGradientLayer()
     private static let clockSize: CGFloat = 20
     private static let clockGap: CGFloat = 7
     let progress = UILabel()
@@ -32,7 +50,18 @@ final class WorkCapsule: UIView {
         divider.backgroundColor = ChatPalette.separator
         other.tintColor = ChatPalette.label2
         other.contentMode = .scaleAspectFit
-        for view in [clock, progress, divider, extra, other] { addSubview(view); view.isHidden = true }
+        jobs.textColor = ChatPalette.label
+        jobs.minimumScaleFactor = 0.8
+        jobs.adjustsFontSizeToFitWidth = true
+        jobDivider.backgroundColor = ChatPalette.separator
+        mist.startPoint = CGPoint(x: 0, y: 0.5)
+        mist.endPoint = CGPoint(x: 1, y: 0.5)
+        let mistOpacity: CGFloat = 0.24
+        mist.colors = [UIColor.clear.cgColor, UIColor(red: 0.78, green: 0.60, blue: 1, alpha: mistOpacity).cgColor,
+                       UIColor(red: 0.34, green: 0.81, blue: 0.94, alpha: mistOpacity).cgColor, UIColor.clear.cgColor]
+        mist.isHidden = true
+        layer.insertSublayer(mist, at: 0)
+        for view in [clock, progress, divider, extra, other, jobDivider, jobs] { addSubview(view); view.isHidden = true }
 
         let unit = Self.clockSize / 24
         let center = InkTabArt.clockCenter
@@ -61,17 +90,42 @@ final class WorkCapsule: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func update(items: [TodoItem], helpers: [String], tasksRunning: Bool = true, paused: Bool = false, completed: Bool = false) {
-        // Finished history is not a completion event. Only the controller can start the brief checkmark state.
-        let finished = completed && !items.isEmpty && items.allSatisfy { $0.status == .completed }
+    func update(items: [TodoItem], helpers: [String], tasksRunning: Bool = true, paused: Bool = false,
+                completed: Bool = false, background: Background = .none) {
         let active = TodoRules.active(items)
-        self.paused = paused
-        turning = active && tasksRunning && !paused
+        let planDone = completed && !items.isEmpty && items.allSatisfy { $0.status == .completed }
+        let changed = self.background != background
+        self.background = background
+        let mixed = active || !helpers.isEmpty
+        let failure = background == .failed || background == .offline
+        let runningJob: Bool
+        if case .running(let count, _) = background {
+            runningJob = true
+            jobs.text = mixed ? String(localized: "Background · \(count)") : nil
+        } else {
+            runningJob = false
+            jobs.text = nil
+        }
+        jobs.isHidden = jobs.text == nil
+        jobDivider.isHidden = jobs.isHidden
+        mist.isHidden = helpers.isEmpty || failure
+        let finished = background == .finished || (planDone && background == .none)
+        self.paused = paused && !runningJob
+        turning = !failure && (runningJob || (active && tasksRunning && !paused))
         completedAt = finished ? (completedAt ?? CACurrentMediaTime()) : nil
-        clock.isHidden = !active && !finished
-        progress.isHidden = clock.isHidden
-        progress.text = clock.isHidden ? nil : TurnPlan.count(items)
-        divider.isHidden = clock.isHidden || helpers.isEmpty
+        clock.isHidden = !active && !finished && !runningJob && !failure
+        if failure || background == .finished {
+            progress.text = background.title
+        } else if active || (planDone && !runningJob) {
+            progress.text = TurnPlan.count(items)
+        } else {
+            progress.text = mixed ? nil : background.title
+        }
+        progress.isHidden = progress.text == nil
+        progress.minimumScaleFactor = background == .none ? 0 : 0.85
+        progress.textColor = failure ? ChatPalette.tintText : ChatPalette.label
+        divider.isHidden = progress.isHidden || helpers.isEmpty || failure
+        if changed { clock.image = nil }
         paintClock()
         if ids != helpers {
             ids = helpers
@@ -92,8 +146,11 @@ final class WorkCapsule: UIView {
         guard !clock.isHidden else { return }
         let check = completedAt != nil
         let scale = max(1, traitCollection.displayScale)
-        let tint = check ? ChatPalette.green : turning ? ChatPalette.red : ChatPalette.label2
-        if clock.image?.scale != scale || hand.isHidden != check {
+        let failed = background == .failed || background == .offline
+        let tint = check ? ChatPalette.green : (failed || turning) ? ChatPalette.tintText : ChatPalette.label2
+        if failed {
+            clock.image = UIImage(systemName: "exclamationmark.circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))
+        } else if clock.image?.scale != scale || hand.isHidden != check {
             let art = InkTabArt(face: .jobs, size: Self.clockSize, active: false, running: !check)
             clock.image = art.image(progress: 0, scale: scale, includeLongHand: false).withRenderingMode(.alwaysTemplate)
         }
@@ -101,7 +158,7 @@ final class WorkCapsule: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         hand.contentsScale = scale
-        hand.isHidden = check
+        hand.isHidden = check || failed
         hand.strokeColor = tint.resolvedColor(with: traitCollection).cgColor
         CATransaction.commit()
     }
@@ -110,10 +167,11 @@ final class WorkCapsule: UIView {
         other.isHidden = !hasOtherActivity
         let font = ShelfText.subheadline
         progress.font = InkBotFont.monoDigitFace(ofSize: font.pointSize, weight: .medium)
+        jobs.font = progress.font
         extra.font = ShelfText.footnoteBold
         let clockWidth = clock.isHidden ? 0 : Self.clockSize + Self.clockGap
         let padding: CGFloat = 28 + (hasOtherActivity ? 22 : 0) + clockWidth + (divider.isHidden ? 0 : 19)
-        let width = maxWidth - padding
+        let width = maxWidth - padding - jobWidth(maxWidth)
         var count = min(2, ids.count)
         let digits = progress.isHidden ? 0 : ceil(progress.intrinsicContentSize.width)
         var used: CGFloat = 0
@@ -135,7 +193,11 @@ final class WorkCapsule: UIView {
             faces.append(face)
         }
         setNeedsLayout()
-        return CGSize(width: min(maxWidth, max(44, padding + used)), height: max(44, ceil(font.lineHeight) + 18))
+        return CGSize(width: min(maxWidth, max(44, padding + used + jobWidth(maxWidth))), height: max(44, ceil(font.lineHeight) + 18))
+    }
+
+    private func jobWidth(_ width: CGFloat) -> CGFloat {
+        jobs.isHidden ? 0 : min(ceil(jobs.intrinsicContentSize.width) + 19, max(0, width - 55) * 0.53)
     }
 
     private func robotWidth(_ count: Int) -> CGFloat {
@@ -160,6 +222,10 @@ final class WorkCapsule: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         layer.cornerRadius = bounds.height / 2
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        mist.frame = bounds.insetBy(dx: -bounds.width * 0.2, dy: 0)
+        CATransaction.commit()
         var x: CGFloat = 14
         func place(_ view: UIView, _ w: CGFloat, _ h: CGFloat, gap: CGFloat = 0) {
             guard !view.isHidden else { return }
@@ -167,7 +233,8 @@ final class WorkCapsule: UIView {
             x += w + gap
         }
         place(clock, Self.clockSize, Self.clockSize, gap: Self.clockGap)
-        let reserve = robotWidth(faces.count) + (other.isHidden ? 0 : 22) + (divider.isHidden ? 0 : 19)
+        let jobSpace = jobWidth(bounds.width)
+        let reserve = robotWidth(faces.count) + (other.isHidden ? 0 : 22) + (divider.isHidden ? 0 : 19) + jobSpace
         let textSpace = max(0, bounds.width - x - 14 - reserve)
         let suffix = extra.isHidden ? 0 : ceil(extra.intrinsicContentSize.width)
         let digits = progress.isHidden ? 0 : ceil(progress.intrinsicContentSize.width)
@@ -180,6 +247,11 @@ final class WorkCapsule: UIView {
         }
         if !faces.isEmpty { x += 2 }
         place(extra, overflow, bounds.height)
+        if !jobs.isHidden {
+            x = bounds.width - 14 - (other.isHidden ? 0 : 22) - jobSpace + 9
+            place(jobDivider, 1, 14, gap: 9)
+            place(jobs, max(0, jobSpace - 19), bounds.height)
+        }
         x = bounds.width - 29
         place(other, 15, 15)
         syncMotion()
@@ -190,6 +262,19 @@ final class WorkCapsule: UIView {
     @objc private func syncMotion() {
         let moving = !paused && !InkBotMotion.reduced && !bounds.isEmpty && AppVisibility.isViewVisiblyOnScreen(self)
             && window?.windowScene?.activationState != .background
+        if moving && !mist.isHidden {
+            if mist.animation(forKey: "drift") == nil {
+                let drift = CABasicAnimation(keyPath: "transform.translation.x")
+                drift.fromValue = -24
+                drift.toValue = 24
+                drift.duration = 4
+                drift.autoreverses = true
+                drift.repeatCount = .infinity
+                drift.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                drift.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+                mist.add(drift, forKey: "drift")
+            }
+        } else { mist.removeAnimation(forKey: "drift") }
         if moving && turning {
             if hand.animation(forKey: "turn") == nil {
                 let turn = CABasicAnimation(keyPath: "transform.rotation.z")
@@ -197,7 +282,7 @@ final class WorkCapsule: UIView {
                 turn.toValue = 2 * CGFloat.pi
                 turn.isAdditive = true
                 turn.timingFunction = CAMediaTimingFunction(name: .linear)
-                turn.duration = 1.8
+                turn.duration = 4
                 turn.repeatCount = .infinity
                 turn.preferredFrameRateRange = InkBotMotion.pulseFrameRate
                 hand.add(turn, forKey: "turn")
@@ -216,7 +301,7 @@ final class WorkCapsule: UIView {
         }
     }
 
-    /// The controller removes the group at 1.23 s. Re-layout and helper updates keep the original deadline.
+    /// The fade starts once per verified completion, not on each layout pass.
     private func syncCompletion(_ moving: Bool) {
         for view in [clock, progress, divider] {
             let layer = view.layer
@@ -228,8 +313,8 @@ final class WorkCapsule: UIView {
             let fade = CABasicAnimation(keyPath: "opacity") // InkBotMotion.reduced checked by syncMotion
             fade.fromValue = 1
             fade.toValue = 0
-            fade.beginTime = layer.convertTime(completedAt + 1.05, from: nil)
-            fade.duration = 0.18
+            fade.beginTime = layer.convertTime(completedAt + (background == .finished ? 0.65 : 1.05), from: nil)
+            fade.duration = background == .finished ? 0.32 : 0.18
             fade.fillMode = .forwards
             fade.isRemovedOnCompletion = false
             layer.add(fade, forKey: "completion")

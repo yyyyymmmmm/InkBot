@@ -74,7 +74,7 @@ struct WorkCapsuleTests {
             return
         }
         let turn = try #require(hand.animation(forKey: "turn") as? CABasicAnimation)
-        #expect(turn.keyPath == "transform.rotation.z" && turn.duration == 1.8 && turn.repeatCount == .infinity)
+        #expect(turn.keyPath == "transform.rotation.z" && turn.duration == 4 && turn.repeatCount == .infinity)
         let robots = movingRobots()
         try #require(robots.count == 2)
         #expect(robots[0].layer.animation(forKey: "lift")?.timeOffset != robots[1].layer.animation(forKey: "lift")?.timeOffset)

@@ -59,7 +59,7 @@ struct ActivityPillLayoutTests {
         layout(shelf)
         #expect(shelf.summaryHeader.spinner?.mark == .ring(done: 2, total: 5))
         shelf.summary = ActivityPill(entries: [.init(kind: .background, words: "Work", isRunning: true)])
-        shelf.allowsBackgroundLine = false
+        shelf.allowsBackgroundSheet = false
         layout(shelf)
         #expect(shelf.summaryHeader.spinner?.mark == .breath)
         shelf.summary.entries[0].isRunning = false
@@ -67,30 +67,30 @@ struct ActivityPillLayoutTests {
         #expect(shelf.summaryHeader.spinner == nil)
     }
 
-    @Test func independentBackgroundLineHasAFullWidthTargetAndYieldsToCalls() {
+    @Test func independentBackgroundUsesCenteredWorkCapsuleAndYieldsToCalls() {
         let shelf = makeShelf()
-        shelf.allowsBackgroundLine = true
+        shelf.allowsBackgroundSheet = true
+        shelf.work.update(items: [], helpers: [], background: .running(1, "Preparing a report"))
         shelf.summary = ActivityPill(entries: [.init(kind: .background, words: "Preparing a report", isRunning: true)])
         layout(shelf, width: 310)
         let header = shelf.summaryHeader
-        #expect(shelf.showsBackgroundLine)
-        #expect(shelf.collapsedWidth(for: 310) == 310)
-        #expect(header.bounds.width == 310 && header.bounds.height >= 44)
-        #expect(header.label.text == "Preparing a report")
-        #expect(!header.valueLabel.isHidden && !header.leadingIcon.isHidden)
-        #expect(header.spinner == nil, "the shared activity ring is the only animation")
-        #expect(header.label.frame.maxX < header.valueLabel.frame.minX)
-        #expect(shelf.point(inside: CGPoint(x: 300, y: 22), with: nil))
+        #expect(shelf.opensBackgroundSheet && shelf.showsWorkCapsule)
+        #expect(shelf.collapsedWidth(for: 310) < 310)
+        #expect(abs(header.frame.midX - 155) <= 0.5 && header.bounds.height >= 44)
+        #expect(header.label.isHidden && header.valueLabel.isHidden && header.leadingIcon.isHidden)
+        #expect(shelf.work.progress.text == "Preparing a report")
+        #expect(header.spinner == nil)
+        #expect(shelf.point(inside: CGPoint(x: 155, y: 22), with: nil))
         shelf.summary.entries.append(.init(kind: .phone, words: "Call", needsAttention: true))
         shelf.summaryIcon = ("phone.fill", .systemGreen)
         layout(shelf, width: 310)
-        #expect(shelf.showsCallNotice && !shelf.showsBackgroundLine)
+        #expect(shelf.showsCallNotice && !shelf.opensBackgroundSheet)
         #expect(header.valueLabel.isHidden)
         shelf.summaryIcon = nil
         shelf.summary.entries.removeLast()
         shelf.expanded = true
         layout(shelf, width: 310)
-        #expect(!shelf.showsBackgroundLine && header.leadingIcon.isHidden)
+        #expect(!shelf.opensBackgroundSheet && header.leadingIcon.isHidden)
     }
 
     @Test func backgroundPurposeAndInlineIdentityNeverUseShellArgumentsAsIDs() {

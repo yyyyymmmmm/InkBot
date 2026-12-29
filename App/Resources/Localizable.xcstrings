@@ -1,6 +1,46 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Background · %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台 %lld"
+          }
+        }
+      }
+    },
+    "%lld background jobs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项后台任务"
+          }
+        }
+      }
+    },
+    "Background connection lost": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台连接中断"
+          }
+        }
+      }
+    },
+    "Reconnect to check the original tasks without restarting them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新连接后会检查原任务，不会重复启动。"
+          }
+        }
+      }
+    },
     "A writable gateway connection is required for setup.": {
       "localizations": {
         "zh-Hans": {

@@ -80,6 +80,11 @@ import UIKit
     private var backgroundStopping: Set<String> = []
     private var backgroundPoll: Task<Void, Never>?
     private weak var backgroundSheet: BackgroundTasksSheet?
+    private var jobFailures: [BackgroundProcess] = []
+    private var jobDismissal: Task<Void, Never>?
+    private var jobSucceeded = false
+    private var jobBatchIncomplete = false
+    private var foldedJob: WorkCapsule.Background = .none
     private var inlineJobIDs: Set<String> = []
     private lazy var backgroundBody: BackgroundTasksBody = {
         let body = BackgroundTasksBody()
@@ -216,7 +221,26 @@ import UIKit
                 self.onPhoneChip?()
                 return
             }
-            if self.shelf.showsBackgroundLine {
+            if self.shelf.showsWorkCapsule {
+                if self.foldedJob == .failed { self.showJobFailures(); return }
+                if self.foldedJob == .offline {
+                    guard let chat = self.chat, let live = chat.session as? LiveChatSession,
+                          chat.presentedViewController == nil else { return }
+                    let alert = UIAlertController(title: String(localized: "Background connection lost"),
+                                                  message: String(localized: "Reconnect to check the original tasks without restarting them."),
+                                                  preferredStyle: .alert)
+                    alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+                    alert.addAction(UIAlertAction(title: String(localized: "Reconnect"), style: .default) { [weak self, weak live] _ in
+                        guard let live, let self, self.chat?.session as? LiveChatSession === live else { return }
+                        if live.connection != .ready { live.reconnectNow() }
+                        self.pollBackground()
+                    })
+                    chat.present(alert, animated: true)
+                    return
+                }
+                if self.foldedJob == .finished { return }
+            }
+            if self.shelf.opensBackgroundSheet {
                 self.openBackgroundTasks()
                 return
             }
@@ -490,7 +514,7 @@ import UIKit
                 if !first { await PowerPolls.wait(.seconds(Self.backgroundPollSeconds), floor: .zero) }
                 first = false
                 guard !Task.isCancelled, let live, live.offersRunningCommands else { break }
-                let list = await live.runningCommands()
+                let list = await live.commandSnapshot()
                 guard !Task.isCancelled, let self else { return }
                 guard self.chat?.session as? LiveChatSession === live else { break }
                 if let list { self.showBackground(list) }
@@ -500,13 +524,63 @@ import UIKit
         }
     }
 
+    private func showJobFailures() {
+        guard let chat, chat.presentedViewController == nil, !jobFailures.isEmpty else { return }
+        let failures = jobFailures
+        let text = failures.map { job in
+            guard let code = job.exitCode else { return job.activityPurpose }
+            return job.activityPurpose + " · " + String(localized: "Exit code: \(code)")
+        }.joined(separator: "\n")
+        let alert = UIAlertController(title: String(localized: "Background task failed"), message: text, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: String(localized: "Dismiss"), style: .default) { [weak self] _ in
+            self?.jobFailures.removeAll { failures.contains($0) }
+            self?.updateShelf(animated: true)
+        })
+        chat.present(alert, animated: true)
+    }
+
+    // Only acknowledge transitions observed in this chat. Absence, cancellation and missing
+    // exit codes are not proof of success; never replay old exits from the gateway history.
+    private func recordJobExits(_ snapshot: [BackgroundProcess], running: Set<String>) {
+        if !running.isEmpty {
+            jobSucceeded = false
+            jobDismissal?.cancel()
+            jobDismissal = nil
+        }
+        guard !backgroundTasks.isEmpty else { jobBatchIncomplete = false; return }
+        for old in backgroundTasks where !running.contains(old.id) {
+            guard !backgroundStopping.contains(old.id),
+                  let result = snapshot.first(where: { $0.id == old.id && $0.startedAt == old.startedAt }),
+                  result.status == "exited" || result.status == "failed" || result.status == "completed" else {
+                jobBatchIncomplete = true
+                continue
+            }
+            if result.status == "failed" || (result.exitCode ?? 0) != 0 {
+                var failure = old
+                failure.exitCode = result.exitCode
+                failure.status = result.status
+                jobFailures.append(failure)
+                jobBatchIncomplete = true
+            } else if result.exitCode == nil { jobBatchIncomplete = true }
+        }
+        guard running.isEmpty, !jobBatchIncomplete, jobFailures.isEmpty, attached,
+              shelf.showsWorkCapsule, !shelf.expanded, case .running = foldedJob else { return }
+        jobSucceeded = true
+        jobDismissal = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(970)) } catch { return }
+            self?.jobSucceeded = false
+            self?.jobDismissal = nil
+            self?.updateShelf(animated: true)
+        }
+    }
+
     private func showBackground(_ fetched: [BackgroundProcess]) {
         guard let chat else { return }
         // Each job is named by the bot's own words before the call that started it, read from this chat's transcript
         // (its newest 300 messages: a job started further back is named from its command).
         let messages = Array(chat.session.messages.suffix(300))
         let now = Date().timeIntervalSince1970
-        let list = fetched.map { job -> BackgroundProcess in
+        let list = fetched.filter(\.isRunning).map { job -> BackgroundProcess in
             var job = job
             if let matched = BackgroundJobWords.match(for: job.command, in: messages) {
                 job.botWords = matched.botWords
@@ -517,6 +591,7 @@ import UIKit
             return job
         }
         let ids = Set(list.map(\.id))
+        recordJobExits(fetched, running: ids)
         var freshnessChanged = false
         for job in list {
             let priorTail = backgroundLastTails[job.id]
@@ -610,7 +685,7 @@ import UIKit
                 let host = self.backgroundSheet?.navigationController?.topViewController ?? chat
                 FailureAlert.present(title: String(localized: "Couldn’t Stop the Task"), reason: MenusError.text(error), from: host)
             }
-            if let list = await live.runningCommands(), self?.chat?.session as? LiveChatSession === live {
+            if let list = await live.commandSnapshot(), self?.chat?.session as? LiveChatSession === live {
                 self?.showBackground(list)
             }
             self?.updateShelf(animated: true)
@@ -1553,13 +1628,28 @@ import UIKit
         let finishing = acknowledgingPlan(a.liveTodos, phase: phase)
         lastWorkPhase = phase
         if let todos = a.liveTodos, TodoRules.active(todos) || finishing { present.insert(.tasks) }
-        shelf.work.update(items: a.liveTodos ?? (previousShown ? a.retainedTodos : []), helpers: live.map(\.id),
-                          tasksRunning: phase.running && !previousShown, paused: phase.paused, completed: finishing)
         if !shown.isEmpty { present.insert(.subagents) }
         if previousShown { present.insert(.previousTasks) }
         inlineJobIDs = visibleJobIDs(in: chat)
         let independent = backgroundTasks.filter { !inlineJobIDs.contains($0.id) }
-        if !independent.isEmpty || (shelf.expanded && !backgroundTasks.isEmpty) { present.insert(.background) }
+        let plan = a.liveTodos ?? (previousShown ? a.retainedTodos : [])
+        if !jobFailures.isEmpty && !shelf.expanded {
+            foldedJob = .failed
+        } else if !independent.isEmpty && chat.session.connection != .ready && !shelf.expanded {
+            foldedJob = .offline
+        } else if let first = independent.first {
+            let label = backgroundStopping.contains(first.id) ? String(localized: "Stopping…") : first.activityPurpose
+            foldedJob = .running(independent.count, label)
+        } else if jobSucceeded && present.isEmpty && visibleTeammates.isEmpty && browserChip == nil && phoneChip == nil && !phase.running {
+            foldedJob = .finished
+        } else {
+            foldedJob = .none
+            jobSucceeded = false
+        }
+        let alerting = foldedJob == .failed || foldedJob == .offline
+        shelf.work.update(items: plan, helpers: alerting ? [] : live.map(\.id), tasksRunning: phase.running && !previousShown,
+                          paused: phase.paused, completed: finishing, background: foldedJob)
+        if foldedJob != .none || (shelf.expanded && !backgroundTasks.isEmpty) { present.insert(.background) }
         if !visibleTeammates.isEmpty { present.insert(.teammates) }   // [v0.23.3]
         if browserChip != nil { present.insert(.browser) }      // [browser]
         if phoneChip != nil { present.insert(.phone) }          // [phone-calls]
@@ -1706,14 +1796,9 @@ import UIKit
             var historical = false
             switch kind {
             case .background:
-                if chat.traitCollection.userInterfaceIdiom == .phone, !shelf.expanded, let first = independent.first {
-                    words = independent.count > 1 ? String(localized: "\(independent.count) active")
-                        : backgroundStopping.contains(first.id) ? String(localized: "Stopping…") : first.activityPurpose
-                    accessibilityWords = String(localized: "Background Tasks") + ", " + words
-                } else {
-                    words = String(localized: "\(backgroundTasks.count) background")
-                    accessibilityWords = words
-                }
+                words = foldedJob.title ?? String(localized: "\(backgroundTasks.count) background")
+                accessibilityWords = words
+                running = !backgroundTasks.isEmpty
             case .teammates:
                 attention = teammateSummary.needsAttention
                 running = teammateSummary.isWorking
@@ -1766,7 +1851,7 @@ import UIKit
         }
         let keepReview = DeviceWord.isMac && idle && shelf.keepsReviewEntry(next: nextSummary)
         shelf.summary = nextSummary
-        shelf.allowsBackgroundLine = chat.traitCollection.userInterfaceIdiom == .phone
+        shelf.allowsBackgroundSheet = chat.traitCollection.userInterfaceIdiom == .phone
         shelf.summaryIcon = opensCallDirectly   // [phone-calls]
             ? (phoneChip?.asking == true ? "exclamationmark" : "phone.fill",
                phoneChip?.asking == true ? PhoneCardColors.attention : ChatPalette.green) : nil

@@ -25,10 +25,15 @@ extension LiveChatSession {
     /// The chat's running background commands, newest last; nil when the gateway can't say (no runtime yet, an older
     /// Hermes, offline), so the list keeps what it showed.
     func runningCommands() async -> [BackgroundProcess]? {
+        await commandSnapshot()?.filter(\.isRunning)
+    }
+
+    /// Keep exit codes for the shelf; other consumers only manage running commands.
+    func commandSnapshot() async -> [BackgroundProcess]? {
         guard runtimeSessionId != nil, !menus.processesMissing else { return nil }
         do {
             let answer = try await sessionCall("process.list", timeout: .seconds(5), runtime: .required) { _ in [:] }
-            return BackgroundProcess.list(answer).filter(\.isRunning)
+            return BackgroundProcess.list(answer)
         } catch {
             if SlashResults.isMissingMethod(error) { menus.processesMissing = true; return [] }
             return nil
