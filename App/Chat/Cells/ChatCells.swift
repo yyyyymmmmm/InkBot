@@ -3359,7 +3359,7 @@ final class ChatWaitingCell: ChatBaseCell {
                 orb?.isHidden = true
                 label.isHidden = true
                 disclosure.isHidden = true
-                let dots = startupDots ?? WorkingDotsLayerView(dot: dp(5), gap: dp(4), bubble: true)
+                let dots = startupDots ?? WorkingDotsLayerView(dot: dp(5), gap: dp(4), chatWave: true)
                 startupDots = dots
                 contentView.addSubview(dots)
                 dots.frame = line.directed(CGRect(x: w.capsule.minX, y: frame.minY, width: dp(24), height: frame.height))

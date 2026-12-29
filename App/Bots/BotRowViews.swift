@@ -192,11 +192,13 @@ final class WorkingDotsLayerView: UIView {
     private let dotLayers = [CALayer(), CALayer(), CALayer()]
     private var animationObservers: [NSObjectProtocol] = []
     private let bubble: Bool
+    private let chatWave: Bool
 
     private let ink: UIColor
 
-    init(dot: CGFloat, gap: CGFloat, ink: UIColor = InkBotPalette.onTintFill, bubble: Bool = false) {
-        self.bubble = bubble
+    init(dot: CGFloat, gap: CGFloat, ink: UIColor = InkBotPalette.onTintFill, bubble: Bool = false, chatWave: Bool = false) {
+        self.chatWave = chatWave
+        self.bubble = bubble || chatWave
         self.ink = ink
         self.dot = dot
         self.gap = gap
@@ -262,19 +264,24 @@ final class WorkingDotsLayerView: UIView {
 
     private func syncAnimation() {
         guard window != nil, !InkBotMotion.reduced, AppVisibility.shared.isVisible,
-              !bubble || !InkBotMotion.decorativeStill else {
+              (chatWave ? !AppVisibility.shared.isOccludedOrAway : (!bubble || !InkBotMotion.decorativeStill)) else {
             for d in dotLayers { d.removeAnimation(forKey: "wave"); d.opacity = bubble ? 1 : 0.65 }
             return
         }
         let now = CACurrentMediaTime()
-        let duration: CFTimeInterval = bubble ? 2.05 : 1.2
+        let duration: CFTimeInterval = bubble && !chatWave ? 2.05 : 1.2
+        let stagger: CFTimeInterval = chatWave ? 0.15 : (bubble ? 0.13 : 0.2)
         let cycle = now.truncatingRemainder(dividingBy: duration)
         let ease = CAMediaTimingFunction(name: .easeInEaseOut)
         for (i, d) in dotLayers.enumerated() {
             guard d.animation(forKey: "wave") == nil else { continue }
             d.opacity = bubble ? 1 : 0.3
             let anim = CAKeyframeAnimation(keyPath: bubble ? "transform.translation.y" : "opacity") // motion-ok: syncAnimation guards reduced motion
-            if bubble {
+            if chatWave {
+                // Rise for 320 ms, settle by 700 ms. The last dot rests for 200 ms.
+                anim.values = [0, -4, 0, 0]
+                anim.keyTimes = [0, NSNumber(value: 0.32 / duration), NSNumber(value: 0.70 / duration), 1]
+            } else if bubble {
                 anim.values = [0, -1.8, 0, 0]
                 anim.keyTimes = [0.0, 0.095, 0.21, 1.0]
             } else {
@@ -284,7 +291,7 @@ final class WorkingDotsLayerView: UIView {
             anim.timingFunctions = [ease, ease, CAMediaTimingFunction(name: .linear)]
             anim.duration = duration
             anim.repeatCount = .infinity
-            anim.beginTime = now - cycle + Double(i) * (bubble ? 0.13 : 0.2) - duration
+            anim.beginTime = now - cycle + Double(i) * stagger - duration
             anim.preferredFrameRateRange = InkBotMotion.pulseFrameRate
             d.add(anim, forKey: "wave")
         }
