@@ -319,7 +319,7 @@ private final class CapsuleRobot: UIView {
         veil.frame = bounds.insetBy(dx: -travel, dy: 0)
         veil.startPoint = CGPoint(x: 0, y: 0.375)
         veil.endPoint = CGPoint(x: 1, y: 0.625)
-        veil.colors = [UIColor.black.cgColor, UIColor.black.withAlphaComponent(0.63).cgColor, UIColor.black.cgColor]
+        veil.colors = [UIColor.black.cgColor, UIColor.black.withAlphaComponent(0.68).cgColor, UIColor.black.cgColor]
         veil.locations = [0.34, 0.48, 0.62]
         layer.mask = veil
         let sweep = loop("transform.translation.x", duration: 3.6, offset: lead)
