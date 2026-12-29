@@ -1,0 +1,4 @@
+name: inkbot-routes
+version: '0.1.0'
+description: Advertise existing authenticated Webapp origins to authorized InkBot clients.
+author: InkBot
