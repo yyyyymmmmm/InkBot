@@ -45,6 +45,24 @@ final class ActivityObservation {
         var unreadHelperFailures: [String: SubagentProgress] = [:]
         var readHelperFailures: Set<String> = []
         var todos = TodoState()
+        // Only a child first observed during this plan's turn can keep it live
+        // after the parent stops streaming. Never promote a retained list alone.
+        var planChildren: Set<String> = []
+        var delegatedPlan: [TodoItem] = []
+
+        mutating func beginPlanTurn() -> Bool {
+            let hadPlan = !delegatedPlan.isEmpty
+            planChildren.removeAll()
+            delegatedPlan = []
+            return todos.beginTurn() || hadPlan
+        }
+
+        var visiblePlan: [TodoItem]? {
+            if let displayed = todos.displayed { return displayed }
+            guard !interrupted, !delegatedPlan.isEmpty, todos.retained == delegatedPlan,
+                  roster.items.contains(where: { $0.isLive && planChildren.contains($0.id) }) else { return nil }
+            return delegatedPlan
+        }
         // Session authority can deliver a prior turn's terminal after a new admission starts.
         var generation: Int?
         var admission: String?
@@ -161,7 +179,7 @@ final class ActivityObservation {
 
     func activity(_ runtimeId: String?) -> ChatActivity {
         guard let runtimeId, let chat = chats[runtimeId] else { return ChatActivity() }
-        return ChatActivity(runtimeId: runtimeId, subagents: chat.roster.items, liveTodos: chat.todos.displayed, retainedTodos: chat.todos.retained,
+        return ChatActivity(runtimeId: runtimeId, subagents: chat.roster.items, liveTodos: chat.visiblePlan, retainedTodos: chat.todos.retained,
                             control: chat.control, nativeSubagentEvents: chat.nativeSubagentEvents, tails: chat.tails,
                             unreadHelperFailures: chat.unreadHelperFailures.values.sorted { $0.id < $1.id })
     }
@@ -362,7 +380,7 @@ final class ActivityObservation {
                 guard generation >= current else { return }
                 if generation == current, chat.ended, running == true { return }
                 if generation > current {
-                    changed = chat.todos.beginTurn()
+                    changed = chat.beginPlanTurn()
                     chat.admission = nil
                 }
             }
@@ -433,6 +451,8 @@ final class ActivityObservation {
         chat.interrupted = true
         chat.ended = true
         let a = chat.roster.clear(), b = chat.todos.clear()
+        chat.planChildren.removeAll()
+        chat.delegatedPlan = []
         if a || b {
             chat.version += 1
             chats[runtimeId] = chat
@@ -478,7 +498,7 @@ final class ActivityObservation {
             }
             if !start, !newer, let admission, let active = chat.admission, admission != active { return }
             if newer || (start && (chat.ended || (admission != nil && admission != chat.admission))) {
-                changed = chat.todos.beginTurn()
+                changed = chat.beginPlanTurn()
                 chat.admission = nil
             }
             if start || newer { chat.ended = false }
@@ -502,7 +522,12 @@ final class ActivityObservation {
                 changed = true
             }
             let create = type == "subagent.spawn_requested" || type == "subagent.start"
+            let existing = create ? Set(chat.roster.items.map(\.id)) : []
             if chat.roster.upsert(payload, createIfMissing: create, eventType: type, now: t) { changed = true }
+            if create, !chat.ended, event.generation == nil || chat.generation == nil || event.generation == chat.generation,
+               event.admissionId == nil || chat.admission == nil || event.admissionId == chat.admission {
+                chat.planChildren.formUnion(chat.roster.items.map(\.id).filter { !existing.contains($0) })
+            }
         case "todo.updated":
             guard !chat.interrupted, !chat.ended, !TodoRules.rejected(p),
                   let todos = TodoRules.parseTodos(p, strict: true) else { break }
@@ -530,11 +555,15 @@ final class ActivityObservation {
             }
         case "message.complete", "error":
             chat.ended = true
+            if event.type == "error" { chat.delegatedPlan = [] }
             if chat.todos.dropActive() { changed = true }
             if event.type == "message.complete", chat.roster.pruneLiveDelegateStandIns() { changed = true }
             readControlAfter = true
         default:
             break
+        }
+        if !chat.ended, let plan = chat.todos.live {
+            chat.delegatedPlan = TodoRules.active(plan) && !chat.planChildren.isEmpty ? plan : []
         }
         if changed { chat.version += 1 }
         chats[rid] = chat

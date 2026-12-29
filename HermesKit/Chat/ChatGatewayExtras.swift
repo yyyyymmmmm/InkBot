@@ -60,6 +60,8 @@ nonisolated struct BackgroundProcess: Hashable, Sendable, Identifiable {
     var watchHit: String? = nil
     /// [background] When the job last printed output (epoch seconds), if the gateway reports `last_output_at`.
     var lastOutputAt: Double? = nil
+    /// Only explicit, job-wide measurements. Output tails can refer to unrelated subtasks.
+    var progressFraction: Double? = nil
     /// [background] The bot's own sentence before the call that started it (`BackgroundJobWords.botWords`), filled in
     /// by the chat from its transcript; nil when the bot said nothing or the call is out of the loaded history.
     var botWords: String? = nil
@@ -228,8 +230,15 @@ nonisolated struct BackgroundProcess: Hashable, Sendable, Identifiable {
                                      pid: entry["pid"]?.int,
                                      watchPatterns: patterns,
                                      watchHit: entry["watch_hit"]?.nonEmptyString,
-                                     lastOutputAt: parseTimestamp(entry["last_output_at"]))
+                                     lastOutputAt: parseTimestamp(entry["last_output_at"]),
+                                     progressFraction: measuredProgress(entry))
         }
+    }
+
+    private static func measuredProgress(_ entry: JSONValue) -> Double? {
+        if case .number(let fraction)? = entry["progress_fraction"], (0...1).contains(fraction) { return fraction }
+        if case .number(let percent)? = entry["progress_percent"], (0...100).contains(percent) { return percent / 100 }
+        return nil
     }
 }
 

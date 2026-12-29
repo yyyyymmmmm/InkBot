@@ -10,6 +10,8 @@ import UIKit
 
 final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
     var workColors: [String: String] = [:]
+    var progressOverview = false
+    var reconnecting = false
     var onSelect: ((String?) -> Void)?
     var onSteer: ((String, String) -> Void)?
     var onStop: ((String) -> Void)?
@@ -127,7 +129,8 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
                 rows[child.id] = r
                 return r
             }()
-            row.update(child, picked: wide && child.id == sel, drillIn: !wide, now: now, color: workColors[child.id])
+            row.update(child, picked: wide && child.id == sel, drillIn: !wide, now: now, color: workColors[child.id],
+                       overview: progressOverview, offline: reconnecting)
         }
         alignTimerColumns()
         let wantedRows: [UIView] = ids.compactMap { rows[$0] }
@@ -404,14 +407,38 @@ final class SubagentRowView: ShelfRowControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func update(_ child: SubagentProgress, picked: Bool, drillIn: Bool, now: Double, color: String? = nil) {
+    private var compactTime = false
+
+    private func shortGoal(_ goal: String) -> String {
+        let separators = CharacterSet(charactersIn: "~/\\`：:；;。\n").union(.newlines)
+        var text = goal.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: separators).first ?? ""
+        for prefix in ["请", "独立处理", "负责", "制作并核验独立"] where text.hasPrefix(prefix) {
+            text.removeFirst(prefix.count)
+            text = text.trimmingCharacters(in: .whitespaces)
+        }
+        return text.isEmpty ? String(localized: "Helper") : text
+    }
+
+    func update(_ child: SubagentProgress, picked: Bool, drillIn: Bool, now: Double, color: String? = nil,
+                overview: Bool = false, offline: Bool = false) {
+        compactTime = overview
         self.child = child
         self.picked = picked
         layer.cornerRadius = panel ? 0 : InkBotShape.radius(12, .card)
         backgroundColor = picked ? ChatPalette.fill4 : .clear
-        if title.text != child.goal { title.text = child.goal }
-        title.numberOfLines = panel ? 1 : ShelfText.isLarge ? 0 : 2
+        let goal = overview ? shortGoal(child.goal) : child.goal
+        if title.text != goal { title.text = goal }
+        title.numberOfLines = panel || (overview && !ShelfText.isLarge) ? 1 : ShelfText.isLarge ? 0 : 2
         let line: String = {
+            if overview {
+                if offline && child.isLive { return String(localized: "Reconnecting…") }
+                guard child.status == .running else { return SubagentLook.word(child.status) }
+                switch child.currentTool {
+                case "read_file": return String(localized: "Reading…")
+                case "web_search", "search_files": return String(localized: "Searching…")
+                default: return String(localized: "In progress")
+                }
+            }
             if !child.isLive, let s = child.summary, !s.isEmpty { return s }
             return child.stream.last?.text ?? (child.status == .queued ? String(localized: "Queued") : String(localized: "Waiting for activity"))
         }()
@@ -433,7 +460,7 @@ final class SubagentRowView: ShelfRowControl {
         chevron.isHidden = !drillIn
         chevronWidth.constant = drillIn ? dp(10) : 0
         tick(now: now)
-        accessibilityLabel = "\(child.goal), \(SubagentLook.word(child.status))"
+        accessibilityLabel = overview ? goal : "\(child.goal), \(SubagentLook.word(child.status))"
         accessibilityValue = line
         accessibilityHint = drillIn ? String(localized: "Opens its steps") : nil
         accessibilityTraits = picked ? [.button, .selected] : .button
@@ -441,7 +468,8 @@ final class SubagentRowView: ShelfRowControl {
 
     func tick(now: Double) {
         guard let child else { return }
-        let text = SubagentRules.formatElapsed(SubagentLook.elapsed(child, now: now))
+        let elapsed = SubagentRules.formatElapsed(SubagentLook.elapsed(child, now: now))
+        let text = compactTime && elapsed.count == 4 && elapsed.contains(":") ? "0" + elapsed : elapsed
         if timer.text != text { timer.text = text }
         let characters = max(5, text.count)
         if characters != timerCharacters {

@@ -384,6 +384,9 @@ final class ActivityShelfView: UIView {
         turnedExpanded = expanded
         summaryHeader.accessibilityLabel = showsSummary ? summary.accessibilityLabel : String(localized: "All activity")
         summaryHeader.accessibilityValue = detail != nil ? String(localized: "detail") : expanded ? String(localized: "expanded") : String(localized: "collapsed")
+        if showsWorkCapsule, let percentage = work.measuredJob {
+            summaryHeader.accessibilityValue = String(localized: "Background Tasks") + " · " + percentage
+        }
         summaryHeader.accessibilityHint = opensBackgroundSheet ? String(localized: "Opens task details")
             : direct != nil ? String(localized: "Opens the call")
             : detail != nil ? String(localized: "Returns to activity categories") : expanded ? String(localized: "Collapses activity") : String(localized: "Shows activity categories")

@@ -25,8 +25,13 @@ final class WorkCapsule: UIView {
     let progress = UILabel()
     let divider = UIView()
     let clock = UIImageView()
-    private let hand = CAShapeLayer()
-    private var turning = false
+    private let track = CAShapeLayer()
+    private let arc = CAShapeLayer()
+    private let meter = JobMeter()
+    var measuredJob: String? { meter.isHidden ? nil : meter.percentage }
+    private var ratio: CGFloat = 0
+    private var leadingMeter: Bool { !meter.isHidden && jobs.isHidden }
+    private var markerWidth: CGFloat { leadingMeter ? JobMeter.width : clock.isHidden ? 0 : Self.clockSize }
     private var paused = false
     private var completedAt: CFTimeInterval?
     private let extra = UILabel()
@@ -63,19 +68,19 @@ final class WorkCapsule: UIView {
         layer.insertSublayer(mist, at: 0)
         for view in [clock, progress, divider, extra, other, jobDivider, jobs] { addSubview(view); view.isHidden = true }
 
-        let unit = Self.clockSize / 24
-        let center = InkTabArt.clockCenter
-        hand.bounds = CGRect(x: 0, y: 0, width: Self.clockSize, height: Self.clockSize)
-        hand.anchorPoint = CGPoint(x: center.x / 24, y: center.y / 24)
-        hand.position = CGPoint(x: center.x * unit, y: center.y * unit)
-        let needle = CGMutablePath()
-        needle.move(to: hand.position)
-        needle.addLine(to: CGPoint(x: hand.position.x, y: hand.position.y - InkTabArt.longHandLength * unit))
-        hand.path = needle
-        hand.lineCap = .round
-        hand.lineWidth = InkTabArt.handWidth * unit
-        hand.fillColor = nil
-        clock.layer.addSublayer(hand)
+        addSubview(meter)
+        meter.isHidden = true
+        let center = CGPoint(x: Self.clockSize / 2, y: Self.clockSize / 2)
+        let start = -CGFloat.pi / 2
+        let circle = UIBezierPath(arcCenter: center, radius: Self.clockSize / 2 - 2, startAngle: start,
+                                  endAngle: start + 2 * .pi, clockwise: true)
+        for segment in [track, arc] {
+            segment.path = circle.cgPath
+            segment.fillColor = nil
+            segment.lineWidth = 3
+            clock.layer.addSublayer(segment)
+        }
+        arc.strokeEnd = 0
 
         for name in [InkBotAccessibility.didChange, UIAccessibility.reduceMotionStatusDidChangeNotification,
                      AppVisibility.didChange, UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification,
@@ -83,7 +88,7 @@ final class WorkCapsule: UIView {
             NotificationCenter.default.addObserver(self, selector: #selector(syncMotion), name: name, object: nil)
         }
         registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance + [ThemeGenerationTrait.self, UITraitDisplayScale.self]) { (view: WorkCapsule, _) in
-            view.paintClock()
+            view.paintMarker()
             view.setNeedsLayout()
         }
     }
@@ -91,10 +96,10 @@ final class WorkCapsule: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     func update(items: [TodoItem], helpers: [String], tasksRunning: Bool = true, paused: Bool = false,
-                completed: Bool = false, background: Background = .none) {
+                completed: Bool = false, background: Background = .none, jobFraction: Double? = nil) {
         let active = TodoRules.active(items)
         let planDone = completed && !items.isEmpty && items.allSatisfy { $0.status == .completed }
-        let changed = self.background != background
+        ratio = CGFloat(items.filter { $0.status == .completed }.count) / CGFloat(max(1, items.count))
         self.background = background
         let mixed = active || !helpers.isEmpty
         let failure = background == .failed || background == .offline
@@ -110,10 +115,9 @@ final class WorkCapsule: UIView {
         jobDivider.isHidden = jobs.isHidden
         mist.isHidden = helpers.isEmpty || failure
         let finished = background == .finished || (planDone && background == .none)
-        self.paused = paused && !runningJob
-        turning = !failure && (runningJob || (active && tasksRunning && !paused))
+        self.paused = failure || (paused && !runningJob && !finished)
         completedAt = finished ? (completedAt ?? CACurrentMediaTime()) : nil
-        clock.isHidden = !active && !finished && !runningJob && !failure
+        clock.isHidden = !active && !finished && !failure
         if failure || background == .finished {
             progress.text = background.title
         } else if active || (planDone && !runningJob) {
@@ -125,8 +129,9 @@ final class WorkCapsule: UIView {
         progress.minimumScaleFactor = background == .none ? 0 : 0.85
         progress.textColor = failure ? ChatPalette.tintText : ChatPalette.label
         divider.isHidden = progress.isHidden || helpers.isEmpty || failure
-        if changed { clock.image = nil }
-        paintClock()
+        meter.isHidden = !runningJob
+        meter.configure(jobFraction, running: runningJob)
+        paintMarker()
         if ids != helpers {
             ids = helpers
             let remaining = Set(ids)
@@ -142,24 +147,34 @@ final class WorkCapsule: UIView {
         setNeedsLayout()
     }
 
-    private func paintClock() {
+    private func paintMarker() {
         guard !clock.isHidden else { return }
         let check = completedAt != nil
-        let scale = max(1, traitCollection.displayScale)
         let failed = background == .failed || background == .offline
-        let tint = check ? ChatPalette.green : (failed || turning) ? ChatPalette.tintText : ChatPalette.label2
-        if failed {
-            clock.image = UIImage(systemName: "exclamationmark.circle", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))
-        } else if clock.image?.scale != scale || hand.isHidden != check {
-            let art = InkTabArt(face: .jobs, size: Self.clockSize, active: false, running: !check)
-            clock.image = art.image(progress: 0, scale: scale, includeLongHand: false).withRenderingMode(.alwaysTemplate)
-        }
-        clock.tintColor = tint
+        let symbol = failed ? "exclamationmark.circle" : "checkmark.circle.fill"
+        clock.image = failed || check ? UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)) : nil
+        clock.tintColor = failed ? ChatPalette.tintText : check ? ChatPalette.green : .systemBlue
+        let old = arc.presentation()?.strokeEnd ?? arc.strokeEnd
+        let animate = !track.isHidden && !check && !failed && !paused
+            && window != nil && !isHidden && ratio > arc.strokeEnd
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        hand.contentsScale = scale
-        hand.isHidden = check || failed
-        hand.strokeColor = tint.resolvedColor(with: traitCollection).cgColor
+        track.isHidden = check || failed
+        arc.isHidden = track.isHidden
+        track.strokeColor = ChatPalette.label.withAlphaComponent(InkBotAlpha.border).resolvedColor(with: traitCollection).cgColor
+        arc.strokeColor = UIColor.systemBlue.resolvedColor(with: traitCollection).cgColor
+        if ratio != arc.strokeEnd || track.isHidden {
+            arc.removeAnimation(forKey: "advance")
+            arc.strokeEnd = ratio
+            if animate && !InkBotMotion.reduced {
+                let advance = CABasicAnimation(keyPath: "strokeEnd")
+                advance.fromValue = old
+                advance.toValue = ratio
+                advance.duration = 0.28
+                advance.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                arc.add(advance, forKey: "advance")
+            }
+        }
         CATransaction.commit()
     }
 
@@ -169,7 +184,7 @@ final class WorkCapsule: UIView {
         progress.font = InkBotFont.monoDigitFace(ofSize: font.pointSize, weight: .medium)
         jobs.font = progress.font
         extra.font = ShelfText.footnoteBold
-        let clockWidth = clock.isHidden ? 0 : Self.clockSize + Self.clockGap
+        let clockWidth = markerWidth > 0 ? markerWidth + Self.clockGap : 0
         let padding: CGFloat = 28 + (hasOtherActivity ? 22 : 0) + clockWidth + (divider.isHidden ? 0 : 19)
         let width = maxWidth - padding - jobWidth(maxWidth)
         var count = min(2, ids.count)
@@ -197,7 +212,7 @@ final class WorkCapsule: UIView {
     }
 
     private func jobWidth(_ width: CGFloat) -> CGFloat {
-        jobs.isHidden ? 0 : min(ceil(jobs.intrinsicContentSize.width) + 19, max(0, width - 55) * 0.53)
+        jobs.isHidden ? 0 : min(ceil(jobs.intrinsicContentSize.width) + 19 + JobMeter.width + Self.clockGap, max(0, width - 55) * 0.53)
     }
 
     private func robotWidth(_ count: Int) -> CGFloat {
@@ -233,6 +248,7 @@ final class WorkCapsule: UIView {
             x += w + gap
         }
         place(clock, Self.clockSize, Self.clockSize, gap: Self.clockGap)
+        if leadingMeter { place(meter, JobMeter.width, JobMeter.height, gap: Self.clockGap) }
         let jobSpace = jobWidth(bounds.width)
         let reserve = robotWidth(faces.count) + (other.isHidden ? 0 : 22) + (divider.isHidden ? 0 : 19) + jobSpace
         let textSpace = max(0, bounds.width - x - 14 - reserve)
@@ -250,7 +266,9 @@ final class WorkCapsule: UIView {
         if !jobs.isHidden {
             x = bounds.width - 14 - (other.isHidden ? 0 : 22) - jobSpace + 9
             place(jobDivider, 1, 14, gap: 9)
-            place(jobs, max(0, jobSpace - 19), bounds.height)
+            let bar = min(JobMeter.width, max(0, jobSpace - 19) / 2)
+            place(meter, bar, JobMeter.height, gap: Self.clockGap)
+            place(jobs, max(0, jobSpace - 19 - bar - Self.clockGap), bounds.height)
         }
         x = bounds.width - 29
         place(other, 15, 15)
@@ -275,26 +293,8 @@ final class WorkCapsule: UIView {
                 mist.add(drift, forKey: "drift")
             }
         } else { mist.removeAnimation(forKey: "drift") }
-        if moving && turning {
-            if hand.animation(forKey: "turn") == nil {
-                let turn = CABasicAnimation(keyPath: "transform.rotation.z")
-                turn.fromValue = 0
-                turn.toValue = 2 * CGFloat.pi
-                turn.isAdditive = true
-                turn.timingFunction = CAMediaTimingFunction(name: .linear)
-                turn.duration = 4
-                turn.repeatCount = .infinity
-                turn.preferredFrameRateRange = InkBotMotion.pulseFrameRate
-                hand.add(turn, forKey: "turn")
-            }
-        } else if hand.animation(forKey: "turn") != nil {
-            // Keep the displayed angle while waiting instead of snapping the hand back to twelve.
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            hand.transform = hand.presentation()?.transform ?? hand.transform
-            hand.removeAnimation(forKey: "turn")
-            CATransaction.commit()
-        }
+        if !moving { arc.removeAnimation(forKey: "advance") }
+        meter.syncMotion()
         syncCompletion(moving)
         for (index, face) in faces.enumerated() {
             face.syncMotion(moving && index < ids.count, index: index)
@@ -411,5 +411,65 @@ private final class CapsuleRobot: UIView {
         sweep.values = [-travel, travel, travel]
         sweep.keyTimes = [0, 0.44, 1]
         veil.add(sweep, forKey: "mist")
+    }
+}
+/// A moving segment indicates activity, never a synthetic completion percentage.
+final class JobMeter: UIView {
+    static let width: CGFloat = 33
+    static let height: CGFloat = 6
+    private let fill = UIView()
+    private var fraction: CGFloat?
+    var percentage: String? { fraction.map { Double($0).formatted(.percent) } }
+    private var running = false
+    private var travel: CGFloat = 0
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        clipsToBounds = true
+        backgroundColor = UIColor.label.withAlphaComponent(InkBotAlpha.border)
+        fill.backgroundColor = UIColor(red: 18 / 255, green: 152 / 255, blue: 142 / 255, alpha: 1)
+        addSubview(fill)
+        for name in [InkBotAccessibility.didChange, UIAccessibility.reduceMotionStatusDidChangeNotification,
+                     AppVisibility.didChange, UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification,
+                     UIScene.didEnterBackgroundNotification, UIScene.didActivateNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(syncMotion), name: name, object: nil)
+        }
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func configure(_ value: Double?, running: Bool) {
+        let next = value.flatMap { (0...1).contains($0) ? CGFloat($0) : nil }
+        guard next != fraction || self.running != running else { return }
+        fraction = next
+        self.running = running
+        setNeedsLayout()
+        syncMotion()
+    }
+
+    override func didMoveToWindow() { super.didMoveToWindow(); syncMotion() }
+    override func layoutSubviews() { super.layoutSubviews(); syncMotion() }
+
+    @objc func syncMotion() {
+        let length = bounds.width * (fraction ?? 0.38)
+        let distance = bounds.width - length
+        layer.cornerRadius = bounds.height / 2
+        fill.layer.cornerRadius = min(length, bounds.height) / 2
+        fill.frame = CGRect(x: fraction == nil ? distance / 2 : 0, y: 0, width: length, height: bounds.height)
+        let moving = fraction == nil && running && distance > 0 && !isHidden && !InkBotMotion.reduced
+            && window?.windowScene?.activationState != .background && AppVisibility.isViewVisiblyOnScreen(self)
+        if !moving || travel != distance { fill.layer.removeAnimation(forKey: "sweep") }
+        travel = distance
+        guard moving, fill.layer.animation(forKey: "sweep") == nil else { return }
+        let sweep = CABasicAnimation(keyPath: "transform.translation.x")
+        sweep.fromValue = -distance / 2
+        sweep.toValue = distance / 2
+        sweep.duration = 1.65
+        sweep.autoreverses = true
+        sweep.repeatCount = .infinity
+        sweep.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        sweep.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+        fill.layer.add(sweep, forKey: "sweep")
     }
 }

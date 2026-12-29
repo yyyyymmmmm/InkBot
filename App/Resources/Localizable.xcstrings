@@ -37094,6 +37094,11 @@
         }
       }
     },
+    "Wait for the tone before speaking.": { "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请等提示音响起后再说话。" } } } },
+    "Wait for the connection to resume.": { "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "请等连接恢复后再说话。" } } } },
+    "Work progress": { "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "工作进度" } } } },
+    "Collaborating helpers": { "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "协作助手" } } } },
+    "Stop this helper?": { "localizations": { "zh-Hans": { "stringUnit": { "state": "translated", "value": "停止此助手？" } } } },
     "In progress": {
       "localizations": {
         "zh-Hans": {

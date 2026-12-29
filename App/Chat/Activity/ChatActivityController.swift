@@ -55,6 +55,7 @@ import UIKit
     private var retainedHelpers: [String: SubagentProgress] = [:]
     private var retainedHelperTails: [String: SubagentTail] = [:]
     private weak var helperStatusSheet: HelperStatusSheetViewController?
+    private weak var progressPage: WorkProgressPage?
     private var helperRequestID: String?
     private var helperSheetSelected: String?
     /// Inline `"<anchorId>|helpers"` row IDs on the latest turn that cover a live or failed helper; checked on scroll
@@ -244,6 +245,11 @@ import UIKit
                 self.openBackgroundTasks()
                 return
             }
+            if self.shelf.showsWorkCapsule, self.chat?.traitCollection.userInterfaceIdiom == .phone,
+               self.shelf.visiblePieces.allSatisfy({ [.tasks, .previousTasks, .subagents, .background].contains($0.kind) }) {
+                self.openWorkProgress()
+                return
+            }
             // A detail returns to the overview first. Folding never clears helper selection or drafts.
             if !self.openPieces.isEmpty {
                 self.acknowledgeOpenHelperFailure()
@@ -345,6 +351,7 @@ import UIKit
             guard let id, self.provider?.activity.subagents.first(where: { $0.id == id })?.isLive == true else { return nil }
             return id
         }
+        if let page = progressPage { return live(page.selected) }
         if helperStatusSheet?.isVisible == true { return live(helperSheetSelected) }
         if openPieces.contains(.subagents), let sel = live(selectedSubagent) { return sel }
         // [mac-layout] Or the helper open in the inspector's Helpers tab, while it shows.
@@ -1497,7 +1504,7 @@ import UIKit
         let prompts = (chat.session as? ChatPrompting)?.prompts
         let external = (chat.session as? ChatExternalWork)?.externalWorking == true
         let paused = chat.session.connection != .ready || prompts?.needsInput != nil || prompts?.clarifyUndelivered == true
-        return WorkPhase(running: (chat.session.isRunning && provider.statusIsWorking) || external,
+        return WorkPhase(running: (chat.session.isRunning && provider.statusIsWorking) || external || provider.activity.hasLiveSubagents,
                          paused: paused, turnAnchor: provider.hiddenTurnAnchor)
     }
 
@@ -1563,6 +1570,7 @@ import UIKit
             coveredHelpers = plan.shelfCoveredIDs(visibleRowIDs: visible, messages: input.messages)
             // Inline tool coverage may hide old results, never an active robot.
             coveredHelpers.subtract(a.liveSubagents.map(\.id))
+            if let page = progressPage { coveredHelpers.subtract(page.seen) }
         } else {
             trackedHelperAnchorRowIDs = []
             lastVisibleHelperAnchors = []
@@ -1617,7 +1625,7 @@ import UIKit
                 ended = sel
             }
         }
-        let previousShown = idle && a.liveTodos == nil && TodoRules.active(a.retainedTodos)
+        let previousShown = idle && live.isEmpty && a.liveTodos == nil && TodoRules.active(a.retainedTodos)
             && !Self.hiddenPieces.contains(hideKey(a.retainedTodos))
         let visibleTeammates = TeammateWaitsStore.shared.visible(teammateWaits, now: now)
         lastVisibleTeammates = visibleTeammates
@@ -1632,7 +1640,26 @@ import UIKit
         if previousShown { present.insert(.previousTasks) }
         inlineJobIDs = visibleJobIDs(in: chat)
         let independent = backgroundTasks.filter { !inlineJobIDs.contains($0.id) }
+        let measured = independent.count == 1 ? independent.first?.progressFraction : nil
         let plan = a.liveTodos ?? (previousShown ? a.retainedTodos : [])
+        if let page = progressPage {
+            let children = turn.filter { $0.isLive || page.seen.contains($0.id) || unreadHelperFailures[$0.id] != nil }
+            if let id = page.selected, !children.contains(where: { $0.id == id }) { page.selected = nil }
+            let id = page.selected
+            page.render(items: plan, previous: previousShown, paused: phase.paused, offline: chat.session.connection != .ready,
+                        children: children, colors: shelf.work.colors, jobs: independent.count, jobFraction: measured)
+            page.body.update(children: children, selected: id, tail: id.flatMap { a.tails[$0] ?? retainedHelperTails[$0] },
+                             draft: id.flatMap { steerDrafts[$0] } ?? "", feedback: id.flatMap { steerFeedback[$0] },
+                             busy: id.map { steerBusy.contains($0) } ?? false, wide: false, width: shelfWidth, now: now)
+            if let id {
+                let enabled = p.activityStore != nil && chat.session.connection == .ready && children.contains { $0.id == id && $0.isLive && !$0.isDelegateStandIn }
+                for case let detail as SubagentDetailView in page.body.allSubviews {
+                    detail.field.isEnabled = enabled
+                    detail.stop.isEnabled = enabled && !steerBusy.contains(id)
+                    detail.send.isEnabled = detail.stop.isEnabled && !(detail.field.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                }
+            }
+        }
         if !jobFailures.isEmpty && !shelf.expanded {
             foldedJob = .failed
         } else if !independent.isEmpty && chat.session.connection != .ready && !shelf.expanded {
@@ -1648,7 +1675,7 @@ import UIKit
         }
         let alerting = foldedJob == .failed || foldedJob == .offline
         shelf.work.update(items: plan, helpers: alerting ? [] : live.map(\.id), tasksRunning: phase.running && !previousShown,
-                          paused: phase.paused, completed: finishing, background: foldedJob)
+                          paused: phase.paused, completed: finishing, background: foldedJob, jobFraction: measured)
         if foldedJob != .none || (shelf.expanded && !backgroundTasks.isEmpty) { present.insert(.background) }
         if !visibleTeammates.isEmpty { present.insert(.teammates) }   // [v0.23.3]
         if browserChip != nil { present.insert(.browser) }      // [browser]
@@ -2246,6 +2273,41 @@ import UIKit
 
     // MARK: Subagents card (§4.1, §4.3)
 
+    private func openWorkProgress() {
+        guard let chat, chat.presentedViewController == nil, progressPage == nil else { return }
+        let page = WorkProgressPage()
+        progressPage = page
+        page.body.onSelect = { [weak self, weak page] id in
+            guard let self, let page else { return }
+            if id != page.selected { self.acknowledgeHelperFailure(page.selected) }
+            page.selected = id
+            self.updateShelf(animated: false)
+            self.reportVisibility()
+        }
+        page.body.onDraftChange = { [weak self] id, text in self?.steerDrafts[id] = text }
+        page.body.onSteer = { [weak self] id, text in self?.steer(id, text) }
+        page.body.onStop = { [weak self, weak page] id in
+            guard let page, page.presentedViewController == nil else { return }
+            let alert = UIAlertController(title: String(localized: "Stop this helper?"), message: nil, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            alert.addAction(UIAlertAction(title: String(localized: "Stop"), style: .destructive) { [weak self, weak page] _ in
+                guard page?.selected == id, self?.provider?.activity.liveSubagents.contains(where: { $0.id == id && !$0.isDelegateStandIn }) == true else { return }
+                self?.stopChild(id)
+            })
+            page.present(alert, animated: true)
+        }
+        page.onJobs = { [weak self, weak page] in page?.dismiss(animated: true) { self?.openBackgroundTasks() } }
+        page.onClose = { [weak self, weak page] in
+            guard let self, self.progressPage === page else { return }
+            self.progressPage = nil
+            self.acknowledgeHelperFailure(page?.selected)
+            self.reportVisibility()
+        }
+        page.loadViewIfNeeded()
+        self.updateShelf(animated: false)
+        chat.present(page, animated: !InkBotMotion.reduced)
+    }
+
     private func wireSubagents() {
         subagentsBody.onSelect = { [weak self] id in
             guard let self else { return }
@@ -2299,6 +2361,9 @@ import UIKit
 
     private func subagentsBodyClearField() {
         // The field clears after a queued steer (it keeps the draft otherwise).
+        if let body = progressPage?.body {
+            for case let detail as SubagentDetailView in body.allSubviews { detail.field.text = ""; detail.refreshSend() }
+        }
         for case let detail as SubagentDetailView in subagentsBody.allSubviews { detail.field.text = ""; detail.refreshSend() }
         if let body = helpersPanel?.body {
             for case let detail as SubagentDetailView in body.allSubviews { detail.field.text = ""; detail.refreshSend() }
