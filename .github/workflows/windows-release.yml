@@ -28,7 +28,10 @@ jobs:
           foreach ($item in 'InkBot.exe','InkBot.pri','InkBot.dll','coreclr.dll') {
             if (!(Test-Path "build/InkBot-x64/$item")) { throw "Missing $item" }
           }
-          $proc = Start-Process -FilePath (Resolve-Path 'build/InkBot-x64/InkBot.exe') -PassThru
+          Write-Host "Host UI culture: $(Get-UICulture)"
+          foreach ($lang in 'en-US','zh-CN') {
+          Write-Host "InkBot UI override: $lang"
+          $proc = Start-Process -FilePath (Resolve-Path 'build/InkBot-x64/InkBot.exe') -Environment @{ INKBOT_UI_LANGUAGE = $lang } -PassThru
           try {
             Start-Sleep -Seconds 10
             $proc.Refresh()
@@ -46,10 +49,12 @@ jobs:
               $graphics = [Drawing.Graphics]::FromImage($image)
               $dc = $graphics.GetHdc()
               try { $ok = [Preview.Window]::PrintWindow($proc.MainWindowHandle,$dc,3) } finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
-              if ($ok) { $image.Save((Join-Path $PWD 'window.png'),[Drawing.Imaging.ImageFormat]::Png) }
+              if ($ok) { $image.Save((Join-Path $PWD "window-$lang.png"),[Drawing.Imaging.ImageFormat]::Png) }
               $image.Dispose()
             }
-          } finally { if (!$proc.HasExited) { $proc.Kill() } }
+          } finally { if (!$proc.HasExited) { $proc.Kill(); $proc.WaitForExit() } }
+          if (!(Test-Path "window-$lang.png")) { throw "Missing screenshot: $lang" }
+          }
           $zip = 'InkBot-win-x64.zip'
           Compress-Archive -Path 'build/InkBot-x64/*' -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -68,4 +73,4 @@ jobs:
         with:
           name: InkBot-window
           retention-days: 7
-          path: windows/window.png
+          path: windows/window-*.png

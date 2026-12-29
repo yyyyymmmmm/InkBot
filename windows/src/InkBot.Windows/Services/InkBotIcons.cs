@@ -8,9 +8,9 @@ internal static class InkBotIcons
     private const string Key = "InkBot.WindowIcon";
     internal static readonly (string Title, string Value)[] Choices =
     [
-        ("Chat Wing", ""), ("Ink Dot", "InkDot"), ("Wing Bot", "WingBot"), ("Glow", "Glow"),
+        ("Feather Trail", ""), ("Ink Dot", "InkDot"), ("Wing Bot", "WingBot"), ("Glow", "Glow"),
         ("Ink Swift", "InkSwift"), ("Star Matrix", "StarMatrix"), ("Pixel Bird", "PixelBird"),
-        ("Paper Kite", "PaperKite"), ("Feather Trail", "FeatherTrail"), ("Blue Swift", "BlueSwift"),
+        ("Paper Kite", "PaperKite"), ("Chat Wing", "ChatWing"), ("Blue Swift", "BlueSwift"),
         ("Pen Nib", "PenNib"), ("Tides", "Tides"), ("Letter", "Letter"), ("Orbit", "Orbit"),
         ("Night Flight", "NightFlight")
     ];
@@ -20,6 +20,8 @@ internal static class InkBotIcons
         get
         {
             var stored = FilePreferences.Shared.Get(Key);
+            // Feather Trail was an alternate before it became the primary icon.
+            if (stored == "FeatherTrail") return "";
             return Choices.FirstOrDefault(item => item.Value == stored).Value ?? "";
         }
     }

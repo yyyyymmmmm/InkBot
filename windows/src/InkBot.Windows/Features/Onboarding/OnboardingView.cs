@@ -66,8 +66,9 @@ public sealed class OnboardingView : UserControl
         _form.SignedIn += (s, outcome) => SignedIn?.Invoke(s, outcome);
 
         _back = new Button { Content = new FontIcon { Glyph = "", FontSize = 14 }, Style = Style("QuietButtonStyle") };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, "Back");
-        ToolTipService.SetToolTip(_back, "Back");
+        var backLabel = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "zh" ? "返回" : "Back";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, backLabel);
+        ToolTipService.SetToolTip(_back, backLabel);
         _back.Click += (_, _) => Back();
         _eyebrow = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Style = Style("CaptionTextBlockStyle"), Foreground = Brush("TextFillColorSecondaryBrush") };
         _cancel = new Button { Content = OfflineCopy.Cancel, Visibility = IsSheet ? Visibility.Visible : Visibility.Collapsed };

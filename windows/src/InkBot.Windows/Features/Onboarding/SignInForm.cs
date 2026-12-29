@@ -67,7 +67,7 @@ public sealed class SignInForm : UserControl
         _address.InputScope = new InputScope { Names = { new InputScopeName(InputScopeNameValue.Url) } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_address, SignInCopy.AddressLabel);
         _checkingRing = new ProgressRing { Width = 18, Height = 18, IsActive = false, Visibility = Visibility.Collapsed };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_checkingRing, "Checking the address");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_checkingRing, SignInCopy.CheckingAddress);
         _paste = new Button { Content = SignInCopy.Paste, Padding = new Thickness(10, 4, 10, 4) };
         _paste.Click += async (_, _) => await PasteAsync();
         var addressRow = new Grid { ColumnSpacing = 8 };

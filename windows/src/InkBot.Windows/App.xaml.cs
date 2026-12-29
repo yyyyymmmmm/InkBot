@@ -9,6 +9,14 @@ public partial class App : Application
 
     public App()
     {
+        // Optional per-launch language for bilingual desktops. Otherwise follow Windows.
+        var language = Environment.GetEnvironmentVariable("INKBOT_UI_LANGUAGE");
+        if (language is "zh-CN" or "en-US")
+        {
+            var culture = System.Globalization.CultureInfo.GetCultureInfo(language);
+            System.Globalization.CultureInfo.DefaultThreadCurrentUICulture = culture;
+            System.Globalization.CultureInfo.CurrentUICulture = culture;
+        }
         AppLog.Note("app", $"starting {typeof(App).Assembly.GetName().Version}");
         InitializeComponent();
         UnhandledException += (_, e) =>
