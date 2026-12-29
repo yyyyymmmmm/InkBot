@@ -865,11 +865,7 @@ nonisolated enum TextLayout {
             if let line = t.line {                          // Tool Call Style › One Line: the reply's line
                 let opensStep = t.opensSingleStep
                 if let title = line.processTitle {
-                    let inline = line.plan.flatMap { $0.items.isEmpty ? nil : $0 }
-                    let planFrame = inline.map { plan in
-                        CGRect(x: ChatMetrics.sideInset, y: max(0, gap), width: replyWidth(width),
-                               height: plan.height(width: replyWidth(width), style: style))
-                    }
+                    // The shelf owns live checklists. Keep the original status row and disclosure intact.
                     let opened = t.expanded && !opensStep && (!t.tools.isEmpty || line.hasDetail)
                     // A quiet disclosure can sit above streaming text. It says nothing
                     // about success, and elapsed times belong in the detail view.
@@ -877,26 +873,16 @@ nonisolated enum TextLayout {
                     // Inline expansion (Catalyst) follows the same visibility rules as the phone sheet.
                     let detail: String? = {
                         guard opened else { return nil }
-                        guard let plan = line.plan, inline == nil else { return line.thought }
+                        guard let plan = line.plan else { return line.thought }
                         guard let thought = line.thought, thought != plan.text else { return plan.text }
                         return [plan.text, String(localized: "Summary"), thought].joined(separator: "\n\n")
                     }()
-                    var result = toolRow(title: title, glyph: glyph, meta: nil, metaIsError: false,
+                    return toolRow(title: title, glyph: glyph, meta: nil, metaIsError: false,
                                    live: t.live && !line.awaitingInput && !line.failed && !line.stopped,
                                    expanded: opened, single: opensStep,
                                    steps: opened ? t.tools : [], thought: detail,
-                                   gap: planFrame?.maxY ?? gap, width: width, style: style, capsSteps: true,
-                                   asked: line.plan == nil || inline != nil ? "" : String(localized: "Plan for this turn"), process: true)
-                    if let planFrame, case .tool(var tool) = result.content {
-                        tool.planFrame = planFrame
-                        if t.tools.isEmpty, line.thought == nil, inline?.showStatus != true {
-                            tool.rowFrame = .zero
-                            tool.live = false
-                            result.height = planFrame.maxY
-                        }
-                        result.content = .tool(tool)
-                    }
-                    return result
+                                   gap: gap, width: width, style: style, capsSteps: true,
+                                   asked: line.plan?.items.isEmpty == true ? String(localized: "Plan for this turn") : "", process: true)
                 }
                 let failed = t.tools.filter { $0.state == .failed }.count
                 // [chat-refine] A summary too long for its row gives way to its count, whole, instead of being cut.

@@ -160,6 +160,7 @@ nonisolated struct AccountVault: Sendable {
             }
             list.update(current.key) { account in
                 account.routes = routes
+                account.verifiedLAN = nil
                 if let validated {
                     // A simultaneous renewal wins over a stale edit of the same binding.
                     if current.routeSession == expected.routeSession ||

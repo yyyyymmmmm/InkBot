@@ -7,7 +7,8 @@ import UIKit
 
 nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, GatewayPluginSockets, GatewayDisplaySockets, GatewayTerminalSockets, GatewayKanbanSockets, ClientActivityReporting, Sendable {   // VOICE: GatewayTransfers; [browser] GatewayPluginSockets; [screen] GatewayDisplaySockets; [terminal] GatewayTerminalSockets; [kanban-live] GatewayKanbanSockets
     let account: GatewayAccount
-    let gatewayRoutes: GatewayRoutes?
+    private let savedRoutes: GatewayRoutes?
+    var gatewayRoutes: GatewayRoutes? { savedRoutes ?? transport.routing.discoveredRoutes }
 
     private let auth: GatewayAuth
     private let connection: GatewayConnection
@@ -44,7 +45,7 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         self.account = stored.gatewayAccount ?? GatewayAccount(id: stored.url + "|" + stored.username, baseURL: base,
                                                                kind: stored.isNous ? .nous : .password, username: nil, label: stored.url)
         self.transport = transport
-        self.gatewayRoutes = stored.routes
+        self.savedRoutes = stored.routes
         let sshRoute = transport.sshRoute ?? stored.ssh.map { SSHTunnelRoute(tunnels: .shared, savedLocalPort: $0.localPort) }
         self.sshRoute = sshRoute
         let auth = GatewayAuth(stored: stored, base: base, transport: transport, vault: vault, verified: verified,
@@ -55,15 +56,20 @@ nonisolated final class LiveGatewayClient: GatewayClient, GatewayTransfers, Gate
         var outlets = GatewayConnection.Outlets(events: eventHub, states: stateHub, ready: ready, failure: failure,
                                                 endBackgroundTask: { Task { @MainActor in background.end() } })
         outlets.offline = OfflineOutlets(gate: outage, retryDue: retryDue, retryHub: retryHub)   // [offline]
+        let discover = stored.routes == nil && stored.routeSession == nil && !stored.isNous && stored.access == nil &&
+            sshRoute == nil && base.scheme == "https" && base.path.isEmpty && socketProfile == "default"
+        if discover, !verified { _ = transport.routing.restore(stored, base: base) }
         let connection = GatewayConnection(base: base, socketProfile: socketProfile, auth: auth, transport: transport,
-                                           outlets: outlets, timing: timing)
+                                           outlets: outlets, timing: timing, discover: discover)
         self.connection = connection
         transport.routeFallback.set { [weak connection] in
             Task { await connection?.routeFellBack() }
         }
         let (stream, continuation) = AsyncStream.makeStream(of: GatewayConnection.Command.self, bufferingPolicy: .unbounded)
         self.commands = continuation
-        self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: transport.routing.automatic) { change, cellularOnly in
+        self.pathWatcher = watchNetwork ? PathWatcher(watchLAN: { [routing = transport.routing] in
+            routing.automatic || routing.awaitingLocalPath.value
+        }) { change, cellularOnly in
             continuation.yield(.path(change, cellularOnly: cellularOnly))
         } : nil
 
@@ -561,10 +567,10 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
     private var latest: String?
     private var pendingWork: DispatchWorkItem?
 
-    private let watchLAN: Bool
+    private let watchLAN: @Sendable () -> Bool
     private var settledPath: NWPath?
 
-    init(watchLAN: Bool = false, report: @escaping @Sendable (PathChange, Bool) -> Void) {
+    init(watchLAN: @escaping @Sendable () -> Bool = { false }, report: @escaping @Sendable (PathChange, Bool) -> Void) {
         self.watchLAN = watchLAN
         self.report = report
     }
@@ -588,12 +594,12 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
             guard let self, let current = self.latest else { return }
             var change = PathChange.between(self.settled, current)
             // Two Wi-Fi networks can have the same interface types.
-            if self.watchLAN, change == .none, path.status == .satisfied, self.settledPath != path { change = .verify }
+            if self.watchLAN(), change == .none, path.status == .satisfied, self.settledPath != path { change = .verify }
             self.settledPath = path
             self.settled = current
             // A VPN may keep the old path alive. Only a pure cellular path rules
             // out a socket created with allowsCellularAccess = false.
-            let cellularOnly = self.watchLAN && path.status == .satisfied &&
+            let cellularOnly = self.watchLAN() && path.status == .satisfied &&
                 path.usesInterfaceType(.cellular) && !path.usesInterfaceType(.wifi) &&
                 !path.usesInterfaceType(.wiredEthernet) && !path.usesInterfaceType(.other)
             if change != .none { self.report(change, cellularOnly) }
@@ -601,7 +607,7 @@ nonisolated final class PathWatcher: @unchecked Sendable { // State lives on `qu
         pendingWork = work
         // Automatic mode verifies the existing socket before changing it. A shorter debounce
         // on viable paths avoids spending two seconds on a vanished Wi-Fi interface.
-        let settle = watchLAN && path.status == .satisfied ? 0.35 : PathChange.settleSeconds
+        let settle = watchLAN() && path.status == .satisfied ? 0.35 : PathChange.settleSeconds
         queue.asyncAfter(deadline: .now() + settle, execute: work)
     }
 }

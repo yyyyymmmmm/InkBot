@@ -238,8 +238,14 @@ enum SessionInfoRows {
     nonisolated static func gatewayNote(_ state: ConnectionState, routes: GatewayRoutes? = nil, active: URL? = nil) -> String {
         switch state {
         case .ready:
-            if let routes, active == routes.lan { return String(localized: "Connected via LAN") }
-            if let routes, active == routes.remote { return String(localized: "Connected remotely") }
+            if let routes {
+                if active == routes.lan { return String(localized: "Connected via LAN") }
+                if active == routes.remote { return String(localized: "Connected remotely") }
+            } else if let active, let host = active.host(percentEncoded: false), !host.isEmpty {
+                // Without a pair, classify only the published socket, never the sign-in URL or a probe.
+                let local = GatewayAddress.cleartextAllowed(host: host) && !GatewayAddress.throughTailscale(active)
+                return local ? String(localized: "Connected via LAN") : String(localized: "Connected remotely")
+            }
             return String(localized: "Connected")
         case .connecting: return String(localized: "Connecting…")
         case .reconnecting: return String(localized: "Reconnecting…")

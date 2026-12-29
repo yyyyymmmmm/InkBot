@@ -575,6 +575,7 @@ extension LiveChatSession {
             message.parts.replaceSubrange(start..., with: tail + [.text(text)])
         }
         turn.interimSeal = (sid, index, text)
+        metaById[sid, default: MessageMeta()].publicUpdates[index] = text
         turn.interimBoundaryPending = true
         turn.openPart = nil
         turn.sawAssistantPayload = true
@@ -675,6 +676,7 @@ extension LiveChatSession {
             if let sid = turn.streamId, let i = indexById[sid],
                case .text(let note)? = messages[i].parts.last, !ChatText.trimmed(note).isEmpty {
                 turn.interimSeal = (sid, messages[i].parts.count - 1, note)
+                metaById[sid, default: MessageMeta()].publicUpdates[messages[i].parts.count - 1] = note
                 turn.interimBoundaryPending = true
             }
             silentTools[toolId] = (name, args, argsText)

@@ -170,6 +170,10 @@ struct ActivityClockLifecycleTests {
         session.activity.liveTodos?[2].content = String(repeating: "测", count: 100)
         let wrapped = try #require(lines().first?.plan)
         #expect(wrapped.height(width: 340, style: style) > reopened.height(width: 340, style: style))
+        session.activity.liveTodos?[2].status = .completed
+        session.activity.liveTodos?[3].status = .completed
+        #expect(chat.activity.rowsInput().planItems.isEmpty)
+        #expect(chat.activity.rowsInput().turnPlan == nil)
         session.activity.liveTodos = nil
         #expect(lines().isEmpty)
     }
@@ -185,7 +189,7 @@ struct ActivityClockLifecycleTests {
         #expect(!text.contains(String(localized: "done")))
     }
 
-    @Test func planSheetShowsEveryItemAndKeepsAnExplicitCollapseAcrossTicks() throws {
+    @Test func planSheetStartsClosedAndKeepsAnExplicitCollapseAcrossTicks() throws {
         let session = ActivityLifecycleSession()
         let chat = ChatViewController(session: session)
         session.messages = [ChatMessage(id: "request", role: .user, parts: [.text("Review")], timestamp: nil, rowId: nil)]
@@ -202,6 +206,8 @@ struct ActivityClockLifecycleTests {
         }
         let header = try #require(sheet.tableView.tableHeaderView)
         let button = try #require(descendants(header).first { $0.accessibilityIdentifier == "steps.plan.title" } as? UIButton)
+        #expect(!descendants(header).contains { $0 is TaskRowView })
+        button.sendActions(for: .primaryActionTriggered)
         #expect(descendants(header).compactMap { $0 as? TaskRowView }.count == 6)
         #expect(button.configuration?.title?.contains("0/6") == true)
         var disclosures: [Bool] = []
@@ -213,11 +219,11 @@ struct ActivityClockLifecycleTests {
         #expect(!descendants(header).contains { $0 is TaskRowView })
         button.sendActions(for: .primaryActionTriggered)
         #expect(disclosures == [false, true])
-        #expect(descendants(header).compactMap { $0 as? TaskRowView }.count == 6)
+        #expect(descendants(header).compactMap { $0 as? TaskRowView }.count == 5)
         #expect(descendants(header).contains { $0.accessibilityIdentifier == "steps.plan" && $0.accessibilityLabel?.contains("Item 0") == true })
     }
 
-    @Test func workHistoryDoesNotRepeatVisibleProgressAsThought() {
+    @Test func answerMenuRecoversPublicProgressWithoutHiddenReasoning() {
         let session = ActivityLifecycleSession()
         let chat = ChatViewController(session: session)
         let tool = ToolCall(id: "scan", name: "read_file", title: "Read", argsText: nil, summary: nil,
@@ -232,6 +238,8 @@ struct ActivityClockLifecycleTests {
         ]
         let record = chat.activity.turnHistory(endingAt: "response")
         #expect(record.thought == nil)
+        #expect(record.updates == ["Checking totals"])
+        #expect(chat.activity.stepsMenuItem(forMessage: "response")?.title == String(localized: "Work process"))
         #expect(record.steps.count == 1)
         #expect(!record.running)
 
@@ -240,6 +248,26 @@ struct ActivityClockLifecycleTests {
         let folded = ChatActivityController.history(in: session.messages[1...], flags: session.displayFlags, input: input)
         #expect(folded.thought == "Checking totals")
         #expect(folded.steps.count == 1)
+    }
+
+    @Test func splitReplyMenuIncludesOnlyItsOwnRequest() {
+        let session = ActivityLifecycleSession()
+        session.isRunning = false
+        let chat = ChatViewController(session: session)
+        func work(_ id: String) -> ChatMessage {
+            let call = ToolCall(id: id, name: "terminal", title: "Run", argsText: nil, summary: nil,
+                                state: .done, durationSeconds: 1)
+            return ChatMessage(id: id, role: .assistant, parts: [.text(id), .tool(call)], timestamp: nil, rowId: nil)
+        }
+        session.messages = [work("prior"), ChatMessage(id: "u", role: .user, parts: [.text("Check")], timestamp: nil, rowId: nil),
+                            work("first"), work("second"),
+                            ChatMessage(id: "final", role: .assistant, parts: [.text("Result")], timestamp: nil, rowId: nil),
+                            ChatMessage(id: "next", role: .user, parts: [.text("Next")], timestamp: nil, rowId: nil), work("later")]
+        let record = chat.activity.turnHistory(endingAt: "final")
+        #expect(record.steps.map(\.call.id) == ["first", "second"])
+        #expect(record.updates == ["first", "second"])
+        #expect(chat.activity.stepsMenuItem(forMessage: "final")?.accessibilityIdentifier == "message.work-process")
+        #expect(chat.activity.stepsMenuItem(forMessage: "u") == nil)
     }
 
     @Test func workSheetKeepsStatusOnIndividualTools() {

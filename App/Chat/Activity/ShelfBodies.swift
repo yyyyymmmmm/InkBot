@@ -65,13 +65,53 @@ class ShelfRowControl: UIControl {
 
 final class TasksBody: UIView, ShelfMeasuredBody {
     private var revision = ShelfRevision()
-    var layoutRevision: Int { revision.value }
+    var layoutRevision: Int { revision.value &+ disclosureRevision }
     private let stack = UIStackView()
     private var rows: [String: TaskRowView] = [:]
     private var order: [String] = []
+    let completedButton = UIButton(type: .system)
+    private var completed: [String] = []
+    private var showsCompleted = false
+    private var disclosureRevision = 0
+    var onResize: (() -> Void)?
+
+    private func arrangeRows() {
+        let count = completed.count
+        var wanted: [UIView] = order.dropLast(count).compactMap { rows[$0] }
+        if count > 0 {
+            var config = UIButton.Configuration.plain()
+            config.title = String(localized: "Completed") + " · \(count)"
+            config.image = UIImage(systemName: showsCompleted ? "chevron.down" : "chevron.forward")
+            config.preferredSymbolConfigurationForImage = .init(textStyle: .caption1)
+            config.imagePlacement = .trailing
+            config.imagePadding = dp(8)
+            config.contentInsets = .zero
+            completedButton.configuration = config
+            completedButton.accessibilityValue = showsCompleted ? String(localized: "Expanded") : String(localized: "Collapsed")
+            wanted.append(completedButton)
+            for id in completed {
+                guard let row = rows[id] else { continue }
+                row.isHidden = !showsCompleted
+                if showsCompleted { wanted.append(row) }
+            }
+        }
+        guard wanted != stack.arrangedSubviews else { return }
+        for view in stack.arrangedSubviews { view.removeFromSuperview() }
+        for view in wanted { stack.addArrangedSubview(view) }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
+        completedButton.accessibilityIdentifier = "chat.plan.completed"
+        completedButton.contentHorizontalAlignment = .leading
+        completedButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
+        completedButton.addAction(UIAction { [weak self] _ in
+            guard let self else { return }
+            showsCompleted.toggle()
+            disclosureRevision &+= 1
+            arrangeRows()
+            onResize?()
+        }, for: .touchUpInside)
         stack.axis = .vertical
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
@@ -93,7 +133,18 @@ final class TasksBody: UIView, ShelfMeasuredBody {
         h.combine(todos); h.combine(historical)
         revision.note(h.finalize())
         let tree = TodoRules.tree(todos)
-        let ids = tree.map(\.item.id)
+        // Keep siblings in tree order within each group. Cancellation is not completion.
+        let ids: [String]
+        let previous = completed
+        if inlineFont == nil {
+            completed = tree.filter { $0.item.status == .completed }.map(\.item.id)
+            ids = tree.filter { $0.item.status == .inProgress || $0.item.status == .pending }.map(\.item.id)
+                + tree.filter { $0.item.status == .cancelled }.map(\.item.id) + completed
+        } else {
+            completed = []
+            ids = tree.map(\.item.id)
+        }
+        if completed.isEmpty || Set(order).isDisjoint(with: ids) { showsCompleted = false }
         let activeIDs = Set(ids)
         for (id, row) in rows where !activeIDs.contains(id) { row.removeFromSuperview(); rows[id] = nil }
         for entry in tree {
@@ -101,10 +152,10 @@ final class TasksBody: UIView, ShelfMeasuredBody {
             row.accessibilityIdentifier = inlineFont != nil ? "chat.plan.item.\(entry.item.id)" : currentPlanItem == entry.item.id ? "steps.plan" : nil
             row.update(entry.item, depth: min(4, entry.depth), historical: historical, inlineFont: inlineFont)
         }
-        if ids != order {
+        if ids != order || previous != completed {
             order = ids
-            for v in stack.arrangedSubviews { stack.removeArrangedSubview(v); v.removeFromSuperview() }
-            for id in ids { if let r = rows[id] { stack.addArrangedSubview(r) } }
+            for row in orderedRows { row.isHidden = false }
+            arrangeRows()
         }
     }
 }
@@ -150,7 +201,7 @@ final class TaskRowView: UIView {
             title.adjustsFontForContentSizeCategory = false
         }
         title.attributedText = NSAttributedString(string: item.content, attributes:
-            item.status == .completed ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue] : [:])
+            inlineFont != nil && item.status == .completed ? [.strikethroughStyle: NSUnderlineStyle.single.rawValue] : [:])
         let done = item.status == .completed || item.status == .cancelled
         title.textColor = done ? ChatPalette.label2 : ChatPalette.label
         let config = UIImage.SymbolConfiguration(pointSize: InkBotFont.symbolSize(15, like: .subheadline, cap: 24), weight: .regular)   // [ui-sizing] grows with the text

@@ -128,7 +128,7 @@ extension SessionsViewController {
     /// run with no headers, which a drag into Manual would turn into date groups under the finger).
     var rowsReorder: Bool {
         guard let store, organizer != nil, !searching else { return false }
-        if UIDevice.current.userInterfaceIdiom == .phone && !isProjectPage && store.view.pills == .bots { return false }
+        if usesConversationLayout { return false }
         return !SessionListPipeline.isFlat(store.view)
     }
 

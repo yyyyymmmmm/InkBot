@@ -23,6 +23,8 @@ struct ChatRowModel {
     func isStale(forMessageCount count: Int) -> Bool { builtFrom > count }
     /// Bumped whenever rows built off the main thread from an older snapshot would be stale.
     private(set) var generation = 0
+    /// A helper disclosure can be many messages older than the reply that retires it.
+    private var activeHelperAnchor: Int?
 
     /// Proven identical to the last submitted snapshot, even over coalesced deltas.
     /// Only newest-prefix splices preserve this proof; any other visible edit drops it.
@@ -48,6 +50,7 @@ struct ChatRowModel {
         // bot's chat ending in a long run of bot-to-bot updates went blank ("No messages yet") each time older
         // messages loaded, until the background fill reached the group's first message.
         let sharedRows = UpdateGroups.Rows(input)
+        activeHelperAnchor = sharedRows.helpers.activeAnchor(in: input)
         if lo > 0, lo < messages.count {
             lo = min(lo, VoiceChatRecord.reach(from: lo, floor: 0, in: messages))
             lo = min(lo, UpdateGroups.widen(lo...lo, input: input, rows: sharedRows).lowerBound)
@@ -89,7 +92,29 @@ struct ChatRowModel {
         // Never past the end: when the messages shrank without a reset, `builtFrom` (counted in the old array) can lie
         // beyond it (the screen resets the model then; this keeps a late caller from trapping on the range).
         var lo = min(messages.count, max(builtFrom, min(lo, messages.count)))
+        // A new answer can retire a disclosure on an earlier assistant ID.
+        // Reach only through the current run of work/receipts, not ordinary dialogue.
+        if input.activity.style == .line, lo < messages.count {
+            while lo > builtFrom {
+                let prior = messages[lo - 1]
+                guard prior.role != .user, prior.job == nil, prior.sender == nil,
+                      prior.id != input.activity.turnAnchor else { break }
+                if prior.role == .assistant, input.activity.transcriptMeta[prior.id]?.publicUpdates.isEmpty != false,
+                   prior.parts.allSatisfy(TranscriptMerge.isText) { break }
+                lo -= 1
+            }
+        }
         let sharedRows = UpdateGroups.Rows(input)
+        // Revisit the anchor only on a turn transition. A pending history chunk must not
+        // reinsert the completed count after a newer answer has removed it.
+        let current = sharedRows.helpers.activeAnchor(in: input)
+        if current != activeHelperAnchor {
+            for anchor in [activeHelperAnchor, current].compactMap({ $0 }) {
+                if anchor < builtFrom { generation += 1 }
+                else { lo = min(lo, anchor) }
+            }
+            activeHelperAnchor = current
+        }
         // Reach back past zero-row messages (silent/empty/steered-sealed) so the preceding visible message updates its
         // `joinsBelow`, `tail`, and `spokenTime` to match a full build.
         for _ in 0..<120 where lo > builtFrom && lo < messages.count && sharedRows.at(lo).isEmpty {
@@ -192,6 +217,7 @@ struct ChatRowModel {
         generation += 1
         let sharedRows = UpdateGroups.Rows(input)
         let helpers = sharedRows.helpers
+        activeHelperAnchor = helpers.activeAnchor(in: input)
         if builtFrom > 0 {
             builtFrom += count
             // An older page can reveal the user request owning helper batches already drawn at the tail. Rebuild

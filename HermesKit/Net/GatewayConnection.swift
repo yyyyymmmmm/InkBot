@@ -92,6 +92,9 @@ actor GatewayConnection {
     private var socketRoute: URL?
     private var adoptedTransport: HTTPTransport?
     private var handoffTask: Task<Void, Never>?
+    private let discover: Bool
+    private var discoveryUnsupported = false
+    private var useRoutePlugin = false
     private var cellularOnly = false
     /// Bumped on every close: answers, dials and timers from an older socket are ignored.
     private var socketEpoch = 0
@@ -207,7 +210,8 @@ actor GatewayConnection {
     private var sessionProfiles = BoundedLRU<String, String>(limit: 256)
 
     init(base: URL, socketProfile: String, auth: GatewayAuth, transport: HTTPTransport, outlets: Outlets,
-         timing: Timing = .standard) {
+         timing: Timing = .standard, discover: Bool = false) {
+        self.discover = discover
         self.base = base
         self.socketProfile = socketProfile
         self.auth = auth
@@ -395,7 +399,7 @@ actor GatewayConnection {
         // Protect that gap from a route change, with the same expiry as normal stream events.
         if entry.method == "prompt.submit", case .success(let value) = result,
            value["status"]?.string == "streaming", let session = entry.sessionParam,
-           !session.isEmpty, transport.routing.automatic {
+           !session.isEmpty, transport.routing.automatic || canDiscover {
             streaming[session] = .now
             if socketReady, livenessTask == nil { startLiveness(epoch: socketEpoch) }
         }
@@ -973,8 +977,25 @@ actor GatewayConnection {
 
     // MARK: gateway.ready
 
+    /// Only a socket handshake identifies the gateway. Gap repairs can replace
+    /// ReplayBook.epoch with the epoch of an individual session.
+    private var gatewayReadyEpoch: String? { out.ready.value?["replay_epoch"]?.nonEmptyString }
+
     private func ready(_ payload: JSONValue, epoch: Int) {
         guard !socketReady else { return }
+        let incoming = payload["replay_epoch"]?.nonEmptyString
+        if discover, gatewayReadyEpoch != incoming {
+            discoveryUnsupported = false
+            useRoutePlugin = false
+            transport.routing.awaitingLocalPath.set(false)
+        }
+        if transport.routing.invalidateDiscovery(unlessEpoch: incoming) {
+            Task { [auth] in await auth.rememberLAN(nil, epoch: nil) }
+            Task { @MainActor in NotificationCenter.default.post(name: LiveGatewayClient.routeChanged, object: nil) }
+            // Only the account origin can authorize a replacement. Don't publish a
+            // different instance's frames or replay against it while reconnecting.
+            if socketRoute != base { return invalidate(.socketDead) }
+        }
         handshakeEnded("ok")                      // [diagnostics]
         socketReady = true
         everReady = true
@@ -1486,8 +1507,8 @@ actor GatewayConnection {
         self.cellularOnly = auto && cellularOnly && change != .lost
         // A new interface may still carry the current tunnel. Keep both the socket and the
         // chosen HTTP route until the ping says otherwise. Abandon stale, unpublished dials.
-        let verify = auto && published && socket != nil && change != .lost
-        if auto {
+        let verify = (auto || canDiscover) && published && socket != nil && change != .lost
+        if auto || canDiscover {
             handoffTask?.cancel(); handoffTask = nil
             if !verify { transport.routing.pathChanged() }
         }
@@ -1524,7 +1545,7 @@ actor GatewayConnection {
             if leaveLANIfIdle() { return }
             // Only the newest check counts. An inbound frame is also proof the socket survived.
             let sentAt = ContinuousClock.now
-            let timeout: Duration = auto ? .seconds(2) : .seconds(10)
+            let timeout: Duration = auto || canDiscover ? .seconds(2) : .seconds(10)
             verifySeq += 1
             let token = verifySeq, epoch = socketEpoch
             socket.sendPing { [weak self] error in
@@ -1551,6 +1572,132 @@ actor GatewayConnection {
     }
 
     // MARK: Automatic route handoff
+
+    private var canDiscover: Bool {
+        discover && !discoveryUnsupported && socketRoute == base && transport.routing.hop == nil && gatewayReadyEpoch != nil &&
+            !GatewayRouting.loginCookies(transport.jar?.cookies(for: base) ?? [], for: base).isEmpty
+    }
+
+    /// The RPC is an operator authorization for exactly one additional TLS origin.
+    /// Require a cross-origin single-use ticket and equal live replay epochs before
+    /// enabling any session cookies. Never mint a ticket at the candidate to prove itself.
+    private func discoverRoutes(epoch: Int) async {
+        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5)) }
+        let reply: JSONValue
+        do {
+            if !useRoutePlugin {
+                do {
+                    reply = try await send(GatewayDiscovery.method, [:], timeout: .seconds(3), epoch: epoch)
+                } catch let error as RPCError where error.code == -32601 {
+                    guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+                    useRoutePlugin = true
+                    return await discoverRoutes(epoch: epoch)
+                }
+            } else {
+                reply = try await send(GatewayDiscovery.pluginMethod, [:], timeout: .seconds(3), epoch: epoch)
+            }
+        } catch {
+            guard !Task.isCancelled, epoch == socketEpoch else { return }
+            if (error as? RPCError)?.code == -32601 { discoveryUnsupported = true }
+            else if (error as? RPCError)?.isTimeout == true { scheduleRouteCheck(after: .seconds(120)) }
+            return
+        }
+        guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+        let routes: GatewayRoutes
+        let pin: GatewayLANPin?
+        if let pair = GatewayDiscovery.authorizedRoutes(reply, base: base) {
+            routes = pair
+            pin = nil
+        } else if GatewayDiscovery.privateHint(reply, base: base) != nil {
+            transport.routing.awaitingLocalPath.set(true)
+            guard await GatewayRouting.onLocalNetwork(), !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+            do {
+                let secure = try await send(GatewayDiscovery.secureMethod, [:], timeout: .seconds(5), epoch: epoch)
+                guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+                guard let proof = GatewayDiscovery.secureLAN(secure, hint: reply, base: base),
+                      let pair = proof.routes(for: base) else {
+                    return scheduleRouteCheck(after: .seconds(300))
+                }
+                routes = pair
+                pin = proof
+            } catch {
+                guard !Task.isCancelled, epoch == socketEpoch else { return }
+                if (error as? RPCError)?.code == -32601 { transport.routing.awaitingLocalPath.set(false) }
+                else { scheduleRouteCheck(after: .seconds(120)) }
+                return
+            }
+        } else {
+            transport.routing.awaitingLocalPath.set(false)
+            return
+        }
+        let lan = routes.remote == base
+        transport.routing.awaitingLocalPath.set(lan)
+        let other = lan ? routes.lan : routes.remote
+        let check = await GatewayRouting.check(other, lan: lan, pin: pin)
+        guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+        guard check.available else {
+            if check.issue != .notOnLAN { scheduleRouteCheck(after: .seconds(120)) }
+            return
+        }
+        guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5)) }
+        await lane.enter()
+        defer { lane.leave() }
+        guard !Task.isCancelled, epoch == socketEpoch, canDiscover, published, !backgrounded else { return }
+        let probe = HTTPTransport(cookies: false)
+        defer { probe.invalidate() }
+        do {
+            // A speculative refusal must not trigger auth recovery or sign out a working socket.
+            var request = URLRequest(url: try GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket),
+                                     timeoutInterval: 4)
+            request.httpMethod = "POST"
+            request.httpBody = Data("{}".utf8)
+            request.httpShouldHandleCookies = false
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            let snapshot = transport.cookies(for: base)
+            let cookies = GatewayRouting.loginCookies(snapshot.compactMap(\.cookie), for: base)
+            guard !cookies.isEmpty else { return }
+            request.setValue(HTTPCookie.requestHeaderFields(with: cookies)["Cookie"], forHTTPHeaderField: "Cookie")
+            let (data, response) = try await probe.data(for: request, pool: .bulk, ceiling: 65536)
+            guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+            guard response.statusCode == 200,
+                  let ticket = try JSONValue.parseFast(data)["ticket"]?.nonEmptyString,
+                  LoopbackSession.socketItem(ticket).name == "ticket" else {
+                return scheduleRouteCheck(after: .seconds(300))
+            }
+            if transport.acceptDiscoveryRenewal(response, base: base, snapshot: snapshot) {
+                await auth.persistCookies()
+                guard !Task.isCancelled, epoch == socketEpoch, canDiscover else { return }
+            }
+            let profile = socketProfile
+            let candidateTransport = HTTPTransport(cookies: false, lanPin: pin)
+            var adopted = false
+            defer { if !adopted { candidateTransport.invalidate() } }
+            let opened = try await untilDeadline(.now + .seconds(5), late: { GatewayFailure.timeout }) {
+                try await Self.openSocket(session: candidateTransport, base: other, address: other, profile: profile,
+                                          ticket: ticket, allowsCellular: !lan)
+            }
+            guard !Task.isCancelled, epoch == socketEpoch, canDiscover, published, !backgrounded,
+                  opened.usable(profile: profile) else { return }
+            guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5)) }
+            let instance = gatewayReadyEpoch
+            guard transport.routing.bind(routes, base: base, currentEpoch: instance,
+                                         candidateEpoch: opened.payload["replay_epoch"]?.nonEmptyString, pin: pin) else { return }
+            if lan, let next = transport.routing.candidate, transport.routing.adopt(next) {
+                // Reuse the proven socket. Do not request another ticket or close
+                // the current one until the candidate has passed every check.
+                adopted = true
+                closeSocket(code: .goingAway)
+                adoptedTransport = candidateTransport
+                installOpenedRoute(opened)
+            }
+            Task { @MainActor in NotificationCenter.default.post(name: LiveGatewayClient.routeChanged, object: nil) }
+            transport.routing.awaitingLocalPath.set(false)
+            if let pin { await auth.rememberLAN(pin, epoch: instance) }
+        } catch {
+            guard !Task.isCancelled, epoch == socketEpoch else { return }
+            scheduleRouteCheck(after: .seconds(120))
+        }
+    }
 
     /// A pure cellular path cannot carry the LAN socket. Skip the extra ping
     /// deadline only when no work would be interrupted. A healthy busy socket
@@ -1654,13 +1801,14 @@ actor GatewayConnection {
     }
 
     nonisolated private static func openRoute(stored: StoredAccount, routes: GatewayRoutes?,
-                                              profile: String, loginTransport: HTTPTransport? = nil) async throws -> OpenRoute {
+                                              profile: String, loginTransport: HTTPTransport? = nil,
+                                              discovered: Bool = false, pin: GatewayLANPin? = nil) async throws -> OpenRoute {
         guard stored.ssh == nil, routes?.mode != .automatic else { throw GatewayFailure.invalidDestination }
         let base = try routes == nil ? GatewayAddress.validated(stored.url) : GatewayAddress.validatedRoute(stored.url)
         // An isolated sign-in session can reuse its TLS connection for the ticket.
         // Reinstall both jars before any routed request. Never borrow the live client.
         let session = loginTransport ?? HTTPTransport(cookies: !stored.isNous, headers: stored.accessHeaders)
-        session.routing.configure(base: base, routes: routes)
+        session.routing.configure(base: base, routes: routes, discovered: discovered, pin: pin)
         if !stored.isNous {
             session.installCookies(stored.cookies ?? [])
             session.installRouteSession(stored.routeSession)
@@ -1688,23 +1836,30 @@ actor GatewayConnection {
                 }
                 guard let ticket = (try? JSONValue.parseFast(body))?["ticket"]?.nonEmptyString else { throw GatewayFailure.notHermes }
                 try Task.checkCancellation()
-                let url = try GatewayAddress.socketURL(base: base, profile: profile, ticket: ticket)
-                let task = try session.webSocketTask(with: URLRequest(url: url, timeoutInterval: 7))
-                task.maximumMessageSize = 64 << 20
-                task.resume()
-                let first: RPCFrame
-                switch try await task.receive() {
-                case .string(let text): first = RPCFrame.parse(text)
-                case .data(let bytes): first = RPCFrame.parse(bytes)
-                @unknown default: throw GatewayFailure.notHermes
-                }
-                guard case .event(let event) = first, event.type == "gateway.ready" else { throw GatewayFailure.notHermes }
-                return OpenRoute(address: address, transport: session, socket: task, payload: event.payload, profile: profile)
+                return try await openSocket(session: session, base: base, address: address, profile: profile, ticket: ticket)
             }
         } catch {
             session.invalidate()
             throw GatewayFailure.from(error)
         }
+    }
+
+    nonisolated private static func openSocket(session: HTTPTransport, base: URL, address: URL, profile: String,
+                                               ticket: String, allowsCellular: Bool = true) async throws -> OpenRoute {
+        let url = try GatewayAddress.socketURL(base: base, profile: profile, ticket: ticket)
+        var request = URLRequest(url: url, timeoutInterval: 7)
+        request.allowsCellularAccess = allowsCellular
+        let task = try session.webSocketTask(with: request)
+        task.maximumMessageSize = 64 << 20
+        task.resume()
+        let first: RPCFrame
+        switch try await task.receive() {
+        case .string(let text): first = RPCFrame.parse(text)
+        case .data(let bytes): first = RPCFrame.parse(bytes)
+        @unknown default: throw GatewayFailure.notHermes
+        }
+        guard case .event(let event) = first, event.type == "gateway.ready" else { throw GatewayFailure.notHermes }
+        return OpenRoute(address: address, transport: session, socket: task, payload: event.payload, profile: profile)
     }
 
     /// A rejected LAN request may have moved HTTP traffic to the remote while the
@@ -1717,7 +1872,7 @@ actor GatewayConnection {
     private func scheduleRouteCheck(after delay: Duration, pathEvent: Bool = false) {
         handoffTask?.cancel()
         handoffTask = nil
-        guard published, !backgrounded, transport.routing.onAutomaticRemote || needsCellularExit else { return }
+        guard published, !backgrounded, transport.routing.onAutomaticRemote || needsCellularExit || canDiscover else { return }
         let epoch = socketEpoch
         handoffTask = Task { [weak self] in
             do { try await Task.sleep(for: delay, tolerance: min(delay / 10, .seconds(10))) } catch { return }
@@ -1744,6 +1899,7 @@ actor GatewayConnection {
 
     private func tryHandoff(epoch: Int, verifiedLAN: Bool = false, pathEvent: Bool = false) async {
         guard !Task.isCancelled, socketEpoch == epoch, published, !backgrounded else { return }
+        if canDiscover { return await discoverRoutes(epoch: epoch) }
         if needsCellularExit {
             if !held, !leaveLANIfIdle() { scheduleRouteCheck(after: .seconds(2)) }
             return
@@ -1760,10 +1916,17 @@ actor GatewayConnection {
         guard idleForHandoff else { return scheduleRouteCheck(after: .seconds(5), pathEvent: pathEvent) }
         let lan = candidate.routes.lan
         if fallback == nil, !verifiedLAN {
-            let check = await GatewayRouting.check(lan, lan: true)
+            let check = await GatewayRouting.check(lan, lan: true, pin: candidate.pin)
             guard !Task.isCancelled, socketEpoch == epoch else { return }
             guard check.available else {
                 // An interface change wakes us immediately on return from cellular.
+                if check.issue != .notOnLAN, candidate.pin != nil, socketRoute == base,
+                   candidate.hop == transport.routing.hop, transport.routing.invalidateDiscovery(unlessEpoch: nil) {
+                    // DHCP, a rotated certificate or a restarted listener. Only
+                    // the authenticated origin may replace this cached proof.
+                    Task { @MainActor in NotificationCenter.default.post(name: LiveGatewayClient.routeChanged, object: nil) }
+                    return scheduleRouteCheck(after: .milliseconds(300), pathEvent: true)
+                }
                 if check.issue != .notOnLAN { scheduleRouteCheck(after: .seconds(90)) }
                 return
             }
@@ -1783,7 +1946,8 @@ actor GatewayConnection {
                                         mode: fallback == nil ? .lanOnly : .remoteOnly) else { return }
         let opened: OpenRoute
         do {
-            opened = try await Self.openRoute(stored: stored, routes: fixed, profile: socketProfile)
+            opened = try await Self.openRoute(stored: stored, routes: fixed, profile: socketProfile,
+                                              discovered: transport.routing.discoveredRoutes != nil, pin: candidate.pin)
         } catch {
             guard !Task.isCancelled, socketEpoch == epoch else { return }
             let failure = GatewayFailure.from(error)
@@ -1796,9 +1960,13 @@ actor GatewayConnection {
         }
         // Only compare the two simultaneously live sockets. On a cold reconnect
         // ReplayBook.ready discards old cursors after a restart.
-        if let current = book.epoch, opened.payload["replay_epoch"]?.string != current {
+        if let current = gatewayReadyEpoch, opened.payload["replay_epoch"]?.nonEmptyString != current {
             opened.discard()
             return scheduleRouteCheck(after: .seconds(300))
+        }
+        guard opened.usable(profile: socketProfile) else {
+            opened.discard()
+            return scheduleRouteCheck(after: .seconds(90))
         }
         if fallback == nil {
             guard transport.routing.adopt(candidate) else { return opened.discard() }

@@ -1,9 +1,38 @@
-// The Sessions tab's cells (spec 06 §6.4, spec 02 §9.3): a 40 pt face with the unread corner badge, the title and
+// The Sessions tab's cells (spec 06 §6.4, spec 02 §9.3): a 40 pt face with a trailing unread badge, the title and
 // time, then "<Owner> · <preview>" on two lines (four at the accessibility sizes). [sessionsminimal] No ⋯: the long press
 // holds the row’s menu, as on Bots.
 
 import SwiftUI
 import UIKit
+
+/// Only a running row mounts the shared particle renderer and the system clock.
+private struct SessionRunMark: UIViewRepresentable {
+    func makeUIView(context: Context) -> WorkProgressOrb {
+        let orb = WorkProgressOrb(frame: .zero)
+        orb.useBreathingMark()
+        return orb
+    }
+    func updateUIView(_ view: WorkProgressOrb, context: Context) {}
+    static func dismantleUIView(_ view: WorkProgressOrb, coordinator: ()) { view.setActive(false) }
+}
+
+struct SessionRunClock: View {
+    let startedAt: Date?
+    // Session creation and last-message timestamps are not turn start times.
+    @State private var firstSeen = Date()
+
+    var body: some View {
+        HStack(spacing: InkBotSpace.s4) {
+            SessionRunMark().frame(width: 14, height: 14)
+            Text(min(startedAt ?? firstSeen, Date()), style: .timer)
+                .font(Font.inkBot(.footnote, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Color(uiColor: .systemBlue))
+                .fixedSize()
+        }
+        .accessibilityHidden(true)
+    }
+}
 
 struct SessionRowView: View {
     /// [type] A row's second line (bot name · preview or status). The Mac's was the footnote (12 pt), two sizes under the
@@ -83,6 +112,8 @@ struct SessionRowView: View {
     /// VoiceOver, search, comparison with previews, and all editing.
     var titlePeers: [String]? = nil
     var turnFailure: String? = nil
+    var splitRow = false
+    var runStartedAt: Date? = nil
     var treeRow: SessionTree.Row? = nil
     var toggleBranch: (() -> Void)? = nil
     @State private var over = false
@@ -109,8 +140,16 @@ struct SessionRowView: View {
         SessionListPipeline.displayTitle(session)
     }
 
+    /// Only a cron run has a known generated suffix. Never trim a hand-written
+    /// chat title or a fallback preview just because it ends in a date.
+    static func phoneTitle(_ session: SessionSummary) -> String {
+        let title = Self.title(session)
+        guard title == session.title.trimmingCharacters(in: .whitespacesAndNewlines) else { return title }
+        return RosterPreview.recentRunTitle(title, source: session.source)
+    }
+
     private var displayTitle: String {
-        Self.title(session)
+        phoneList || splitRow ? Self.phoneTitle(session) : Self.title(session)
     }
 
     /// Let the row reserve the timestamp, work indicators and platform mark
@@ -118,7 +157,7 @@ struct SessionRowView: View {
     /// their native SwiftUI layout. The fallback inherits the same text style.
     @ViewBuilder private var rowTitle: some View {
         let title = displayTitle
-        if let titlePeers, !large, !desk, titleLines == 1, !nested {
+        if let titlePeers, !phoneList, !splitRow, !large, !desk, titleLines == 1, !nested {
             ViewThatFits(in: .horizontal) {
                 Text(title).lineLimit(1)
                 Text("…").frame(maxWidth: .infinity).hidden().overlay {
@@ -217,7 +256,7 @@ struct SessionRowView: View {
     private var usesPhoneRow: Bool { phoneRowLayout(large: large) }
 
     private func phoneRowLayout(large: Bool) -> Bool {
-        phoneList && !large && !nested && !codingProject && card == nil && fresh != nil
+        (phoneList || splitRow) && !large && !nested && !codingProject && card == nil && (fresh != nil || splitRow)
     }
 
     /// Keep the avatar in place while the title reflows. Resolve size from the cell,
@@ -226,7 +265,7 @@ struct SessionRowView: View {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         let large = cell.traitCollection.preferredContentSizeCategory.isAccessibilityCategory
         let lead: CGFloat? = {
-            guard faces, treeRow?.hasChildren != true, (treeRow?.depth ?? 0) == 0 else { return nil }
+            guard showsFace, treeRow?.hasChildren != true, (treeRow?.depth ?? 0) == 0 else { return nil }
             if phoneRowLayout(large: large) {
                 return InkBotSpacing.inset(cell.bounds.width) + InkBotListStyle.slot + InkBotListStyle.gap
             }
@@ -241,7 +280,7 @@ struct SessionRowView: View {
             let side = compact && !large ? ProjectCard.face : Density.ios(40, 32)
             return ProjectCard.gutter + side + ProjectCard.columnGap
         }()
-        let showTime = !busy && detail.contains(.time) && session.lastActive != nil
+        let showTime = !busy && !showsRunClock && detail.contains(.time) && session.lastActive != nil
         SpringRowPan.identity(on: cell, leadingWidth: lead, time: showTime ? time : nil,
                               unread: session.unread, title: displayTitle)
     }
@@ -263,13 +302,15 @@ struct SessionRowView: View {
             phoneRow
         } else if onProjectPage && session.status == .needsInput && !codingProject {
             projectQuestion
+        } else if splitRow && large {
+            freshBody(fresh ?? .recent)
         } else if let card { cardBody(card) } else if let fresh { freshBody(fresh) } else if compact && !large { compactBody } else { fullBody }
     }
 
     private var work: ListWork? { ListWork.chat(session, failed: turnFailure != nil) }
 
     @ViewBuilder private var workMark: some View {
-        if !busy, !hasWorkingBubble, let work { ListWorkMark(state: work) }
+        if !busy, !hasWorkingBubble, !showsRunClock, let work { ListWorkMark(state: work) }
     }
 
     private var failureTitle: String? {
@@ -289,13 +330,17 @@ struct SessionRowView: View {
         }
         if raw == "Photo", session.previewFromUser { return String(localized: "[Photo]") }
         guard let words = previewLine else { return nil }
-        let heading = displayTitle + " - "
+        let heading = Self.title(session) + " - "
         if words.hasPrefix(heading), words.count > heading.count { return String(words.dropFirst(heading.count)) }
         return words
     }
 
+    private var showsFace: Bool { faces && (!splitRow || showOwnerInline) }
+    var showsRunClock: Bool {
+        (phoneList || splitRow) && !nested && !codingProject && card == nil && !busy && work == .running
+    }
     private var hasWorkingBubble: Bool {
-        phoneList && faces && !busy && work == .running
+        phoneList && showsFace && !showsRunClock && !busy && work == .running
     }
 
     private func ownerAvatar(_ side: CGFloat) -> some View {
@@ -305,12 +350,12 @@ struct SessionRowView: View {
             }
     }
 
-    // Only a concrete step takes the last message's place. The avatar alone
+    // Only a concrete step takes the last message's place. The clock or avatar
     // signals generic work, and hidden previews stay hidden.
     private var runningSummary: (words: String, color: Color)? {
         guard detail.contains(.preview) else { return nil }
         if let step = session.step { return (LiveSteps.line(step), .inkBotLabel2) }
-        if let message = phoneMessage, message != displayTitle {
+        if let message = phoneMessage, message != displayTitle, message != session.title {
             return (session.previewFromUser ? String(localized: "Me: \(message)") : message, .inkBotLabel2)
         }
         return nil
@@ -318,7 +363,7 @@ struct SessionRowView: View {
 
     private var phoneSummary: (words: String, color: Color)? {
         let preview = detail.contains(.preview)
-        if hasWorkingBubble { return runningSummary }
+        if hasWorkingBubble || showsRunClock { return runningSummary }
         // An explicit action takes precedence over a preview or unsent follow-up.
         if let status = cardStatus { return status }
         if let pending = session.pending {
@@ -328,7 +373,7 @@ struct SessionRowView: View {
         guard preview else { return nil }
         let message = phoneMessage
         // Some gateways use the first message verbatim as a title. Keep live states and drafts above.
-        guard let result = message ?? outcomeLine, result != displayTitle else { return nil }
+        guard let result = message ?? outcomeLine, result != displayTitle, result != session.title else { return nil }
         if session.previewFromUser, let message {
             return (String(localized: "Me: \(message)"), .inkBotLabel2)
         }
@@ -422,9 +467,9 @@ struct SessionRowView: View {
         let weight: Font.Weight = rowNews ? .semibold : .medium
         let sessionTitleFont = InkBotTheme.byID[Theme.shared.state.skinID]?.titleFont(style, weight: weight)
             ?? Font.inkBot(style, weight: weight)
-        let showsBadge = !desk && !busy && session.unread
+        let showsBadge = !busy && session.unread
         return HStack(spacing: InkBotListStyle.gap) {
-            if faces {
+            if showsFace {
                 ownerAvatar(side)
                     .frame(width: InkBotListStyle.slot)
             }
@@ -441,9 +486,6 @@ struct SessionRowView: View {
                         }
                     }
                     HStack(spacing: InkBotSpacing.fieldGap) {
-                        if desk && !busy && session.unread && session.status != .needsInput {
-                            Circle().fill(Color.inkBotTint).frame(width: 6, height: 6)
-                        }
                         rowTrailing(showUnread: showsBadge && summary == nil)
                     }
                 }
@@ -599,7 +641,7 @@ struct SessionRowView: View {
         // Keep Pinned .working single-line for baseline stability; always show amber prompt on Needs You.
         let status = (fresh == .recent || work != .running) ? cardStatus : nil
         let grokNested = nested && !Theme.isDesktop && !large
-        let showAvatar = faces
+        let showAvatar = showsFace
         let showBot = showOwnerInline && !nested && !ownerName.isEmpty
         let contextMeta: String? = {
             if let projectLabel, !projectLabel.isEmpty {
@@ -619,9 +661,9 @@ struct SessionRowView: View {
             // Dedicated 12pt status rail tucked into the leading margin (x = 4..16) so avatars align cleanly with
             // section headers when quiet while active marks sit crisply left of the avatar without overlap.
             Group {
-                if !busy, !hasWorkingBubble, let work {
+                if !busy, !hasWorkingBubble, !showsRunClock, let work {
                     ListWorkMark(state: work, size: dp(11))
-                } else if desk && isUnread {
+                } else if desk && !phoneList && isUnread {
                     Circle().fill(Color.inkBotTint).frame(width: dp(7), height: dp(7))
                 } else {
                     Color.clear.frame(width: dp(7), height: dp(7))
@@ -868,7 +910,7 @@ struct SessionRowView: View {
         case .failure:
             return (failureTitle ?? work.label, work.ink)
         case .running, .waking:
-            if hasWorkingBubble { return runningSummary }
+            if hasWorkingBubble || showsRunClock { return runningSummary }
             let step = preview ? session.step.map(LiveSteps.line) : nil
             return (step ?? String(localized: "Working…"), Color.inkBotLabel2)
         }
@@ -1064,7 +1106,9 @@ struct SessionRowView: View {
     private static var markFont: Font { DeviceWord.isMac ? MacGlyph.accessoryFont(weight: .regular) : Font.inkBot(.caption2) }
 
     @ViewBuilder private var unreadBadge: some View {
-        if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
+        if splitRow {
+            Circle().fill(Color.inkBotRed).frame(width: 8, height: 8).accessibilityHidden(true)
+        } else if let count = ConversationUnreadBadge.label(unread: session.unread, count: session.unreadMessageCount) {
             Text(count)
                 .font(Font.inkBot(.caption2, weight: .semibold))
                 .foregroundStyle(Color.inkBotPage)
@@ -1081,7 +1125,7 @@ struct SessionRowView: View {
     }
 
     private var trailingText: some View {
-        rowTrailing(showUnread: !desk && session.unread)
+        rowTrailing(showUnread: (!desk || phoneList) && session.unread)
     }
 
     @ViewBuilder private func rowTrailing(showUnread: Bool) -> some View {
@@ -1115,7 +1159,11 @@ struct SessionRowView: View {
                         .accessibilityHidden(true)
                 }
                 // [sessions-m9] Row Detail's figures, then the time when Time is on; nothing when all are off.
-                if showUnread && !large {
+                if showsRunClock {
+                    if let words = SessionRowWords.trailing(session, detail: detail, time: "") { trailingWords(words) }
+                    SessionRunClock(startedAt: runStartedAt).id(SessionListPipeline.key(session))
+                    if showUnread { unreadBadge.fixedSize() }
+                } else if showUnread && !large && !splitRow {
                     VStack(alignment: .trailing, spacing: dp(4)) {
                         if let words = SessionRowWords.trailing(session, detail: detail, time: time) { trailingWords(words) }
                         unreadBadge
@@ -1247,17 +1295,23 @@ struct SessionRowView: View {
         // a background task while the row is asking the user for a decision.
         var spokenRow = session
         // Keep the accessibility fallback from restoring a duplicate or hidden preview.
-        if (usesPhoneRow || hasWorkingBubble) && phoneDetail == nil { spokenRow.preview = nil }
-        if hasWorkingBubble {
-            // Speak the decorative bubble once, even when previews are off.
+        if (usesPhoneRow || hasWorkingBubble || showsRunClock) && phoneDetail == nil { spokenRow.preview = nil }
+        if hasWorkingBubble || showsRunClock {
+            // Speak running state once, even when previews are off.
             spokenRow.status = .working
             spokenRow.step = nil
         } else if work != nil, phoneDetail != nil {
             spokenRow.status = .idle
         }
-        let label = SessionRowWords.accessibilityLabel(title: Self.title(session), session: spokenRow, ownerName: ownerName, detail: detail, time: time,
+        let speaksCount = (phoneList || splitRow) && session.unread
+        if speaksCount { spokenRow.unread = false }
+        var label = SessionRowWords.accessibilityLabel(title: Self.title(session), session: spokenRow, ownerName: ownerName, detail: detail, time: showsRunClock ? "" : time,
                                            snippet: phoneDetail ?? session.searchSnippet.map(SessionSearch.plain), colorName: SessionColors.name(session.color),
                                            busy: busy, muted: muted, showPR: codingProject)
+        if speaksCount {
+            let exact = String(max(1, session.unreadMessageCount ?? 1))
+            label += ". " + String(localized: "Unread messages: \(exact)")
+        }
         return origin.map { String(localized: "\(label). From \(ChatSource.label($0))") } ?? label
     }
 }

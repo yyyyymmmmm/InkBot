@@ -11,7 +11,7 @@ import Foundation
 // are the answer, however many steps ran before them. A note before a message to another bot, a picture, a draft, a
 // product card or a question stays: what follows it is a row of its own, not the line. Words that carry a picture or
 // a file, and long ones (a findings summary written midway), keep their bubble: they are something to read, not a note
-// on progress. The compact timeline keeps public updates in place through completion.
+// on progress. One Line keeps all public text in chat; the index below only feeds its detail sheet.
 
 nonisolated enum ProgressNotes {
     /// Longer than this is a message, not a note (the same bar as `UpdateGroups.answerLength`).
@@ -20,11 +20,83 @@ nonisolated enum ProgressNotes {
     /// Steps drawn as rows of their own in every style, never on the reply's line.
     private static let ownRows: Set<String> = [BotDMs.tool, "image_generate", DraftCards.tool, "clarify", AskCards.tool, ProactiveDeckCards.tool]   // [asks] [proactive-deck]
 
+    /// Extract public updates for the menu. This is not a transcript visibility filter.
+    private static func historyNotes(_ m: ChatMessage, at index: Int, input: ChatRowBuilder.Input) -> Set<Int> {
+        guard input.room == nil, m.sender == nil, m.job == nil, !m.silentNote,
+              !m.interrupted, m.error == nil, m.pluginCard == nil else { return [] }
+        let messages = input.messages
+        let marked = input.activity.transcriptMeta[m.id]?.publicUpdates ?? [:]
+        guard !marked.isEmpty || input.activity.interimPending || m.parts.contains(where: {
+            if case .text = $0 { return false }; return true
+        }) else { return [] }
+        let latest = ActivityRows.latestReplyIndex(messages)
+        if index == latest, ActivityRows.waitingForInput(input) { return [] }
+        let live = m.isStreaming || ((input.isRunning || input.externalWorking) && m.id != input.activity.turnAnchor
+            && (index == latest || !messages.dropFirst(index + 1).contains {
+                $0.role == .user || $0.job != nil || $0.id == input.activity.turnAnchor
+            }))
+        var result: Set<Int> = []
+        var candidate: Set<Int> = []
+        var explicit: Set<Int> = []
+        var afterStep = false
+        var answer = false
+        var work = false
+        for (i, part) in m.parts.enumerated() {
+            switch part {
+            case .text(let text):
+                guard !ReasoningTags.isBlank(text), !Hydration.isStopRecord(text) else { continue }
+                let markedUpdate = marked[i] == text || (live && index == latest && input.activity.interimPending && i == m.parts.count - 1)
+                if !markedUpdate {
+                    if work { answer = true }
+                    if afterStep { result.formUnion(candidate); candidate.removeAll(); afterStep = false }
+                    result.formUnion(explicit)
+                    explicit.removeAll()
+                }
+                guard (markedUpdate || (i + 1 < m.parts.count && isNote(text))), !MediaTags.hasMediaTag(text), !text.contains("]("),
+                      !MediaTags.hasBareImagePath(text), MessageAlertCards.extractPlainTextBatch(text) == nil else { continue }
+                if markedUpdate { explicit.insert(i) } else { candidate.insert(i) }
+            case .tool(let call):
+                // Silent plan bookkeeping isn't evidence that the preceding text was narration.
+                if ChatRunSummary.isSilent(call.name) { continue }
+                if ownRows.contains(call.name) || ShoppingCards.tools.contains(call.name) || TravelCards.tools.contains(call.name)
+                    || MessageAlertCards.tools.contains(call.name) {
+                    candidate.removeAll()
+                    afterStep = false
+                    continue
+                }
+                work = true
+                answer = false
+                afterStep = true
+            case .reasoning:
+                work = true
+            }
+        }
+        guard work || !explicit.isEmpty else { return result }
+        // History can split a single reply at a tool result. Never consume another
+        // request, a hidden continuation or another speaker's answer as our own.
+        if !answer, m.id != input.activity.turnAnchor {
+            for other in messages.dropFirst(index + 1) {
+                if other.role == .system && other.job == nil { continue }
+                guard other.role == .assistant, other.sender == nil, other.job == nil,
+                      !other.interrupted, other.error == nil, !other.silentNote else { break }
+                answer = other.parts.contains {
+                    guard case .text(let text) = $0 else { return false }
+                    return !ReasoningTags.isBlank(text) && !Hydration.isStopRecord(text)
+                }
+                if answer || other.id == input.activity.turnAnchor { break }
+            }
+        }
+        if live || answer {
+            if afterStep { result.formUnion(candidate) }
+            result.formUnion(explicit)
+        }
+        return result
+    }
+
     /// The indexes of `m`'s text parts (at `index` in the chat) that fold into its line; empty while its turn works.
     static func folded(_ m: ChatMessage, at index: Int, input: ChatRowBuilder.Input) -> Set<Int> {
-        // Moving visible prose into the detail sheet at the end of a turn makes the
-        // answer jump. A public update is also distinct from a reasoning summary.
-        guard input.activity.style != .line, !m.isStreaming, m.error == nil, m.sender == nil,
+        if input.activity.style == .line { return historyNotes(m, at: index, input: input) }
+        guard !m.isStreaming, m.error == nil, m.sender == nil,
               !working(at: index, input: input) else { return [] }
         var out: Set<Int> = []
         var pending: [Int] = []      // notes waiting for a step after them

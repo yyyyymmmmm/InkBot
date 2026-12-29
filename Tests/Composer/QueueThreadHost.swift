@@ -9,7 +9,8 @@ import UIKit
     var accepted = true
     var opened: String?
     var starts = 0
-    func threads() -> [ChatThread] { [] }
+    var currentThreads: [ChatThread] = []
+    func threads() -> [ChatThread] { currentThreads }
     func start(text: String, under anchor: ChatMessage?) -> String? { nil }
     func start(text: String, attachments: [DraftAttachment], memo: MemoFile?, under anchor: ChatMessage?) -> String? {
         starts += 1

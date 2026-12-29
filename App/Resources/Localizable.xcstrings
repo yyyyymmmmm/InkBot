@@ -1,6 +1,36 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "If you only use one address, leave this off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只用一个地址时，无需开启。"
+          }
+        }
+      }
+    },
+    "The remote address needs a separate sign-in. Check the HTTPS address before entering your gateway password.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外网需要单独登录。请先确认 HTTPS 地址，再输入网关密码。"
+          }
+        }
+      }
+    },
+    "The LAN address didn’t accept your sign-in. Check access or sign in on the LAN and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "局域网未接受当前登录凭据。请检查权限，或在局域网内重新登录后再试。"
+          }
+        }
+      }
+    },
     "What would you like to do today?": {
       "localizations": {
         "zh-Hans": {
@@ -3624,7 +3654,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已连接内网"
+            "value": "已连接局域网"
           }
         }
       }
@@ -3805,6 +3835,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始地址"
+          }
+        }
+      }
+    },
+    "Current Route": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前线路"
+          }
+        }
+      }
+    },
+    "Route Selection": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线路选择"
+          }
+        }
+      }
+    },
+    "Restore Automatic Routing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复自动选路"
+          }
+        }
+      }
+    },
+    "Remove manual routes and reconnect using the original address?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除手动设置的线路，使用原始地址重新连接？"
           }
         }
       }
@@ -4466,7 +4536,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅内网"
+            "value": "仅局域网"
           }
         }
       }
@@ -37360,6 +37430,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待输入"
+          }
+        }
+      }
+    },
+    "Unread messages: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 条未读消息"
           }
         }
       }

@@ -43,6 +43,7 @@ struct StreamEventsAuditTests {
         #expect(h.assistant?.id == note.id)
         #expect(h.assistant?.parts == [.text("Checking."), .text("One item needs review."), .text("Two items.")])
         #expect(!h.session.isRunning)
+        #expect(h.session.meta(for: note.id)?.publicUpdates == [0: "Checking.", 1: "One item needs review."])
     }
 
     @Test func replayedCommentaryCannotReplaceAnAnswerAfterATool() async throws {

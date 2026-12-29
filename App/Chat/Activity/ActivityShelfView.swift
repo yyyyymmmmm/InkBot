@@ -69,8 +69,8 @@ final class ActivityShelfDismissView: UIView, UIGestureRecognizerDelegate {
     }
 }
 
-/// One card surface: a 34 pt pill in a 44 pt touch target, a compact category overview, or one existing detail.
-/// The overview scroller is a sibling of detail cards, never an ancestor of their body scrollers.
+/// One card surface: a compact pill in a 44 pt touch target, a compact category overview, or one existing detail.
+/// The overview scrolls combined previews as a unit; drilled-in details scroll independently.
 final class ActivityShelfView: UIView {
     private let glass: UIVisualEffectView = {
         return UIVisualEffectView(effect: nil)
@@ -78,6 +78,12 @@ final class ActivityShelfView: UIView {
     /// [content-layer] Standard content material behind the shelf (HIG: no Liquid Glass in the content layer).
     private let surface = SoftCardSurface()
     let summaryHeader = ShelfHeader()
+    let work = WorkCapsule()
+    private var workSize = CGSize.zero
+    // Urgent controls retain their existing notice and tap semantics.
+    var showsWorkCapsule: Bool {
+        !expanded && !work.isEmpty && !summary.needsAttention && summaryIcon == nil
+    }
     /// The direct call notice takes the place of the folded activity pill while it opens the call.
     var summaryIcon: (name: String, tint: UIColor)? {
         didSet { if summaryIcon?.name != oldValue?.name || summaryIcon?.tint != oldValue?.tint { setNeedsLayout() } }
@@ -129,6 +135,7 @@ final class ActivityShelfView: UIView {
     private(set) var foldedHeight: CGFloat = dp(44)
     private var themeWatch: NSObjectProtocol?
     private var styledExpanded: Bool?
+    private var styledWork = false
     private var turnedExpanded: Bool?
     /// Hairlines under the expanded header and between overview rows, as in the approved mock.
     private let headerRule = ActivityShelfView.makeRule()
@@ -175,6 +182,7 @@ final class ActivityShelfView: UIView {
         addSubview(callNotice)
         // The header is outside the glass so the invisible 5 pt margins remain tappable.
         addSubview(summaryHeader)
+        summaryHeader.addSubview(work)
         // Above the header, so its 44 pt target wins over the header's own tap.
         collapseAll.tintColor = ChatPalette.label2
         // Its glyph lines up with the rows' › (10 pt in from the trailing edge); the 44 pt target extends left of it.
@@ -232,7 +240,7 @@ final class ActivityShelfView: UIView {
     isolated deinit { if let themeWatch { NotificationCenter.default.removeObserver(themeWatch) } }
 
     /// A nil radius makes the folded glass a capsule at any text size. Painting and highlighting use the same corners.
-    private var panelRadius: CGFloat? { Theme.isDesktop ? DesktopRows.radius : expanded ? 18 : nil }
+    private var panelRadius: CGFloat? { showsWorkCapsule ? nil : Theme.isDesktop ? DesktopRows.radius : expanded ? 18 : nil }
     private var panelCorners: UICornerConfiguration { panelRadius.map { .corners(radius: .fixed($0)) } ?? .capsule() }
 
     /// The shape drawn under the summary header, in its space (`PointerEffects.outline`).
@@ -296,13 +304,13 @@ final class ActivityShelfView: UIView {
 
     /// Only on an explicit open: a refresh must not choose a new category for the reader.
     var directDetailKind: ShelfPieceKind? {
-        guard DeviceWord.isMac, !summary.needsAttention else { return nil }
+        guard (DeviceWord.isMac || !work.isEmpty), !summary.needsAttention else { return nil }
         let visible = visiblePieces
         guard visible.count == 1, let kind = visible.first?.kind, kind != .browser, kind != .phone else { return nil }
         return kind
     }
 
-    private var singleDetail: Bool { expanded && directDetailKind != nil }
+    private var singleDetail: Bool { detail != nil && directDetailKind != nil }
 
     static func taskProgress(done: Int, total: Int) -> String {
         let count = "\(done)/\(total)"
@@ -323,7 +331,7 @@ final class ActivityShelfView: UIView {
     /// "‹ Activity", back to the overview. Accessibility text can wrap; VoiceOver keeps every category.
     private func prepareHeader(width: CGFloat) {
         let inDetail = detail != nil
-        if DeviceWord.isMac, expanded {
+        if expanded {
             let single = singleDetail
             for piece in visiblePieces {
                 piece.header.chevronStyle = single ? .expand : .disclosure
@@ -333,7 +341,7 @@ final class ActivityShelfView: UIView {
         // Expanded, the words' own ⌃ moves to the trailing collapse-all button; a detail keeps its ‹ back.
         let direct = showsCallNotice ? summaryIcon : nil
         let row = direct != nil || job
-        summaryHeader.chevronStyle = row ? .disclosure : inDetail ? .back : expanded ? .hidden : .expand
+        summaryHeader.chevronStyle = showsWorkCapsule ? .hidden : row ? .disclosure : inDetail ? .back : expanded ? .hidden : .expand
         summaryHeader.reservesTrailingControl = expanded
         let icon = summaryHeader.leadingIcon
         let config = UIImage.SymbolConfiguration(pointSize: MacIdiom.half(12), weight: .semibold)
@@ -355,11 +363,16 @@ final class ActivityShelfView: UIView {
         summaryHeader.label.textColor = job ? ChatPalette.label2 : ChatPalette.label
         if summaryHeader.isRow != row { summaryHeader.isRow = row }
         summaryHeader.requiresFullText = direct != nil || (expanded && summary.needsAttention)
-        let color: UIColor? = !row && summary.isRunning && !expanded && !summary.needsAttention ? ChatPalette.tintText : nil
+        let color: UIColor? = !showsWorkCapsule && !row && summary.isRunning && !expanded && !summary.needsAttention ? ChatPalette.tintText : nil
         let showsSummary = !inDetail || summary.needsAttention
         let words = !expanded || summary.needsAttention ? summary.words() : String(localized: "Activity")
         summaryHeader.set(words: words, value: job ? String(localized: "See") : nil, spinner: color)
-        if !expanded {
+        summaryHeader.label.isHidden = showsWorkCapsule
+        work.isHidden = !showsWorkCapsule
+        if showsWorkCapsule {
+            let other = summary.current.contains { $0.kind != .tasks && $0.kind != .previousTasks && $0.kind != .subagents }
+            workSize = work.measure(maxWidth: width, hasOtherActivity: other)
+        } else if !expanded {
             var segments = summary.current.count
             while segments > 1, summaryHeader.fittingWidth > width {
                 segments -= 1
@@ -401,12 +414,12 @@ final class ActivityShelfView: UIView {
             return header + detail.size(for: w, maxCard: cap - header).height
         }
         let cap = max(header + 44, min(maxCardHeight, maxHeight))
-        let rows = visiblePieces.reduce(CGFloat.zero) { $0 + $1.header.height(width: w) }
+        let rows = visiblePieces.reduce(CGFloat.zero) { $0 + $1.overviewHeight(width: w) }
         return min(cap, header + rows)
     }
 
     private func headerHeight(width: CGFloat) -> CGFloat {
-        singleDetail ? 0 : max(showsCallNotice ? 48 : 44, summaryHeader.height(width: width))
+        showsWorkCapsule ? workSize.height : singleDetail ? 0 : max(showsCallNotice ? 48 : 44, summaryHeader.height(width: width))
     }
 
     /// Detail coordinates are in the glass; overview row coordinates are in its scroller.
@@ -421,7 +434,7 @@ final class ActivityShelfView: UIView {
         var y: CGFloat = 0
         var frames: [ShelfPieceKind: CGRect] = [:]
         for p in visiblePieces {
-            let h = p.header.height(width: w)
+            let h = p.overviewHeight(width: w)
             frames[p.kind] = CGRect(x: 0, y: y, width: w, height: h)
             y += h
         }
@@ -442,17 +455,18 @@ final class ActivityShelfView: UIView {
         glass.accessibilityElementsHidden = !present || !expanded
         summaryHeader.isHidden = !present || singleDetail
         defer { PointerEffects.outlineDidLayout(summaryHeader) }
-        guard present else { return }
+        guard present else { work.isHidden = true; return }
         let w = expanded ? cardWidth(bounds.width) : bounds.width
         prepareHeader(width: w)
         let headerH = headerHeight(width: w)
-        let actualW = expanded || plain ? w : min(w, summaryHeader.fittingWidth)
-        let shift = (expanded || plain) ? 0 : pillCenterOffset
+        let actualW = showsWorkCapsule ? workSize.width : expanded || plain ? w : min(w, summaryHeader.fittingWidth)
+        let shift = (expanded || plain || showsWorkCapsule) ? 0 : pillCenterOffset
         let x = ((bounds.width - actualW) / 2 + shift).rounded()
-        let margin: CGFloat = expanded ? 0 : Self.pillMargin
+        let margin: CGFloat = expanded ? 0 : showsWorkCapsule ? 4 : Self.pillMargin
         glass.frame = CGRect(x: x, y: margin, width: actualW, height: max(0, bounds.height - 2 * margin))
         surface.frame = glass.frame
         summaryHeader.frame = CGRect(x: x, y: 0, width: actualW, height: headerH)
+        if showsWorkCapsule { work.frame = summaryHeader.bounds.insetBy(dx: 0, dy: margin) }
         if direct {
             callNotice.frame = summaryHeader.frame
             let radius = InkBotShape.radius(18, .toolCard)
@@ -474,7 +488,8 @@ final class ActivityShelfView: UIView {
             backing.frame = glass.frame
             backing.cornerConfiguration = panelCorners
         }
-        if styledExpanded != expanded {
+        if styledExpanded != expanded || styledWork != showsWorkCapsule {
+            styledWork = showsWorkCapsule
             styledExpanded = expanded
             glass.cornerConfiguration = panelCorners
             if let radius = panelRadius {
@@ -532,7 +547,7 @@ final class ActivityShelfView: UIView {
 
     func collapsedWidth(for width: CGFloat) -> CGFloat {
         prepareHeader(width: width)
-        return showsCallNotice || showsBackgroundLine ? width : min(width, summaryHeader.fittingWidth)
+        return showsWorkCapsule ? workSize.width : showsCallNotice || showsBackgroundLine ? width : min(width, summaryHeader.fittingWidth)
     }
 }
 
@@ -556,7 +571,7 @@ final class ShelfPieceView: UIView {
             guard isPresent, !isHidden, !accessibilityElementsHidden else { return [] }
             // Explicit containers bypass a child's hidden flag: omit folded bodies and hidden actions entirely.
             var elements: [Any] = [header]
-            if isOpen {
+            if isOpen || preview {
                 if !header.more.isHidden { elements.append(header.more) }
                 elements.append(scroll)
             }
@@ -693,6 +708,23 @@ final class ShelfPieceView: UIView {
             leavingFromBottom = nil
         }
         GlyphTicker.shared.setNeedsUpdate()
+    }
+
+    /// In a combined summary the outer overview is the only scroller. Tapping a helper
+    /// drills into the existing full card, including steering and stop controls.
+    private var preview = false
+    func setPreview(_ show: Bool) {
+        guard show != preview else { return }
+        preview = show
+        scroll.isScrollEnabled = !show
+        scroll.isHidden = !show && !isOpen
+        scroll.accessibilityElementsHidden = scroll.isHidden
+        scroll.alpha = scroll.isHidden ? 0 : 1
+        scroll.contentOffset = .zero
+    }
+
+    func overviewHeight(width: CGFloat) -> CGFloat {
+        header.height(width: width) + (preview ? bodyHeight(width: width) : 0)
     }
 
     /// Chip ↔ card. The frame morphs with the shelf's spring; the body fades in after it settles.

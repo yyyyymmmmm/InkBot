@@ -621,6 +621,89 @@ nonisolated private let defaults: JSONValue = [
 @MainActor struct GatewayRouteDraftTests {
     private let base = URL(string: "https://edge.example.com")!
 
+    @Test func singleLANAddressNeedsNoRemoteOrProbe() throws {
+        let local = try #require(URL(string: "http://gateway.local:8080"))
+        let account = GatewayAccount(id: "demo", baseURL: local, kind: .password, username: "ivy", label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: nil)
+        #expect(!editor.editing && !editor.draft.enabled)
+        #expect(editor.selectionTitle == String(localized: "Automatic"))
+        #expect(!editor.canRestoreAutomatic)
+        editor.connection = .ready
+        #expect(editor.connectedAddress == nil)
+        #expect(editor.status == String(localized: "Connected"))
+        editor.active = local
+        #expect(editor.connectedAddress == local.absoluteString)
+        #expect(editor.status == String(localized: "Connected via LAN"))
+        editor.editing = true
+        editor.checkBoth()
+        #expect(!editor.checking && !editor.canSubmit)
+        #expect(editor.draft.remote.isEmpty && editor.draft.fieldError(local: false) == nil)
+        #expect(editor.failure == nil && editor.remoteLogin == nil)
+    }
+
+    @Test func singleRemoteAddressNeverLooksConnectedDuringRecovery() {
+        let account = GatewayAccount(id: "demo", baseURL: base, kind: .password, username: "ivy", label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: nil)
+        editor.update(connection: .ready, active: base, liveRoutes: nil)
+        #expect(editor.status == String(localized: "Connected remotely"))
+        #expect(editor.connectedAddress == base.absoluteString)
+        for state in [ConnectionState.connecting, .reconnecting(attempt: 1), .offline(reason: "network"), .signedOut(reason: "expired")] {
+            editor.update(connection: state, active: base, liveRoutes: nil)
+            #expect(editor.status == SessionInfoRows.gatewayNote(state))
+            #expect(editor.connectedAddress == nil)
+        }
+        #expect(!editor.canRestoreAutomatic && !editor.canSubmit)
+    }
+
+    @Test func discoveryClassifiesThePublishedSocketWithoutBecomingAManualSetting() throws {
+        let account = GatewayAccount(id: "demo", baseURL: base, kind: .password, username: "ivy", label: "Test")
+        let editor = GatewayRouteEditor(account: account, saved: nil)
+        let draft = editor.draft
+        let pair = try #require(GatewayDiscovery.authorizedRoutes([
+            "version": 1, "trusted_routes": true, "lan_url": "https://lan.example.com", "remote_url": .string(base.absoluteString)
+        ], base: base))
+        let routing = GatewayRouting()
+        #expect(!routing.bind(pair, base: base, currentEpoch: "one", candidateEpoch: "two"))
+        editor.update(connection: .ready, active: base, liveRoutes: routing.discoveredRoutes)
+        #expect(editor.status == String(localized: "Connected remotely"))
+        #expect(routing.bind(pair, base: base, currentEpoch: "one", candidateEpoch: "one"))
+        let candidate = try #require(routing.candidate)
+        #expect(routing.adopt(candidate))
+        #expect(routing.active == pair.lan)
+        // REST can already be using LAN while the published socket is still remote.
+        editor.update(connection: .ready, active: base, liveRoutes: routing.discoveredRoutes)
+        #expect(editor.status == String(localized: "Connected remotely"))
+        #expect(editor.connectedAddress == base.absoluteString)
+        editor.update(connection: .ready, active: pair.lan, liveRoutes: routing.discoveredRoutes)
+        #expect(editor.status == String(localized: "Connected via LAN"))
+        #expect(editor.connectedAddress == pair.lan.absoluteString)
+        #expect(editor.selectionTitle == String(localized: "Automatic"))
+        #expect(editor.saved == nil && editor.draft == draft)
+        #expect(!editor.canRestoreAutomatic && !editor.canSubmit && !editor.checking)
+        #expect(routing.invalidateDiscovery(unlessEpoch: "two"))
+        editor.update(connection: .ready, active: nil, liveRoutes: routing.discoveredRoutes)
+        #expect(editor.liveRoutes == nil && editor.connectedAddress == nil)
+        #expect(editor.status == String(localized: "Connected"))
+    }
+
+    @Test func onlySavedPairsOfferRestoreEvenWhenTheirModeIsAutomatic() throws {
+        let account = GatewayAccount(id: "demo", baseURL: base, kind: .password, username: "ivy", label: "Test")
+        let choices: [(GatewayRoutes.Mode, String)] = [
+            (.automatic, String(localized: "Automatic")), (.lanOnly, String(localized: "LAN only")),
+            (.remoteOnly, String(localized: "Remote only"))
+        ]
+        for (mode, title) in choices {
+            let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString, mode: mode))
+            let editor = GatewayRouteEditor(account: account, saved: saved)
+            editor.update(connection: .ready, active: nil, liveRoutes: saved)
+            #expect(editor.selectionTitle == title && editor.canRestoreAutomatic)
+            #expect(editor.status == String(localized: "Connected"))
+            editor.update(connection: .ready, active: URL(string: "https://other.example.com"), liveRoutes: saved)
+            #expect(editor.status == String(localized: "Connected"))
+            #expect(editor.saved == saved && editor.draft.matches(saved))
+        }
+    }
+
     @Test func newPairPrefillsTheMatchingAddressOnly() {
         let remote = GatewayRouteDraft(base: base, saved: nil)
         #expect(!remote.enabled && remote.mode == .automatic)
@@ -684,7 +767,7 @@ nonisolated private let defaults: JSONValue = [
         editor.draft.lan = "http://gateway.local:8080"
         editor.draft.remote = "http://other.local:8080"
         editor.receiveFailure(GatewayRouteIssue.remoteLoginRequired)
-        #expect(editor.remoteLogin == nil && editor.failure != nil)
+        #expect(editor.remoteLogin == nil && editor.failure == String(localized: "Use HTTPS for remote sign-in."))
         editor.draft.remote = base.absoluteString
         editor.receiveFailure(GatewayRouteIssue.differentGateway)
         let mismatch = editor.failure
@@ -717,20 +800,24 @@ nonisolated private let defaults: JSONValue = [
         let saved = try #require(GatewayRoutes(lan: "https://lan.example.com", remote: base.absoluteString, mode: .automatic))
         let account = GatewayAccount(id: "test", baseURL: base, kind: .password, username: nil, label: "Test")
         let editor = GatewayRouteEditor(account: account, saved: saved)
-        editor.connection = .ready
-        editor.active = saved.remote
+        editor.update(connection: .ready, active: saved.remote, liveRoutes: saved)
         let remoteStatus = editor.status
+        editor.checkBoth()
+        #expect(!editor.checking)
         editor.editing = true
         editor.draft.mode = .lanOnly
         editor.draft.remote = "https://new.example.com"
         #expect(editor.status == remoteStatus)
+        #expect(editor.connectedAddress == saved.remote.absoluteString)
         #expect(editor.draft.canSave(over: saved))
         editor.active = saved.lan
         #expect(editor.status != remoteStatus)
+        #expect(editor.connectedAddress == saved.lan.absoluteString)
         editor.cancel()
         #expect(!editor.editing)
         #expect(editor.draft.routes == saved)
         editor.connection = .offline(reason: "network")
         #expect(editor.status == String(localized: "Offline"))
+        #expect(editor.connectedAddress == nil)
     }
 }

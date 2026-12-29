@@ -806,9 +806,13 @@ final class BlockView: UIView, UIScrollViewDelegate {
     }
 
     private func updateVisiblePieces() {
-        var region = scroll.bounds.insetBy(dx: 0, dy: -dp(600))
-        if let windowRect {
-            let inContent = convert(windowRect, to: content).insetBy(dx: 0, dy: -dp(600))
+        let overscan = dp(600)
+        var region = scroll.bounds.insetBy(dx: 0, dy: -overscan)
+        // Short rows may never receive a second viewport after initial layout. Keep a compact
+        // grid's text with its background, still clipping columns to the horizontal scroll.
+        let compactGrid = !grid.isHidden && grid.bounds.height <= overscan
+        if let windowRect, !compactGrid {
+            let inContent = convert(windowRect, to: content).insetBy(dx: 0, dy: -overscan)
             region = region.intersection(inContent)
         }
         // Stacked pieces have monotone starts and ends. A table with uneven cells uses the general path.

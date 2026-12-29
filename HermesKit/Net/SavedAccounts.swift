@@ -200,6 +200,7 @@ nonisolated struct StoredAccount: Codable, Sendable, Hashable {
     var url: String
     var routes: GatewayRoutes? = nil
     var routeSession: GatewayRouteSession? = nil
+    var verifiedLAN: GatewayLANBinding? = nil
     /// Password accounts: the typed username. Nous accounts: "nous:" + user id.
     var username: String
     var cookies: [SavedCookie]? = nil

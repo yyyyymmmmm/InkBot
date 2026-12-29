@@ -9,6 +9,7 @@ import UIKit
 // (M:subagent-card-glass.md: the owner rejected a sheet); views are kept and updated in place (no flashing).
 
 final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
+    var workColors: [String: String] = [:]
     var onSelect: ((String?) -> Void)?
     var onSteer: ((String, String) -> Void)?
     var onStop: ((String) -> Void)?
@@ -126,7 +127,7 @@ final class SubagentsBody: UIView, UITextFieldDelegate, ShelfMeasuredBody {
                 rows[child.id] = r
                 return r
             }()
-            row.update(child, picked: wide && child.id == sel, drillIn: !wide, now: now)
+            row.update(child, picked: wide && child.id == sel, drillIn: !wide, now: now, color: workColors[child.id])
         }
         alignTimerColumns()
         let wantedRows: [UIView] = ids.compactMap { rows[$0] }
@@ -403,7 +404,7 @@ final class SubagentRowView: ShelfRowControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func update(_ child: SubagentProgress, picked: Bool, drillIn: Bool, now: Double) {
+    func update(_ child: SubagentProgress, picked: Bool, drillIn: Bool, now: Double, color: String? = nil) {
         self.child = child
         self.picked = picked
         layer.cornerRadius = panel ? 0 : InkBotShape.radius(12, .card)
@@ -418,7 +419,11 @@ final class SubagentRowView: ShelfRowControl {
         spinner.mark = .robot
         spinner.frozen = true
         spinner.isHidden = child.status != .running
-        if let name = SubagentLook.symbol(child.status) {
+        if let color, child.isLive {
+            spinner.isHidden = true
+            mark.image = WorkCapsule.image(color: color, traits: traitCollection)
+            mark.isHidden = false
+        } else if let name = SubagentLook.symbol(child.status) {
             mark.image = SubagentLook.image(name, size: InkBotFont.symbolSize(14, like: .footnote, cap: 22))
             mark.tintColor = SubagentLook.color(child.status)
             mark.isHidden = false

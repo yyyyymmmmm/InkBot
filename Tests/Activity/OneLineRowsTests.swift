@@ -41,17 +41,9 @@ struct OneLineRowsTests {
 
     @Test func oneLineSeparatesThePublicUpdateFromItsAnswer() {
         let rows = ChatRowBuilder.build(input(reply(split)) { $0.style = .line })
-        guard let (run, l) = line(rows) else { Issue.record("no line"); return }
-        #expect(l.title == "Work process")
-        #expect(l.glyph == .note)
-        #expect(l.thought == "plan")
-        #expect(run.tools.map(\.id) == ["t1", "t2"])
-        #expect(!run.live)
+        #expect(line(rows) == nil)
         #expect(bubbles(rows) == ["Checking.", "All good."])
-        #expect(rows.filter { $0.messageId == "a" }.map(\.id) == ["a|b1", "a|line", "a|b4"])
-        // The line sits above the final reply.
-        let lineAt = rows.firstIndex { $0.id == "a|line" }, bubbleAt = rows.firstIndex { $0.id == "a|b4" }
-        #expect(lineAt != nil && bubbleAt != nil && lineAt! < bubbleAt!)
+        #expect(rows.filter { $0.messageId == "a" }.map(\.id) == ["a|b1", "a|b4"])
         #expect(!rows.contains { if case .thought = $0.kind { return true } else { return false } })
     }
 
@@ -66,19 +58,19 @@ struct OneLineRowsTests {
         let done: [ChatPart] = [.tool(call("t1", "terminal", seconds: 10)), delegate(.done, [DelegateResult(status: "completed"), DelegateResult(status: "completed")]),
                                 .text("Both done.")]
         let rows = ChatRowBuilder.build(input(reply(done)) { $0.style = .line })
-        #expect(line(rows)?.1.title == "Work process")
-        #expect(line(rows)?.0.tools.map(\.id) == ["t1"])
+        #expect(line(rows) == nil)
+        #expect(bubbles(rows) == ["Both done."])
         func helpers(_ rows: [ChatRow]) -> [BackgroundResultRow] {
             rows.compactMap { if case .backgroundResult(let b) = $0.kind, b.helperRequestID != nil { return b } else { return nil } }
         }
-        #expect(helpers(rows).map(\.title) == ["2 helpers done"])
+        #expect(helpers(rows).isEmpty)
         #expect(!rows.contains { if case .activity(.delegate) = $0.kind { return true } else { return false } })
         let live = ChatRowBuilder.build(input(reply([delegate(.running, nil)], streaming: true), running: true) { $0.style = .line })
         #expect(line(live) == nil)
         #expect(waits(live).isEmpty)
         #expect(helpers(live).map(\.title) == ["2 helpers working"])
         #expect(helpers(live).first?.helpersWorking == true)
-        // Every style uses the same request-scoped helper disclosure.
+        // Other styles retain their original request-scoped disclosure.
         let header = ChatRowBuilder.build(input(reply(done)) { $0.style = .header })
         #expect(helpers(header).map(\.title) == ["2 helpers done"])
         #expect(!header.contains { if case .activity(.delegate) = $0.kind { return true } else { return false } })
@@ -87,11 +79,11 @@ struct OneLineRowsTests {
     @Test func deviceTimingDoesNotReplaceTheProcessDisclosure() {
         let parts: [ChatPart] = [.tool(call("t1", "terminal", #"{"command":"npm test"}"#)), .text("ok")]
         let rows = ChatRowBuilder.build(input(reply(parts)) { $0.style = .line })
-        #expect(line(rows)?.1.title == "Work process")
+        #expect(line(rows) == nil && bubbles(rows) == ["ok"])
         // Local timing must not change the disclosure.
         var timed = input(reply(parts)) { $0.style = .line }
         timed.turnSeconds = ["a": 75]
-        #expect(line(ChatRowBuilder.build(timed))?.1.title == "Work process")
+        #expect(line(ChatRowBuilder.build(timed)) == nil)
     }
 
     func waits(_ rows: [ChatRow]) -> [WaitingRow] {
@@ -143,12 +135,8 @@ struct OneLineRowsTests {
         screen.expanded = []
         screen.turnSeconds = ["a": 18]
         let finished = ChatRowBuilder.build(screen)
-        let (history, summary) = try #require(line(finished))
-        #expect(!history.live && !history.expanded)
-        #expect(history.group == nil)
-        #expect(summary.since == nil)
-        #expect(summary.processTitle == "Work process")
-        #expect(summary.processTime == nil)
+        #expect(line(finished) == nil)
+        #expect(bubbles(finished) == ["Checking.", "All good."])
         #expect(waits(finished).isEmpty)
     }
 
@@ -176,8 +164,8 @@ struct OneLineRowsTests {
         #expect(working.1.since == nil)
         screen.messages = reply([.tool(call("s", "read_file")), .text("Done")])
         screen.isRunning = false
-        let done = try #require(line(ChatRowBuilder.build(screen)))
-        #expect(!done.0.expanded && done.1.plan == nil && !done.0.live)
+        let done = ChatRowBuilder.build(screen)
+        #expect(line(done) == nil && bubbles(done) == ["Done"])
         screen.isRunning = true
         screen.messages.append(ChatMessage(id: "next", role: .user, parts: [.text("again")], timestamp: start, rowId: nil))
         let next = ChatRowBuilder.build(screen)
@@ -293,20 +281,19 @@ struct OneLineRowsTests {
         #expect(partial.1.processTitle == "Work process" && partial.1.processTime == nil)
         screen.activity.reasoningSeconds = ["a": [0: 3, 3: 2]]
         let writing = ChatRowBuilder.build(screen)
-        #expect(writing.filter { $0.messageId == "a" }.map(\.id) == ["a|b1", "a|line", "a|b4"])
+        #expect(bubbles(writing) == ["I found the draft.", "Final answer"])
         #expect(waits(writing).isEmpty && line(writing)?.0.live == false)
         #expect(line(writing)?.1.processTime == nil)
         screen.messages = reply(m)
         screen.isRunning = false
         screen.turnSeconds = ["a": 18]
         let done = ChatRowBuilder.build(screen)
-        #expect(done.map(\.id) == writing.map(\.id))
-        #expect(line(done)?.1.processTitle == "Work process" && line(done)?.1.processTime == nil)
-        #expect(line(done)?.0.tools.map(\.id) == ["rd"])
-        #expect(bubbles(done) == ["I found the draft.", "Final answer"])
+        #expect(line(done) == nil)
+        #expect(bubbles(done) == bubbles(writing))
+        #expect(done.map(\.id) == writing.filter { $0.id != "a|line" }.map(\.id))
     }
 
-    @Test func anIntermediateFailureAndAFollowingSuccessNeverDeclareTheTurnFinished() throws {
+    @MainActor @Test func anIntermediateFailureAndAFollowingSuccessNeverDeclareTheTurnFinished() throws {
         let bad = call("try", "read_file", state: .failed, seconds: 2)
         let good = call("retry", "read_file", seconds: 3)
         var screen = input(reply([.tool(bad)], streaming: true), running: true) { $0.style = .line }
@@ -319,9 +306,9 @@ struct OneLineRowsTests {
         }
         screen.messages = reply([.tool(bad), .tool(good), .text("Found it")])
         screen.isRunning = false
-        let (work, status) = try #require(line(ChatRowBuilder.build(screen)))
-        #expect(work.tools.map(\.state) == [.failed, .done])
-        #expect(!work.live && !status.failed && status.processTitle == "Work process")
+        #expect(line(ChatRowBuilder.build(screen)) == nil)
+        let history = ChatActivityController.history(in: screen.messages[...], flags: DisplayFlags(), input: screen)
+        #expect(history.steps.map(\.call.state) == [.failed, .done])
     }
 
     @Test func aWholeTurnTimeIsNeverReportedAsThinking() {
@@ -329,8 +316,9 @@ struct OneLineRowsTests {
         screen.turnSeconds = ["a": 75]
         for timings in [[:], [0: Double.nan], [0: .infinity], [0: -1], [0: 0.5]] as [[Int: Double]] {
             screen.activity.reasoningSeconds = ["a": timings]
-            let summary = line(ChatRowBuilder.build(screen))?.1
-            #expect(summary?.processTitle == "Work process" && summary?.processTime == nil)
+            let rows = ChatRowBuilder.build(screen)
+            #expect(line(rows) == nil)
+            #expect(bubbles(rows) == ["Answer"])
         }
     }
 
@@ -353,17 +341,17 @@ struct OneLineRowsTests {
         #expect(asked.1.awaitingInput)
     }
 
-    @Test func failedAndStoppedWorkCannotDisappearWithTheSummarySetting() throws {
+    @MainActor @Test func failedAndStoppedWorkKeepsTextAndMenuInsteadOfGenericLine() throws {
         let failed = call("f", "read_file", state: .failed)
         var screen = input(reply([.tool(failed), .text("Could not open it.")])) { $0.style = .line; $0.hideSteps = true }
-        let (run, status) = try #require(line(ChatRowBuilder.build(screen)))
-        #expect(run.group == nil && !status.failed && !run.live)
-        #expect(status.processTitle == "Work process" && run.tools.first?.state == .failed)
+        let result = ChatRowBuilder.build(screen)
+        #expect(line(result) == nil && bubbles(result) == ["Could not open it."])
+        let record = ChatActivityController.history(in: screen.messages[...], flags: DisplayFlags(), input: screen)
+        #expect(record.steps.first?.call.state == .failed)
         screen.messages = reply([.tool(call("r", "read_file")), .text("Partial answer.")])
         screen.messages[1].interrupted = true
         let stopped = ChatRowBuilder.build(screen)
-        let history = try #require(line(stopped))
-        #expect(history.1.stopped && history.1.processTitle == String(localized: "Work process"))
+        #expect(line(stopped) == nil && bubbles(stopped) == ["Partial answer."])
         #expect(!stopped.contains { $0.id == "a|stopped" })
         screen.messages[1].interrupted = false
         screen.messages[1].error = "Failed."
@@ -401,7 +389,8 @@ struct OneLineRowsTests {
         screen.activity.interimPending = true
         let rows = ChatRowBuilder.build(screen)
         #expect(bubbles(rows) == ["Checking."])
-        #expect(waits(rows).map(\.label) == ["Preparing to read a file…"])
+        #expect(line(rows) != nil)
+        #expect(waits(rows).isEmpty)
         screen.activity.toolProgressOff = true
         #expect(waits(ChatRowBuilder.build(screen)).isEmpty)
     }
@@ -452,10 +441,11 @@ struct OneLineRowsTests {
         let parts: [ChatPart] = [.text("One."), .tool(call("s", "todo")), .text("Two.")]
         #expect(ChatRunSummary.isSilent("todo"))
         #expect(bubbles(ChatRowBuilder.build(input(reply(parts)))) == ["One.\n\nTwo."])
-        // A visible reasoning block marks a new phase in the compact timeline.
+        // A completed reply has no visible work line; a silent update preserves the text.
         let thought: [ChatPart] = [.text("One."), .tool(call("s", "todo")), .reasoning("hmm"), .text("Two.")]
         let compact = ChatRowBuilder.build(input(reply(thought)) { $0.style = .line })
-        #expect(compact.filter { $0.messageId == "a" }.map(\.id) == ["a|b0", "a|line", "a|b3"])
+        #expect(line(compact) == nil)
+        #expect(bubbles(compact).joined(separator: "\n\n") == "One.\n\nTwo.")
         for style in [ToolCallStyle.bottom, .header] {
             #expect(bubbles(ChatRowBuilder.build(input(reply(thought)) { $0.style = style })) == ["One.\n\nTwo."], "\(style)")
         }
@@ -483,21 +473,16 @@ struct OneLineRowsTests {
         #expect(line(legacy)?.1.thought == "First the key.\n\nThe secrets check says the key is there.")
         let settled = ChatRowBuilder.build(input(reply(parts)) { $0.style = .line })
         #expect(bubbles(settled) == notes)
-        #expect(line(settled)?.1.thought == nil)
+        #expect(line(settled) == nil)
         let rows = ChatRowBuilder.build(input(reply(parts, streaming: true), running: true) { $0.style = .line })
         let drawn = rows.compactMap { row -> (ChatRow, BubbleRow)? in
             if case .bubble(let b) = row.kind, !b.mine { return (row, b) } else { return nil }
         }
         #expect(bubbles(rows) == notes)
-        #expect(drawn.map(\.1.joinsAbove) == [false, true, false])
-        #expect(drawn.map(\.1.joinsBelow) == [true, false, false])
-        #expect(drawn.map(\.1.tail) == [false, false, true])
+        #expect(drawn.count == 3)
+        #expect(drawn.last?.1.tail == true)
+        #expect(drawn.last?.1.spokenTime != nil)
         #expect(drawn.allSatisfy { $0.1.time == nil })
-        #expect(drawn.map { $0.1.spokenTime != nil } == [false, false, true])
-        #expect(drawn[1].0.gapAbove == ChatMetrics.runGap)
-        #expect(drawn[2].0.gapAbove == 0)
-        #expect(rows.filter { $0.messageId == "a" }.map(\.id) == ["a|b0", "a|b2", "a|line", "a|b5"])
-        #expect(rows.map(\.id) == settled.map(\.id))
         #expect(line(rows)?.0.tools.map(\.id) == ["t1", "t2", "t3"])
     }
 
@@ -532,12 +517,10 @@ struct OneLineRowsTests {
         let working = line(ChatRowBuilder.build(input(reply(three.map { .tool($0) }, streaming: true), running: true) { $0.style = .line }))
         #expect(working?.1.processTitle == ToolNow.workTitle(three[2]))
         #expect(working?.1.processTime == nil)
-        // History with no time known: the summary stays the title (it may be cut short); the count still shows.
+        // Compact history keeps only the answer.
         let done = three.map { var c = $0; c.state = .done; return c }
         let history = line(ChatRowBuilder.build(input(reply(done.map { .tool($0) } + [.text("ok")])) { $0.style = .line }))
-        #expect(history?.1.title == "Work process")
-        #expect(history?.1.meta == nil)
-        #expect(history?.1.processTitle == "Work process")
+        #expect(history == nil)
         // Timed runs and single steps use the same disclosure.
         #expect(line(ChatRowBuilder.build(input(reply(split)) { $0.style = .line }))?.1.meta == nil)
         let one = [ChatPart.tool(call("t1", "terminal", #"{"command":"npm test"}"#)), .text("ok")]
@@ -560,11 +543,13 @@ struct OneLineRowsTests {
         // Words between steps: still no line above them while the turn runs.
         let writing = ChatRowBuilder.build(input(reply(steps + [.text("Checking.")], streaming: true), running: true) { $0.style = .bottom })
         #expect(line(writing) == nil)
-        // Done: the line comes, as One Line draws it.
+        // Bottom keeps a disclosure; compact history uses the answer menu.
         let done = steps.map { part -> ChatPart in if case .tool(var c) = part { c.state = .done; return .tool(c) } else { return part } }
         let finished = line(ChatRowBuilder.build(input(reply(done + [.text("All good.")])) { $0.style = .bottom }))
         let oneLine = line(ChatRowBuilder.build(input(reply(done + [.text("All good.")])) { $0.style = .line }))
-        #expect(finished?.0.tools.map(\.id) == oneLine?.0.tools.map(\.id) && oneLine?.1.title == "Work process")
+        #expect(finished?.0.tools.map(\.id) == ["t1", "t2"])
+        #expect(finished?.0.live == false)
+        #expect(oneLine == nil)
         // One Line keeps its live line.
         #expect(line(ChatRowBuilder.build(input(reply(steps, streaming: true), running: true) { $0.style = .line })) != nil)
     }

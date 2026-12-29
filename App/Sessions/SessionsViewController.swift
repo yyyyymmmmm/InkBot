@@ -1,5 +1,5 @@
-// The Sessions tab (spec 02 §9, spec 06 §6.4): sessions in the web's date groups, newest first (pinned chats first,
-// in their own group), background runs left out unless Filter › Show › Background Runs. Tap → the chat. Row
+// The Sessions tab: mobile conversations by message time, with an optional agent tree or filter rail.
+// Tap → the chat. Row
 // actions (swipes, the long-press menu, Archive with Undo, Delete) live in `SessionsOrganizer`; the search
 // field filters the loaded rows as you type, then adds the gateway's full-text hits (SessionSearch.swift); Filter ›
 // Show › Archived adds the archived chats to the list (marked) so they can be found and unarchived.
@@ -8,11 +8,14 @@ import SwiftUI
 import UIKit
 
 nonisolated enum SessionDisplayMode: String, CaseIterable {
-    case list, split, tree
+    case list, tree, split
 
     static let preference = "sessions.displayMode"
     static func load(from defaults: UserDefaults = .standard) -> Self {
         Self(rawValue: defaults.string(forKey: preference) ?? "") ?? .list
+    }
+    func save(to defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.preference)
     }
 
     var title: String {
@@ -129,9 +132,36 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     private nonisolated static func titleLead(_ title: String) -> String { String(title.prefix(6)) }
     private var displayMode: SessionDisplayMode = DeviceWord.isMac ? .list : .load()
     private var agentRail: SessionAgentRail?
-    private var treeRows: [String: SessionTree.Row] = [:]
-    private var collapsedBranches = Set<SessionTree.ID>()
-    private var revealingBranches = false
+    private var agentFolds = SessionConversationProjection.Folds()
+    private var runStarts: [String: Date] = [:]
+    private var runAccount: String?
+
+    /// Keep a remote turn's first observation through reuse, filtering, and layout changes.
+    /// An attached turn's authoritative start supersedes that estimate; never use chat creation time.
+    private func updateRunStarts(_ rows: [SessionSummary]) {
+        guard !DeviceWord.isMac else { return }
+        let account = services.account?.id
+        if runAccount != account { runStarts = [:]; runAccount = account }
+        let now = Date()
+        var starts: [String: Date] = [:]
+        for row in rows where row.isRunning || row.status == .working {
+            let key = Self.key(row)
+            starts[key] = runStarts[key] ?? now
+        }
+        for chat in (services as? AppModel)?.screenLiveChats ?? [] where chat.isRunning {
+            guard let id = chat.storedSessionId, let start = chat.turn.turnStartedAt else { continue }
+            let key = chat.profile + "\u{1F}" + id
+            if starts[key] != nil { starts[key] = start }
+        }
+        runStarts = starts
+    }
+
+    private var agentParents: [String: SessionConversationProjection.Agent] = [:]
+    private var treeChildren = Set<String>()
+    private var treeEnds = Set<String>()
+    private var splitSelection: [String: String] = [:]
+    private var beforeSplit: [String: String] = [:]
+    var usesConversationLayout: Bool { !DeviceWord.isMac && store?.view.pills != .projects }
     /// What the Other Apps row last drew (a change reconfigures it).
     private var otherAppsSign = ""
     private var groupBeforeProjects: SessionGroupBy = .date   // [projects-switch] what Bots goes back to
@@ -713,7 +743,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     }
 
     private func updateAgentRail() {
-        let show = displayMode == .split && !searching && !isProjectPage
+        let show = displayMode == .split && usesConversationLayout && !searching && !isProjectPage && store != nil
         if show, agentRail == nil {
             let rail = SessionAgentRail(frame: .zero)
             rail.onPick = { [weak self] in self?.pickBot($0) }
@@ -729,7 +759,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         if show {
             let live = store
             let focus = ListWork.byProfile(services.sessions) { live?.turnFailure(for: $0) != nil }
-            rail.configure(bots: chipBots, picked: pickedBot, accountId: services.account?.id, focus: focus)
+            let unread = SessionConversationProjection.unreadByProfile(live?.sessions ?? services.sessions)
+            rail.configure(bots: chipBots, picked: pickedBot, accountId: services.account?.id, focus: focus,
+                           unreadByProfile: unread)
         }
     }
 
@@ -782,11 +814,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 separator.topSeparatorVisibility = .hidden
                 separator.bottomSeparatorVisibility = .hidden
                 if phone, let self, indexPath.section < self.groups.count,
+                   self.agentParents.isEmpty,
                    indexPath.item + 1 < self.groups[indexPath.section].sessions.count,
                    let id = self.dataSource?.itemIdentifier(for: indexPath),
                    self.freshKeys.contains(id) || self.freshPinnedKeys.contains(id) {
                     let faces = !(self.freshLayout || self.projectLayout) || (self.listPrefs?.botFaces ?? true)
-                    let showsFace = faces && self.agentRail?.isHidden != false && self.treeRows[id]?.hasChildren != true
+                    let showsFace = faces && (self.agentRail?.isHidden != false || self.pickedBot == nil)
                     let start = gutter + (showsFace ? InkBotListStyle.slot + InkBotListStyle.gap : 0)
                     separator.bottomSeparatorVisibility = .visible
                     separator.bottomSeparatorInsets = .init(top: 0, leading: start, bottom: 0, trailing: gutter)
@@ -948,14 +981,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             }()
             let onProjectPage = self.isProjectPage
             let failure = self.store?.turnFailure(for: session)
-            let branch = self.treeRows[id]
-            let canFold = !self.revealingBranches
-            let showFace = faces && self.agentRail?.isHidden != false && branch?.hasChildren != true
-            let toggle: () -> Void = { [weak self] in
-                guard let self, let branch, self.treeRows[id]?.id == branch.id, !self.revealingBranches else { return }
-                if self.collapsedBranches.remove(branch.id) == nil { self.collapsedBranches.insert(branch.id) }
-                self.reload(animated: !InkBotMotion.reduced)
-            }
+            let treeChild = self.treeChildren.contains(id)
+            let splitRow = self.agentRail?.isHidden == false
+            let showFace = faces && !treeChild
+            let runStartedAt = self.runStarts[Self.realKey(id)]
             let rowView = SessionRowView(session: displayed, ownerName: owner.name, ownerHead: owner.head,
                                          time: time, busy: busy, detail: detail, muted: muted,
                                          origin: origin, compact: compact, shortPreview: short, card: card, fresh: fresh, faces: showFace,
@@ -964,7 +993,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                                          nested: nested, nestedLast: nestedLast, pinnedPile: pinnedPile,
                                          showOwnerInline: showOwnerInline, projectLabel: projectLabel, onPR: onPR, onMore: onMore,
                                          phoneList: phoneList, titlePeers: peers, turnFailure: failure,
-                                         treeRow: branch, toggleBranch: canFold ? toggle : nil)
+                                         splitRow: splitRow, runStartedAt: runStartedAt)
             #if targetEnvironment(macCatalyst)
             var configured = rowView
             if !onProjectPage, !coding, card == nil, !nested {
@@ -979,8 +1008,16 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             content.registerSwipe(on: cell)
             let regularMacRow = DeviceWord.isMac && !onProjectPage && card == nil && !nested && !coding
             let row = UIHostingConfiguration { content }.inkBotMargins(regularMacRow ? 0 : 20).margins(.all, 0)
-            // [sessions-layout] A one-line row is as tall as it draws itself (44 pt), not the list's taller least row.
-            cell.contentConfiguration = compact || card != nil || fresh != nil ? row.minSize(height: 0) : row
+            if treeChild {
+                let last = self.treeEnds.contains(id)
+                cell.contentConfiguration = UIHostingConfiguration {
+                    SessionAgentChild(session: session, time: time, project: projectLabel, last: last,
+                                      work: ListWork.chat(session, failed: failure != nil), busy: busy,
+                                      runStartedAt: runStartedAt)
+                }.inkBotMargins(0).margins(.all, 0).minSize(height: 0)
+            } else {
+                cell.contentConfiguration = compact || card != nil || fresh != nil ? row.minSize(height: 0) : row
+            }
             // [project-cards] A chat's second row (in its project, while New for You has it too) is told apart.
             cell.accessibilityIdentifier = Self.isCopy(id) ? "session-row-also-\(session.id)" : "session-row-\(session.id)"
             cell.clipsToCard = card != nil
@@ -1178,11 +1215,29 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             cell.accessibilityIdentifier = "sessions.projectPage"
             cell.backgroundConfiguration = .clear()
         }
+        let agentRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, path, id in
+            guard let self, let agent = self.agentParents[id], self.groups.indices.contains(path.section),
+                  self.groups[path.section].id == id else { return }
+            let group = self.groups[path.section]
+            let bot = self.owners[agent.profile]
+            let name = bot?.name ?? Self.readableProfileName(agent.profile)
+            cell.contentConfiguration = UIHostingConfiguration {
+                SessionAgentParent(profile: agent.profile, name: name, head: bot?.head,
+                                   time: ListTime.string(group.newest), total: group.total,
+                                   unread: group.unread, open: !group.collapsed)
+            }.inkBotMargins(0).margins(.all, 0).minSize(height: 0)
+            cell.accessibilityIdentifier = "sessions.tree.agent." + agent.profile
+            cell.backgroundConfiguration = .clear()
+        }
         let moreRegistration = UICollectionView.CellRegistration<UICollectionViewListCell, String> { [weak self] cell, _, id in
             guard let self, let group = self.groups.first(where: { $0.id == Self.groupId(moreKey: id) }) else { return }
             let more = group.more
             let inCard = !self.searching && SessionListPipeline.isCard(group.id)    // [project-cards] a node on the line
-            if inCard {
+            if self.agentParents[group.id] != nil {
+                cell.contentConfiguration = UIHostingConfiguration {
+                    SessionAgentMore(more: more)
+                }.inkBotMargins(0).margins(.all, 0).minSize(height: 0)
+            } else if inCard {
                 cell.contentConfiguration = UIHostingConfiguration { ProjectShowMoreRow(more: more) }.inkBotMargins().margins(.all, 0).minSize(height: 0)
             } else {
                 cell.contentConfiguration = UIHostingConfiguration { SessionShowMoreRow(more: more) }.inkBotMargins().margins(.all, 0)
@@ -1256,7 +1311,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         dataSource = UICollectionViewDiffableDataSource<String, String>(collectionView: collectionView) { [weak self] collectionView, indexPath, id in
             let cell: UICollectionViewCell
-            if id.hasPrefix(Self.projectMatchPrefix) {
+            if self?.agentParents[id] != nil {
+                cell = collectionView.dequeueConfiguredReusableCell(using: agentRegistration, for: indexPath, item: id)
+            } else if id.hasPrefix(Self.projectMatchPrefix) {
                 cell = collectionView.dequeueConfiguredReusableCell(using: matchRegistration, for: indexPath, item: id)
             } else if id == Self.otherAppsKey {
                 cell = collectionView.dequeueConfiguredReusableCell(using: appsRegistration, for: indexPath, item: id)
@@ -2284,6 +2341,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             let visible = SessionList.visible(services.sessions)
             base = localUnreadOnly ? visible.filter(\.unread) : visible
         }
+        updateRunStarts(base)
         owners = Dictionary(services.bots.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         refreshChrome()                         // [sessions-m9] chips, strip, the button
         // [sessions-m9] Projects that arrive while the Filter menu is open appear in it without reopening it.
@@ -2315,6 +2373,15 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 }
                 if !projectHits.isEmpty { groups.insert(SessionGroup(id: "project-matches", title: "", sessions: []), at: 0) }
             }
+        } else if usesConversationLayout, let store, let prefs = listPrefs {
+            store.holdNew()
+            let input = SessionListInput(live: store.sessions, archived: store.archivedSessions, prefs: prefs,
+                                         botFilter: store.botFilter, projectsByProfile: store.displayProjectsByProfile,
+                                         projects: menuProjects, outside: store.outsideRows, keepNew: store.keepNew,
+                                         archivedProjects: store.archivedProjects, keptProjects: store.keptProjects,
+                                         statusChip: store.statusChip)
+            groups = SessionConversationProjection.conversations(input)
+            sessions = groups.flatMap(\.sessions)
         } else if let store {
             // [sessions-m9] One pipeline: pool, filter, pinned, sort, group (`SessionListPipeline`).
             // [manual-order] Group By Bot's headers name each bot as its rows do.
@@ -2332,6 +2399,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 groups.insert(pins, at: 0)
             }
             sessions = groups.flatMap(\.sessions)
+        } else if usesConversationLayout {
+            groups = SessionConversationProjection.list(base)
+            sessions = groups.flatMap(\.sessions)
         } else {
             sessions = base.filter { seen.insert(Self.key($0)).inserted }
             // Pinned first, in the store's order; then the date groups.
@@ -2341,15 +2411,22 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         }
         // A split view needs to know when the list changes roles, even if both lists have rows.
         updateAgentRail()
-        treeRows.removeAll(keepingCapacity: displayMode == .tree)
-        var branches: [String: [String: SessionTree.Row]] = [:]
-        revealingBranches = false
-        if displayMode == .tree && !isProjectPage {
-            revealingBranches = searching || store?.statusChip != nil || store?.view.statusFilter.isEmpty == false
+        agentParents.removeAll(keepingCapacity: displayMode == .tree)
+        treeChildren.removeAll(keepingCapacity: displayMode == .tree)
+        treeEnds.removeAll(keepingCapacity: displayMode == .tree)
+        if usesConversationLayout, displayMode == .tree {
+            let account = services.account?.id ?? ""
+            let filtered = store?.statusChip != nil || store?.view.statusFilter.isEmpty == false
                 || store?.effectiveProjects.isEmpty == false
-            let preserve = searching || projectLayout
-            branches = SessionTree.project(&groups, accountID: services.account?.id ?? "", preserveSections: preserve,
-                                           collapsed: collapsedBranches, revealingMatches: revealingBranches)
+            let branches = agentFolds.groups(sessions, account: account, matching: searching || filtered ? query : nil)
+            for branch in branches {
+                guard let profile = branch.profiles.first else { continue }
+                agentParents[branch.id] = .init(account: account, profile: profile)
+                treeChildren.formUnion(branch.sessions.map(Self.key))
+                if branch.more == 0, !branch.expanded, let last = branch.sessions.last { treeEnds.insert(Self.key(last)) }
+            }
+            groups = groups.filter { $0.id == "project-matches" } + branches
+                + groups.filter { $0.id == SessionListPipeline.otherAppsId }
         }
         let combinePending = SessionsHeaderModel.canCombinePending(groups.first, count: headerModel.pendingCount)
         if headerModel.pendingInFirstGroup != combinePending {
@@ -2407,7 +2484,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         var listed = Set<String>()
         // [sessions-fresh] Recent keeps its chats' own ids: a project's card draws its copies, so opening one leaves
         // Recent's rows as they are.
-        let recentKeys = fresh ? Set(groups.filter { SessionListPipeline.isRecent($0.id) || $0.id == "tree" }.flatMap { $0.sessions.map(Self.key) }) : []
+        let recentKeys = fresh ? Set(groups.filter { SessionListPipeline.isRecent($0.id) }.flatMap { $0.sessions.map(Self.key) }) : []
         // The title is part of the section's identity: at midnight "Today" becomes "Yesterday" for the same day.
         for group in groups {
             let section = Self.sectionId(group)
@@ -2415,7 +2492,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             // [project-cards] A project draws its chats in New for You as well: that second row has an id of its own.
             // [sessions-shape] A closed project's live chats are plain one-line rows under its row, not a card's.
             let card = !searching && SessionListPipeline.isCard(group.id) && !group.collapsed
-            let recent = group.id == "tree" || SessionListPipeline.isRecent(group.id) || SessionListPipeline.isTriage(group.id)
+            let recent = SessionListPipeline.isRecent(group.id) || SessionListPipeline.isTriage(group.id)
             let items = group.sessions.map { session -> String in
                 let key = Self.key(session)
                 guard recent || !recentKeys.contains(key), listed.insert(key).inserted else {
@@ -2424,10 +2501,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 }
                 return key
             }
-            if let rows = branches[group.id] {
-                for item in items { treeRows[item] = rows[Self.realKey(item)] }
-                if group.id == "tree" { freshKeys.formUnion(items) }
-            }
+            if agentParents[group.id] != nil { snapshot.appendItems([group.id], toSection: section) }
             if card { for item in items { cardKeys[item] = group.title } }
             if !searching, group.id == SessionListPipeline.statePrefix + "pinned" { pagePinnedKeys.formUnion(items) }   // [page-pinned-no-pin]
             if !searching && ((fresh && recent) || group.id == SessionListPipeline.chipId || (projectLayout && !card)) { freshKeys.formUnion(items) }
@@ -2485,6 +2559,18 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         let branchRows = branchRowsPage   // [project-branch-rows]
         let showOwnerInline = store?.botFilter == nil
         var next: [String: Int] = [:]
+        for group in groups {
+            guard let agent = agentParents[group.id] else { continue }
+            var signature = Hasher()
+            signature.combine(group.collapsed)
+            signature.combine(group.total)
+            signature.combine(group.unread)
+            signature.combine(ListTime.string(group.newest))
+            signature.combine(owners[agent.profile]?.name)
+            signature.combine(owners[agent.profile]?.head)
+            signature.combine(Theme.shared.generation)
+            next[group.id] = signature.finalize()
+        }
         for (id, match) in matchingProjects {
             var hasher = Hasher()
             hasher.combine(match)
@@ -2517,8 +2603,10 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
             hasher.combine(nestedKeys.contains(id))                         // [projects-tidy]
             hasher.combine(nestedLastKeys.contains(id))
             hasher.combine(displayMode)
-            hasher.combine(treeRows[id])
-            hasher.combine(revealingBranches)
+            hasher.combine(runStarts[Self.realKey(id)])
+            hasher.combine(treeChildren.contains(id))
+            hasher.combine(treeEnds.contains(id))
+            hasher.combine(agentRail?.isHidden == false)
             hasher.combine(pagePinnedKeys.contains(id))                     // [page-pinned-no-pin]
             hasher.combine(yesterdayKeys.contains(id))                      // [mac-pane] the hour under Yesterday
             hasher.combine(listPrefs?.botFaces)                            // [sessions-fresh] Show › Bot Faces
@@ -2929,6 +3017,12 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let id = dataSource.itemIdentifier(for: indexPath) else { return }
+        if let agent = agentParents[id] {
+            collectionView.deselectItem(at: indexPath, animated: false)
+            agentFolds.toggle(agent)
+            reload(animated: true)
+            return
+        }
         if let entry = matchingProjects[id], let state = filterStateNow() {
             collectionView.deselectItem(at: indexPath, animated: false)
             searchReturn = (query, searchesAllChats, state, store?.statusChip, collectionView.contentOffset.y)
@@ -2957,6 +3051,11 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         if id == Self.pageKey { collectionView.deselectItem(at: indexPath, animated: false); return }   // [project-pills]
         if let group = Self.groupId(moreKey: id) {
             collectionView.deselectItem(at: indexPath, animated: false)
+            if let agent = agentParents[group] {
+                agentFolds.toggleMore(agent)
+                reload(animated: true)
+                return
+            }
             toggleShowMore(group)
             return
         }
@@ -3254,6 +3353,7 @@ extension SessionsViewController {
     /// On the shared header the agent picker owns New Chat. A list filter only narrows results.
     /// Native project and split-view bars retain their contextual selection.
     private var usesAgentPicker: Bool {
+        if usesConversationLayout, displayMode == .split, pickedBot != nil { return false }
         guard inkHeader != nil, !isProjectPage, let tabs = tabBarController as? MainTabController else { return false }
         return tabs.split?.isDouble != true
     }
@@ -3349,8 +3449,23 @@ extension SessionsViewController {
             let action = UIAction(title: mode.title, image: UIImage(systemName: mode.symbol),
                                   identifier: UIAction.Identifier(id), state: displayMode == mode ? .on : .off) { [weak self] _ in
                 guard let self, self.displayMode != mode else { return }
+                let account = self.services.account?.id ?? ""
+                let previous = self.displayMode
                 self.displayMode = mode
-                UserDefaults.standard.set(mode.rawValue, forKey: SessionDisplayMode.preference)
+                mode.save()
+                if self.usesConversationLayout, var state = self.filterStateNow() {
+                    if mode == .split {
+                        self.beforeSplit[account] = state.botFilter
+                        state.botFilter = self.splitSelection[account] ?? state.botFilter
+                    } else if previous == .split {
+                        self.splitSelection[account] = state.botFilter
+                        state.botFilter = self.beforeSplit[account]
+                    }
+                    if self.pickedBot != state.botFilter {
+                        self.apply(state, animated: false)
+                        return
+                    }
+                }
                 self.reload(animated: false)
             }
             action.accessibilityIdentifier = id

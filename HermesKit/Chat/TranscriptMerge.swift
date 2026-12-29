@@ -322,6 +322,13 @@ nonisolated enum TranscriptMerge {
             }
             body.append(m)
             if let mm = freshMeta[f.id] { meta[displayed] = mm }
+            // Some history providers omit the interim marker. Keep only seals
+            // whose index and exact text survived the live-to-stored remap.
+            if let updates = previousMeta[displayed]?.publicUpdates {
+                for (index, text) in updates where m.parts.indices.contains(index) && m.parts[index] == .text(text) {
+                    meta[displayed, default: MessageMeta()].publicUpdates[index] = text
+                }
+            }
         }
         let placed = Set(body.map(\.id))
         let unmatched = previous.enumerated().filter { _, m in

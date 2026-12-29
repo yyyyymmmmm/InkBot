@@ -3592,7 +3592,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let shelfH = activity.shelfHeightValue
         let shelfGap = activity.currentShelfGap
         if activity.shelf.hasActivity, shelfH > 0.5 {
-            if activity.shelf.expanded || activity.shelf.showsCallNotice {
+            if activity.shelf.expanded || activity.shelf.showsCallNotice || activity.shelf.showsWorkCapsule {
                 floorAboveNotice = max(floorAboveNotice, shelfGap + shelfH)
             } else {
                 let shelfW = activity.currentShelfWidth
@@ -7754,6 +7754,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// answered card's row goes now; at the newest end the rows above glide down into its place instead of jumping.
     func promptsDidChange(closingGap: Bool = false, touching: [String] = []) {
         guard isViewLoaded else { return }
+        // A prompt can pause or resume the work capsule without a todo or roster event.
+        if !activity.shelf.work.isEmpty { pendingActivityChange = true }
         if closingGap { promptGapPending = true }
         pendingTouched += touching   // [receipts] an answered approval's line under its message
         if let last = session.messages.last?.id { pendingTouched.append(last) } else { pendingNewest = true }

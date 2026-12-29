@@ -94,6 +94,83 @@ struct HelperStatusRowsTests {
         return nil
     }
 
+    /// The two transient rows are distinct: the generic process line AND the completed helper
+    /// count. The second is part of the end-of-turn contract too; reports remain in history.
+    @Test func replayKeepsPublicUpdatesAndReportsWithoutTheCompletedHelperRow() {
+        let call = delegate("review", ["A"], statuses: ["completed"], state: .done)
+        let messages = [prompt(), message("opening", .assistant, 1, [.text("先核对源码。"), .tool(call)]),
+                        note("owned", goal: "A", seconds: 2, body: "核对详情"),
+                        message("answer", .assistant, 3, [.text("已核对。")])]
+        let replay = input(messages)
+        let rows = ChatRowBuilder.build(replay)
+        #expect(helperLines(rows).isEmpty)
+        #expect(bubbles(rows) == ["Review the invented observatory index.", "先核对源码。", "已核对。"])
+        #expect(!rows.contains { $0.id.hasSuffix("|line") })
+        let history = ChatActivityController.history(in: messages[1...], flags: DisplayFlags(), input: replay)
+        #expect(history.updates == ["先核对源码。", "核对详情"])
+        #expect(HelperStatusRows.Plan(replay).groups.first?.members.contains { $0.full.contains("核对详情") } == true)
+        #expect(history.steps.count == 1)
+    }
+
+    @Test func completedHelperDisclosureTracksTheWholeTurnNotItsFirstMessage() {
+        let batch = delegate("tiles", nextGoals, statuses: nextGoals.map { _ in "completed" }, state: .done)
+        let check = ToolCall(id: "check", name: "read_file", title: "Read", argsText: "{}",
+                             summary: "Ready", state: .done, durationSeconds: 1)
+        let messages = [prompt(), message("batch", .assistant, 1, [.text("Inspecting the shapes."), .tool(batch)]),
+                        message("progress", .assistant, 2, [.text("The four shapes match.")]),
+                        message("review", .assistant, 3, [.tool(check)]),
+                        message("result", .assistant, 4, [.text("All labels match too.")])]
+        let live = input(messages, running: true)
+        let working = ChatRowBuilder.build(input(Array(messages.dropLast()), running: true))
+        #expect(helperLines(working).map(\.title) == ["4 helpers done"])
+        #expect(working.contains { $0.id == "review|line" })
+        var model = ChatRowModel()
+        model.rebuildAll(live, syncMessages: messages.count, oldestShown: nil)
+        #expect(helperLines(model.allRows).map(\.helperRequestID) == ["request-one"])
+        var advancing = model
+        let settled = input(messages)
+        model.rebuildNewest(settled, fromMessage: messages.count - 1)
+        let reopened = ChatRowBuilder.build(settled)
+        #expect(signatures(Array(model.allRows.reversed())) == signatures(reopened))
+        #expect(helperLines(reopened).isEmpty)
+        #expect(!reopened.contains { row in
+            if case .backgroundResult = row.kind { return true }
+            return row.id.hasSuffix("|line")
+        })
+        #expect(bubbles(reopened) == messages.map(\.plainText).filter { !$0.isEmpty })
+        let history = ChatActivityController.history(in: messages[1...], flags: DisplayFlags(), input: settled)
+        #expect(history.steps.map(\.call.id) == [batch.id, check.id])
+        let next = input(messages + [prompt("another", 5)], running: true)
+        advancing.rebuildNewest(next, fromMessage: messages.count)
+        #expect(helperLines(advancing.allRows).isEmpty)
+        #expect(signatures(Array(advancing.allRows.reversed())) == signatures(ChatRowBuilder.build(next)))
+    }
+
+    @Test func pagingCannotRestoreACompletedCountAfterTheTurnSettles() throws {
+        let call = delegate("batch", ["Bridge"], statuses: ["completed"], state: .done)
+        let messages = [prompt(), message("work", .assistant, 1, [.tool(call)]),
+                        message("progress", .assistant, 2, [.text("Bridge inspected.")]),
+                        message("final", .assistant, 3, [.text("The span is clear.")])]
+        var live = input(messages)
+        live.externalWorking = true
+        var model = ChatRowModel()
+        model.rebuildAll(live, syncMessages: 1, oldestShown: nil)
+        let range = try #require(model.nextChunk(size: messages.count))
+        let stale = ChatRowBuilder.build(live, range: range)
+        let generation = model.generation
+        #expect(helperLines(stale).count == 1)
+        let settled = input(messages)
+        model.rebuildNewest(settled, fromMessage: messages.count - 1)
+        let restored = model.appendBuilt(stale, range: range, generation: generation, measured: false)
+        #expect(!restored)
+        let fresh = try #require(model.nextChunk(size: messages.count))
+        let appended = model.appendBuilt(ChatRowBuilder.build(settled, range: fresh), range: fresh,
+                                         generation: model.generation, measured: false)
+        #expect(appended)
+        #expect(helperLines(model.allRows).isEmpty)
+        #expect(signatures(Array(model.allRows.reversed())) == signatures(ChatRowBuilder.build(settled)))
+    }
+
     @Test func multipleBatchesAndHelperContinuationHaveOneLineInEveryStyle() throws {
         for style in ToolCallStyle.allCases {
             let input = input(batches, style: style, running: true)
@@ -112,6 +189,35 @@ struct HelperStatusRowsTests {
             #expect(bubbles(rows) == ["Review the invented observatory index.", "Checking the first three sections.",
                                      "The first three checks are ready.", "Checking four more sections."], "\(style)")
         }
+    }
+
+    @Test func capsuleOnlyReplacesMatchedLiveHelpersAndKeepsTheMainToolAndBothUpdates() {
+        let check = ToolCall(id: "read", name: "read_file", title: "Read", argsText: "{}",
+                             summary: nil, state: .running, durationSeconds: nil)
+        let messages = [prompt(), message("work", .assistant, 1, [
+            .text("Checking the index."), .tool(delegate("review", firstGoals)),
+            .text("Reading the remaining notes."), .tool(check)])]
+        let live = child("native-amber", goal: firstGoals[0])
+        let queued = child("delegate-tool:review:1", goal: firstGoals[1], status: .queued)
+        let unrelated = child("other", goal: "Check the garden")
+        var value = input(messages, children: [live, queued, unrelated], running: true)
+        var model = ChatRowModel()
+        model.rebuildAll(value, syncMessages: messages.count, oldestShown: nil)
+        // The capsule has three entries but only two belong to this request. Keep the missing stand-in.
+        #expect(helperLines(model.allRows).map(\.title) == ["1 helper working"])
+
+        let done = child("native-copper", goal: firstGoals[2], status: .completed)
+        value.activity.subagents.append(done)
+        model.rebuildMessages(value, 1...1)
+        let rows = Array(model.allRows.reversed())
+        #expect(signatures(rows) == signatures(ChatRowBuilder.build(value)))
+        #expect(helperLines(rows).isEmpty)
+        #expect(bubbles(rows) == [messages[0].plainText, "Checking the index.", "Reading the remaining notes."])
+        #expect(rows.contains { row in
+            guard case .toolRun(let run) = row.kind else { return false }
+            return run.live && run.line != nil && run.tools.map(\.id) == [check.id]
+        })
+        #expect(HelperStatusRows.Plan(value).groups.first?.helpers == [live, queued, done])
     }
 
     @Test func openingRetainsEveryCallReportAndNativeHelperDetail() throws {
@@ -146,7 +252,9 @@ struct HelperStatusRowsTests {
         #expect(plan.coveredLiveIDs == [native.id])
         #expect(!plan.groups.flatMap(\.members).contains { $0.messageId == "ambiguous-report" })
         let rows = ChatRowBuilder.build(input(messages, children: [native], running: true))
-        #expect(helperLines(rows).count == 2)
+        #expect(helperLines(rows).isEmpty, "The later request's live helper is already in the capsule")
+        let withoutRoster = ChatRowBuilder.build(input(messages, running: true))
+        #expect(helperLines(withoutRoster).map(\.helperRequestID) == ["later"])
         #expect(rows.contains { $0.messageId == "ambiguous-report" })
         #expect(bubbles(rows).contains("Earlier reply.") && bubbles(rows).contains("Later reply."))
     }
@@ -188,6 +296,14 @@ struct HelperStatusRowsTests {
         #expect(member.result?.result == body && member.full.hasSuffix(body))
         #expect(!new.members.contains { $0.messageId == report.id })
         #expect(new.helpers.map(\.status) == [.dispatched])
+        var replay = input(messages, children: [native])
+        replay.messages[4].report = nil
+        replay.backgroundResults = [:]
+        replay.activity.transcriptMeta[report.id] = MessageMeta(asyncResult: body)
+        let original = ChatActivityController.history(in: replay.messages[1...1], flags: DisplayFlags(), input: replay)
+        let latest = ChatActivityController.history(in: replay.messages[3...], flags: DisplayFlags(), input: replay)
+        #expect(original.updates == [body])
+        #expect(latest.updates.isEmpty)
     }
 
     @Test func foreignAndAmbiguousReportsCannotAssignTheirContinuationToTheNewestRequest() {
@@ -353,13 +469,17 @@ struct HelperStatusRowsTests {
                         child("delegate-tool:status-call:2", goal: goals[2], status: .failed),
                         child("delegate-tool:status-call:3", goal: goals[3], status: .dispatched),
                         child("delegate-tool:status-call:4", goal: goals[4], status: .completed)]
-        let group = try #require(HelperStatusRows.Plan(input(messages, children: children)).groups.first)
+        let value = input(messages, children: children)
+        let group = try #require(HelperStatusRows.Plan(value).groups.first)
         #expect(group.helpers.map(\.status) == [.running, .queued, .failed, .dispatched, .completed])
         #expect(group.title.contains("1 done"))
         #expect(group.title.contains("1 failed"))
         #expect(group.title.contains("1 queued"))
         #expect(group.title.contains("1 dispatched"))
         #expect(!group.title.contains("5 done"))
+        let inline = try #require(helperLines(ChatRowBuilder.build(value)).first)
+        #expect(inline.title == "1 helper done · 1 failed · 1 dispatched")
+        #expect(!inline.helpersWorking && inline.helperRequestID == group.requestID)
     }
 
     @Test func legacyCompletedStandInCannotTurnADispatchAcknowledgementIntoAResult() throws {
@@ -424,10 +544,11 @@ struct HelperStatusRowsTests {
                         command, cron, delivery]
         let input = input(messages)
         let rows = ChatRowBuilder.build(input)
-        #expect(helperLines(rows).count == 1)
+        #expect(helperLines(rows).isEmpty)
         #expect(bubbles(rows).contains("A real reply stays in chat."))
-        var steps: [ToolCall] = []
-        var thoughts: [String] = []
+        let history = ChatActivityController.history(in: messages[1...1], flags: DisplayFlags(), input: input)
+        var steps = history.steps.map(\.call)
+        var thoughts = [history.thought].compactMap { $0 }
         var reports: [String] = []
         for row in rows {
             if case .toolRun(let run) = row.kind { steps += run.tools; thoughts += run.line?.thought.map { [$0] } ?? [] }
@@ -452,7 +573,8 @@ struct HelperStatusRowsTests {
         model.rebuildNewest(input(batches, running: true), fromMessage: before.count)
         #expect(signatures(Array(model.allRows.reversed())) == signatures(ChatRowBuilder.build(input(batches, running: true))))
         let completed = nextGoals.enumerated().map { child("native-second-\($0.offset)", goal: $0.element, status: .completed, seconds: 3) }
-        let done = input(batches, children: completed)
+        // Only the helpers have finished; their parent is about to start another batch.
+        let done = input(batches, children: completed, running: true)
         model.rebuildMessages(done, 3...3)
         #expect(signatures(Array(model.allRows.reversed())) == signatures(ChatRowBuilder.build(done)))
         #expect(helperLines(Array(model.allRows)).first?.title == "7 helpers done")

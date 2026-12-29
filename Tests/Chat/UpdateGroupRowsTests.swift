@@ -149,7 +149,7 @@ struct UpdateGroupRowsTests {
         #expect(UpdateTimes.shortClock("11:23\u{202F}PM") == "11:23" && UpdateTimes.shortClock("23:05") == "23:05")
     }
 
-    /// One Line: a reply still working keeps its line out of any group (it's news, not an update) until it settles.
+    /// One Line: live work stays out of the group; finished work must not reappear in its count.
     @Test func liveLineDoesNotFold() {
         var messages = Array(talk.prefix(4))   // through bt-a2, the reply still running: write_file is its newest step
         messages[3].parts = Array(messages[3].parts.prefix(5)).map { part in
@@ -163,9 +163,13 @@ struct UpdateGroupRowsTests {
         // The rows on either side of it are lines of their own, not one group across it.
         #expect(lines(live).map(\.id) == ["bt-d1|dl", "bt-a2|dm3"])
         #expect(lines(live).map { $0.row.group?.count } == [1, 1])
-        // Settled, it joins them.
-        let settled = members(input(Array(talk.prefix(4)), style: .line), line: "bt-d1|grp")
-        #expect(settled.contains { $0.id == "bt-a2|line|in" })
+        // After completion the exchange still opens, minus the transient work row.
+        let replay = input(Array(talk.prefix(4)), style: .line)
+        let settled = members(replay, line: "bt-d1|grp")
+        let legacy = members(input(Array(talk.prefix(4)), style: .bottom), line: "bt-d1|grp")
+        #expect(legacy.contains { $0.id == "bt-a2|line|in" })
+        #expect(settled.map(\.id) == legacy.map(\.id).filter { $0 != "bt-a2|line|in" })
+        #expect(!ChatRowBuilder.build(replay).contains { $0.id == "bt-a2|line" })
     }
 
     /// Tool Call Style › Rows draws every step: none of them fold.
@@ -244,7 +248,7 @@ struct UpdateGroupRowsTests {
             #expect(grouped.map(\.id) == ["a|grp"] && grouped.first?.row.group?.count == 5, "\(style) \(rows.map(\.id))")
             #expect(rows.filter(\.isBubble).map(\.id) == ["u|b0", "a|b5"])
         }
-        // A work line, words, then two messages to Hermes: two runs, two ids, each opening on its own.
+        // Removing a settled work row must not hide the words or either of the two messages.
         let terminal = ToolCall(id: "c0", name: "terminal", title: "terminal", argsText: #"{"command":"date"}"#, summary: "Thu",
                                 state: .done, durationSeconds: 1)
         let split = [
@@ -260,19 +264,20 @@ struct UpdateGroupRowsTests {
                 if case .toolRun(let t) = row.kind, t.group != nil { return row.id } else { return nil }
             }
             if style == .line {
-                // The first run is an inline disclosure. Only the second run opens a grouped sheet.
-                #expect(found == ["a|dm2|grp"])
-                #expect(rows.contains { row in
-                    guard row.id == "a|line", case .toolRun(let run) = row.kind else { return false }
-                    return run.group == nil && run.line != nil && run.tools.map(\.id) == ["c0"]
-                })
+                let replay = input(split, style: style)
+                #expect(found == ["a|grp"])
+                #expect(rows.filter(\.isBubble).map(\.id) == ["u|b0", "a|b1"])
+                #expect(!rows.contains { $0.id.hasSuffix("|line") })
+                #expect(members(replay, line: "a|grp").map(\.id) == ["a|dm2|in", "a|dm3|in"])
+                let history = ChatActivityController.history(in: replay.messages[1...], flags: DisplayFlags(), input: replay)
+                #expect(history.steps.filter { $0.call.id == "c0" }.map(\.messageId) == ["a", "b", "b"])
             } else {
                 #expect(found.count == 2 && Set(found).count == 2, "\(style) \(rows.map(\.id))")
+                #expect(found.contains("a|dm2|grp"), "\(style) \(found)")
+                let opened = members(input(split, style: style), line: "a|dm2|grp")
+                #expect(opened.map(\.id) == ["a|dm2|in", "a|dm3|in", "b|line|in"], "\(style) \(rows.map(\.id))")
+                #expect(Set(opened.map(\.id)).count == opened.count)
             }
-            #expect(found.contains("a|dm2|grp"), "\(style) \(found)")
-            let opened = members(input(split, style: style), line: "a|dm2|grp")
-            #expect(opened.map(\.id) == ["a|dm2|in", "a|dm3|in", "b|line|in"], "\(style) \(rows.map(\.id))")
-            #expect(Set(opened.map(\.id)).count == opened.count)
         }
     }
 

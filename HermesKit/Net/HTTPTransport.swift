@@ -3,6 +3,8 @@
 // (a chat's opening page and socket tickets) and bulk (other reads, transfers, sockets) both fail fast.
 
 import Foundation
+import CryptoKit
+import Security
 import Synchronization
 
 nonisolated final class HTTPTransport: Sendable {
@@ -13,6 +15,8 @@ nonisolated final class HTTPTransport: Sendable {
     let control: URLSession
     /// Allocated only on the first interactive request. Discovery probes never need this pool.
     private let interactive = Mutex<URLSession?>(nil)
+    private let lanPin: GatewayLANPin?
+    private let localPool = Mutex<(pin: GatewayLANPin, session: URLSession)?>(nil)
     /// The account's own cookie jar (the ephemeral configuration's private store), shared by all pools.
     let jar: HTTPCookieStorage?
     /// [ssh] Active SSH tunnel ownership & live ephemeral-port route, when this transport targets an SSH gateway.
@@ -24,7 +28,9 @@ nonisolated final class HTTPTransport: Sendable {
     /// [cf-access] `headers`: sent on every request of all pools, sockets and transfers included (the gateway's
     /// Cloudflare Access token, `StoredAccount.accessHeaders`). These sessions only ever talk to the gateway's own
     /// address and never follow a redirect, so the headers go nowhere else.
-    init(cookies: Bool = true, headers: [String: String] = [:], sshRoute: SSHTunnelRoute? = nil) {
+    init(cookies: Bool = true, headers: [String: String] = [:], sshRoute: SSHTunnelRoute? = nil,
+         lanPin: GatewayLANPin? = nil) {
+        self.lanPin = lanPin
         self.sshRoute = sshRoute
         let config = URLSessionConfiguration.ephemeral
         self.headers = headers
@@ -58,7 +64,25 @@ nonisolated final class HTTPTransport: Sendable {
 
     /// Called under the invalidation lock. Reuse the same security, delegate and cookie policy as bulk.
     /// A pair of short-lived reads can start even when background sync is using every bulk connection.
-    private func session(for pool: Pool) -> URLSession {
+    private func session(for pool: Pool, pin: GatewayLANPin? = nil) -> URLSession {
+        if let pin {
+            return localPool.withLock { current in
+                if let current, current.pin == pin { return current.session }
+                current?.session.finishTasksAndInvalidate()
+                // Never reuse a TLS connection across two pin generations, even
+                // if DHCP or a gateway restart recycled the same host and port.
+                let config = bulk.configuration
+                config.httpCookieStorage = nil
+                config.httpShouldSetCookies = false
+                config.httpCookieAcceptPolicy = .never
+                config.allowsCellularAccess = false
+                config.connectionProxyDictionary = [:]
+                let session = URLSession(configuration: config, delegate: delegate, delegateQueue: bulk.delegateQueue)
+                delegate.pin(pin, to: session)
+                current = (pin, session)
+                return session
+            }
+        }
         switch pool {
         case .bulk: return bulk
         case .control: return control
@@ -111,26 +135,33 @@ nonisolated final class HTTPTransport: Sendable {
         }
     }
 
-    private func prepareRequest(_ request: URLRequest) throws(GatewayFailure) -> URLRequest {
-        var prepared = try routing.prepare(request, jar: jar)
+    private func prepareRequest(_ request: URLRequest) throws(GatewayFailure) -> (URLRequest, GatewayLANPin?) {
+        var (prepared, proof) = try routing.prepared(request, jar: jar)
+        if let pin = proof ?? lanPin {
+            guard let url = prepared.url, url.scheme == "https" || url.scheme == "wss",
+                  url.host == pin.origin.host, url.port == pin.origin.port,
+                  url.user == nil, url.password == nil, sshRoute == nil, headers.isEmpty else { throw .invalidDestination }
+            prepared.allowsCellularAccess = false
+            return (prepared, pin)
+        }
         // Access service tokens are scoped to the original origin, including its scheme.
         if prepared.url?.scheme == request.url?.scheme,
            prepared.url?.host == request.url?.host, prepared.url?.port == request.url?.port {
             for (field, value) in headers { prepared.setValue(value, forHTTPHeaderField: field) }
         }
-        guard let sshRoute else { return prepared }
-        return try sshRoute.tunnels.authorizeRequest(prepared, forSavedPort: sshRoute.savedLocalPort)
+        guard let sshRoute else { return (prepared, nil) }
+        return (try sshRoute.tunnels.authorizeRequest(prepared, forSavedPort: sshRoute.savedLocalPort), nil)
     }
 
     private func send(_ request: URLRequest, pool: Pool, ceiling: Int, allowFallback: Bool = true) async throws -> (Data, HTTPURLResponse) {
         await routing.resolve()
         let hop = routing.hop
         let handshake = routing.isHandshake(request)
-        let prepared = try prepareRequest(request)
+        let (prepared, pin) = try prepareRequest(request)
         guard hop == routing.hop else { throw GatewayFailure.connectionChanged }
         let made: (URLSession, URLSessionDataTask)? = invalidated.withLock { dead in
             guard !dead else { return nil }
-            let session = self.session(for: pool)
+            let session = self.session(for: pool, pin: pin)
             return (session, session.dataTask(with: prepared))
         }
         guard let (session, task) = made else { throw GatewayFailure.connectionChanged }
@@ -184,6 +215,10 @@ nonisolated final class HTTPTransport: Sendable {
                 }
                 return try await send(request, pool: pool, ceiling: ceiling, allowFallback: false)
             }
+            // A secondary origin's refusal isn't evidence that the original login ended.
+            if handshake, let endpoint = hop?.selected, routing.delegated(endpoint) {
+                throw GatewayFailure.blocked
+            }
         }
         guard hop == routing.hop else {
             if handshake { throw GatewayFailure.connectionChanged }
@@ -193,11 +228,29 @@ nonisolated final class HTTPTransport: Sendable {
         return result
     }
 
+    /// A discovery ticket uses a cookieless pool. Honor successful rotations only
+    /// for the original account and only while its captured session is unchanged.
+    func acceptDiscoveryRenewal(_ response: HTTPURLResponse, base: URL, snapshot: [SavedCookie]) -> Bool {
+        guard response.statusCode == 200, base.scheme == "https", routing.hop == nil,
+              let source = response.url, source == (try? GatewayAddress.endpoint(base: base, path: SettingsAuthPath.authWsTicket)),
+              let value = response.value(forHTTPHeaderField: "Set-Cookie"), let jar,
+              !snapshot.isEmpty, Set(cookies(for: base)) == Set(snapshot) else { return false }
+        let updates = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: source)
+            .filter { GatewayRouting.sessionCookie($0, for: base) }
+        guard !updates.isEmpty else { return false }
+        jar.setCookies(updates, for: source, mainDocumentURL: source)
+        return true
+    }
+
     func acceptRoutedCookies(_ response: HTTPURLResponse, request: URLRequest) {
         guard request.httpShouldHandleCookies, let source = request.url, let destination = response.url,
               let value = response.value(forHTTPHeaderField: "Set-Cookie"), let jar else { return }
+        let hop = routing.hop
         let separate = routing.routeJar.withLock { $0 }
         guard let endpoint = routing.responseEndpoint(for: source, receivedAt: destination, binding: separate) else { return }
+        let delegated = routing.delegated(endpoint)
+        guard hop == routing.hop else { return }
+        if delegated, !(200..<300).contains(response.statusCode) { return }
         if let separate {
             // A refusal must not overwrite either login while checking a saved pair.
             guard response.statusCode != 401, response.statusCode != 403 else { return }
@@ -212,6 +265,7 @@ nonisolated final class HTTPTransport: Sendable {
         let secure = original.scheme == "https"
         let protected = secure ? [] : (jar.cookies ?? []).filter(\.isSecure)
         for cookie in HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": value], for: original) {
+            if delegated, !GatewayRouting.sessionCookie(cookie, for: original) { continue }
             // A cleartext response cannot set Secure cookies or replace one in the shared jar.
             if !secure, cookie.isSecure || protected.contains(where: {
                 $0.name == cookie.name && $0.domain == cookie.domain && $0.path == cookie.path
@@ -225,7 +279,12 @@ nonisolated final class HTTPTransport: Sendable {
     func startTransferTask(_ task: URLSessionTask, onInvalidated: @escaping @Sendable (any Error) -> Void) -> Bool {
         invalidated.withLock { dead in
             if dead || Task.isCancelled { return false }
-            delegate.registerTransfer(task, session: bulk, onInvalidated: onInvalidated)
+            let pool = localPool.withLock { local -> URLSession in
+                guard let local, let url = task.originalRequest?.url, url.host == local.pin.origin.host,
+                      url.port == local.pin.origin.port else { return bulk }
+                return local.session
+            }
+            delegate.registerTransfer(task, session: pool, onInvalidated: onInvalidated)
             task.resume()
             return true
         }
@@ -238,9 +297,10 @@ nonisolated final class HTTPTransport: Sendable {
 
     /// A WebSocket task on the bulk pool (its handshake carries the jar's cookies).
     func webSocketTask(with request: URLRequest) throws(GatewayFailure) -> URLSessionWebSocketTask {
-        let prepared = try prepareRequest(request)
-        let bulk = self.bulk
-        let task: URLSessionWebSocketTask? = invalidated.withLock { dead in dead ? nil : bulk.webSocketTask(with: prepared) }
+        let (prepared, pin) = try prepareRequest(request)
+        let task: URLSessionWebSocketTask? = invalidated.withLock { dead in
+            dead ? nil : session(for: .bulk, pin: pin).webSocketTask(with: prepared)
+        }
         guard let task else { throw .connectionChanged }
         return task
     }
@@ -249,18 +309,20 @@ nonisolated final class HTTPTransport: Sendable {
     /// mid-transfer answers "Connection changed" instead of asking an invalidated session for a task (which raises an
     /// Objective-C exception and ends the app).
     func uploadTask(with request: URLRequest, fromFile file: URL) throws(GatewayFailure) -> URLSessionUploadTask {
-        let prepared = try prepareRequest(request)
-        let bulk = self.bulk
-        let task: URLSessionUploadTask? = invalidated.withLock { dead in dead ? nil : bulk.uploadTask(with: prepared, fromFile: file) }
+        let (prepared, pin) = try prepareRequest(request)
+        let task: URLSessionUploadTask? = invalidated.withLock { dead in
+            dead ? nil : session(for: .bulk, pin: pin).uploadTask(with: prepared, fromFile: file)
+        }
         guard let task else { throw .connectionChanged }
         return task
     }
 
     /// A download task on the bulk pool (guarded like `uploadTask`).
     func downloadTask(with request: URLRequest) throws(GatewayFailure) -> URLSessionDownloadTask {
-        let prepared = try prepareRequest(request)
-        let bulk = self.bulk
-        let task: URLSessionDownloadTask? = invalidated.withLock { dead in dead ? nil : bulk.downloadTask(with: prepared) }
+        let (prepared, pin) = try prepareRequest(request)
+        let task: URLSessionDownloadTask? = invalidated.withLock { dead in
+            dead ? nil : session(for: .bulk, pin: pin).downloadTask(with: prepared)
+        }
         guard let task else { throw .connectionChanged }
         return task
     }
@@ -325,6 +387,7 @@ nonisolated final class HTTPTransport: Sendable {
         bulk.flush {}
         control.flush {}
         interactive.withLock { $0 }?.flush {}
+        localPool.withLock { $0?.session }?.flush {}
     }
 
     /// Requests whose answer is still awaited (tests).
@@ -341,6 +404,7 @@ nonisolated final class HTTPTransport: Sendable {
         bulk.invalidateAndCancel()
         control.invalidateAndCancel()
         interactive.withLock { $0 }?.invalidateAndCancel()
+        localPool.withLock { $0?.session }?.invalidateAndCancel()
     }
 
     /// Lets requests in flight finish (a sign-out's logout), then releases the sessions.
@@ -353,11 +417,38 @@ nonisolated final class HTTPTransport: Sendable {
         bulk.finishTasksAndInvalidate()
         control.finishTasksAndInvalidate()
         interactive.withLock { $0 }?.finishTasksAndInvalidate()
+        localPool.withLock { $0?.session }?.finishTasksAndInvalidate()
     }
 }
 
 /// The sessions' delegate: refuses redirects and collects each data task's body under its ceiling.
 nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sendable {
+    private let pins = Mutex<[ObjectIdentifier: GatewayLANPin]>([:])
+
+    func pin(_ pin: GatewayLANPin, to session: URLSession) {
+        pins.withLock { $0[ObjectIdentifier(session)] = pin }
+    }
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        guard let pin = pins.withLock({ $0[ObjectIdentifier(session)] }) else {
+            return completionHandler(.performDefaultHandling, nil)
+        }
+        let space = challenge.protectionSpace
+        guard space.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+              !space.isProxy(), space.host == pin.origin.host, space.port == pin.origin.port,
+              let trust = space.serverTrust, let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              let leaf = chain.first, Data(SHA256.hash(data: SecCertificateCopyData(leaf) as Data)) == pin.digest,
+              SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, space.host as CFString)) == errSecSuccess,
+              SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
+              SecTrustSetAnchorCertificates(trust, [leaf] as CFArray) == errSecSuccess,
+              SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess,
+              SecTrustEvaluateWithError(trust, nil) else {
+            return completionHandler(.cancelAuthenticationChallenge, nil)
+        }
+        completionHandler(.useCredential, URLCredential(trust: trust))
+    }
+
     /// Touched only on the sessions' serial delegate queue (and once before `resume`).
     final class Collector: @unchecked Sendable {
         let ceiling: Int
@@ -414,6 +505,7 @@ nonisolated final class TransportDelegate: NSObject, URLSessionDataDelegate, Sen
 
     func urlSession(_ session: URLSession, didBecomeInvalidWithError error: (any Error)?) {
         let sid = ObjectIdentifier(session)
+        pins.withLock { $0[sid] = nil }
         let failure: any Error = error ?? GatewayFailure.connectionChanged
         let remainingCollectors = collectors.withLock { map -> [Collector] in
             var drained: [Collector] = []

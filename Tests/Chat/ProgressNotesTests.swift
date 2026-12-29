@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import InkBot
 
-/// Legacy bottom mode folds old progress notes. The compact timeline keeps the
-/// public updates visible and reserves its thought field for reasoning.
+/// Compact mode keeps the public updates in the request's history, not in reasoning.
 @MainActor
 struct ProgressNotesTests {
     private let now = Date(timeIntervalSince1970: 1_790_000_000)
@@ -50,18 +49,114 @@ struct ProgressNotesTests {
         #expect(l.thought == "Checking their trees.\n\nGates are running; waiting on both.\n\nUnit suite still going. Checking back shortly.")
     }
 
-    @Test func compactUpdatesDoNotMoveIntoTheThoughtSheetOnCompletion() throws {
+    @Test func compactProgressLosesOnlyTheLiveRowOnCompletion() throws {
+        let working = rows(turn(Array(ship.dropLast()), streaming: true), style: .line, running: true)
+        #expect(working.filter { $0.messageId == "a1" }.map(\.id) == ["a1|b0", "a1|b3", "a1|b5", "a1|line"])
         let active = rows(turn(ship, streaming: true), style: .line, running: true)
         let settled = rows(turn(ship), style: .line)
-        #expect(bubbleTexts(settled) == bubbleTexts(active))
-        #expect(bubbleTexts(settled).count == 4)
-        #expect(settled.map(\.id) == active.map(\.id))
-        let summary = try #require(line(settled))
-        #expect(summary.thought == nil)
-        #expect(settled.filter { $0.messageId == "a1" }.map(\.id) == ["a1|b0", "a1|b3", "a1|b5", "a1|line", "a1|b7"])
+        let words = ship.compactMap { if case .text(let text) = $0 { return text }; return nil }
+        #expect(bubbleTexts(active) == words)
+        #expect(bubbleTexts(settled) == words)
+        #expect(line(active) != nil && line(settled) == nil)
+        #expect(active.filter { $0.id != "a1|line" }.map(\.id) == settled.map(\.id))
     }
 
-    /// While it works, every note shows as it was written.
+    @Test func compactProtectsAttachmentsAndIncompleteReplies() {
+        let parts: [ChatPart] = [.text("[Report](sandbox:/report.pdf)"), Self.run("a"),
+                                 .text("MEDIA:/tmp/image.png"), Self.run("b"), .text("Result")]
+        #expect(bubbleTexts(rows(turn(parts), style: .line)).count == 3)
+        for stopped in [false, true] {
+            var messages = turn(ship)
+            messages[1].interrupted = stopped
+            if !stopped { messages[1].error = "Unavailable" }
+            let built = rows(messages, style: .line)
+            #expect(bubbleTexts(built).count == 4)
+            #expect(stopped ? line(built) == nil : line(built)?.failed == true)
+        }
+        let unfinished = rows(turn([.text("Only words"), Self.run("last")]), style: .line)
+        #expect(bubbleTexts(unfinished) == ["Only words"])
+        #expect(line(unfinished) == nil)
+    }
+
+    @Test func approvalKeepsContextAndItsOwnControl() {
+        var input = ChatRowBuilder.Input(messages: turn([Self.run("a"), .text("Review this change")]),
+                                         isRunning: true, botName: "", expanded: [])
+        input.activity.style = .line
+        input.activity.hideSteps = true
+        let approval = ApprovalCardRow(id: "request", stackExpired: false, command: "echo sample", description: "",
+                                       showsDescription: false, position: 1, total: 1, allowSession: false, allowAlways: false,
+                                       expired: false, answering: nil, leaving: false, clockKey: "request", firstSeen: now)
+        input.prompts = PromptRowsInput(approval: approval, clarifyNote: nil)
+        let built = ChatRowBuilder.build(input)
+        #expect(bubbleTexts(built) == ["Review this change"])
+        #expect(line(built)?.awaitingInput == true)
+        #expect(built.contains { if case .prompt = $0.kind { return true }; return false })
+    }
+
+    @Test func livePublicUpdatesStayInSeparateBubblesOnReplay() {
+        let messages = turn([.text("First"), .text("Second")], streaming: true)
+        var input = ChatRowBuilder.Input(messages: messages, isRunning: true, botName: "", expanded: [])
+        input.activity.style = .line
+        input.activity.interimPending = true
+        var meta = MessageMeta()
+        meta.publicUpdates = [0: "First", 1: "Second"]
+        input.activity.transcriptMeta = ["a1": meta]
+        let built = ChatRowBuilder.build(input)
+        #expect(bubbleTexts(built) == ["First", "Second"])
+        #expect(built.filter { $0.messageId == "a1" }.map(\.id) == ["a1|b0", "a1|b1", "a1|line"])
+        #expect(line(built)?.title != "Second")
+        input.messages[1].isStreaming = false
+        input.isRunning = false
+        input.activity.interimPending = false
+        let reopened = ChatRowBuilder.build(input)
+        #expect(line(reopened) == nil)
+        #expect(bubbleTexts(reopened) == ["First", "Second"])
+    }
+
+    @Test func replayedCommentarySurvivesCacheAndNeverConsumesOrdinaryText() throws {
+        let messages = turn([.text("One"), .text("Two"), .text("Three")])
+        var meta = MessageMeta()
+        meta.publicUpdates = [0: "One", 1: "Stale"]
+        let stored = TranscriptEntry(messages: messages, meta: ["a1": meta], savedAt: now)
+        let restored = try TranscriptEntry.decode(stored.encoded())
+        var input = ChatRowBuilder.Input(messages: restored.messages, isRunning: false, botName: "", expanded: [])
+        input.activity.style = .line
+        input.activity.transcriptMeta = restored.meta
+        #expect(bubbleTexts(ChatRowBuilder.build(input)) == ["One", "Two\n\nThree"])
+        let record = ChatActivityController.history(in: restored.messages[...], flags: DisplayFlags(), input: input)
+        #expect(record.updates == ["One"])
+        #expect(!record.isEmpty)
+        let graft = TranscriptMerge.graft(fresh: restored.messages, freshMeta: [:], onto: messages,
+                                          previousMeta: ["a1": meta], aliases: [:], replaceAll: true)
+        #expect(graft.meta["a1"]?.publicUpdates == [0: "One"])
+    }
+
+    @Test func incrementalSplitReplyMatchesReopenedHistory() {
+        var messages = turn([.text("First"), Self.run("a")])
+        messages.append(ChatMessage(id: "middle", role: .assistant, parts: [Self.run("b")], timestamp: now, rowId: nil))
+        var input = ChatRowBuilder.Input(messages: messages, isRunning: true, botName: "", expanded: [])
+        input.activity.style = .line
+        var model = ChatRowModel()
+        model.rebuildAll(input, syncMessages: 20, oldestShown: nil)
+        #expect(model.allRows.filter { $0.id.hasSuffix("|line") }.map(\.id) == ["middle|line"])
+        input.messages.append(ChatMessage(id: "answer", role: .assistant, parts: [.text("Result")], timestamp: now, rowId: nil))
+        input.isRunning = false
+        model.rebuildNewest(input, fromMessage: 3)
+        #expect(model.allRows.map(\.id) == ChatRowBuilder.build(input).reversed().map(\.id))
+        #expect(bubbleTexts(Array(model.allRows.reversed())) == ["First", "Result"])
+        #expect(line(model.allRows) == nil)
+    }
+
+    @Test func interruptedTurnWithFollowUpDoesNotLeaveAProcessRow() {
+        var messages = turn([.text("Checking the map."), Self.run("lookup")])
+        messages[1].interrupted = true
+        messages.append(ChatMessage(id: "u2", role: .user, parts: [.text("Which path?")], timestamp: now, rowId: nil))
+        messages.append(ChatMessage(id: "a2", role: .assistant, parts: [.text("I found a trail."), Self.run("map"), .text("East.")], timestamp: now, rowId: nil))
+        let replay = rows(messages, style: .line)
+        #expect(bubbleTexts(replay) == ["Checking the map.", "I found a trail.", "East."])
+        #expect(!replay.contains { $0.id.hasSuffix("|line") })
+    }
+
     @Test func liveNotesStay() {
         let built = rows(turn(Array(ship.dropLast()), streaming: true), running: true)
         #expect(bubbleTexts(built).count == 3, "\(built.map(\.id))")

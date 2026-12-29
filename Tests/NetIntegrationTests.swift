@@ -278,10 +278,14 @@ nonisolated struct GatewayRouteIntegrationTests {
     @Test(arguments: [true, false])
     func returnsToLANOnlyWhenIdleAndTheReplayEpochMatches(sameEpoch: Bool) async throws {
         let pending = Locked<(LoopbackWebSocketServer.Peer, Int)?>(nil)
+        let repaired = Locked(false)
         let remote = try LoopbackWebSocketServer(onOpen: { $0.sendText(Self.ready) }, onRPC: { peer, frame in
             guard let id = frame["id"]?.int else { return }
             if frame["method"]?.string == "prompt.submit" {
                 pending.set((peer, id))
+            } else if frame["method"]?.string == "session.events.since" {
+                repaired.set(true)
+                peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"epoch":"another","events":[]}}"#)
             } else {
                 peer.sendText(#"{"jsonrpc":"2.0","id":\#(id),"result":{"source":"remote"}}"#)
             }
@@ -325,6 +329,17 @@ nonisolated struct GatewayRouteIntegrationTests {
         #expect(opened.value == 0)
         #expect(client.activeGatewayRoute == routes.remote)
         await connection.debugReceive(#"{"jsonrpc":"2.0","method":"event","params":{"type":"message.complete","session_id":"test","payload":{}}}"#)
+        // A gap repair may carry a session epoch different from gateway.ready.
+        // It must neither block this instance nor authorize the other one.
+        for seq in [1, 3] {
+            await connection.debugReceive(#"{"jsonrpc":"2.0","method":"event","params":{"type":"message.complete","session_id":"gap","seq":\#(seq),"payload":{}}}"#)
+        }
+        for _ in 0..<250 {
+            if await connection.debugCursors["gap"] == 3 { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(repaired.value)
+        try #require(await connection.debugCursors["gap"] == 3)
         await connection.debugTryLANReturn()
         #expect(opened.value == 1)
         let expected = sameEpoch ? routes.lan : routes.remote

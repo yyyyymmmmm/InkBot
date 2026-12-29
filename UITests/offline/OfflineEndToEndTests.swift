@@ -1458,140 +1458,132 @@ final class OfflineEndToEndTests: XCTestCase {
         sound.coordinate(withNormalizedOffset: edge).tap()
     }
 
-    /// Simulate leaving home before binding HTTPS. The original LAN listener stays down across relaunch.
+    // MARK: Gateway routes
+
+    private var gatewayArguments: [String] {
+        ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+    }
+
+    @MainActor private func assertAutomaticGateway() {
+        let status = el("gateway.routes.status")
+        XCTAssertTrue(status.waitForExistence(timeout: 35))
+        XCTAssertTrue(waitUntil(timeout: 15) { status.value as? String == "已连接局域网" })
+        XCTAssertEqual(status.label, "当前线路")
+        let selection = el("gateway.routes.mode")
+        XCTAssertTrue(selection.waitForExistence(timeout: 5))
+        XCTAssertEqual(selection.label, "线路选择")
+        XCTAssertEqual(selection.value as? String, "自动")
+        XCTAssertFalse(app.buttons["gateway.routes.mode"].exists)
+        XCTAssertFalse(el("gateway.routes.address").exists)
+        assertNoGatewayEditor()
+    }
+
+    @MainActor private func assertNoGatewayEditor() {
+        let fields = ["enabled", "lan", "remote", "test", "save", "password", "restore", "lan.result", "remote.result"]
+            .map { "gateway.routes." + $0 }
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", fields)).firstMatch.exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+    }
+
+    @MainActor private func checkReadOnlyAddress(paired: Bool = false) {
+        let advanced = app.buttons["gateway.routes.edit"].firstMatch
+        if !advanced.exists || !advanced.isHittable { app.swipeUp() }
+        XCTAssertTrue(advanced.waitForExistence(timeout: 5))
+        advanced.tap()
+        let address = el("gateway.routes.address")
+        if !address.waitForExistence(timeout: 2) { app.swipeUp() }
+        XCTAssertTrue(address.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitUntil(timeout: 15) { address.label == (paired ? "原始地址" : "地址") })
+        XCTAssertEqual(address.value as? String, account.url)
+        XCTAssertFalse(app.textFields["gateway.routes.address"].exists)
+        assertNoGatewayEditor()
+        shot(paired ? "gateway-routes-discovered" : "gateway-routes-address")
+        advanced.tap()
+        XCTAssertTrue(waitUntil(timeout: 5) { !address.exists })
+    }
+
+    /// Only the HTTPS relay is up. Its two TLS loopback names reach the same gateway.
+    /// A denied discovery must not mint another ticket, prompt or try the plugin instead.
     @MainActor func testExternalGatewayLoginWhileAway() throws {
         guard ProcessInfo.processInfo.environment["INKBOT_AWAY_TEST"] == "1",
               account.url == "http://127.0.0.1:9942" else { throw XCTSkip("Requires the isolated TLS fixture") }
         let network = FixtureAccount(url: "http://127.0.0.1:9944", username: "", password: "")
-        try network.control("/home", [:])
-        defer { _ = try? network.control("/home", [:]) }
-        let arguments = ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        launch(reset: true, arguments)
-        let toggle = app.switches["gateway.routes.enabled"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
         try network.control("/away", [:])
-        if !toggle.isHittable { app.swipeUp() }
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        let list = app.collectionViews["gateway.list"].firstMatch
-        let field = app.textFields["gateway.routes.remote"].firstMatch
-        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("https://127.0.0.1:9943/")
-        let save = app.buttons["gateway.routes.save"].firstMatch
-        if !save.isHittable { list.swipeUp() }
-        save.tap()
-        let password = app.secureTextFields["gateway.routes.password"].firstMatch
-        XCTAssertTrue(password.waitForExistence(timeout: 15))
-        shot("wan-login")
-        // The LAN listener is closed. All new tickets and upgrades now belong to
-        // the HTTPS relay, including both validation and the client's first dial.
-        let beforeBinding = try ctl.control("/__fixture/state")
-        let initialTickets = try XCTUnwrap(beforeBinding["tickets"] as? Int)
-        let initialDials = try XCTUnwrap(beforeBinding["dials"] as? [NSNumber]).count
-        password.tap()
-        password.typeText(account.password + "\n")
-        XCTAssertTrue(waitUntil(timeout: 20) { !save.exists || self.el("gateway.routes.failure").exists })
-        XCTAssertFalse(el("gateway.routes.failure").exists)
-        if !el("gateway.routes.status").exists { list.swipeDown() }
-        XCTAssertTrue(waitUntil(timeout: 20) {
-            let status = self.el("gateway.routes.status")
-            return status.exists && status.label.contains("已连接外网")
-        })
-        shot("wan-saved")
-        let bound = try ctl.control("/__fixture/state")
-        XCTAssertEqual(bound["tickets"] as? Int, initialTickets + 1, "Saving adopts the verified session")
-        XCTAssertEqual((bound["dials"] as? [NSNumber])?.count, initialDials + 1, "One handshake for validation and use")
-        launch(reset: false, arguments)
-        let status = el("gateway.routes.status")
-        XCTAssertTrue(status.waitForExistence(timeout: 35))
-        XCTAssertTrue(waitUntil(timeout: 15) { status.label.contains("已连接外网") }, status.label)
-        XCTAssertFalse(app.secureTextFields["gateway.routes.password"].firstMatch.exists)
-        shot("wan-reopened")
-        let reopened = try ctl.control("/__fixture/state")
-        XCTAssertEqual(reopened["tickets"] as? Int, initialTickets + 2, "Relaunch always obtains a fresh ticket")
-        XCTAssertEqual((reopened["dials"] as? [NSNumber])?.count, initialDials + 2)
-        try network.control("/home", [:])
-        launch(reset: false, arguments)
-        let home = el("gateway.routes.status")
-        XCTAssertTrue(home.waitForExistence(timeout: 35))
-        XCTAssertTrue(waitUntil(timeout: 15) { home.label.contains("已连接内网") }, home.label)
-        shot("lan-reopened")
+        defer { _ = try? network.control("/home", [:]) }
+        account = FixtureAccount(url: "https://127.0.0.1:9943", username: account.username, password: account.password)
+        let discover = "inkbot.routes.discover"
+
+        // The authenticated RPC authorizes the peer. The proof socket is not a switch.
+        let pair: [String: Any] = ["version": 1, "trusted_routes": true, "lan_url": account.url, "remote_url": "https://localhost:9943"]
+        try ctl.control("/__fixture/fail", ["rpc": discover, "result": pair, "count": 4])
+        launch(reset: true, gatewayArguments)
+        assertAutomaticGateway()
+        XCTAssertTrue(waitUntil(timeout: 20) { self.socketOpens().count >= 2 })
+        checkReadOnlyAddress(paired: true)
+        XCTAssertEqual(restCount("/auth/password-login"), 1)
+        XCTAssertEqual(el("gateway.routes.status").value as? String, "已连接局域网")
+
+        // Keep the account and its cookies. Clear only fixture counters and scripted
+        // responses. A saved manual override would bypass discovery on this launch.
+        leave()
+        try ctl.control("/__fixture/reset", ["seed": false])
+        try ctl.control("/__fixture/fail", ["rpc": discover, "code": -32003, "count": 4])
+        relaunch(gatewayArguments)
+        assertAutomaticGateway()
+        XCTAssertTrue(waitUntil(timeout: 20) { self.rpcCount(discover) > 0 })
+        checkReadOnlyAddress()
+        XCTAssertEqual(rpcCount("plugin.inkbot-routes.discover"), 0)
+        XCTAssertEqual(count("tickets"), 1)
+        XCTAssertEqual(socketOpens().count, 1)
+        XCTAssertEqual(restCount("/auth/password-login"), 0)
+        XCTAssertEqual(el("gateway.routes.status").value as? String, "已连接局域网")
     }
 
-    /// Two loopback names for the same listener, so the login, ready event and replay state agree.
+    /// A single HTTP LAN login has no eligible second origin, even after relaunch.
     @MainActor func testVerifiedGatewayRoutesSurviveRelaunch() throws {
-        guard let base = URL(string: account.url), base.host == "127.0.0.1", let port = base.port else {
-            throw XCTSkip("Loopback only")
+        guard let base = URL(string: account.url), base.host == "127.0.0.1" else { throw XCTSkip("Loopback only") }
+        launch(reset: true, gatewayArguments)
+        assertAutomaticGateway()
+        shot("gateway-routes-automatic")
+        let tickets = count("tickets")
+        let dials = socketOpens().count
+        checkReadOnlyAddress()
+        XCTAssertEqual(count("tickets"), tickets)
+        XCTAssertEqual(socketOpens().count, dials)
+        relaunch(gatewayArguments)
+        assertAutomaticGateway()
+        checkReadOnlyAddress()
+        XCTAssertEqual(count("tickets"), tickets + 1)
+        XCTAssertEqual(socketOpens().count, dials + 1)
+        XCTAssertEqual(restCount("/auth/password-login"), 1)
+        if base.scheme == "http" {
+            XCTAssertEqual(rpcCount("inkbot.routes.discover"), 0)
+            XCTAssertEqual(rpcCount("plugin.inkbot-routes.discover"), 0)
         }
-        let arguments = ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
-        launch(reset: true, arguments)
-        let toggle = app.switches["gateway.routes.enabled"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
-        if !toggle.isHittable { app.swipeUp() }
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        let list = app.collectionViews["gateway.list"].firstMatch
-        let field = app.textFields["gateway.routes.remote"].firstMatch
-        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("http://localhost:\(port)")
-        let save = app.buttons["gateway.routes.save"].firstMatch
-        if !save.isHittable { list.swipeUp() }
-        XCTAssertTrue(save.isEnabled)
-        save.tap()
-        XCTAssertTrue(waitUntil(timeout: 20) { !save.exists || self.el("gateway.routes.failure").exists })
-        XCTAssertFalse(el("gateway.routes.failure").exists)
-        launch(reset: false, arguments)
-        let status = el("gateway.routes.status")
-        XCTAssertTrue(status.waitForExistence(timeout: 35))
-        // The combined accessibility label includes the current routing mode as well as the live socket.
-        XCTAssertTrue(waitUntil(timeout: 12) {
-            status.label.contains("已连接内网") || status.label.contains("已连接外网")
-        }, status.label)
-        let page = app.collectionViews["gateway.list"].firstMatch
-        let start = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
-        let end = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
-        start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
-        XCTAssertTrue(app.buttons["gateway.routes.edit"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(el("gateway.routes.lan.result").waitForExistence(timeout: 5))
-        XCTAssertTrue(el("gateway.routes.remote.result").exists)
-        shot("gateway-routes-saved")
     }
 
-    /// Only the local stand-in may receive this draft. An invalid second endpoint must
-    /// leave both the active connection and the editable draft intact.
+    /// A refused reconnect must clear the old route until a real socket is ready again.
     @MainActor func testGatewayRouteDraftFailureKeepsCurrentConnection() throws {
-        guard let base = URL(string: account.url), base.host == "127.0.0.1" else { throw XCTSkip("Loopback only") }
-        launch(reset: true, ["-InkBotDebugGatewaysPage", "YES", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"])
-        let toggle = app.switches["gateway.routes.enabled"].firstMatch
-        XCTAssertTrue(toggle.waitForExistence(timeout: 35))
-        if !toggle.isHittable { app.swipeUp() }
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        let field = app.textFields["gateway.routes.remote"].firstMatch
-        let list = app.collectionViews["gateway.list"].firstMatch
-        if !field.exists || !field.isHittable || field.frame.maxY > app.frame.midY { list.swipeUp() }
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(account.url)
-        let save = app.buttons["gateway.routes.save"].firstMatch
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        XCTAssertFalse(save.isEnabled)
-        field.typeText("/missing")
-        XCTAssertTrue(save.isEnabled)
-        if !save.isHittable { app.swipeUp() }
-        save.tap()
-        XCTAssertTrue(el("gateway.routes.failure").waitForExistence(timeout: 20))
-        XCTAssertTrue(field.exists)
-        XCTAssertEqual(field.value as? String, account.url + "/missing")
-        XCTAssertTrue(save.isEnabled)
-        shot("gateway-route-validation")
-        XCTAssertFalse(el("gateway.routes.edit").exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
+        guard URL(string: account.url)?.host == "127.0.0.1" else { throw XCTSkip("Loopback only") }
+        launch(reset: true, gatewayArguments)
+        assertAutomaticGateway()
         let status = el("gateway.routes.status")
-        if !status.exists { list.swipeDown() }
-        XCTAssertTrue(status.waitForExistence(timeout: 5))
-        XCTAssertTrue(status.label.contains("已连接"), "the original socket is still connected")
+        let dials = socketOpens().count
+        let requests = restCount("/api/auth/ws-ticket")
+        try ctl.control("/__fixture/mode", ["mode": "status", "status": 503])
+        defer { setMode("up") }
+        XCTAssertTrue(waitUntil(timeout: 20) { self.restCount("/api/auth/ws-ticket") > requests })
+        XCTAssertTrue(waitUntil(timeout: 15) {
+            status.exists && ["正在连接…", "正在重连…", "离线"].contains(status.value as? String ?? "")
+        })
+        XCTAssertEqual(el("gateway.routes.mode").value as? String, "自动")
+        assertNoGatewayEditor()
+        shot("gateway-route-reconnecting")
+        try ctl.control("/__fixture/mode", ["mode": "up"])
+        XCTAssertTrue(waitUntil(timeout: 35) { self.socketOpens().count > dials })
+        assertAutomaticGateway()
+        checkReadOnlyAddress()
+        XCTAssertEqual(restCount("/auth/password-login"), 1)
     }
 
     // MARK: Helpers

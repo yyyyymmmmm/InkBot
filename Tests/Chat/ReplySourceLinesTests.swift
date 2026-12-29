@@ -43,9 +43,9 @@ struct ReplySourceLinesTests {
         return nil
     }
 
-    @Test func workLineKeepsItsNeutralTitle() {
+    @Test func completedAnswerHasNoWorkLineRegardlessOfTiming() {
         let steps = [call("1", "exec"), call("2", "read")]
-        #expect(worked(steps) == String(localized: "Work process"))
-        #expect(worked([call("1", "read", seconds: nil)], seconds: nil) == String(localized: "Work process"))
+        #expect(worked(steps) == nil)
+        #expect(worked([call("1", "read", seconds: nil)], seconds: nil) == nil)
     }
 }

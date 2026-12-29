@@ -804,6 +804,7 @@ nonisolated private struct HPart {
     var kind: HPartKind
     var timestamp: Double?
     var sourceRowId: Int?
+    var publicUpdate = false
     var isText: Bool { if case .text = kind { return true } else { return false } }
     var isTool: Bool { if case .tool = kind { return true } else { return false } }
 }
@@ -1104,11 +1105,22 @@ nonisolated private struct Folder {
                 let notes = codex.commentary.joined(separator: "\n\n")
                 return reply.hasPrefix(notes + "\n") || ChatText.flat(notes) == ChatText.flat(reply)
             }()
-            if !replyIncludesCommentary {
-                parts += codex.commentary.filter { !Hydration.isStopRecord($0) }.map { HPart(kind: .text($0), timestamp: ts) }
+            var body = reply
+            if replyIncludesCommentary, let reply {
+                // Only split an exact sidecar prefix. Retain the original separators
+                // on the answer so export/search still see the same plain text.
+                let prefix = codex.commentary.joined(separator: "\n\n")
+                if reply.hasPrefix(prefix + "\n") {
+                    parts.append(HPart(kind: .text(prefix), timestamp: ts, publicUpdate: true))
+                    body = String(reply.dropFirst(prefix.count))
+                }
+            } else {
+                parts += codex.commentary.filter { !Hydration.isStopRecord($0) }.map {
+                    HPart(kind: .text($0), timestamp: ts, publicUpdate: true)
+                }
             }
-            if let reply, !reply.isEmpty, role != "assistant" || !Hydration.isStopRecord(reply) {
-                parts.append(HPart(kind: .text(reply), timestamp: ts))
+            if let body, !body.isEmpty, role != "assistant" || !Hydration.isStopRecord(body) {
+                parts.append(HPart(kind: .text(body), timestamp: ts))
             }
             if role == "assistant", case .array(let calls)? = row["tool_calls"] {
                 let labels = row["tool_call_labels"]?.object
@@ -1212,6 +1224,13 @@ nonisolated private struct Folder {
         for h in result {
             var parts = h.parts
             if h.role == .assistant { parts = Folder.dedupeRepeatedText(parts) }
+            // Capture the structural boundary before successful checklist calls disappear.
+            for i in parts.indices where i > 0 && parts[i - 1].isText {
+                if case .tool(let tool) = parts[i].kind, TodoRules.isTodoTool(tool.name),
+                   !ToolPresentation.callFailed(isError: tool.isError, result: tool.result) {
+                    parts[i - 1].publicUpdate = true
+                }
+            }
             // Native M1 (§8.10): successful silent calls neither draw nor count; failed ones stay.
             parts.removeAll { part in
                 guard case .tool(let t) = part.kind, ToolPresentation.isSilent(t.name) else { return false }
@@ -1237,7 +1256,9 @@ nonisolated private struct Folder {
             chatParts.reserveCapacity(parts.count)
             for (index, part) in parts.enumerated() {
                 switch part.kind {
-                case .text(let t): chatParts.append(.text(t))
+                case .text(let t):
+                    if part.publicUpdate { meta.publicUpdates[index] = t }
+                    chatParts.append(.text(t))
                 case .reasoning(let t): chatParts.append(.reasoning(t))
                 case .tool(var tool):
                     if tool.id.isEmpty { tool.id = "\(h.id)-tool-\(index)" }

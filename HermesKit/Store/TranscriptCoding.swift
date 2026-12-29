@@ -196,9 +196,11 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
             parts.append(.text(result))
         }
         w.varint(UInt64(parts.count))
-        for part in parts {
+        for (index, part) in parts.enumerated() {
             switch part {
-            case .text(let t): w.byte(0); w.string(t)
+            // Tag 3 stores the same text once. Older readers reject an unknown
+            // part as a cache miss rather than misinterpreting any following fields.
+            case .text(let t): w.byte(meta?.publicUpdates[index] == t ? 3 : 0); w.string(t)
             case .reasoning(let t): w.byte(1); w.string(t)
             case .tool(let call):
                 w.byte(2)
@@ -264,10 +266,15 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
         let partCount = try r.count()
         guard partCount <= 100_000 else { throw BinaryReader.Failure.malformed }
         var parts: [ChatPart] = []
+        var updates: [Int: String] = [:]
         parts.reserveCapacity(partCount)
         for _ in 0..<partCount {
             switch try r.byte() {
             case 0: parts.append(.text(try r.string()))
+            case 3:
+                let text = try r.string()
+                updates[parts.count] = text
+                parts.append(.text(text))
             case 1: parts.append(.reasoning(try r.string()))
             case 2:
                 let id = try r.string(), name = try r.string(), title = try r.string()
@@ -293,6 +300,7 @@ nonisolated struct TranscriptEntry: Sendable, Equatable {
         if role == .system, flags & 8 != 0 { message.job = message.plainText }
         guard try r.bool() else { return (message, nil) }
         var meta = MessageMeta()
+        meta.publicUpdates = updates
         meta.serverRowSpan = try r.int()
         let refCount = try r.count()
         for _ in 0..<refCount { meta.attachmentRefs.append(try r.string()) }

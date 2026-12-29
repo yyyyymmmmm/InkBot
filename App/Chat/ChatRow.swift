@@ -1180,9 +1180,9 @@ nonisolated enum ChatRowBuilder {
         var helpers: [ToolCards.DelegateRow] = []
         var thoughts: [String] = []
         var firstThought: Int?
-        // [narration] Once the reply has settled, its progress notes join its line.
-        // After Reply › Hide draws no line to fold them into: they stay where they were written.
-        let notes = oneLine && !stepsHidden ? ProgressNotes.folded(m, at: index, input: input) : []
+        // Only the legacy bottom style folds words. One Line owns the status row, never the conversation.
+        let notes = oneLine && !compact && !stepsHidden ? ProgressNotes.folded(m, at: index, input: input) : []
+        let updates = compact ? input.activity.transcriptMeta[m.id]?.publicUpdates : nil
 
         // [transcript] Under a landed edit's own row (Rows, Bubbles only — One Line/At the Bottom have no such row:
         // §12 DECISION): its first changed lines, straight after the row they belong to.
@@ -1311,11 +1311,12 @@ nonisolated enum ChatRowBuilder {
                 // Words with only silent things between them (a to-do update, hidden thinking) are one bubble: the reply
                 // reads as one message, not a stack of fragments. Words the bot wrote before going back to work (a
                 // progress note, then steps) are their own bubble, in every style, stacked tight with the next.
+                let publicUpdate = updates?[i] == raw
                 defer {
                     lastWordsEnd = rows.count
-                    workedSinceWords = false
+                    workedSinceWords = publicUpdate
                 }
-                if !workedSinceWords, let last = rows.indices.last, last >= before, rows[last].messageId == m.id,
+                if !publicUpdate, !workedSinceWords, let last = rows.indices.last, last >= before, rows[last].messageId == m.id,
                    case .bubble(var joined) = rows[last].kind, !joined.mine, joined.memo == nil,
                    joined.media.isEmpty {                     // a picture card isn't words: they get their own bubble
                     joined.text += "\n\n" + text
@@ -1505,13 +1506,22 @@ nonisolated enum ChatRowBuilder {
         // At the Bottom: no line above a reply while its turn runs; the thinking row names its steps (ToolNowRows.holdsLine).
         // A checklist may follow a public update or arrive via an otherwise silent todo tool.
         // Keep it accessible even when there are no visible tool calls or reasoning blocks.
-        let planOnly = compact && input.isRunning && input.activity.turnPlan != nil
-            && index == ActivityRows.latestReplyIndex(input.messages) && m.id != input.activity.turnAnchor
+        let current = compact && index == ActivityRows.latestReplyIndex(input.messages) && m.id != input.activity.turnAnchor
+        let planOnly = current && input.isRunning && input.activity.turnPlan != nil
             && !m.interrupted && m.error == nil && !ActivityRows.waitingForInput(input)
             && folded.isEmpty && thoughts.isEmpty && spoke && !ActivityRows.showsWork(Array(rows[before...]))
             && !m.parts.contains { if case .tool(let call) = $0 { return input.activity.consolidatedHelperCalls.contains(call.id) }; return false }
-        if oneLine, !folded.isEmpty || !thoughts.isEmpty || planOnly, !ToolNowRows.holdsLine(m, input: input) {
-            if planOnly, input.activity.interimPending { lineIndex = lastWordsEnd }
+        let noteOnly = current && input.isRunning && input.activity.interimPending && spoke && !ActivityRows.showsWork(Array(rows[before...]))
+        // The generic disclosure is transient, including tool-only messages reloaded from history.
+        // A pending decision, live helper or actual error has a distinct status, not a generic disclosure.
+        let showStatus = !compact || m.error != nil || (!m.interrupted && (
+            (current && (m.isStreaming || input.isRunning || input.externalWorking || ActivityRows.waitingForInput(input)))
+            || helpers.contains(where: { $0.status.isLive })
+            || folded.contains(where: { $0.state == .running || $0.summary == String(localized: "Result unavailable") })
+        ))
+        if oneLine, showStatus,
+           !folded.isEmpty || !thoughts.isEmpty || planOnly || noteOnly, !ToolNowRows.holdsLine(m, input: input) {
+            if noteOnly || (planOnly && input.activity.interimPending) { lineIndex = lastWordsEnd }
             rows.insert(oneLineRow(m, steps: folded, thoughts: thoughts, firstThought: firstThought,
                                    lastVisiblePart: lastVisiblePart, input: input, helpers: helpers), at: lineIndex)
         }
@@ -1579,7 +1589,7 @@ nonisolated enum ChatRowBuilder {
         let runningStep = steps.last(where: { $0.state == .running })
         // Prose is its own progress indicator. Only keep a spinner over it for a
         // real concurrent operation. Keep the disclosure and its plan accessible.
-        let writing = compact && active && isWriting && runningStep == nil && !(tail && input.activity.waitingAfterNote)
+        let writing = compact && active && isWriting && runningStep == nil && !(tail && input.activity.interimPending)
         let working = active && (compact ? !writing : !isWriting && latest != nil)
         let thinking: Bool = {
             if case .reasoning? = latest { return compact && input.activity.showReasoning }

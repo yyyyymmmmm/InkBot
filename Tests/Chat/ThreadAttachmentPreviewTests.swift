@@ -99,6 +99,76 @@ import UIKit
         }
     }
 
+    @Test func aFoldedThreadReplacesTheRowOnlyWhenItsCellChanges() throws {
+        let anchor = ChatMessage(id: "anchor", role: .user, parts: [.text("Plan")])
+        func folded(_ value: ChatThread) throws -> ChatRow {
+            var input = ChatRowBuilder.Input(messages: [anchor], isRunning: false, botName: "Ivy", expanded: [])
+            input.threads[anchor.id] = [.init(thread: value, open: false)]
+            return try #require(ThreadRows.rows(under: anchor, input: input).first)
+        }
+        let line = try folded(thread([]))
+        var memo = thread([])
+        memo.messages[0].parts = [.text("MEDIA:\"/demo/voice-memo.wav\"\nVoice memo transcript: Garden notes.")]
+        let preview = try folded(thread([photo(1)]))
+        for rich in [preview, try folded(memo)] {
+            #expect(ThreadRows.key(inRowId: rich.id) == memo.id)
+            for (from, to) in [(line, rich), (rich, line)] {
+                let diff = ChatRowDiff.make(old: [from], new: [to][...])
+                #expect(diff.deletes == [0] && diff.inserts == [0])
+                #expect(diff.changed.isEmpty)
+            }
+        }
+        let more = try folded(thread([photo(1), photo(2)]))
+        let update = ChatRowDiff.make(old: [preview], new: [more][...])
+        #expect(update.inserts.isEmpty && update.deletes.isEmpty)
+        #expect(update.changed == [0])
+    }
+
+    @Test func visibleFoldedThreadSurvivesHistoryMediaArrivingAndLeaving() async throws {
+        let spy = SpyChatSession()
+        let host = QueueThreadHost()
+        var value = thread([])
+        value.anchorMessageId = spy.messages[0].id  // The later assistant reply keeps it folded.
+        host.currentThreads = [value]
+        let chat = ChatViewController(session: spy)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 402, height: 874)
+        window.rootViewController = chat
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        window.layoutIfNeeded()
+        chat.threadsHost = host
+
+        // Wait for an actual displayed cell, not a prefetched cell or an unmeasured placeholder.
+        func waitForCell(_ reuse: String) async throws {
+            var displayed: String?
+            for _ in 0..<150 {
+                try await Task.sleep(for: .milliseconds(20))
+                chat.tableView.layoutIfNeeded()
+                if let i = chat.rows.firstIndex(where: { ThreadRows.key(inRowId: $0.id) == value.id }),
+                   let cell = chat.tableView.cellForRow(at: IndexPath(row: i, section: 0)),
+                   cell.window != nil, !cell.contentView.isHidden {
+                    displayed = cell.reuseIdentifier
+                    if displayed == reuse { break }
+                }
+            }
+            try #require(displayed == reuse)
+            #expect(chat.rows.filter { ThreadRows.key(inRowId: $0.id) == value.id }.count == 1)
+            #expect(chat.tableView.numberOfRows(inSection: 0) == chat.rows.count)
+        }
+        let file = MessageAttachment(kind: .file, source: .gateway(path: "/demo/notes.pdf"), name: "notes.pdf")
+        try await waitForCell(ChatToolCell.reuse)
+        for _ in 0..<2 {
+            host.currentThreads[0].media.attachments["opening"] = [file]
+            host.onChange?()
+            try await waitForCell(ChatThreadCell.reuse)
+            host.currentThreads[0] = value
+            host.onChange?()
+            try await waitForCell(ChatToolCell.reuse)
+        }
+    }
+
     @Test func historyRetainsOpeningMedia() {
         let result = ThreadFetch.read(rows: [
             .object(["role": .string("user"), "content": .string("@file:/demo/notes.pdf\n\nGarden notes\n@image:/demo/garden.png"), "id": .number(1)])

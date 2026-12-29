@@ -46,6 +46,8 @@ nonisolated struct ActivityRowsInput: @unchecked Sendable {
     /// A public progress note can precede another operation. Ordinary prose
     /// continues to suppress a stale indicator while the answer streams.
     var interimPending = false
+    /// Immutable COW snapshot shared by live rendering and request history.
+    var transcriptMeta: [String: MessageMeta] = [:]
     var waitingAfterNote: Bool {
         guard interimPending, style == .line else { return false }
         if compacting || providerWait != nil { return true }

@@ -1363,15 +1363,10 @@ final class ChatMenus: NSObject, ModelSwitchUI {
             let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.reply" }.map { $0 + 1 } ?? 1
             insert(thread, at: at)
         }
-        // When the user hides the work line, the same details remain reachable from More.
-        // StepsMenu omits the action entirely when the line itself is visible.
+        // A completed answer owns the request history on both touch and desktop.
         if !you, let screen, let steps = StepsMenu.item(forMessage: messageId, in: screen) {
-            if phone && ToolCallSettings.presentationStyle == .line {
-                insert(steps, at: children.endIndex)
-            } else {
-                let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.rewind" } ?? children.count
-                children.insert(steps, at: at)
-            }
+            let at = children.firstIndex { ($0 as? UIAction)?.accessibilityIdentifier == "message.rewind" } ?? children.count
+            children.insert(steps, at: at)
         }
         // Message Reactions (Settings, default Off): the six Tapbacks, after Select Text. Yours is ticked; picking it
         // again takes it off.

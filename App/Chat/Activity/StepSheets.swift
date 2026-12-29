@@ -645,9 +645,26 @@ final class StepsListViewController: UITableViewController {
     /// These fields have already passed the session's visibility checks. A plan never replaces the summary.
     private var visiblePlan: String?
     private var planItems: [TodoItem] = []
-    private var showsPlan = true
+    private var showsPlan: Bool
     private var planButton: UIButton?
     private let planBody = TasksBody()
+    private lazy var planHeight = planScroll.heightAnchor.constraint(equalToConstant: 0)
+    private lazy var planScroll: UIScrollView = {
+        let scroll = UIScrollView()
+        scroll.contentInsetAdjustmentBehavior = .never
+        scroll.accessibilityIdentifier = "steps.plan.scroll"
+        planBody.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(planBody)
+        NSLayoutConstraint.activate([
+            planBody.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            planBody.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            planBody.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            planBody.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            planBody.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+        ])
+        planBody.onResize = { [weak self] in self?.fitThought(force: true) }
+        return scroll
+    }()
     var onPlanDisclosure: ((Bool) -> Void)?
     private var visibleThought: String?
     private var thoughtButton: UIButton?
@@ -661,7 +678,7 @@ final class StepsListViewController: UITableViewController {
     private var fittedWidth: CGFloat = 0
     private let thoughtPageSize = 480
 
-    init(steps: [Step], live: Bool, showsPlan: Bool = true) {
+    init(steps: [Step], live: Bool, showsPlan: Bool = false) {
         self.steps = steps
         self.live = live
         self.showsPlan = showsPlan
@@ -717,6 +734,13 @@ final class StepsListViewController: UITableViewController {
         let width = tableView.bounds.width
         guard width > 0, force || abs(fittedWidth - width) > 0.5 else { return }
         fittedWidth = width
+        if showsPlan, !planItems.isEmpty, planView != nil {
+            let column = max(1, width - dp(32))
+            let height = planBody.systemLayoutSizeFitting(CGSize(width: column, height: 0),
+                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+            planHeight.constant = min(dp(260), ceil(height))
+            planHeight.isActive = true
+        }
         let size = header.systemLayoutSizeFitting(CGSize(width: width, height: 0),
                                                 withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
         let frame = CGRect(x: 0, y: 0, width: width, height: ceil(size.height))
@@ -727,12 +751,13 @@ final class StepsListViewController: UITableViewController {
 
     func apply(_ record: ChatActivityController.TurnHistory) {
         let planChanged = visiblePlan != record.plan || planItems != record.planItems
-        let headerChanged = planChanged || visibleThought != record.thought
+        let summary = record.summary
+        let headerChanged = planChanged || visibleThought != summary
         let hadHeader = thoughtHeader != nil
         live = record.running
         visiblePlan = record.plan
         planItems = record.planItems
-        visibleThought = record.thought
+        visibleThought = summary
         if headerChanged, isViewLoaded { refreshThought(planChanged: planChanged) }
         update(record.steps)
         guard isViewLoaded else { return }
@@ -750,8 +775,8 @@ final class StepsListViewController: UITableViewController {
         button.configuration?.image = UIImage(systemName: showsPlan ? "chevron.down" : "chevron.forward")
         button.accessibilityValue = showsPlan ? String(localized: "Expanded") : String(localized: "Collapsed")
         // A live TasksBody owns spinner views and fixed margins. Remove it from the hierarchy when collapsed.
-        let body: UIView = planItems.isEmpty ? planText : planBody
-        if !showsPlan || body !== planBody { planBody.removeFromSuperview() }
+        let body: UIView = planItems.isEmpty ? planText : planScroll
+        if !showsPlan || body !== planScroll { planScroll.removeFromSuperview() }
         if !showsPlan || body !== planText { planText.removeFromSuperview() }
         if showsPlan, body.superview == nil { planView?.addArrangedSubview(body) }
     }

@@ -65,6 +65,9 @@ nonisolated final class GatewayRouting: Sendable {
     private struct State: Sendable {
         let base: URL
         let routes: GatewayRoutes
+        var discovered = false
+        var discoveryEpoch: String? = nil
+        var pin: GatewayLANPin? = nil
         var selected: URL?
         var pending: Task<Bool, Never>?
         var generation = UUID()
@@ -72,8 +75,79 @@ nonisolated final class GatewayRouting: Sendable {
         var recoveringRemote = false
     }
     private let state = Mutex<State?>(nil)
+    // While waiting to prove a trusted pair, two Wi-Fi paths can have identical
+    // interface signatures. Observe that transition without selecting a route.
+    let awaitingLocalPath = Locked(false)
     var automatic: Bool { state.withLock { $0?.routes.mode == .automatic } }
     var active: URL? { state.withLock { $0?.selected } }
+    var discoveredRoutes: GatewayRoutes? { state.withLock { $0?.discovered == true ? $0?.routes : nil } }
+
+    func delegated(_ endpoint: URL) -> Bool {
+        state.withLock {
+            guard let current = $0, current.discovered, current.base != endpoint else { return false }
+            return endpoint == current.routes.lan || endpoint == current.routes.remote
+        }
+    }
+
+    /// A public status check is insufficient: the other TLS origin must
+    /// accept the account's one-use socket ticket and report the same live epoch.
+    func bind(_ routes: GatewayRoutes, base: URL, currentEpoch: String?, candidateEpoch: String?,
+              pin: GatewayLANPin? = nil) -> Bool {
+        guard let currentEpoch, !currentEpoch.isEmpty, currentEpoch == candidateEpoch,
+              pin == nil || pin?.routes(for: base) == routes,
+              routes.mode == .automatic, !routes.pendingLAN, base == routes.lan || base == routes.remote,
+              routes.lan.scheme == "https", routes.remote.scheme == "https" else { return false }
+        return state.withLock {
+            guard $0 == nil else { return false }
+            $0 = State(base: base, routes: routes, discovered: true, discoveryEpoch: currentEpoch, pin: pin, selected: base)
+            return true
+        }
+    }
+
+    func restore(_ account: StoredAccount, base: URL, now: Date = Date()) -> Bool {
+        guard let saved = account.verifiedLAN, saved.accountKey == account.key,
+              account.gatewayAccount?.baseURL == base, account.routes == nil, account.routeSession == nil,
+              account.ssh == nil, account.access == nil, !account.isNous,
+              !saved.epoch.isEmpty, saved.epoch.utf8.count <= 256,
+              (0..<(29 * 86400.0)).contains(now.timeIntervalSince(saved.verifiedAt)),
+              let routes = saved.pin.routes(for: base),
+              !Self.loginCookies((account.cookies ?? []).compactMap(\.cookie), for: base).isEmpty else { return false }
+        return state.withLock {
+            guard $0 == nil else { return false }
+            $0 = State(base: base, routes: routes, discovered: true, discoveryEpoch: saved.epoch, pin: saved.pin)
+            return true
+        }
+    }
+
+    /// A restarted gateway may have withdrawn or replaced its operator-approved pair.
+    /// Never reuse a candidate or pending path decision from the old instance.
+    func invalidateDiscovery(unlessEpoch epoch: String?) -> Bool {
+        state.withLock {
+            guard let current = $0, current.discovered, current.discoveryEpoch != epoch else { return false }
+            current.pending?.cancel()
+            $0 = nil
+            return true
+        }
+    }
+
+    static func sessionCookie(_ cookie: HTTPCookie, for origin: URL) -> Bool {
+        guard cookie.isSecure, cookie.isHTTPOnly, cookie.path == "/",
+              cookie.domain.lowercased() == origin.host?.lowercased() else { return false }
+        return cookie.name.wholeMatch(of: #/(?:__Host-|__Secure-)?hermes_(?:session_(?:at|rt|provider)|webapp_signin)(?:_[a-fA-F0-9]{16})?/#) != nil
+    }
+
+    /// Webapp cookies carry a gateway-home suffix. Never combine a login with
+    /// another home's sign-in binding, even if both lived on the same host.
+    static func loginCookies(_ cookies: [HTTPCookie], for origin: URL) -> [HTTPCookie] {
+        let eligible = cookies.filter { sessionCookie($0, for: origin) && ($0.expiresDate ?? .distantFuture) > Date() }
+        func scope(_ cookie: HTTPCookie) -> String {
+            let suffix = cookie.name.split(separator: "_").last ?? ""
+            return suffix.count == 16 ? String(suffix) : ""
+        }
+        let homes = Set(eligible.filter { $0.name.contains("hermes_session_at") || $0.name.contains("hermes_session_rt") }.map(scope))
+        guard homes.count == 1, let home = homes.first else { return [] }
+        return eligible.filter { scope($0) == home }
+    }
 
     // Persistence keeps the full canonical jar; transport matching uses the actual hop's scheme.
     func cookieStorageURL(_ original: URL) -> URL {
@@ -97,10 +171,11 @@ nonisolated final class GatewayRouting: Sendable {
         return automatic || GatewayAddress.reachable(base)
     }
 
-    func configure(base: URL, routes: GatewayRoutes?, confirmedRemote: URL? = nil) {
+    func configure(base: URL, routes: GatewayRoutes?, confirmedRemote: URL? = nil, discovered: Bool = false,
+                   pin: GatewayLANPin? = nil) {
         state.withLock {
             guard let routes else { $0?.pending?.cancel(); $0 = nil; return }
-            if $0?.routes == routes, $0?.base == base { return }
+            if $0?.routes == routes, $0?.base == base, $0?.discovered == discovered, $0?.pin == pin { return }
             $0?.pending?.cancel()
             let selected: URL?
             switch routes.mode {
@@ -110,7 +185,7 @@ nonisolated final class GatewayRouting: Sendable {
             case .remoteOnly: selected = routes.remote
             case .lanOnly: selected = routes.lan
             }
-            $0 = State(base: base, routes: routes, selected: selected)
+            $0 = State(base: base, routes: routes, discovered: discovered, pin: pin, selected: selected)
         }
     }
 
@@ -184,6 +259,7 @@ nonisolated final class GatewayRouting: Sendable {
     struct Candidate: Sendable {
         let hop: Hop
         let routes: GatewayRoutes
+        var pin: GatewayLANPin? = nil
     }
 
     var onAutomaticLAN: Bool {
@@ -206,7 +282,7 @@ nonisolated final class GatewayRouting: Sendable {
         state.withLock {
             guard let current = $0, current.routes.mode == .automatic, current.selected == current.routes.remote,
                   current.routes.lan == socket else { return nil }
-            return Candidate(hop: Hop(generation: current.generation, selected: current.selected), routes: current.routes)
+            return Candidate(hop: Hop(generation: current.generation, selected: current.selected), routes: current.routes, pin: current.pin)
         }
     }
 
@@ -215,7 +291,7 @@ nonisolated final class GatewayRouting: Sendable {
             guard let current = $0, current.routes.mode == .automatic, current.selected == current.routes.remote,
                   !current.routes.pendingLAN,
                   current.retryLANAfter.map({ $0 <= .now }) ?? true else { return nil }
-            return Candidate(hop: Hop(generation: current.generation, selected: current.selected), routes: current.routes)
+            return Candidate(hop: Hop(generation: current.generation, selected: current.selected), routes: current.routes, pin: current.pin)
         }
     }
 
@@ -232,26 +308,26 @@ nonisolated final class GatewayRouting: Sendable {
     }
 
     func resolve() async {
-        await resolveSelection { routes, recovering in
+        await resolveSelection { routes, recovering, pin in
             await Self.selectLAN(routes, recovering: recovering, onLocalNetwork: { await Self.onLocalNetwork() }) { url, lan in
-                await Self.probeEndpoint(url, lan: lan, pathChecked: true).available
+                await Self.probeEndpoint(url, lan: lan, pathChecked: true, pin: lan ? pin : nil).available
             }
         }
     }
 
     /// A deterministic single decision for simulated reachability in tests.
     func resolve(probe: @escaping @Sendable (URL) async -> Bool) async {
-        await resolveSelection { routes, _ in await probe(routes.lan) }
+        await resolveSelection { routes, _, _ in await probe(routes.lan) }
     }
 
-    private func resolveSelection(_ select: @escaping @Sendable (GatewayRoutes, Bool) async -> Bool) async {
+    private func resolveSelection(_ select: @escaping @Sendable (GatewayRoutes, Bool, GatewayLANPin?) async -> Bool) async {
         let work: (Task<Bool, Never>, UUID)? = state.withLock { value in
             guard let current = value, current.selected == nil else { return nil }
             if let retry = current.retryLANAfter, retry > .now {
                 value?.selected = current.routes.remote
                 return nil
             }
-            let task = current.pending ?? Task { await select(current.routes, current.recoveringRemote) }
+            let task = current.pending ?? Task { await select(current.routes, current.recoveringRemote, current.pin) }
             value?.pending = task
             return (task, current.generation)
         }
@@ -339,13 +415,13 @@ nonisolated final class GatewayRouting: Sendable {
     /// credential store, Access headers or authenticated requests ever enter it.
     private static let discovery = HTTPTransport(cookies: false)
 
-    static func check(_ url: URL, lan: Bool) async -> Probe {
-        await probeEndpoint(url, lan: lan, pathChecked: false)
+    static func check(_ url: URL, lan: Bool, pin: GatewayLANPin? = nil) async -> Probe {
+        await probeEndpoint(url, lan: lan, pathChecked: false, pin: pin)
     }
 
     /// Explicit remote checks can include a cold cellular radio, DNS and a TLS handshake.
     /// This budget is independent of the LAN head start during normal connection setup.
-    private static func probeEndpoint(_ url: URL, lan: Bool, pathChecked: Bool) async -> Probe {
+    private static func probeEndpoint(_ url: URL, lan: Bool, pathChecked: Bool, pin: GatewayLANPin? = nil) async -> Probe {
         do {
             return try await untilDeadline(.now + .seconds(lan ? 2 : 9), late: { GatewayFailure.timeout }) {
                 if lan, !pathChecked, !(await onLocalNetwork()) { return Probe(milliseconds: nil, issue: .notOnLAN) }
@@ -357,7 +433,9 @@ nonisolated final class GatewayRouting: Sendable {
                 request.httpShouldHandleCookies = false
                 request.setValue("application/json", forHTTPHeaderField: "Accept")
                 let began = ContinuousClock.now
-                let (data, response) = try await discovery.data(for: request, pool: .bulk, ceiling: 65536)
+                let pinned = pin.map { HTTPTransport(cookies: false, lanPin: $0) }
+                defer { pinned?.invalidate() }
+                let (data, response) = try await (pinned ?? discovery).data(for: request, pool: .bulk, ceiling: 65536)
                 guard response.statusCode == 200, (try? JSONValue.parseFast(data)["auth_providers"]?.array) != nil else {
                     return Probe(milliseconds: nil, issue: .unexpectedResponse)
                 }
@@ -372,7 +450,7 @@ nonisolated final class GatewayRouting: Sendable {
         }
     }
 
-    private static func onLocalNetwork() async -> Bool {
+    static func onLocalNetwork() async -> Bool {
         let monitor = NWPathMonitor()
         let (paths, continuation) = AsyncStream<Bool>.makeStream()
         monitor.pathUpdateHandler = { path in
@@ -411,12 +489,34 @@ nonisolated final class GatewayRouting: Sendable {
     }
 
     func prepare(_ request: URLRequest, jar: HTTPCookieStorage?) throws(GatewayFailure) -> URLRequest {
-        guard let current = state.withLock({ $0 }) else { return request }
+        try prepared(request, jar: jar).0
+    }
+
+    // Capture the endpoint and its TLS policy in one routing snapshot. A path
+    // change must never turn a pinned request into an ordinary PKI request.
+    func prepared(_ request: URLRequest, jar: HTTPCookieStorage?) throws(GatewayFailure) -> (URLRequest, GatewayLANPin?) {
+        guard let current = state.withLock({ $0 }) else { return (request, nil) }
         guard let target = current.selected, let original = request.url else { throw .connectionChanged }
         guard !current.routes.pendingLAN || target != current.routes.lan else { throw .connectionChanged }
         guard GatewayAddress.reachable(target) else { throw .tailscaleOff }
         var result = request
         let destination = try GatewayRoutes.redirect(original, from: current.base, to: target)
+        let delegated = current.discovered && target != current.base
+        if delegated {
+            let path = destination.standardized.path(percentEncoded: false)
+            guard target.scheme == "https", !path.split(separator: "/").contains(".."), !path.contains("\\"),
+                  path.hasPrefix(SettingsAuthPath.apiPrefix) || path == SettingsAuthPath.authLogout else {
+                throw .invalidDestination
+            }
+            // Rebuild headers instead of trying to enumerate every possible access secret.
+            let allowed = ["accept", "content-type", "range", "if-range", "if-none-match", "if-modified-since"]
+            // Foundation can merge a dictionary assignment into existing fields.
+            for name in (request.allHTTPHeaderFields ?? [:]).keys where !allowed.contains(name.lowercased()) {
+                result.setValue(nil, forHTTPHeaderField: name)
+            }
+            // Ticket-authenticated sockets need no long-lived session cookies.
+            if destination.scheme == "wss" { result.httpShouldHandleCookies = false }
+        }
         result.url = destination
         if target == current.routes.lan { result.allowsCellularAccess = false }
         result.setValue(nil, forHTTPHeaderField: "Cookie")
@@ -429,17 +529,18 @@ nonisolated final class GatewayRouting: Sendable {
             guard target.scheme == "https" else { throw .insecureURL }
             result.setValue(nil, forHTTPHeaderField: "Authorization")
         }
-        if request.httpShouldHandleCookies {
+        if result.httpShouldHandleCookies {
             result.httpShouldHandleCookies = false
             let storage = independent != nil ? independent?.storage : jar
             let scope = independent != nil ? destination : original
             if let canonical = Self.cookieURL(scope, via: destination), let cookies = storage?.cookies(for: canonical) {
-                let eligible = cookies.filter { canonical.scheme == "https" || !$0.isSecure }
+                let eligible = delegated ? Self.loginCookies(cookies, for: current.base)
+                    : cookies.filter { canonical.scheme == "https" || !$0.isSecure }
                 if !eligible.isEmpty {
                     result.setValue(HTTPCookie.requestHeaderFields(with: eligible)["Cookie"], forHTTPHeaderField: "Cookie")
                 }
             }
         }
-        return result
+        return (result, target == current.routes.lan ? current.pin : nil)
     }
 }

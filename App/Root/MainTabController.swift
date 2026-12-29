@@ -900,7 +900,7 @@ nonisolated struct InkTabArt: Sendable, Equatable {
     let active: Bool
     var running = false
 
-    func image(progress: CGFloat, scale: CGFloat) -> UIImage {
+    func image(progress: CGFloat, scale: CGFloat, includeLongHand: Bool = true) -> UIImage {
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: format)
@@ -915,7 +915,7 @@ nonisolated struct InkTabArt: Sendable, Equatable {
             switch face {
             case .sessions: conversation(c, t)
             case .bots: companion(c, t)
-            case .jobs: notebook(c, t)
+            case .jobs: notebook(c, t, includeLongHand: includeLongHand)
             case .workspace: library(c, t)
             }
         }
@@ -1005,11 +1005,16 @@ nonisolated struct InkTabArt: Sendable, Equatable {
         }
     }
 
+    // In the work capsule the same clock has a separate, continuously rotating long hand.
+    static let clockCenter = CGPoint(x: 11.35, y: 12.65)
+    static let longHandLength: CGFloat = 5.2
+    static let handWidth: CGFloat = 2.1
+
     // An open seal. The long arm of the check is the nib of a quill.
-    private func notebook(_ c: CGContext, _ t: CGFloat) {
+    private func notebook(_ c: CGContext, _ t: CGFloat, includeLongHand: Bool) {
         let fraction = t < 0.22 ? 1 - t / 0.22 : min(1, (t - 0.22) / 0.52)
         let spring = pulse(t, from: 0.55, to: 1)
-        let center = CGPoint(x: 11.35, y: 12.65)
+        let center = Self.clockCenter
         c.addArc(center: center, radius: 9.12, startAngle: -0.04,
                  endAngle: 1.58 * .pi, clockwise: false)
         if active {
@@ -1021,11 +1026,15 @@ nonisolated struct InkTabArt: Sendable, Equatable {
             c.strokePath()
         }
         if running {
-            let a = 2 * CGFloat.pi * t
-            c.move(to: CGPoint(x: center.x + 5.2 * sin(a), y: center.y - 5.2 * cos(a)))
-            c.addLine(to: center)
+            if includeLongHand {
+                let a = 2 * CGFloat.pi * t
+                c.move(to: CGPoint(x: center.x + Self.longHandLength * sin(a), y: center.y - Self.longHandLength * cos(a)))
+                c.addLine(to: center)
+            } else {
+                c.move(to: center)
+            }
             c.addLine(to: CGPoint(x: 14.8, y: 14.6))
-            detail(c, width: 2.1)
+            detail(c, width: Self.handWidth)
             c.setBlendMode(.normal)
             plume(c, x: 15.8, y: 0.55, width: 7.5, height: 8.05)
             return

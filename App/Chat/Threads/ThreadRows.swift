@@ -52,15 +52,17 @@ nonisolated struct ThreadLayout: @unchecked Sendable {
 }
 
 nonisolated enum ThreadRows {
-    /// Row ids: "<anchor message>|th:<key>" open, "|thf:<key>" folded (two ids: the two are drawn by different cells).
+    /// A folded thread can gain or lose media as history loads. Its line and preview use different cells,
+    /// so the diff must replace the row, not ask UIKit to reconfigure it with another reuse identifier.
     static let openMark = "|th:"
     static let foldedMark = "|thf:"
+    static let foldedPreviewMark = "|thfp:"
     /// Synthetic anchor key for threads started in an empty chat (no non-system messages to hang under yet).
     static let emptyAnchorId = "__thread_empty__"
 
-    /// The thread key in a row id of either form; nil for any other row.
+    /// The same thread key in every presentation; nil for any other row.
     static func key(inRowId id: String) -> String? {
-        for mark in [openMark, foldedMark] {
+        for mark in [openMark, foldedMark, foldedPreviewMark] {
             if let range = id.range(of: mark) { return String(id[range.upperBound...]) }
         }
         return nil
@@ -100,7 +102,7 @@ nonisolated enum ThreadRows {
                 hasher.combine(row.fingerprint)
                 hasher.combine(payload.tail)
                 hasher.combine(payload.inner.count)
-                return ChatRow(id: anchorId + foldedMark + thread.id, messageId: anchorId, scope: input.scope,
+                return ChatRow(id: anchorId + foldedPreviewMark + thread.id, messageId: anchorId, scope: input.scope,
                                fingerprint: hasher.finalize(), kind: .thread(payload), gapAbove: row.gapAbove, variant: row.variant)
             }
             return row

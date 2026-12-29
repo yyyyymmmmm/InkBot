@@ -180,12 +180,9 @@ import UIKit
             }
             return (t.title, t.meta, line.title)
         }
-        // The disclosure is independent of the number of calls, available width and font size.
-        let complete = try title(long, style: .line, width: 402)
-        #expect(complete.0 == String(localized: "Work process") && complete.1 == nil)
-        #expect(complete.2 == complete.0)
-        #expect(try title(long, style: .line, width: 1000).0 == complete.0)
-        #expect(try title(long, style: .line, width: 320, category: .accessibilityExtraExtraExtraLarge).0 == complete.0)
+        // Compact replies no longer need a disclosure at any width.
+        let complete = ChatRowBuilder.build(input([me("u1", 0), bot("a1", 65, long)], style: .line))
+        #expect(!complete.contains { $0.id == "a1|line" })
         do {
             let style = ToolCallStyle.bottom
             let cut = try title(long, style: style, width: 402)
@@ -309,13 +306,7 @@ import UIKit
         #expect(writing.title == String(localized: "Work process"))
         #expect(writing.glyph == .note)
         #expect(orb.isHidden && writing.meta == nil)
-        plan.isRunning = false
-        let done = try display(plan)
         #expect((cell.accessibilityElements as? [UIView]) == [button])
-        #expect(done.rowFrame == frame)
-        #expect(done.meta == nil)
-        #expect(done.glyph == .note && done.title == writing.title)
-        #expect(orb.isHidden)
         #expect(button.accessibilityLabel == String(localized: "Work process"))
         #if targetEnvironment(macCatalyst)
         #expect(button.accessibilityValue == String(localized: "Collapsed"))
@@ -324,6 +315,10 @@ import UIKit
         #expect(button.accessibilityHint == String(localized: "Shows every step"))
         #expect(button.accessibilityTraits.contains(.button))
         #endif
+        plan.isRunning = false
+        #expect(!ChatRowBuilder.build(plan).contains { $0.id == id })
+        plan.messages[1].parts.removeLast()
+        #expect(!ChatRowBuilder.build(plan).contains { $0.id == id })
         _ = try display(input([ask, message]))
         #expect(cell.accessibilityElements == nil)
         #expect(button.accessibilityIdentifier == nil)

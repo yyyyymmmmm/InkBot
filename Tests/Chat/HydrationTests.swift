@@ -377,6 +377,7 @@ struct HistoryReadTests {
         ]
         let page = Hydration.fold(rows)
         #expect(page.messages.map(\.plainText) == ["Checking.\n\nTwo rows."])
+        #expect(page.messages.first.flatMap { page.meta[$0.id]?.publicUpdates[0] } == "Checking.")
         let notes: [ChatPart] = [.text("Checking."), .text("One more item."), .text("Partial")]
         let merged = TranscriptMerge.mergeFinalText(notes, "Checking.\n\nOne more item.\n\nTwo rows.", sealedThrough: 1)
         #expect(merged.count == 3)

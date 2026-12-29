@@ -82,6 +82,7 @@ nonisolated enum HelperStatusRows {
         var latestBoundaryIndex: Int? = nil
         private var calls: [Int: Set<String>] = [:]
         private var reports: Set<Int> = []
+        private var capsuleHelperIDs: Set<String> = []
 
         init(_ input: ChatRowBuilder.Input) {
             guard input.room == nil else { return }
@@ -204,11 +205,18 @@ nonisolated enum HelperStatusRows {
                 groups[slot.group].helpers[slot.helper] = child
                 coveredLiveIDs.insert(child.id)
             }
+            // Only a safely matched child on the current live roster has a robot in the capsule.
+            for child in input.activity.subagents where child.isLive && coveredLiveIDs.contains(child.id) {
+                capsuleHelperIDs.insert(child.id)
+            }
 
             // Reports often have no delegation ID after hydration. Move only a full, unique goal match; an unlabelled
             // batch, a clipped goal, or repeated goals stays in the transcript with its original disclosure.
             for (index, message) in messages.enumerated() where message.role == .system {
-                guard let result = input.backgroundResults[message.id] ?? message.report else { continue }
+                // The steps sheet can be opened from cached metadata before any row is on screen.
+                guard let result = input.backgroundResults[message.id] ?? message.report
+                    ?? input.activity.transcriptMeta[message.id]?.asyncResult.map(BackgroundResults.readable),
+                    !result.isEmpty else { continue }
                 let tasks = message.helperReport?.tasks ?? reportGoal(message.plainText).map {
                     [HelperReport.Task(goal: $0, status: reportStatus(message.plainText))]
                 } ?? []
@@ -267,6 +275,17 @@ nonisolated enum HelperStatusRows {
 
         func group(requestID: String) -> Group? { groups.first { $0.requestID == requestID } }
 
+        /// A batch may finish several public updates before its parent reply. The completed
+        /// count and the work line are both temporary, but only the former spans multiple replies.
+        func activeAnchor(in input: ChatRowBuilder.Input) -> Int? {
+            guard input.activity.style == .line, let group = groups.last, group.requestIndex == latestBoundaryIndex,
+                  input.isRunning || input.externalWorking || ActivityRows.waitingForInput(input)
+                    || input.messages[group.anchor...].contains(where: { $0.isStreaming }),
+                  input.activity.turnAnchor == nil || ActivityRows.inLatestTurn(input.messages[group.anchor], input: input)
+            else { return nil }
+            return group.anchor
+        }
+
         /// Inline helper row IDs for the latest turn's groups that cover a live or failed helper (`"<anchorId>|helpers"`).
         /// Used to detect when an in-turn helper line scrolls out of the viewport without rebuilding the plan per scroll tick.
         func latestHelperAnchorRowIDs(messages: [ChatMessage]) -> Set<String> {
@@ -307,7 +326,16 @@ nonisolated enum HelperStatusRows {
                 ChatRowBuilder.appendRows(for: input.messages[index], at: index, input: scoped,
                                           voiceFolded: voiceFolded, into: &result)
             }
-            if let group = groups.first(where: { $0.anchor == index }) { result.insert(group.row(input: input), at: 0) }
+            guard var inline = groups.first(where: { $0.anchor == index }) else { return result }
+            if inline.helpers.allSatisfy({ $0.status == .completed }) {
+                guard input.activity.style != .line || activeAnchor(in: input) == index else { return result }
+            } else if !capsuleHelperIDs.isEmpty {
+                // Filter only the inline copy. Don't leave a count of finished siblings behind, but
+                // keep failures and unresolved helpers accessible alongside the full group's reports.
+                inline.helpers.removeAll { $0.isLive && capsuleHelperIDs.contains($0.id) }
+                guard inline.helpers.contains(where: { $0.status != .completed }) else { return result }
+            }
+            result.insert(inline.row(input: input), at: 0)
             return result
         }
 

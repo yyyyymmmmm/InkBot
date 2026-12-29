@@ -61,7 +61,7 @@ struct HelperStatusSheetTests {
         #expect(group.helpers.first { $0.id == finished.id }?.stream.first?.text == "Count cedar samples")
     }
 
-    @Test func shelfKeepsOnlyUnrepresentedHelpersAndUnrelatedTasks() {
+    @Test func capsuleShowsEachLiveHelperOnceAlongsideUnrelatedTasks() {
         let session = fixture()
         var unrelated = session.activity.subagents[1]
         unrelated.id = "fixture-unrelated"
@@ -73,7 +73,95 @@ struct HelperStatusSheetTests {
         chat.activity.updateShelf(animated: false)
         let entries = chat.activity.shelf.summary.entries
         #expect(Set(entries.map(\.kind)) == [.subagents, .tasks])
-        #expect(entries.first { $0.kind == .subagents }?.words == "1 helper")
+        #expect(entries.first { $0.kind == .subagents }?.words == "2 helpers")
+        #expect(Set(chat.activity.shelf.work.colors.keys) == ["fixture-live", "fixture-unrelated"])
+        let rows = ChatRowBuilder.build(chat.input())
+        #expect(!rows.contains { $0.id.hasSuffix("|helpers") })
+        #expect(rows.contains { $0.messageId == "fixture-batch-one" && $0.id.hasSuffix("|text") })
+        #expect(HelperStatusRows.Plan(chat.input()).group(requestID: "fixture-request")?.helpers.count == 2)
+    }
+
+    @Test func oneCapsuleOwnsAllFiveHelpersAndOnlyAcknowledgesANewCompletion() async throws {
+        let session = fixture()
+        session.isRunning = true
+        let names = ["Cedar", "Ash", "Maple", "Oak"]
+        session.activity.liveTodos = names.enumerated().map { index, name in
+            TodoItem(id: name, content: "Count \(name)", status: index == 0 ? .inProgress : .pending)
+        }
+        let live = session.activity.subagents[1]
+        session.activity.subagents = [live] + names.map { name in
+            var child = live
+            child.id = name
+            child.goal = "Check \(name)"
+            return child
+        }
+        let chat = ChatViewController(session: session)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UINavigationController(rootViewController: chat)
+        window.overrideUserInterfaceStyle = .light
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        window.layoutIfNeeded()
+        let shelf = chat.activity.shelf
+        func capture(_ name: String) {
+            window.layoutIfNeeded()
+            let picture = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            if let png = picture.pngData() { Attachment.record(png, named: "\(name).png") }
+        }
+        func moving(_ layer: CALayer) -> Bool {
+            if (layer.animationKeys() ?? []).contains(where: { (layer.animation(forKey: $0)?.repeatCount ?? 0) > 1 }) { return true }
+            return (layer.sublayers ?? []).contains { moving($0) }
+        }
+        chat.activity.updateShelf(animated: false)
+        #expect(shelf.showsWorkCapsule && shelf.work.progress.text == "0/4")
+        #expect(shelf.work.colors.count == 5)
+        #expect(shelf.summaryHeader.bounds.height >= 44)
+        #expect(!ChatRowBuilder.build(chat.input()).contains { $0.id.hasSuffix("|helpers") })
+        capture("five-helpers")
+        if !InkBotMotion.reduced { #expect(moving(shelf.work.layer)) }
+        shelf.onToggle?()
+        #expect(shelf.expanded && shelf.work.isHidden)
+        #expect(descendants(of: shelf).compactMap { $0 as? SubagentRowView }.count == 5)
+        capture("open-roster")
+        shelf.onToggle?()
+        window.overrideUserInterfaceStyle = .dark
+        session.prompts.approvals = [.init(id: "entry", command: "Check samples", description: "Review counts",
+            allowSession: false, allowAlways: false, clockKey: "fixture", firstSeen: Date())]
+        session.onPromptsChange?()
+        #expect(await waitUntil { !moving(shelf.work.layer) && !shelf.work.isHidden })
+        #expect(shelf.work.progress.text == "0/4")
+        capture("waiting-for-approval")
+        session.prompts = ChatPrompts()
+        session.onPromptsChange?()
+        if !InkBotMotion.reduced { #expect(await waitUntil { moving(shelf.work.layer) }) }
+        session.activity.liveTodos = names.map { TodoItem(id: $0, content: "Count \($0)", status: .completed) }
+        chat.activity.updateShelf(animated: false)
+        #expect(shelf.work.progress.text == "4/4")
+        capture("tasks-done")
+        #expect(await waitUntil { shelf.work.progress.isHidden })
+        chat.activity.updateShelf(animated: false)
+        #expect(shelf.work.progress.isHidden && shelf.work.divider.isHidden)
+        #expect(shelf.showsWorkCapsule && shelf.work.colors.count == 5)
+        session.activity.subagents = session.activity.subagents.map { var child = $0; child.status = .completed; return child }
+        session.isRunning = false
+        session.messages.append(ChatMessage(id: "result", role: .assistant, parts: [.text("The tree counts are ready.")],
+                                            timestamp: Date(), rowId: 5))
+        session.onChange?(.reset)
+        session.onActivityChange?()
+        #expect(await waitUntil { !shelf.hasActivity && chat.rows.contains { $0.messageId == "result" } })
+        capture("settled")
+        let replay = ChatViewController(session: session)
+        replay.loadViewIfNeeded()
+        replay.activity.updateShelf(animated: false)
+        let rows = ChatRowBuilder.build(replay.input())
+        #expect(!replay.activity.shelf.hasActivity)
+        #expect(!rows.contains { $0.id.hasSuffix("|helpers") || $0.messageId == "waiting" })
+        #expect(rows.contains { $0.messageId == "fixture-batch-one" && $0.id.hasSuffix("|text") })
+        #expect(rows.contains { $0.messageId == "result" })
+        #expect(!replay.activity.turnHistory(endingAt: "result").steps.isEmpty)
     }
 
     @Test func aHelperTickRebuildsItsRequestAnchorOnlyOnceAcrossBatches() throws {
@@ -113,8 +201,9 @@ struct HelperStatusSheetTests {
         let chat = ChatViewController(session: session)
         chat.loadViewIfNeeded()
         chat.activity.updateShelf(animated: false)
-        // On the active request, the inline helper line represents fixture-live without duplicating it on the shelf.
-        #expect(!chat.activity.shelf.summary.entries.contains { $0.kind == .subagents })
+        // The capsule keeps each live robot even when its inline disclosure is on screen.
+        #expect(chat.activity.shelf.summary.entries.first { $0.kind == .subagents }?.words == "1 helper")
+        #expect(Set(chat.activity.shelf.work.colors.keys) == ["fixture-live"])
         // Once the user moves on to a newer request, the earlier helper's inline line scrolls into history,
         // so the Activity pill above the composer must surface the still-running helper.
         let later = (session.messages.last?.timestamp ?? Date()).addingTimeInterval(30)
@@ -221,7 +310,7 @@ struct HelperStatusSheetTests {
 }
 
 @MainActor
-private final class HelperDisclosureSession: ChatSessionModel, ChatActivityProviding {
+private final class HelperDisclosureSession: ChatSessionModel, ChatActivityProviding, ChatPrompting {
     let title = "Invented samples"
     let profile = "helper-fixture"
     let head: JSONValue? = nil
@@ -239,6 +328,18 @@ private final class HelperDisclosureSession: ChatSessionModel, ChatActivityProvi
     var providerWait: String? { nil }
     var displayFlags: DisplayFlags { DisplayFlags() }
     var activityStore: ActivityStore?
+    var prompts = ChatPrompts()
+    var onPromptsChange: (() -> Void)?
+    func answerApproval(_ id: String, _ choice: ApprovalChoice) async throws {}
+    func dismissExpiredApproval(_ id: String) {}
+    func approvalTimeout(fresh: Bool) async -> TimeInterval { ApprovalExpiry.defaultTimeout }
+    func clarifyDraft(_ requestId: String) -> ClarifyDraft? { nil }
+    func saveClarifyDraft(_ requestId: String, _ draft: ClarifyDraft) {}
+    func sendClarify(_ requestId: String, answers: [(qid: String, answer: String?)]) async throws {}
+    func skipClarify(_ requestId: String) async throws {}
+    func answerValue(_ requestId: String, _ value: String) async throws {}
+    func promptsCameOnScreen() {}
+    func reconnectNow() {}
     var activityRuntimeId: String? { "fixture-runtime" }
     var hiddenTurnAnchor: String? { nil }
     var revealedSteps: Set<String> = []

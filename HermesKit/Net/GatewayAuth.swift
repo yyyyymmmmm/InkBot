@@ -813,6 +813,29 @@ actor GatewayAuth {
         persistCookies()
     }
 
+    /// A late discovery cannot overwrite a new login or a manually edited route.
+    func rememberLAN(_ pin: GatewayLANPin?, epoch: String?) {
+        guard persisted, kind == .password, verified, rejection == nil, !closed,
+              stored.routes == nil, stored.routeSession == nil, stored.access == nil, stored.ssh == nil else { return }
+        let binding: GatewayLANBinding?
+        if let pin, let epoch, !epoch.isEmpty, epoch.utf8.count <= 256, pin.routes(for: base) != nil {
+            binding = GatewayLANBinding(accountKey: key, pin: pin, epoch: epoch, verifiedAt: Date())
+        } else { binding = nil }
+        let previous = stored.verifiedLAN
+        guard previous != binding else { return }
+        stored.verifiedLAN = binding
+        let vault = self.vault, key = self.key, ledger = cookieLedger
+        vault.later {
+            let expected = ledger.value
+            _ = try? vault.update(key) { account in
+                guard account.verifiedLAN == previous, account.routes == nil, account.routeSession == nil,
+                      account.access == nil, account.ssh == nil, !account.isNous, !expected.isEmpty,
+                      SavedCookie.same(account.cookies ?? [], expected) else { return }
+                account.verifiedLAN = binding
+            }
+        }
+    }
+
     /// Writes the jar's cookies to Keychain when they changed (name + value) or extended expiry, for a verified,
     /// unrefused session only. Compares against `cookieLedger` (what Keychain is last known to hold) so a write that
     /// failed while Keychain was transiently locked is retried on the next opportunity instead of skipped forever.

@@ -65,6 +65,9 @@ nonisolated struct MessageMeta: Hashable, Sendable {
     var systemNotice = false
     /// Assistant reached a final text row (false while tool rounds trail).
     var durableComplete: Bool?
+    /// Public commentary indexed by part. Check the original text before folding:
+    /// reconciliation can reuse an index for the actual answer.
+    var publicUpdates: [Int: String] = [:]
     /// Body of a process / delegation completion (behind a disclosure).
     var asyncResult: String?
     /// Lowest backend row id this message covers (the paging join).
