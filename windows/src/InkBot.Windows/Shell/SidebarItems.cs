@@ -1,3 +1,4 @@
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
 using Hermes.Core.Bots;
 using Hermes.Core.Groups;
 using Hermes.Core.Model;
@@ -121,7 +122,7 @@ public static class SidebarRowView
         var z = Sizes;
         var container = new ListViewItem
         {
-            Tag = item, VerticalContentAlignment = VerticalAlignment.Center, Padding = rail ? new Thickness(0) : new Thickness(8, 0, 8, 0),
+            Tag = item, VerticalContentAlignment = VerticalAlignment.Center, Padding = rail ? new Thickness(0) : new Thickness(SidebarTools.RowInset, 0, SidebarTools.RowInset, 0),
             MinHeight = item is SidebarDivider ? 0 : item is SidebarChat or SidebarMore ? z.ChatRow : rail ? 40
                 : item is SidebarBot or SidebarRoom ? z.BotRow : item is SidebarPlace or SidebarAction ? z.PlaceRow : Tokens.HeadingHeight,
             HorizontalContentAlignment = rail ? HorizontalAlignment.Center : HorizontalAlignment.Stretch,
@@ -184,7 +185,7 @@ public static class SidebarRowView
         });
         var chevron = new FontIcon
         {
-            Glyph = h.Collapsed ? "" : "", FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right,
+            Glyph = h.Collapsed ? ShellIcons.Collapsed : ShellIcons.Expanded, FontSize = 9, HorizontalAlignment = HorizontalAlignment.Right,
             Foreground = Res("TextFillColorTertiaryBrush"),
         };
         Grid.SetColumn(chevron, 1);
@@ -232,8 +233,8 @@ public static class SidebarRowView
         Grid.SetColumn(lines, 1);
         g.Children.Add(lines);
         var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (b.Muted) marks.Children.Add(new FontIcon { Glyph = "", FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
-        if (bot.Hidden) marks.Children.Add(new FontIcon { Glyph = "", FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
+        if (b.Muted) marks.Children.Add(new FontIcon { Glyph = ShellIcons.Muted, FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
+        if (bot.Hidden) marks.Children.Add(new FontIcon { Glyph = ShellIcons.Hidden, FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
         if (BotList.ShowsUnread(bot))
             marks.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Res(b.Muted ? "TextFillColorTertiaryBrush" : "AccentFillColorDefaultBrush") });
         Grid.SetColumn(marks, 2);
@@ -261,8 +262,8 @@ public static class SidebarRowView
         Grid.SetColumn(lines, 1);
         g.Children.Add(lines);
         var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        if (room.Muted) marks.Children.Add(new FontIcon { Glyph = "\uE7ED", FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
-        if (room.Hidden) marks.Children.Add(new FontIcon { Glyph = "\uED1A", FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
+        if (room.Muted) marks.Children.Add(new FontIcon { Glyph = ShellIcons.Muted, FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
+        if (room.Hidden) marks.Children.Add(new FontIcon { Glyph = ShellIcons.Hidden, FontSize = 11, Foreground = Res("TextFillColorTertiaryBrush") });
         if (room.Unread)
             marks.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = Res(room.Muted ? "TextFillColorTertiaryBrush" : "AccentFillColorDefaultBrush") });
         Grid.SetColumn(marks, 2);
@@ -438,7 +439,7 @@ public static class SidebarRowView
             titleHost.ColumnDefinitions.Add(new ColumnDefinition());
             var pin = new FontIcon
             {
-                Glyph = "\uE718", FontSize = 10, Foreground = Res("TextFillColorTertiaryBrush"),
+                Glyph = ShellIcons.Pin, FontSize = 10, Foreground = Res("TextFillColorTertiaryBrush"),
                 VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false,
             };
             AutomationProperties.SetAccessibilityView(pin, AccessibilityView.Raw);
@@ -505,7 +506,7 @@ public static class SidebarRowView
         g.Children.Add(line);
         var words = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         words.Children.Add(new TextBlock { Text = $"{m.Count} more", FontSize = Tokens.SidebarMore, FontWeight = FontWeights.Medium, Foreground = Res("AccentTextFillColorPrimaryBrush") });
-        words.Children.Add(new FontIcon { Glyph = "", FontSize = 9, Foreground = Res("AccentTextFillColorPrimaryBrush") });
+        words.Children.Add(new FontIcon { Glyph = ShellIcons.Collapsed, FontSize = 9, Foreground = Res("AccentTextFillColorPrimaryBrush") });
         Grid.SetColumn(words, 1);
         g.Children.Add(words);
         return g;
@@ -555,11 +556,11 @@ public static class SidebarRowView
     private static UIElement PlaceRow(SidebarPlace p, ListViewItem row)
     {
         var z = Sizes;
-        var g = new Grid { ColumnSpacing = 12, Padding = new Thickness(2, 0, 2, 0) };
+        var g = new Grid { ColumnSpacing = SidebarTools.LabelGap, Padding = new Thickness(SidebarTools.IconInset, 0, SidebarTools.IconInset, 0) };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         g.ColumnDefinitions.Add(new ColumnDefinition());
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = Tokens.PlaceIcon, Foreground = Res("InkBotNavIconBrush") });
+        g.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = NativeDesign.IconSmall, Width = SidebarTools.IconColumn, Foreground = Res("InkBotNavIconBrush") });
         var t = RowName(row, p.Title, z.Name);
         Grid.SetColumn(t, 1);
         g.Children.Add(t);
@@ -571,10 +572,11 @@ public static class SidebarRowView
 
     private static UIElement ActionRow(string title, string glyph) => new StackPanel
     {
-        Orientation = Orientation.Horizontal, Spacing = 12, Padding = new Thickness(6, 0, 6, 0),
+        Orientation = Orientation.Horizontal, Spacing = SidebarTools.LabelGap,
+        Padding = new Thickness(SidebarTools.IconInset, 0, SidebarTools.IconInset, 0),
         Children =
         {
-            new FontIcon { Glyph = glyph, FontSize = 13, Foreground = Res("TextFillColorSecondaryBrush") },
+            new FontIcon { Glyph = glyph, FontSize = NativeDesign.IconSmall, Width = SidebarTools.IconColumn, Foreground = Res("TextFillColorSecondaryBrush") },
             new TextBlock { Text = title, FontSize = Sizes.Name, Foreground = Res("TextFillColorSecondaryBrush") },
         },
     };
@@ -604,14 +606,14 @@ public static class SidebarRowView
             {
                 var s = new StackPanel { Spacing = 2, Padding = new Thickness(0, 6, 0, 6), HorizontalAlignment = HorizontalAlignment.Center };
                 var icon = new Grid();
-                icon.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = 16, Foreground = Res("InkBotNavIconBrush") });
+                icon.Children.Add(new FontIcon { Glyph = p.Glyph, FontSize = NativeDesign.IconSmall, Foreground = Res("InkBotNavIconBrush") });
                 if (p.Place.Badge?.Invoke(true) is { } badge) icon.Children.Add(badge);
                 s.Children.Add(icon);
                 if (named) s.Children.Add(new TextBlock { Text = p.Title, FontSize = 11, MaxWidth = 100, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center });
                 return s;
             }
             case SidebarAction a:
-                return new FontIcon { Glyph = a.Glyph, FontSize = 14, Margin = new Thickness(0, 8, 0, 8), Foreground = Res("TextFillColorSecondaryBrush") };
+                return new FontIcon { Glyph = a.Glyph, FontSize = NativeDesign.IconSmall, Margin = new Thickness(0, NativeDesign.SpaceS, 0, NativeDesign.SpaceS), Foreground = Res("TextFillColorSecondaryBrush") };
             default:
                 return new Rectangle { Height = 1, Width = 28, Margin = new Thickness(0, 6, 0, 6), Fill = Res("DividerStrokeColorDefaultBrush") };
         }

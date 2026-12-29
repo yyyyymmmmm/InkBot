@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "activity": {"finishedLingerSeconds": 4, "todoTools": ["todo", "todo_list"]},
+  "sizes": {
+    "Ring": 20, "Face": 22, "MeterWidth": 33, "MeterHeight": 6,
+    "SpaceXS": 4, "SpaceS": 8, "SpaceM": 12, "SpaceL": 16, "SpaceXL": 24,
+    "IconSmall": 16, "IconRegular": 20,
+    "Gap": {"apple": 7, "windows": 6},
+    "PadX": "SpaceM", "PadY": "SpaceS", "Radius": "SpaceXL",
+    "ExpandedRadius": 10, "SummarySize": 13
+  },
+  "behavior": {"Limit": 2, "AdvanceMilliseconds": 280},
+  "colors": {"PlanLight": "007AFF", "PlanDark": "0A84FF", "JobLight": "12988E", "JobDark": "30C6B7"},
+  "palette": ["sky", "coral", "mint", "lilac", "peach", "teal", "pink"],
+  "icons": {
+    "ExpandGlyph": {"apple": "chevron.down", "windows": "E70D"},
+    "CollapseGlyph": {"apple": "chevron.up", "windows": "E70E"}
+  },
+  "backgroundCount": {"en": "Background · {count}", "zh-Hans": "后台 · {count}"}
+}

@@ -1,3 +1,4 @@
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
 using Hermes.Core.Shell;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
@@ -16,6 +17,12 @@ namespace InkBot.Shell;
 /// Sizes, words and inks are `Hermes.Core.Shell.SidebarSearch`.
 public static class SidebarTools
 {
+    // Search and list rows use the same leading column, even without a shortcut or badge.
+    internal const int RowInset = NativeDesign.SpaceS;
+    internal const int IconInset = 2;
+    internal const int IconColumn = NativeDesign.IconSmall;
+    internal const int LabelGap = NativeDesign.SpaceM;
+
     /// The row for the open sidebar or the rail. `openQuickly` is the shell's own Ctrl+K action; `newChat` its Ctrl+N.
     public static FrameworkElement Build(bool rail, Action openQuickly, Action newChat)
     {
@@ -54,13 +61,14 @@ public static class SidebarTools
         search.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         search.VerticalContentAlignment = VerticalAlignment.Stretch;
         // The glass in the places' icon column, "Search" where their names start, the hint at the trailing end.
-        var inside = new Grid { ColumnSpacing = 12, Padding = new Thickness(10, 0, SidebarSearch.HintTrailing, 0) };
-        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(15) });
+        var inside = new Grid { Padding = new Thickness(RowInset + IconInset, 0, SidebarSearch.HintTrailing, 0) };
+        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconColumn) });
         inside.ColumnDefinitions.Add(new ColumnDefinition());
         inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var glass = InkGlyph.Search(SidebarSearch.GlassSize);
         var word = new TextBlock
         {
+            Margin = new Thickness(LabelGap, 0, 0, 0),
             Text = SidebarSearch.SearchName, FontSize = SidebarSearch.WordSize, Foreground = Res("InkBotLabel2Brush"),
             VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -69,7 +77,7 @@ public static class SidebarTools
         {
             Text = SidebarSearch.SearchHint, FontSize = SidebarSearch.HintSize, Foreground = Res("InkBotLabelBrush"),
             Opacity = SidebarSearch.QuietInk, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(SidebarSearch.HintGap - 12, 0, 0, 0),
+            Margin = new Thickness(SidebarSearch.HintGap, 0, 0, 0),
         };
         Grid.SetColumn(hint, 2);
         inside.Children.Add(glass);

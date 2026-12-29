@@ -18,6 +18,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'
+      - name: Check native resources
+        run: python ../scripts/native_design.py --check
       - name: Build self-contained x64
         run: dotnet publish src/InkBot.Windows -c Release -r win-x64 -p:Platform=x64 -p:HermesShipRelease=true -o build/InkBot-x64
       - name: Verify and package
@@ -32,6 +34,21 @@ jobs:
             $proc.Refresh()
             if ($proc.HasExited) { throw "Exited early: $($proc.ExitCode)" }
             Write-Host "Window handle: $($proc.MainWindowHandle) Responding: $($proc.Responding)"
+            if (!$proc.Responding -or !$proc.MainWindowHandle) { throw 'No responsive window' }
+            Add-Type -AssemblyName System.Drawing
+            Add-Type -Namespace Preview -Name Window -MemberDefinition @'
+          [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr dc, uint flags);
+          [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr hwnd, [System.Runtime.InteropServices.Out] int[] rect);
+          '@
+            $rect = [int[]]::new(4)
+            if ([Preview.Window]::GetClientRect($proc.MainWindowHandle,$rect)) {
+              $image = [Drawing.Bitmap]::new($rect[2],$rect[3])
+              $graphics = [Drawing.Graphics]::FromImage($image)
+              $dc = $graphics.GetHdc()
+              try { $ok = [Preview.Window]::PrintWindow($proc.MainWindowHandle,$dc,3) } finally { $graphics.ReleaseHdc($dc); $graphics.Dispose() }
+              if ($ok) { $image.Save((Join-Path $PWD 'window.png'),[Drawing.Imaging.ImageFormat]::Png) }
+              $image.Dispose()
+            }
           } finally { if (!$proc.HasExited) { $proc.Kill() } }
           $zip = 'InkBot-win-x64.zip'
           Compress-Archive -Path 'build/InkBot-x64/*' -DestinationPath $zip
@@ -47,3 +64,4 @@ jobs:
           path: |
             windows/InkBot-win-x64.zip
             windows/SHA256SUMS.txt
+            windows/window.png

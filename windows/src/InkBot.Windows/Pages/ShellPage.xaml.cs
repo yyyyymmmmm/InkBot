@@ -138,14 +138,14 @@ public sealed partial class ShellPage : Page
         // The Mac's Help menu has Keyboard Shortcuts; here the sidebar foot's menu does, above Sign out.
         var shortcuts = new MenuFlyoutItem
         {
-            Text = "Keyboard Shortcuts", Icon = new FontIcon { Glyph = "\uE765" },
+            Text = "Keyboard Shortcuts", Icon = new FontIcon { Glyph = ShellIcons.KeyboardShortcuts },
             KeyboardAcceleratorTextOverride = ShellKeys.KeyboardShortcuts.Display,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(shortcuts, "shell.keyboardShortcuts");
         shortcuts.Click += (_, _) => ShowShortcuts();
         AccountMenu.Items.Insert(AccountMenu.Items.Count - 1, shortcuts);
         // Help › Hermes HQ Support (MacWindow.trimMenus): the website's support page, as Settings › About › Support opens it.
-        var support = new MenuFlyoutItem { Text = HelpMenu.SupportTitle, Icon = new FontIcon { Glyph = "\uE897" } };
+        var support = new MenuFlyoutItem { Text = HelpMenu.SupportTitle, Icon = new FontIcon { Glyph = ShellIcons.Support } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(support, "shell.support");
         support.Click += async (_, _) =>
         {
@@ -154,7 +154,7 @@ public sealed partial class ShellPage : Page
         };
         AccountMenu.Items.Insert(AccountMenu.Items.Count - 1, support);
 
-        _updateMenuItem = new MenuFlyoutItem { Text = "Check for Updates…", Icon = new FontIcon { Glyph = "\uE895" } };
+        _updateMenuItem = new MenuFlyoutItem { Text = "Check for Updates…", Icon = new FontIcon { Glyph = ShellIcons.Updates } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_updateMenuItem, "shell.updates");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_updateMenuItem, "Check for Updates");
         _updateMenuItem.Click += (_, _) =>
@@ -411,14 +411,14 @@ public sealed partial class ShellPage : Page
                     items.Add(new SidebarMore(bot.Id, more, first: shown.Count == 0, botModel: bot.Model));
             }
         }
-        items.Add(new SidebarAction("New Bot", "", () => _ = _actions?.NewBotAsync()));
+        items.Add(new SidebarAction("New Bot", ShellIcons.NewBot, () => _ = _actions?.NewBotAsync()));
         items.Add(new SidebarDivider());
         var infos = PlaceInfos();
         // A Tool turned on in Settings › Appearance › Sidebar moves up to the places (TabOrderPage: "Turn one on to move it up
         // to the places above"): there it is a place like the rest, dragged and moved with them, no longer a Tool.
         foreach (var id in _layout.Shown(infos)) items.Add(new SidebarPlace(Places.Get(id), false));
         var tools = AvailableTools(infos);
-        if (tools.Count > 0) items.Add(new SidebarAction("All Tools", "\uE80A", ShowAllTools));
+        if (tools.Count > 0) items.Add(new SidebarAction("All Tools", ShellIcons.AllTools, ShowAllTools));
         if (!rail)
         {
             foreach (var group in SidebarToolGroups.Partition(tools))

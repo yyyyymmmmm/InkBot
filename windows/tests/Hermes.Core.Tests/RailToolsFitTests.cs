@@ -29,8 +29,8 @@ public class RailToolsFitTests
 
         var src = Path.Combine(RepoRoot(), "windows", "src", "InkBot.Windows");
         var tools = File.ReadAllText(Path.Combine(src, "Shell", "SidebarTools.cs"));
-        Assert.Contains("FontSize = SidebarSearch.RailGlassSize", tools);
-        Assert.Contains("FontSize = SidebarSearch.ComposeGlyphSize(rail: true)", tools);
+        Assert.Contains("InkGlyph.Search(SidebarSearch.RailGlassSize)", tools);
+        Assert.Contains("InkGlyph.Compose(SidebarSearch.ComposeGlyphSize(rail: true), quiet: true)", tools);
         Assert.DoesNotMatch(new Regex(@"UiScale|State\.Scale|RasterizationScale"), tools);
         // The chrome factor reaches them: the shell is inside the Frame ThemeService scales.
         var theme = File.ReadAllText(Path.Combine(src, "Features", "Settings", "ThemeService.cs"));

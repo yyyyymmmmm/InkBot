@@ -9,9 +9,9 @@ namespace Hermes.Core.Activity;
 
 public static class TodoRules
 {
-    public const double FinishedLinger = 4;
+    public const double FinishedLinger = Settings.ActivityPolicy.FinishedLinger;
 
-    public static bool IsTodoTool(string? name) => name is "todo" or "todo_list";
+    public static bool IsTodoTool(string? name) => Settings.ActivityPolicy.IsTodoTool(name);
 
     public static bool Active(IEnumerable<TodoItem> todos) =>
         todos.Any(t => t.Status is TodoStatus.Pending or TodoStatus.InProgress);

@@ -66,18 +66,18 @@ public sealed partial class WorkspaceBar : Grid
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // Tab strip
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // + New Chat
 
-        _backButton = MakeIconButton(new FontIcon { Glyph = "\uE72B", FontSize = 13 }, "Back", "Back (Alt+Left)", "workspace.back", () => BackClicked?.Invoke());
+        _backButton = MakeIconButton(new FontIcon { Glyph = ShellIcons.Back, FontSize = NativeDesign.IconSmall }, "Back", "Back (Alt+Left)", "workspace.back", () => BackClicked?.Invoke());
         _backButton.Margin = new Thickness(0, 0, 2, 0);
         Grid.SetColumn(_backButton, 0);
         Children.Add(_backButton);
 
-        _forwardButton = MakeIconButton(new FontIcon { Glyph = "\uE72A", FontSize = 13 }, "Forward", "Forward (Alt+Right)", "workspace.forward", () => ForwardClicked?.Invoke());
-        _forwardButton.Margin = new Thickness(0, 0, 8, 0);
+        _forwardButton = MakeIconButton(new FontIcon { Glyph = ShellIcons.Forward, FontSize = NativeDesign.IconSmall }, "Forward", "Forward (Alt+Right)", "workspace.forward", () => ForwardClicked?.Invoke());
+        _forwardButton.Margin = new Thickness(0, 0, NativeDesign.SpaceS, 0);
         Grid.SetColumn(_forwardButton, 1);
         Children.Add(_forwardButton);
 
         _listToggleButton = MakeIconButton(InkGlyph.Sidebar(), "Hide List", "Hide List (Ctrl+Shift+L)", "workspace.listToggle", () => ToggleListClicked?.Invoke());
-        _listToggleButton.Margin = new Thickness(0, 0, 8, 0);
+        _listToggleButton.Margin = new Thickness(0, 0, NativeDesign.SpaceS, 0);
         _listToggleButton.Visibility = Visibility.Collapsed;
         Grid.SetColumn(_listToggleButton, 2);
         Children.Add(_listToggleButton);
@@ -85,7 +85,7 @@ public sealed partial class WorkspaceBar : Grid
         _strip = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 4,
+            Spacing = NativeDesign.SpaceXS,
             VerticalAlignment = VerticalAlignment.Center,
         };
         _scroll = new ScrollViewer
@@ -96,12 +96,12 @@ public sealed partial class WorkspaceBar : Grid
             VerticalScrollMode = ScrollMode.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0),
+            Margin = new Thickness(0, 0, NativeDesign.SpaceS, 0),
         };
         Grid.SetColumn(_scroll, 3);
         Children.Add(_scroll);
 
-        _addButton = MakeIconButton(InkGlyph.Compose(16), "New Chat", "New Chat (Ctrl+N)", "workspace.newChat", () => NewChatClicked?.Invoke());
+        _addButton = MakeIconButton(InkGlyph.Compose(NativeDesign.IconSmall), "New Chat", "New Chat (Ctrl+N)", "workspace.newChat", () => NewChatClicked?.Invoke());
         Grid.SetColumn(_addButton, 4);
         Children.Add(_addButton);
 
@@ -261,7 +261,7 @@ public sealed partial class WorkspaceBar : Grid
         {
             icon = new FontIcon
             {
-                Glyph = tab.Kind == WorkspaceTabKind.Bot ? "\uE99A" : "\uE8BD",
+                Glyph = tab.Kind == WorkspaceTabKind.Bot ? ShellIcons.Bot : ShellIcons.Sessions,
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
                 IsHitTestVisible = false,
@@ -299,7 +299,7 @@ public sealed partial class WorkspaceBar : Grid
         selectBtn.Click += (_, _) => TabSelected?.Invoke(tab);
 
         // Close button overlaid on trailing edge — visible on hover or while tab is active
-        var closeIcon = new FontIcon { Glyph = "\uE711", FontSize = 9 };
+        var closeIcon = new FontIcon { Glyph = ShellIcons.Close, FontSize = 9 };
         var closeBtn = new Button
         {
             Content = closeIcon,
@@ -339,7 +339,7 @@ public sealed partial class WorkspaceBar : Grid
     {
         var menu = new MenuFlyout();
 
-        var closeItem = new MenuFlyoutItem { Text = "Close Tab", Icon = new FontIcon { Glyph = "\uE711" } };
+        var closeItem = new MenuFlyoutItem { Text = "Close Tab", Icon = new FontIcon { Glyph = ShellIcons.Close, FontSize = NativeDesign.IconSmall } };
         closeItem.Click += (_, _) => TabCloseRequested?.Invoke(tabId);
         menu.Items.Add(closeItem);
 

@@ -1,3 +1,4 @@
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
@@ -7,9 +8,9 @@ namespace InkBot.Shell;
 /// and uses the same live theme brush as the surrounding labels.
 internal static class InkGlyph
 {
-    public static Viewbox Sidebar() => Make("InkSidebarGlyph", 16);
-    public static Viewbox Settings() => Make("InkSettingsGlyph", 16);
-    public static Viewbox Add() => Make("InkAddGlyph", 16);
+    public static Viewbox Sidebar() => Make("InkSidebarGlyph", NativeDesign.IconSmall);
+    public static Viewbox Settings() => Make("InkSettingsGlyph", NativeDesign.IconSmall);
+    public static Viewbox Add() => Make("InkAddGlyph", NativeDesign.IconSmall);
     public static Viewbox Search(double size) => Make("InkSearchGlyph", size, quiet: true);
     public static Viewbox Compose(double size, bool quiet = false) => Make("InkComposeGlyph", size, quiet);
 
