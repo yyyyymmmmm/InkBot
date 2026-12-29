@@ -10,7 +10,7 @@
 1. 用 `hdiutil convert` 把现有 DMG 转成可写（UDRW）副本，挂到 `/Volumes/InkBot`。
 2. 替换 `InkBot.app` 为已签名的目标版本。
 3. 运行 `python3 layout.py /Volumes/InkBot` 写入初始布局。
-4. **在 Finder 里对这个可写卷显式设置一次「显示简介 → 背景图片」**，或 AppleScript 执行 `set background picture of icon view options`。Finder 会把当前卷内背景文件的可解析别名写回 `.DS_Store`；只复制旧 `.DS_Store` 或只跑脚本时，换卷后背景不会显示（白底）。
+4. 用仓库里的 `inkbot-dmg-finder-bind.applescript` 在 Finder 里对这个可写卷显式设置一次背景：`open /Volumes/InkBot` 后运行 `osascript scripts/dmg/inkbot-dmg-finder-bind.applescript`。Finder 会把当前卷内背景文件的可解析别名写回 `.DS_Store`；只复制旧 `.DS_Store` 或只跑 layout.py 时，换卷后背景不会显示（白底）。
 5. 关闭窗口，卸载卷，用 `hdiutil convert -format UDZO` 封成只读 DMG。
 6. 重新挂载并打开 Finder 核对：背景、箭头、说明文字都显示才算通过；再用 `codesign --verify --deep --strict` 核对应用签名。
 
