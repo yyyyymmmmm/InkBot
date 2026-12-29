@@ -104,4 +104,11 @@ extension GatewayClient {
     func managePlugins(_ params: JSONValue, timeout: Duration) async throws -> JSONValue {
         try await call(HermesMethod.pluginsManage, params, timeout: timeout)
     }
+
+    /// Probe only the installed plugin, not native discovery. `secure` would
+    /// start a listener and must not be used for a settings-page status read.
+    func routesPluginResponds() async throws -> Bool {
+        let reply = try await call(GatewayDiscovery.pluginMethod, .object([:]), timeout: .seconds(5))
+        return reply["version"] == .number(1)
+    }
 }

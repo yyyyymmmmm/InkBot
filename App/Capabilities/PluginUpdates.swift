@@ -358,7 +358,7 @@ import UIKit
         guard saved.installed?.values.contains(where: { !$0.isEmpty }) == true else { return false }
         guard let at = saved.releaseRead else { return true }
         let age = now().timeIntervalSince1970 - at
-        return age < 0 || age >= Self.keep
+        return age < 0 || age >= InkBotReleaseFeed.refreshInterval
     }
 
     // MARK: Automatic checks
@@ -640,6 +640,7 @@ nonisolated enum PluginUpdateWords {
     private var watch: Task<Void, Never>?
     private var watchToken: UUID?
     private var launchCheck: Task<Void, Never>?
+    private var didCheckPublicRelease = false
     private var pending: Pending?
     private weak var pendingModel: AppModel?
     private var lastTarget: Target?
@@ -681,8 +682,12 @@ nonisolated enum PluginUpdateWords {
             let profiles = model.bots.filter { !$0.hidden }.map(\.id)
             let reminder = PluginUpdateReminder.shared
             await Self.checkStale(account: id, profiles: profiles, store: store, reminder: reminder, isConnected: current)
-            guard current(), reminder.needsReleaseCheck,
-                  let release = await InkBotReleaseFeed.current(force: false), current() else { return }
+            guard current(), reminder.needsReleaseCheck || (!self.didCheckPublicRelease &&
+                reminder.saved.installed?.values.contains(where: { !$0.isEmpty }) == true) else { return }
+            // On first connection, do not inherit a stale release from a previous process.
+            let firstCheck = !self.didCheckPublicRelease
+            self.didCheckPublicRelease = true
+            guard let release = await InkBotReleaseFeed.current(force: firstCheck), current() else { return }
             reminder.record(account: id, versions: release.notificationVersions)
         }
     }

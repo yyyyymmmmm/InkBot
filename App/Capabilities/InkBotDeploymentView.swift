@@ -161,6 +161,17 @@ private struct PluginPlan: Identifiable {
     let item: InkBotPluginDeployment.Item
 }
 
+private struct RecommendedPlan: Identifiable {
+    let id = UUID()
+    let scope: InkBotDeploymentScope
+    let skills: [KitEntry]
+    // Only empty destinations reach the sheet. Never retain personal text or backups.
+    struct Prompt: Identifiable {
+        let id, digest, proposed: String
+    }
+    let prompts: [Prompt]
+}
+
 @MainActor struct InkBotDeploymentView: View {
     let services: any AppServices
     private let updateRouter: SettingsRouter?
@@ -174,6 +185,11 @@ private struct PluginPlan: Identifiable {
     @State private var riskScope: InkBotDeploymentScope?
     @State private var plan: PluginPlan?
     @State private var confirmedPlan: PluginPlan?
+    @State private var setupPlan: RecommendedPlan?
+    @State private var approvedSetup: RecommendedPlan?
+    @State private var checkedPrompts = Set<String>()
+    @State private var promptBlockers = Set<String>()
+    @Environment(\.scenePhase) private var scenePhase
     private var page: Page = .home
     @State private var manager: InkBotSuiteManager.Status?
     @State private var lastKnownRelease: String?
@@ -355,9 +371,9 @@ private struct PluginPlan: Identifiable {
             history = readHistory()
             let changed = lastCompleted != transfer.completed
             lastCompleted = transfer.completed
-            if page == .skills || (page == .updates && !suite.releaseKnown) || checked == nil || visitedCatalog || changed || storeID != store.map({ ObjectIdentifier($0) }) {
+            if page == .skills || page == .updates || checked == nil || visitedCatalog || changed || storeID != store.map({ ObjectIdentifier($0) }) {
                 visitedCatalog = false
-                await refresh()
+                await refresh(force: page == .updates && !waiting)
             }
             if page == .updates {
                 markReviewed()
@@ -382,7 +398,7 @@ private struct PluginPlan: Identifiable {
         .sheet(item: $plan, onDismiss: {
             guard let confirmed = confirmedPlan else { return }
             confirmedPlan = nil
-            Task { await apply(.plugin(confirmed.item), expected: confirmed.scope) }
+            Task { await applyPlugin(confirmed.item, expected: confirmed.scope) }
         }) { proposal in
             PluginPlanReview(item: proposal.item, destination: destination) {
                 confirmedPlan = proposal
@@ -395,7 +411,7 @@ private struct PluginPlan: Identifiable {
             let item = accepting
             accepting = nil
             guard let item, let expected else { return }
-            Task { await apply(.plugin(item), expected: expected) }
+            Task { await applyPlugin(item, expected: expected) }
         }) { request in
             InkBotInstallReview(title: request.item.title, destination: destination,
                                 report: request.report, summary: request.item.summary) {
@@ -417,6 +433,8 @@ private struct PluginPlan: Identifiable {
 
     private var homeList: some View {
         List { Group {
+            agentPicker
+            recommendedSection
             Section {
                 updateLink.accessibilityIdentifier("inkbot.deployment.updates")
             }
@@ -437,6 +455,7 @@ private struct PluginPlan: Identifiable {
                     }
                 }
             } header: { Text("Extensions") }
+            InkBotRoutesSection(services: services, profile: profile, writable: writable)
             Section {
                 NavRow(title: String(localized: "Skills & Templates"), systemImage: "wand.and.stars") {
                     push(.skills, title: String(localized: "Skills & Templates"))
@@ -445,6 +464,240 @@ private struct PluginPlan: Identifiable {
         }.inkBotMacSettingsRowInsets() }
         .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
         .refreshable { await recheck() }
+        .sheet(item: $setupPlan, onDismiss: {
+            guard let approved = approvedSetup else { return }
+            approvedSetup = nil
+            Task { await deployRecommended(approved) }
+        }) { proposal in
+            setupReview(proposal)
+        }
+    }
+
+    // Mobile Link supplies the deployment API. Browser, reminders, screen sharing and
+    // device permissions are separate opt-ins, not prerequisites for a new profile.
+    private var bridge: InkBotPluginDeployment.Item? { plugins.first { $0.id == "inkbot-bridge" } }
+    private static let generalPrompts = ["AGENTS.md", "SOUL.md"]
+    private var setupSkills: [KitEntry] {
+        entries.filter { $0.recommended && $0.token?.isEmpty == false && $0.sha256?.isEmpty == false }
+    }
+    private var setupGaps: [String] {
+        guard currentScope != nil, currentScope?.storeID == storeID else {
+            return [String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")]
+        }
+        guard pluginInventoryOK, let bridge else { return [String(localized: "Check the plugin list again.")] }
+        if let issue = issues[bridge.id] {
+            let hint = bridge.service == .pendingActivation ? bridge.service.detail : issue.detail
+            return [issue.description, hint].filter { !$0.isEmpty }
+        }
+        if bridge.state == "missing" || bridge.state == "disabled" {
+            return [bridge.title + " · " + (featureStatus(bridge) ?? bridge.detail)]
+        }
+        guard bridge.service == .ready else {
+            return [bridge.title + " · " + (bridge.detail.isEmpty ? String(localized: "Check again") : bridge.detail)]
+        }
+        guard catalogOK else { return [kitNotice.isEmpty ? String(localized: "Couldn’t load skills. Try again.") : kitNotice] }
+        var gaps: [String] = []
+        if !entries.contains(where: { $0.category == "skill" }) {
+            gaps.append(String(localized: "No skills yet. Check for updates first."))
+        } else if !setupSkills.isEmpty {
+            gaps.append(String(localized: "Recommended skills to deploy: \(setupSkills.count)"))
+        }
+        let automatic = Set(setupSkills.map(\.id))
+        let manual = entries.filter {
+            $0.category == "skill" && !$0.custom && ($0.warning != nil || ($0.state != "current" && !automatic.contains($0.id)))
+        }
+        if !manual.isEmpty {
+            let names = manual.map(\.title).joined(separator: ", ")
+            gaps.append(String(localized: "Review manually in Skills & Templates: \(names)"))
+        }
+        let remaining = Self.generalPrompts.filter { !checkedPrompts.contains($0) }
+        if !remaining.isEmpty {
+            let names = remaining.joined(separator: ", ")
+            gaps.append(promptBlockers.isEmpty && availablePromptIDs.isSuperset(of: remaining)
+                ? String(localized: "Prompts to check: \(names)")
+                : String(localized: "Check Mobile Link and review these templates manually: \(names)"))
+        }
+        return gaps
+    }
+
+    private var recommendedSection: some View {
+        Section {
+            if busy {
+                ProgressView(stage.isEmpty ? String(localized: "Checking install state") : stage)
+            } else {
+                let gaps = setupGaps
+                if gaps.isEmpty {
+                    Label("Recommended setup is ready", systemImage: "checkmark.circle")
+                } else {
+                    ForEach(gaps.indices, id: \.self) { index in
+                        Text(gaps[index]).font(Font.inkBot(.subheadline)).privacySensitive()
+                    }
+                }
+                if !result.isEmpty { Text(result).font(Font.inkBot(.footnote)).privacySensitive() }
+                if !allowsWrites { Text("A writable gateway connection is required for setup.") }
+                if AddOnUpdate.shared.busy || PluginInstallState.running || waiting {
+                    Text("A plugin is already installing; please wait.")
+                }
+                Button {
+                    Task { await startRecommended() }
+                } label: {
+                    Label(gaps.isEmpty ? String(localized: "Check again") : String(localized: "Set up recommended features"), systemImage: "checklist")
+                }.disabled(!writable || waiting || PluginInstallState.running)
+                    .accessibilityIdentifier("inkbot.deployment.recommended")
+            }
+        } header: { Text("Recommended setup") } footer: {
+            Text("Review Mobile Link, recommended skills and empty prompt files. Existing prompts, personal skills, memory and device permissions stay unchanged.")
+        }
+    }
+
+    private func setupReview(_ proposal: RecommendedPlan) -> some View {
+        NavigationStack {
+            List {
+                LabeledContent("Apply to", value: destination).privacySensitive()
+                if !proposal.skills.isEmpty {
+                    Section {
+                        ForEach(proposal.skills) { file in Text(file.title) }
+                    } header: { Text("Install & Update") } footer: {
+                        Text("Original files are backed up before deployment. Skills do not automatically get third-party authorization or device permissions.")
+                    }
+                }
+                ForEach(proposal.prompts) { file in
+                    Section {
+                        Text(verbatim: file.proposed).font(Font.inkBot(.footnote)).textSelection(.enabled).privacySensitive()
+                    } header: { Text(verbatim: file.id) }
+                }
+            }
+            .inkBotGroupedPage().inkBotSettingsList(settingsPage: true)
+            .navigationTitle("Review deployment").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { setupPlan = nil } } }
+            .safeAreaInset(edge: .bottom) {
+                Button("Deploy \(proposal.skills.count + proposal.prompts.count) items") {
+                    approvedSetup = proposal
+                    setupPlan = nil
+                }.inkBotProminentButtonStyle().padding().disabled(!writable || currentScope != proposal.scope)
+            }
+        }
+    }
+
+    private func startRecommended() async {
+        guard writable, let expected = currentScope else { return }
+        await refresh(force: true)
+        guard writable, currentScope == expected, !Task.isCancelled, scenePhase == .active,
+              pluginInventoryOK, let bridge, issues[bridge.id] == nil else { return }
+        if bridge.state == "missing" || bridge.state == "disabled" {
+            guard bridge.action != nil else {
+                result = String(localized: "Check the release source and gateway permissions before installing Mobile Link.")
+                return
+            }
+            await preparePlan(bridge)
+        } else {
+            await prepareRecommended(expected)
+        }
+    }
+
+    private func applyPlugin(_ item: InkBotPluginDeployment.Item, expected: InkBotDeploymentScope) async {
+        // Both the normal review and an explicit risk review resume here. A receipt
+        // alone, a cancelled sheet or a pending restart must not advance setup.
+        guard await apply(.plugin(item), expected: expected) == .verified,
+              page == .home, item.id == "inkbot-bridge" else { return }
+        await prepareRecommended(expected)
+    }
+
+    private func readPrompt(_ id: String, scope: InkBotDeploymentScope, origin: CapabilitiesStore) async throws -> InkBotPromptSnapshot {
+        guard currentScope == scope, same(origin), Self.generalPrompts.contains(id),
+              availablePromptIDs.contains(id) else { throw URLError(.badServerResponse) }
+        let data = try await PagesREST.send(origin.client, "GET", AppPagesPath.deploymentPrompt,
+            query: query + [.init(name: "template", value: id)], timeout: 30)
+        let snapshot = try JSONDecoder().decode(InkBotPromptSnapshot.self, from: data)
+        guard currentScope == scope, same(origin), snapshot.profile == scope.profileID,
+              snapshot.id == id, !snapshot.isMemory, !snapshot.digest.isEmpty else { throw URLError(.cannotParseResponse) }
+        return snapshot
+    }
+
+    private func prepareRecommended(_ scope: InkBotDeploymentScope) async {
+        guard currentScope == scope, writable, let origin = store, bridge?.service == .ready, catalogOK else { return }
+        stage = String(localized: "Checking the current profile and template")
+        defer { stage = "" }
+        var prompts: [RecommendedPlan.Prompt] = []
+        for id in Self.generalPrompts {
+            guard currentScope == scope, scenePhase == .active, !Task.isCancelled else { return }
+            do {
+                let snapshot = try await readPrompt(id, scope: scope, origin: origin)
+                if !snapshot.current.isEmpty {
+                    checkedPrompts.insert(id)
+                } else if let text = snapshot.target(.apply), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    prompts.append(.init(id: id, digest: snapshot.digest, proposed: text))
+                } else { promptBlockers.insert(id) }
+            } catch { promptBlockers.insert(id) }
+        }
+        guard currentScope == scope, scenePhase == .active, !Task.isCancelled else { return }
+        let skills = setupSkills
+        if !skills.isEmpty || !prompts.isEmpty {
+            setupPlan = RecommendedPlan(scope: scope, skills: skills, prompts: prompts)
+        }
+    }
+
+    private func deployRecommended(_ proposal: RecommendedPlan) async {
+        let scope = proposal.scope
+        guard currentScope == scope, writable, scenePhase == .active, let origin = store,
+              catalogOK, bridge?.service == .ready else {
+            result = String(localized: "The target or update state changed; check again first.")
+            return
+        }
+        if !proposal.skills.isEmpty {
+            let preserved = checkedPrompts
+            let blockers = promptBlockers
+            guard await apply(.files(proposal.skills, restore: false), expected: scope) == .verified,
+                  currentScope == scope, bridge?.service == .ready else { return }
+            checkedPrompts = preserved
+            promptBlockers = blockers
+        }
+        guard !proposal.prompts.isEmpty else { return }
+        guard writable, transfer.scope == nil, !PluginInstallState.running else {
+            result = String(localized: "The target or update state changed; check again first.")
+            return
+        }
+        PluginInstallState.running = true
+        ownsTransfer = true
+        transfer.scope = historyKey
+        transfer.operation = String(localized: "Merge template")
+        stage = String(localized: "Verifying and saving")
+        transfer.step = stage
+        defer {
+            stage = ""
+            PluginInstallState.running = false
+            transfer.end()
+            lastCompleted = transfer.completed
+            ownsTransfer = false
+        }
+        for file in proposal.prompts {
+            do {
+                let before = try await readPrompt(file.id, scope: scope, origin: origin)
+                guard scenePhase == .active, !Task.isCancelled, allowsWrites, !AddOnUpdate.shared.busy,
+                      before.current.isEmpty, before.digest == file.digest, before.target(.apply) == file.proposed,
+                      let body = before.request(.apply, memoryConfirmed: false) else {
+                    result = String(localized: "The target or update state changed; check again first.")
+                    return
+                }
+                let data = try await PagesREST.send(origin.client, "POST", AppPagesPath.deploymentPrompt,
+                    query: query, json: body, timeout: 60)
+                let receipt = try JSONDecoder().decode(InkBotPromptSnapshot.self, from: data)
+                let after = try await readPrompt(file.id, scope: scope, origin: origin)
+                guard receipt.profile == scope.profileID, receipt.id == file.id, receipt.current == file.proposed,
+                      after.current == file.proposed, after.canRestore, after.restoreContent == before.current else {
+                    throw URLError(.cannotParseResponse)
+                }
+                checkedPrompts.insert(file.id)
+                record(operation: transfer.operation, count: 1, acknowledged: true, outcome: String(localized: "Read back"))
+            } catch {
+                guard currentScope == scope else { clear(); return }
+                promptBlockers.insert(file.id)
+                result = String(localized: "Template write to verify; please read again")
+                record(operation: transfer.operation, count: 1, acknowledged: false, outcome: String(localized: "To verify"))
+                return
+            }
+        }
+        result = String(localized: "Templates verified. Start a new conversation to use them.")
     }
 
     private func failureDetail(_ error: Error) -> String {
@@ -1168,6 +1421,7 @@ private struct PluginPlan: Identifiable {
     }
 
     private func clear() {
+        setupPlan = nil; approvedSetup = nil; checkedPrompts = []; promptBlockers = []
         plugins = []; entries = []; selected = []; checked = nil; verifiedProfile = nil
         pluginNotice = ""; kitNotice = ""; result = ""; filter = ""
         manager = nil; managementChecked = false; remindersEnabled = nil
@@ -1200,7 +1454,7 @@ private struct PluginPlan: Identifiable {
     }
 
     private func refresh(keeping message: String = "", force: Bool = false) async {
-        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil, plan == nil, !confirmingUpdate else { return }
+        guard !busy, !reviewingSkills, prompt == nil, preview == nil, review == nil, pending == nil, plan == nil, setupPlan == nil, !confirmingUpdate else { return }
         guard let origin = store, same(origin) else {
             clear()
             result = String(localized: "Make sure the gateway is connected; after switching accounts, reopen this page.")
@@ -1234,7 +1488,11 @@ private struct PluginPlan: Identifiable {
             pluginNotice = failureDetail(error)
             plugins = []
         }
-        guard page == .skills || ownsTransfer else {
+        if page == .home {
+            checkedPrompts = []; promptBlockers = []
+            if bridge?.service != .ready { entries = []; verifiedProfile = nil; promptIDs = [] }
+        }
+        guard page == .skills || ownsTransfer || (page == .home && bridge?.service == .ready) else {
             checked = Date()
             return
         }
@@ -1432,6 +1690,9 @@ private struct PluginPlan: Identifiable {
                 Section {
                     if item.state == "missing" {
                         // Keep all capabilities and warnings visible before a new installation.
+                        if item.id == "inkbot-bridge" {
+                            Text("Installing grants the listed plugin permissions. Device access is separate.")
+                        }
                         Text(verbatim: item.summary).font(Font.inkBot(.footnote)).textSelection(.enabled).privacySensitive()
                     } else if item.state == "disabled" {
                         Text("This plugin will run on the gateway. A restart may be required.")

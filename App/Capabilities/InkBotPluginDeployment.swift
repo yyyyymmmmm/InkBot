@@ -21,6 +21,10 @@ struct InkBotPluginDeployment {
     // refusal. Require its complete header, exact source, and explicit verdict.
     nonisolated static func caution(_ message: String, id: String) -> Bool {
         guard ids.contains(id) else { return false }
+        return scanRequiresConfirmation(message, id: id)
+    }
+
+    private nonisolated static func scanRequiresConfirmation(_ message: String, id: String) -> Bool {
         let lines = message.components(separatedBy: "\n")
         guard lines.count >= 3, lines[1].isEmpty,
               lines[0].range(of: #"^Security scan blocked plugin install: Requires confirmation \(caution verdict, [0-9]+ findings?\)$"#, options: .regularExpression) != nil,
@@ -398,5 +402,157 @@ struct InkBotPluginDeployment {
         if !actual.enabled { return String(localized: "Installed \(actual.version); enable it as needed.") }
         if result.needsRestart { return InkBotServiceState.pendingActivation.detail }
         return String(localized: "The gateway recorded the change; trust the service state after re-checking.")
+    }
+}
+
+// This optional plugin has its own version, provenance and consent. It is
+// deliberately outside `ids`, suite operations and recommended deployments.
+extension InkBotPluginDeployment {
+    nonisolated static let routesID = "inkbot-routes"
+
+    nonisolated struct RoutesInstall: Equatable {
+        let plugin: PluginInfo
+        let source, revision, pinned: String?
+
+        var managed: Bool {
+            ["git", "user"].contains(plugin.source) && plugin.catalogName == nil &&
+                source == InkBotPluginDeployment.source(InkBotPluginDeployment.routesID) &&
+                revision?.utf8.count == 40 && revision?.allSatisfy(\.isHexDigit) == true && pinned == revision
+        }
+
+        var lanTLS: Bool? {
+            let fields = plugin.schema.filter { $0.key == "lan_tls" }
+            guard fields.count == 1, let field = fields.first, field.type == "boolean", field.env == nil else { return nil }
+            return field.value?.bool
+        }
+
+        func older(than release: InkBotReleaseFeed.RoutesRelease) -> Bool {
+            InkBotPluginDeployment.validVersion(plugin.version) &&
+                (AddOnChanges.compareVersions(plugin.version, release.version) ?? 0) < 0
+        }
+    }
+
+    func routesInstall() async throws -> RoutesInstall? {
+        try Task.checkCancellation()
+        guard !client.isShutDown, !profile.isEmpty else { throw Failure(String(localized: "Reconnect and choose an agent.")) }
+        let list = try await client.managePlugins(["action": "list", "profile": .string(profile)], timeout: .seconds(30))
+        guard let rows = list["plugins"]?.array, rows.allSatisfy({ RosterText.trimmed($0["name"]) != nil }) else {
+            throw Failure(String(localized: "The gateway did not return a plugin list; check permissions and the connection."))
+        }
+        let matches = rows.filter { RosterText.trimmed($0["name"]) == Self.routesID || RosterText.trimmed($0["key"]) == Self.routesID }
+        guard let row = matches.first else { return nil }
+        guard matches.count == 1, let plugin = PluginInfo.read(row), plugin.name == Self.routesID,
+              plugin.key == Self.routesID, ["enabled", "disabled", "not enabled"].contains(row["status"]?.string ?? "") else {
+            throw Failure(String(localized: "Could not confirm the plugin identity."))
+        }
+        return RoutesInstall(plugin: plugin, source: row["installed_source"]?.string,
+                             revision: row["installed_sha"]?.string, pinned: row["pinned_sha"]?.string)
+    }
+
+    enum RoutesChange {
+        case install(InkBotReleaseFeed.RoutesRelease), enable, allowLAN
+    }
+
+    struct RoutesReview: Identifiable {
+        let id = UUID()
+        let change: RoutesChange
+        let previous: RoutesInstall?
+        let action: PluginAction
+        let clientID: ObjectIdentifier
+        let profile: String
+        let summary: String
+
+        var replacesFiles: Bool {
+            if case .install(_, true, _, _, _, _) = action { return true }
+            return false
+        }
+    }
+
+    func reviewRoutes(_ change: RoutesChange, previous: RoutesInstall?) async throws -> RoutesReview {
+        let id = Self.routesID
+        let action: PluginAction
+        var summary = client.account.label + " · " + profile + "\n" + id + "\n"
+        let changed = Failure(String(localized: "The plugin state changed; please check again."))
+        switch change {
+        case .install(let release):
+            if let previous {
+                guard previous.managed, previous.older(than: release), previous.revision != release.commit else { throw changed }
+            }
+            guard await releaseFeed(true)?.routesRelease == release else {
+                throw Failure(String(localized: "The release version changed or could not be reached; please check again."))
+            }
+            let source = Self.source(id)
+            let raw = try await rpc(.inspect(identifier: source, ref: release.commit))
+            let result = PluginResult.read(raw)
+            try requireOK(result)
+            let identities = ["agent_name", "name", "plugin_name"].compactMap { RosterText.trimmed(raw[$0]) }
+            guard result.sha?.lowercased() == release.commit, Set(identities) == [id],
+                  raw["insecure"]?.bool != true, raw["desktop"]?.bool != true else {
+                throw Failure(String(localized: "Could not verify the plugin identity or Git commit; check the gateway version and source."))
+            }
+            summary += "\(release.version) · \(release.tag)\n\(source)\n\(release.commit)\n"
+            if previous != nil {
+                // Hermes update cannot move a --ref pin. Force also accepts CAUTION;
+                // disclose this before consent and never replace untracked installs.
+                summary += String(localized: "Replace the pinned plugin? This overwrites code edits and accepts Hermes caution warnings. Dangerous scans still block installation. Back up local edits first.") + "\n"
+            }
+            for line in (result.capabilities?.summaryLines() ?? []) + result.warnings { summary += PageStates.scrubbed(line) + "\n" }
+            action = .install(identifier: source, force: previous != nil, enable: previous?.plugin.enabled ?? true,
+                              ref: release.commit, inspectedSha: release.commit, capabilityConsent: result.capabilityConsent)
+        case .enable:
+            guard let previous, previous.managed, !previous.plugin.enabled else { throw changed }
+            action = .toggle(key: id, enable: true)
+        case .allowLAN:
+            guard let previous, previous.managed, previous.plugin.enabled, previous.lanTLS == false else { throw changed }
+            summary += String(localized: "Allow authorized clients to open a private HTTPS port on this gateway? After verifying the gateway, InkBot can use your sign-in over the LAN. Keep the port off the public internet.")
+            action = .settings(key: id, values: ["lan_tls": .bool(true)])
+        }
+        switch change {
+        case .allowLAN: break
+        case .install, .enable:
+            summary += String(localized: "When enabled, this plugin shares gateway addresses with authorized clients. Existing LAN permissions still apply.")
+        }
+        return RoutesReview(change: change, previous: previous, action: action, clientID: ObjectIdentifier(client), profile: profile, summary: summary)
+    }
+
+    func applyRoutes(_ review: RoutesReview, stillCurrent: () -> Bool) async throws -> RoutesReview? {
+        guard review.clientID == ObjectIdentifier(client), review.profile == profile, stillCurrent() else {
+            throw Failure(String(localized: "The connection or profile changed; please confirm again."))
+        }
+        if case .install(let release) = review.change, await releaseFeed(true)?.routesRelease != release {
+            throw Failure(String(localized: "The release version changed or could not be reached; please check again."))
+        }
+        guard try await routesInstall() == review.previous else { throw Failure(String(localized: "The plugin state changed; please check again.")) }
+        try await requireIdle()
+        try Task.checkCancellation()
+        guard review.clientID == ObjectIdentifier(client), review.profile == profile, let store, store.client === client,
+              !store.readOnlyGateway, !client.isShutDown, stillCurrent() else {
+            throw Failure(String(localized: "The connection or profile changed; please confirm again."))
+        }
+        let result: PluginResult
+        do { result = try await store.plugin(review.action, profile: profile) }
+        catch let error as RPCError {
+            guard error.code == 5026, review.previous == nil, case .install(let release) = review.change,
+                  case let .install(source, false, true, ref, sha, consent) = review.action,
+                  source == Self.source(Self.routesID), ref == release.commit, sha == ref,
+                  Self.scanRequiresConfirmation(error.message, id: Self.routesID) else { throw error }
+            let retry = PluginAction.install(identifier: source, force: true, enable: true, ref: ref, inspectedSha: sha, capabilityConsent: consent)
+            return RoutesReview(change: review.change, previous: nil, action: retry, clientID: review.clientID, profile: profile,
+                                summary: review.summary + "\n" + PageStates.scrubbed(error.message) + String(localized: "\nConfirming uses Hermes's risk-confirmation option. It also allows replacing a same-name plugin; do not install from another device at the same time."))
+        }
+        try requireOK(result)
+        guard result.name == Self.routesID, let actual = try await routesInstall() else {
+            throw Failure(String(localized: "The gateway did not list this plugin; check the install state again."))
+        }
+        let verified: Bool
+        switch review.change {
+        case .install(let release):
+            verified = actual.managed && actual.revision == release.commit && actual.plugin.version == release.version &&
+                actual.plugin.enabled == (review.previous?.plugin.enabled ?? true)
+        case .enable: verified = actual.managed && actual.revision == review.previous?.revision && actual.plugin.enabled
+        case .allowLAN: verified = actual.managed && actual.revision == review.previous?.revision && actual.plugin.enabled && actual.lanTLS == true
+        }
+        guard verified else { throw Failure(String(localized: "The plugin state changed; please check again.")) }
+        return nil
     }
 }

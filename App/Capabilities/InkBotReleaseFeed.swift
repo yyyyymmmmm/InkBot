@@ -3,12 +3,24 @@ import Foundation
 /// One published version for the suite. Component change thresholds avoid
 /// interrupting people just because another feature received a new build.
 nonisolated enum InkBotReleaseFeed {
+    static let refreshInterval: TimeInterval = 15 * 60
     struct Snapshot: Sendable, Equatable, Codable {
         let versions: [String: String]
         let commit: String
         let tag: String
         var changedIn: [String: String] = [:]
         var archiveSHA256: String? = nil
+        var routesVersion: String?
+        var routesSHA256: String?
+        var routesRelease: RoutesRelease? {
+            guard let bundle = suiteVersion, tag == "inkbot-plugins-v" + bundle,
+                  bundle.compare("0.1.17", options: .numeric) != .orderedAscending,
+                  InkBotReleaseFeed.hash(commit, length: 40),
+                  let routesVersion, InkBotReleaseFeed.stable(routesVersion),
+                  routesVersion.compare("0.2.0", options: .numeric) != .orderedAscending,
+                  let routesSHA256, InkBotReleaseFeed.hash(routesSHA256, length: 64) else { return nil }
+            return RoutesRelease(version: routesVersion, commit: commit, tag: tag, sha256: routesSHA256)
+        }
         var suiteVersion: String? { InkBotReleaseFeed.bundleVersion(tag) }
         var notificationVersions: [String: String] {
             versions.merging(changedIn) { _, changed in changed }
@@ -71,6 +83,17 @@ nonisolated enum InkBotReleaseFeed {
         let schema: Int
         let plugins: [String: Row]
 
+        // A missing or malformed optional entry disables only that entry. Never
+        // merge it into the suite's four rows, version checks or notifications.
+        private struct OptionalPlugins: Decodable {
+            let routes: Row?
+            private enum Key: String, CodingKey { case routes = "inkbot-routes" }
+            init(from decoder: Decoder) throws {
+                routes = try? decoder.container(keyedBy: Key.self).decode(Row.self, forKey: .routes)
+            }
+        }
+        private let optionalPlugins: OptionalPlugins?
+
         func snapshot(tag: String, commit: String, archiveSHA256: String? = nil) throws -> Snapshot {
             guard schema == 1, let bundle = InkBotReleaseFeed.bundleVersion(tag), suiteVersion.map({ $0 == bundle }) ?? true,
                   suiteVersion != nil || tag.hasPrefix("inkbot-bridge-v")
@@ -88,7 +111,8 @@ nonisolated enum InkBotReleaseFeed {
                 }
                 versions[id] = row.version
             }
-            return Snapshot(versions: versions, commit: commit, tag: tag, changedIn: changed, archiveSHA256: archiveSHA256)
+            return Snapshot(versions: versions, commit: commit, tag: tag, changedIn: changed, archiveSHA256: archiveSHA256,
+                            routesVersion: optionalPlugins?.routes?.version, routesSHA256: optionalPlugins?.routes?.sha256)
         }
     }
 
@@ -246,6 +270,10 @@ nonisolated enum InkBotReleaseFeed {
         return try catalog.snapshot(tag: tag, commit: "")
     }
 
+    struct RoutesRelease: Sendable, Equatable {
+        let version, commit, tag, sha256: String
+    }
+
     private struct Record: Codable {
         var good: Snapshot?
         var checkedAt: Date?
@@ -270,7 +298,7 @@ nonisolated enum InkBotReleaseFeed {
 
         func lastKnown() -> Snapshot? { record.good }
         func verified(now: Date) -> Snapshot? {
-            guard let time = record.checkedAt, (0.0..<21_600.0).contains(now.timeIntervalSince(time)) else { return nil }
+            guard let time = record.checkedAt, (0.0..<InkBotReleaseFeed.refreshInterval).contains(now.timeIntervalSince(time)) else { return nil }
             return record.good
         }
 
@@ -280,7 +308,7 @@ nonisolated enum InkBotReleaseFeed {
             if let until = record.limitedUntil, until > now { return nil }
             if !force {
                 if let retry = record.retryAt, retry > now { return nil }
-                if let time = record.checkedAt, (0.0..<21_600.0).contains(now.timeIntervalSince(time)) { return record.good }
+                if let time = record.checkedAt, (0.0..<InkBotReleaseFeed.refreshInterval).contains(now.timeIntervalSince(time)) { return record.good }
             }
             let task = Task(priority: .utility) { await self.refresh(now: now, load: load, fallback: fallback) }
             inFlight = task

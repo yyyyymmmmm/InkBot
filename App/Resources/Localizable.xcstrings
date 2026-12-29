@@ -1,6 +1,286 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "A writable gateway connection is required for setup.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置需要可写的网关连接。"
+          }
+        }
+      }
+    },
+    "Allow authorized clients to open a private HTTPS port on this gateway? After verifying the gateway, InkBot can use your sign-in over the LAN. Keep the port off the public internet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许已授权客户端在网关开启局域网 HTTPS 端口？验证网关身份后，InkBot 可在局域网沿用当前登录。请勿将端口暴露到公网。"
+          }
+        }
+      }
+    },
+    "Allow encrypted LAN access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许局域网加密访问"
+          }
+        }
+      }
+    },
+    "Check Mobile Link and review these templates manually: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查手机互联并手动核对模板：%@"
+          }
+        }
+      }
+    },
+    "Check the plugin list again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新检查插件列表。"
+          }
+        }
+      }
+    },
+    "Check the release source and gateway permissions before installing Mobile Link.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装手机互联前，请检查发行来源和网关权限。"
+          }
+        }
+      }
+    },
+    "Gateway discovery did not respond. Check the Webapp profile and reload the plugin on the host.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线路发现服务未响应。请核对 Webapp 所在档案，并在主机上重新加载插件。"
+          }
+        }
+      }
+    },
+    "Gateway discovery is responding.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网关线路发现服务可用。"
+          }
+        }
+      }
+    },
+    "Installing grants the listed plugin permissions. Device access is separate.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装即授予所列插件权限。设备访问需另行授权。"
+          }
+        }
+      }
+    },
+    "LAN permission saved. Reload the plugin on the host and reconnect to check the route. The gateway environment can override this setting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "局域网授权已保存。请在主机上重新加载插件，再重新连接查看线路。网关环境变量可覆盖此设置。"
+          }
+        }
+      }
+    },
+    "Latest release": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新正式版"
+          }
+        }
+      }
+    },
+    "No verified release for this plugin. Check again later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无可验证的正式版，请稍后重试。"
+          }
+        }
+      }
+    },
+    "On the host, back up any existing copy and follow the release instructions for InkBot/inkbot-routes in the Webapp profile.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在主机上备份已有插件，再按发行说明在 Webapp 所在档案安装 InkBot/inkbot-routes。"
+          }
+        }
+      }
+    },
+    "Prompts to check: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待检查的提示词：%@"
+          }
+        }
+      }
+    },
+    "Recommended setup": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐配置"
+          }
+        }
+      }
+    },
+    "Recommended setup is ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐配置已就绪"
+          }
+        }
+      }
+    },
+    "Recommended skills to deploy: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待部署的推荐技能：%lld"
+          }
+        }
+      }
+    },
+    "Replace the pinned plugin? This overwrites code edits and accepts Hermes caution warnings. Dangerous scans still block installation. Back up local edits first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换已锁定的插件？这会覆盖代码修改，并接受 Hermes 的谨慎级扫描警告。危险级扫描仍会阻止安装。请先备份本地修改。"
+          }
+        }
+      }
+    },
+    "Review Mobile Link, recommended skills and empty prompt files. Existing prompts, personal skills, memory and device permissions stay unchanged.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查手机互联、推荐技能和空白提示词文件。保留已有提示词、个人技能、记忆和设备权限。"
+          }
+        }
+      }
+    },
+    "Review manually in Skills & Templates: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在「技能与模板」中手动核对：%@"
+          }
+        }
+      }
+    },
+    "Route discovery": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线路发现"
+          }
+        }
+      }
+    },
+    "Set up recommended features": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一键配置"
+          }
+        }
+      }
+    },
+    "Templates verified. Start a new conversation to use them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模板已核验，新建会话后生效。"
+          }
+        }
+      }
+    },
+    "The pinned source could not be verified. Back up and manage this plugin on the host.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法核实安装来源，请在主机上备份并管理此插件。"
+          }
+        }
+      }
+    },
+    "To change LAN access on the host, run hermes plugins config inkbot-routes in the Webapp profile, set lan_tls, then reload the plugin.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如需更改局域网权限，请在主机的 Webapp 档案运行 hermes plugins config inkbot-routes，设置 lan_tls 后重新加载插件。"
+          }
+        }
+      }
+    },
+    "Use the profile that runs Hermes Webapp. Installation does not grant permission to open a LAN port.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择运行 Hermes Webapp 的档案。安装插件不会授权开放局域网端口。"
+          }
+        }
+      }
+    },
+    "View the official release": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看正式发行版"
+          }
+        }
+      }
+    },
+    "When enabled, this plugin shares gateway addresses with authorized clients. Existing LAN permissions still apply.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用后，插件会向已授权客户端提供网关地址。已有的局域网授权仍然有效。"
+          }
+        }
+      }
+    },
     "If you only use one address, leave this off.": {
       "localizations": {
         "zh-Hans": {

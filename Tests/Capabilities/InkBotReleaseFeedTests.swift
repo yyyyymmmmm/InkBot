@@ -140,6 +140,17 @@ import Testing
         }
     }
 
+    @Test func releaseRefreshesAfterFifteenMinutesAndOnDemand() async throws {
+        let cache = InkBotReleaseFeed.Cache()
+        let good = try InkBotReleaseFeed.published(Self.manifest())
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = await cache.current(force: false, now: now) { good }
+        let retained = await cache.current(force: false, now: now.addingTimeInterval(899)) { nil }
+        let expired = await cache.current(force: false, now: now.addingTimeInterval(900)) { nil }
+        let manual = await cache.current(force: true, now: now.addingTimeInterval(901)) { good }
+        #expect(retained == good && expired == nil && manual == good)
+    }
+
     @Test func preservesLastGoodAcrossLaunchAndBlocksStaleInstalls() async throws {
         let key = "tests.release." + UUID().uuidString
         defer { UserDefaults.standard.removeObject(forKey: key) }
