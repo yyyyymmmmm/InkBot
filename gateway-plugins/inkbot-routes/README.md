@@ -1,6 +1,6 @@
 # InkBot 线路发现（可选）
 
-这是本仓库内独立的服务端插件，不随客户端安装，也不属于 [四个配套插件](../../docs/extensions.md) 的发布包。需要支持 `ctx.register_rpc` 和会话授权的 Hermes 网关；按 Hermes 1.0.8 核对。只在允许所有具备 `session:control` 权限的已认证客户端获知监听地址时启用。
+这是独立版本的服务端插件，不随客户端自动安装。新版[扩展与更新](../../docs/extensions.md) 提供可选安装入口；旧客户端可继续使用原线路。需要支持 `ctx.register_rpc` 和会话授权的 Hermes 网关。只在允许所有具备 `session:control` 权限的已认证客户端获知监听地址时启用。
 
 ## 自动局域网线路（0.2，按需启用）
 
