@@ -95,7 +95,7 @@ public sealed class ActivityShelf
             _windowTheme.Changed += OnSystemChanged;
         }
         _settings.ColorValuesChanged += OnSystemChanged;
-        _settings.AnimationsEnabledChanged += OnSystemChanged;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _settings.AnimationsEnabledChanged += OnSystemChanged;
         _settings.TextScaleFactorChanged += OnSystemChanged;
         ThemeService.Changed += OnAppearanceChanged;
         _backgroundPanel.SetAttached(true);
@@ -107,7 +107,7 @@ public sealed class ActivityShelf
     {
         ThemeService.Changed -= OnAppearanceChanged;
         _settings.ColorValuesChanged -= OnSystemChanged;
-        _settings.AnimationsEnabledChanged -= OnSystemChanged;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _settings.AnimationsEnabledChanged -= OnSystemChanged;
         _settings.TextScaleFactorChanged -= OnSystemChanged;
         if (_windowTheme != null) _windowTheme.Changed -= OnSystemChanged;
         _windowTheme = null;

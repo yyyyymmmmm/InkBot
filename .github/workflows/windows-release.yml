@@ -64,4 +64,8 @@ jobs:
           path: |
             windows/InkBot-win-x64.zip
             windows/SHA256SUMS.txt
-            windows/window.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InkBot-window
+          retention-days: 7
+          path: windows/window.png

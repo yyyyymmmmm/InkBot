@@ -187,8 +187,11 @@ public sealed partial class GroupRoomPage : Page
             Features.Settings.ThemeService.Changed += PaintLook;
             Hermes.Core.Settings.BackdropPrefs.Changed -= PaintLook;
             Hermes.Core.Settings.BackdropPrefs.Changed += PaintLook;
-            _ui.AnimationsEnabledChanged -= OnAnimationsChanged;
-            _ui.AnimationsEnabledChanged += OnAnimationsChanged;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041))
+            {
+                _ui.AnimationsEnabledChanged -= OnAnimationsChanged;
+                _ui.AnimationsEnabledChanged += OnAnimationsChanged;
+            }
             _ui.TextScaleFactorChanged -= OnTextScaleChanged;
             _ui.TextScaleFactorChanged += OnTextScaleChanged;
         };
@@ -196,7 +199,7 @@ public sealed partial class GroupRoomPage : Page
         {
             Features.Settings.ThemeService.Changed -= PaintLook;
             Hermes.Core.Settings.BackdropPrefs.Changed -= PaintLook;
-            _ui.AnimationsEnabledChanged -= OnAnimationsChanged;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _ui.AnimationsEnabledChanged -= OnAnimationsChanged;
             _ui.TextScaleFactorChanged -= OnTextScaleChanged;
         };
         Grid.SetRow(frame, 3);
