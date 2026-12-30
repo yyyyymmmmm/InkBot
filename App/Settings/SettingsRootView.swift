@@ -729,11 +729,37 @@ final class SettingsRootController: UIHostingController<InkBotScaledRoot<Setting
 
     @MainActor required dynamic init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // Pushed pages keep UIKit's interactive pop. Only the modal root has no page to pop.
+    @objc private func settingsEdgeBack(_ swipe: UIScreenEdgePanGestureRecognizer) {
+        guard swipe.state == .ended, let nav = navigationController,
+              nav.viewControllers.count == 1, nav.topViewController === self,
+              nav.transitionCoordinator == nil, !nav.isBeingDismissed,
+              !nav.isModalInPresentation, !isModalInPresentation else { return }
+        let sign: CGFloat = swipe.edges == .right ? -1 : 1
+        let delta = swipe.translation(in: view)
+        let travel = sign * delta.x
+        let speed = sign * swipe.velocity(in: view).x
+        guard travel > abs(delta.y), speed > -100,
+              travel > 44 || (travel > 16 && speed > 300) else { return }
+        if let search = phoneSearch, search.isActive {
+            search.isActive = false
+            return
+        }
+        guard nav.presentedViewController == nil, presentedViewController == nil else { return }
+        Haptics.play(.soft)
+        nav.dismiss(animated: !InkBotMotion.reduced)
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = InkBotPalette.paneGroupedPage
         if router.navigation == nil { router.navigation = navigationController }
         if isSheetRoot {
+            if traitCollection.userInterfaceIdiom == .phone {
+                let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(settingsEdgeBack(_:)))
+                swipe.edges = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
+                view.addGestureRecognizer(swipe)
+            }
             let close = UIBarButtonItem.inkBotClose(action: UIAction { [weak self] _ in
                 self?.dismiss(animated: true)
             })
