@@ -134,7 +134,7 @@ internal sealed class ThinkingRowView
         _ticker = ctx.Page.DispatcherQueue.CreateTimer();
         _ticker.Interval = TimeSpan.FromSeconds(1);
         _ticker.Tick += (_, _) => Tick();
-        _settings.AnimationsEnabledChanged += OnAnimations;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _settings.AnimationsEnabledChanged += OnAnimations;
         _settings.TextScaleFactorChanged += OnTextScale;
         ctx.TranscriptFooter.SizeChanged += OnWidth;
         ThemeService.Changed += OnTheme;
@@ -157,7 +157,7 @@ internal sealed class ThinkingRowView
             session.Changed -= view.Queue;
             ChatDisplaySettings.Changed -= view.Queue;
             ctx.WaitsOnUserChanged -= view.Queue;
-            view._settings.AnimationsEnabledChanged -= view.OnAnimations;
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) view._settings.AnimationsEnabledChanged -= view.OnAnimations;
             view._settings.TextScaleFactorChanged -= view.OnTextScale;
             ctx.TranscriptFooter.SizeChanged -= view.OnWidth;
             ThemeService.Changed -= view.OnTheme;

@@ -1,4 +1,5 @@
 using Hermes.Core.Activity;
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
 using Hermes.Core.Chat;
 using Hermes.Core.Net;
 using InkBot.Services;
@@ -49,6 +50,7 @@ public sealed class BackgroundTasksPanel : UserControl
     private bool _wide;
     private double _lastWidth;
     private bool _attached;
+    internal bool AnimateMeter { get; set; }
     private bool _unsupported;
     private CancellationTokenSource? _pollCts;
     private Task? _pollTask;
@@ -447,30 +449,19 @@ public sealed class BackgroundTasksPanel : UserControl
 
         var root = new StackPanel { Spacing = 4 };
 
-        // Top line: spinner · headline · elapsed · chevron
-        var top = new Grid { ColumnSpacing = 6 };
+        // Top line: unknown-duration meter · headline · elapsed · chevron
+        var top = new Grid { ColumnSpacing = NativeDesign.Gap };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        if (!stopping)
-        {
-            var ring = new ProgressRing
-            {
-                IsActive = true,
-                Width = 14,
-                Height = 14,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 0, 0),
-            };
-            top.Children.Add(ring);
-        }
+        if (!stopping) top.Children.Add(WorkCapsule.Meter(AnimateMeter));
 
         var title = new TextBlock
         {
             Text = job.Headline,
-            FontSize = 13,
+            FontSize = NativeDesign.SummarySize,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap,
             MaxLines = 2,
@@ -483,7 +474,7 @@ public sealed class BackgroundTasksPanel : UserControl
         var timer = new TextBlock
         {
             Text = elapsed,
-            FontSize = 11.5,
+            FontSize = 12,
             FontFamily = Res<FontFamily>("CodeFont"),
             Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Top,
@@ -510,7 +501,7 @@ public sealed class BackgroundTasksPanel : UserControl
         var detail = new TextBlock
         {
             Text = detailText ?? "",
-            FontSize = 11.5,
+            FontSize = 12,
             Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
             MaxLines = 1,
@@ -532,7 +523,7 @@ public sealed class BackgroundTasksPanel : UserControl
                 {
                     Text = string.Join("\n", job.EarlierPreviewLines),
                     FontFamily = Res<FontFamily>("CodeFont"),
-                    FontSize = 11,
+                    FontSize = 12,
                     Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush"),
                     TextTrimming = TextTrimming.CharacterEllipsis,
                     MaxLines = 2,
@@ -543,7 +534,7 @@ public sealed class BackgroundTasksPanel : UserControl
             {
                 Text = job.LastLine,
                 FontFamily = Res<FontFamily>("CodeFont"),
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = ThemeBrushes.Get("TextFillColorPrimaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxLines = 2,
@@ -568,7 +559,7 @@ public sealed class BackgroundTasksPanel : UserControl
             var quiet = new TextBlock
             {
                 Text = stopping ? "Stopping…" : job.StatusLine,
-                FontSize = 11.5,
+                FontSize = 12,
                 Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush"),
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 MaxLines = 2,
@@ -591,7 +582,7 @@ public sealed class BackgroundTasksPanel : UserControl
         };
         var id = job.Id;
         clickHost.Click += (_, _) => { _selectedId = id; Rebuild(); };
-        AutomationProperties.SetName(clickHost, $"{job.Headline}, running" + (elapsed.Length == 0 ? "" : $" for {elapsed}"));
+        AutomationProperties.SetName(clickHost, $"{job.FullHeadline}, {(stopping ? "stopping" : "running")}" + (elapsed.Length == 0 ? "" : $" for {elapsed}"));
         outerGrid.Children.Add(clickHost);
 
         var moreBtn = BuildMoreButton(job, stopping);
@@ -643,7 +634,7 @@ public sealed class BackgroundTasksPanel : UserControl
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
-        AutomationProperties.SetName(more, "Task Actions");
+        AutomationProperties.SetName(more, $"Task Actions: {job.Headline}");
         AutomationProperties.SetAutomationId(more, "chat.background.more");
         return more;
     }
@@ -723,7 +714,7 @@ public sealed class BackgroundTasksPanel : UserControl
         _detailMeta = new TextBlock
         {
             Text = metaText,
-            FontSize = 11.5,
+            FontSize = 12,
             Foreground = ThemeBrushes.Get("TextFillColorSecondaryBrush"),
             TextWrapping = TextWrapping.Wrap,
             Visibility = metaText.Length > 0 ? Visibility.Visible : Visibility.Collapsed,

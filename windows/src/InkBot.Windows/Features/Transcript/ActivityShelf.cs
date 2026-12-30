@@ -1,4 +1,8 @@
-using System.Text.Json.Nodes;
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
+using InkBot.Features.Settings;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Windows.UI.ViewManagement;
 using Hermes.Core.Activity;
 using Hermes.Core.Chat;
 using Hermes.Core.Net;
@@ -19,13 +23,34 @@ public sealed class ActivityShelf
     private readonly ActivityStore _store;
     private readonly BackgroundTasksPanel _backgroundPanel;
     private readonly Border _card = new();
+    private readonly Button _header = new()
+    {
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
+        HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        Padding = new Thickness(NativeDesign.PadX, NativeDesign.PadY, NativeDesign.PadX, NativeDesign.PadY),
+        IsTabStop = true, UseSystemFocusVisuals = true,
+    };
+    private readonly ScrollViewer _details = new()
+    {
+        MaxHeight = 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollMode = ScrollMode.Disabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        Margin = new Thickness(NativeDesign.PadX, 0, NativeDesign.PadX, NativeDesign.PadY),
+        Visibility = Visibility.Collapsed,
+    };
+    private readonly UISettings _settings = new();
+    private Microsoft.UI.System.ThemeSettings? _windowTheme;
+    private FrameworkElement? _host;
+    private bool _narrow;
+    private bool Animate => _settings.AnimationsEnabled && !ThemeService.SystemHighContrast && !ThemeService.State.HighContrast;
     private readonly Microsoft.UI.Dispatching.DispatcherQueue _ui = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
     private readonly Dictionary<string, BotDeliveryState> _dismissedTeammates = [];
     private IReadOnlyList<BotDeliveryRow> _teammates = [];
     private bool _teammatesUnsupported;
     private bool _teammatesPolling;
+    private Button? _teammatesButton;
+    private Button? _backgroundButton;
     private bool _teammatesOpen;
-    private bool _open = true;
+    private bool _open;
     private bool _backgroundOpen;
     private string? _lastKey;
     private static readonly Dictionary<string, string> SteerDrafts = [];
@@ -40,15 +65,89 @@ public sealed class ActivityShelf
         _session = session;
         _store = store;
         _backgroundPanel = new BackgroundTasksPanel(session, store);
-        _backgroundPanel.ProcessesChanged += () => Refresh(force: true);
-        _card.Padding = new Thickness(12, 8, 12, 8);
-        _card.CornerRadius = new CornerRadius(10);
-        _card.Background = Res<Brush>("InkBotPromptCardBrush");
-        _card.BorderBrush = Res<Brush>("InkBotPromptEdgeBrush");
+        // The process panel already refreshes its own output and timers. Keep other controls focused.
+        _backgroundPanel.ProcessesChanged += () => Refresh();
+        var panel = new StackPanel();
+        panel.Children.Add(_header);
+        panel.Children.Add(_details);
+        _card.Child = panel;
+        AutomationProperties.SetAutomationId(_header, "chat.shelf.toggle");
+        _header.Click += (_, _) => ToggleShelf();
         _card.BorderThickness = new Thickness(1);
         _card.Visibility = Visibility.Collapsed;
-        _card.Loaded += (_, _) => { _backgroundPanel.SetAttached(true); _ = RefreshTeammateWaitsAsync(); };
-        _card.Unloaded += (_, _) => _backgroundPanel.SetAttached(false);
+        _card.KeyDown += (_, e) =>
+        {
+            if (!_open || e.Handled || e.Key != global::Windows.System.VirtualKey.Escape) return;
+            e.Handled = true;
+            ToggleShelf();
+        };
+        _card.Loaded += OnLoaded;
+        _card.Unloaded += OnUnloaded;
+    }
+
+    private void OnLoaded(object sender, RoutedEventArgs args)
+    {
+        _host = _card.Parent as FrameworkElement;
+        if (_host != null) _host.SizeChanged += OnHostSizeChanged;
+        if (App.Window is { } window)
+        {
+            _windowTheme = Microsoft.UI.System.ThemeSettings.CreateForWindowId(window.AppWindow.Id);
+            _windowTheme.Changed += OnSystemChanged;
+        }
+        _settings.ColorValuesChanged += OnSystemChanged;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _settings.AnimationsEnabledChanged += OnSystemChanged;
+        _settings.TextScaleFactorChanged += OnSystemChanged;
+        ThemeService.Changed += OnAppearanceChanged;
+        _backgroundPanel.SetAttached(true);
+        OnAppearanceChanged();
+        _ = RefreshTeammateWaitsAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs args)
+    {
+        ThemeService.Changed -= OnAppearanceChanged;
+        _settings.ColorValuesChanged -= OnSystemChanged;
+        if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041)) _settings.AnimationsEnabledChanged -= OnSystemChanged;
+        _settings.TextScaleFactorChanged -= OnSystemChanged;
+        if (_windowTheme != null) _windowTheme.Changed -= OnSystemChanged;
+        _windowTheme = null;
+        if (_host != null) _host.SizeChanged -= OnHostSizeChanged;
+        _host = null;
+        _backgroundPanel.SetAttached(false);
+    }
+
+    private void OnSystemChanged(object sender, object args) => _ui.TryEnqueue(() =>
+    {
+        if (!_card.IsLoaded || AppShutdown.Stopping) return;
+        ThemeService.RefreshContrastBrushes();
+        OnAppearanceChanged();
+    });
+
+    // Measure the available chat column, never the shrink-wrapped button itself.
+    private bool Narrow => _host is { ActualWidth: > 0 } host && host.ActualWidth < 320 * _settings.TextScaleFactor;
+
+    private void OnHostSizeChanged(object sender, SizeChangedEventArgs args)
+    {
+        if (_narrow == Narrow) return;
+        _narrow = Narrow;
+        if (!_open) Refresh(force: true);
+    }
+
+    private void OnAppearanceChanged()
+    {
+        _narrow = Narrow;
+        _backgroundPanel.AnimateMeter = Animate;
+        _card.Background = Res<Brush>("InkBotPromptCardBrush");
+        _card.BorderBrush = Res<Brush>("InkBotPromptEdgeBrush");
+        Refresh(force: true);
+    }
+
+    private void ToggleShelf()
+    {
+        _open = !_open;
+        if (_open && _backgroundPanel.RunningProcesses.Count > 0) _backgroundOpen = true;
+        Refresh(force: true);
+        _header.Focus(FocusState.Programmatic);
     }
 
     private async Task RefreshTeammateWaitsAsync()
@@ -86,34 +185,51 @@ public sealed class ActivityShelf
         var teammates = VisibleTeammates();
         if (_card.IsLoaded && (_session.Busy || bg.Count > 0)) _backgroundPanel.EnsurePolling();
         if (bg.Count == 0) _backgroundOpen = false;
+
         if (teammates.Count == 0) _teammatesOpen = false;
 
-        if (a.IsEmpty && bg.Count == 0 && teammates.Count == 0)
+        if (a.Todos.Count == 0 && a.RetainedTodos.Count == 0 && a.Subagents.Count == 0 && a.Goal == null
+            && a.UnreadHelperFailures.Count == 0 && bg.Count == 0 && teammates.Count == 0)
         {
+            _open = false;
+            _backgroundButton = _teammatesButton = null;
             _lastKey = null;
             UiTree.DetachFromParent(_backgroundPanel);
             UiTree.DeactivateProgressRings(_card);
             _card.Visibility = Visibility.Collapsed;
-            _card.Child = null;
+            _header.Content = null;
+            _details.Content = null;
+            _details.Visibility = Visibility.Collapsed;
             return;
         }
-        var todos = a.LiveTodos ?? a.RetainedTodos;
+        var todos = a.LiveTodos is { Count: > 0 } current ? current : a.RetainedTodos;
+        var helpers = a.Subagents.Concat(a.UnreadHelperFailures).DistinctBy(child => child.Id).ToList();
         var key = $"{_open}|{_backgroundOpen}|{_teammatesOpen}|{a.HasLiveSubagents}|{a.Control.PendingAction}|{a.Goal?.Title}|{a.Goal?.Status}|"
             + $"{string.Join(";", todos.Select(t => $"{t.Status}:{t.Content}"))}|"
             + $"{string.Join(";", a.Subagents.Select(c => $"{c.Id}:{(int)c.Status}:{c.Goal}:{SubagentWords.RowLine(c)}"))}|"
-            + $"{string.Join(";", bg.Select(b => $"{b.Id}:{b.Headline}:{b.StatusLine}"))}|"
+            + $"{string.Join(";", bg.Select(b => $"{b.Id}:{b.FullHeadline}"))}|"
             + $"{string.Join(";", teammates.Select(t => $"{t.DeliveryId}:{(int)t.State}:{t.StatusLine}"))}";
-        if (!force && key == _lastKey && _card.Child != null) return;
+        key += $"|live:{a.LiveTodos != null}|failed:{string.Join(";", a.UnreadHelperFailures.Select(c => c.Id))}";
+        if (!force && key == _lastKey) return;
         _lastKey = key;
+        _backgroundButton = _teammatesButton = null;
 
         _card.Visibility = Visibility.Visible;
+        _card.HorizontalAlignment = _open ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        _card.CornerRadius = _header.CornerRadius = new CornerRadius(_open ? NativeDesign.ExpandedRadius : NativeDesign.Radius);
+        var ids = a.LiveSubagents.Select(c => c.Id).Distinct().ToArray();
+        var chinese = WorkCapsule.Chinese;
+        var hasPlanOrHelpers = a.LiveTodos is { Count: > 0 } || ids.Length > 0;
         var chips = new List<string>();
-        if (a.LiveTodos is { } live) chips.Add(TodoRules.ChipWords(live, false));
+        if (a.LiveTodos is { Count: > 0 } live)
+            chips.Add(chinese ? $"待办 {live.Count(t => t.Status == TodoStatus.Completed)}/{live.Count}" : TodoRules.ChipWords(live, false));
         else if (a.RetainedTodos.Count > 0) chips.Add(TodoRules.ChipWords(a.RetainedTodos, true));
-        if (a.Subagents.Count > 0)
-            chips.Add(a.HasLiveSubagents ? SubagentRules.ChipWords(a.LiveSubagents.Count) : SubagentWords.CountLine(a.Subagents));
-        if (bg.Count > 0 && BackgroundProcess.FormatChipWords(bg) is { } bgChip)
-            chips.Add(bgChip);
+        if (helpers.Count > 0)
+            chips.Add(ids.Length == 0 ? SubagentWords.CountLine(helpers) : chinese ? $"{ids.Length} 个助手" : SubagentRules.ChipWords(ids.Length));
+        if (a.HasLiveSubagents && a.UnreadHelperFailures.Count > 0)
+            chips.Add(SubagentWords.CountLine(a.UnreadHelperFailures));
+        var jobIndex = chips.Count;
+        if (bg.Count > 0) chips.Add(WorkCapsule.JobTitle(bg, hasPlanOrHelpers));
         if (teammates.Count > 0)
             chips.Add(TeammateWaitsSummary.From(teammates).PillWords);
         if (a.Goal is { } goal) chips.Add(ControlRules.ChipWords(goal));
@@ -121,26 +237,41 @@ public sealed class ActivityShelf
         UiTree.DetachFromParent(_backgroundPanel);
         UiTree.DeactivateProgressRings(_card);
 
-        var stack = new StackPanel { Spacing = 6 };
-        var header = new Button
-        {
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-        };
-        var headRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (a.HasLiveSubagents || bg.Count > 0 || teammates.Any(t => t.IsWorking))
-            headRow.Children.Add(new ProgressRing { IsActive = true, Width = 12, Height = 12 });
-        headRow.Children.Add(new TextBlock { Text = string.Join(" · ", chips), FontSize = 12.5, FontWeight = FontWeights.SemiBold });
-        headRow.Children.Add(new FontIcon { Glyph = _open ? "" : "", FontSize = 9 });
-        header.Content = headRow;
-        header.Click += (_, _) => { _open = !_open; Refresh(force: true); };
-        stack.Children.Add(header);
+        var summary = string.Join(" · ", chips);
+        var mixed = (hasPlanOrHelpers && bg.Count > 0) || (a.LiveTodos is { Count: > 0 } && ids.Length > 0);
+        var compact = !_open && teammates.Count == 0 && a.Control.PendingAction == null && a.UnreadHelperFailures.Count == 0
+            && (hasPlanOrHelpers || bg.Count > 0)
+            && !(_narrow && mixed);
+        var content = new Grid { ColumnSpacing = NativeDesign.Gap, IsHitTestVisible = false };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        FrameworkElement label = compact
+            ? WorkCapsule.Build(a, ids, bg, Animate, ThemeService.SystemHighContrast || ThemeService.State.HighContrast)
+            : new TextBlock
+            {
+                Text = summary, FontSize = NativeDesign.SummarySize, FontWeight = FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+        var arrow = WorkCapsule.Chevron(_open);
+        Grid.SetColumn(arrow, 1);
+        AutomationProperties.SetAccessibilityView(label, AccessibilityView.Raw);
+        AutomationProperties.SetAccessibilityView(arrow, AccessibilityView.Raw);
+        content.Children.Add(label);
+        content.Children.Add(arrow);
+        _header.Content = content;
+        if (bg.Count == 1) chips[jobIndex] = $"{NativeDesign.BackgroundCount(1, chinese)} · {bg[0].FullHeadline}";
+        var spoken = string.Join(" · ", chips);
+        AutomationProperties.SetName(_header, spoken);
+        AutomationProperties.SetItemStatus(_header, _open ? (chinese ? "已展开" : "Expanded") : (chinese ? "已收起" : "Collapsed"));
+        ToolTipService.SetToolTip(_header, spoken);
+        _details.Visibility = _open ? Visibility.Visible : Visibility.Collapsed;
+        var stack = new StackPanel { Spacing = NativeDesign.Gap };
         if (_open)
         {
             foreach (var t in todos) stack.Children.Add(TodoRow(t));
-            if (a.Subagents.Count > 1)
-                stack.Children.Add(HelperStatusRows.BuildDisclosureRow(_session, a.Subagents, _store));
-            foreach (var child in a.Subagents) stack.Children.Add(HelperRow(_session, child, compact: true, _store));
+            if (helpers.Count > 1)
+                stack.Children.Add(HelperStatusRows.BuildDisclosureRow(_session, helpers, _store));
+            foreach (var child in helpers) stack.Children.Add(HelperRow(_session, child, compact: true, _store));
             if (bg.Count > 0)
             {
                 stack.Children.Add(BackgroundPiece(bg));
@@ -157,7 +288,7 @@ public sealed class ActivityShelf
             }
             if (a.Goal is { } g) stack.Children.Add(GoalRow(g, a.Control.PendingAction != null));
         }
-        _card.Child = stack;
+        _details.Content = _open ? stack : null;
     }
 
     /// [v0.23.3+] "Waiting on Teammates" shelf disclosure piece (`bot_delivery.list`).
@@ -169,7 +300,7 @@ public sealed class ActivityShelf
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var label = new TextBlock { Text = "Waiting on Teammates", FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = "Waiting on Teammates", FontSize = NativeDesign.SummarySize, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         grid.Children.Add(label);
 
         var overview = new TextBlock
@@ -182,13 +313,7 @@ public sealed class ActivityShelf
         Grid.SetColumn(overview, 1);
         grid.Children.Add(overview);
 
-        var chevron = new FontIcon
-        {
-            Glyph = _teammatesOpen ? "\uE70E" : "\uE70D",
-            FontSize = 10,
-            Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var chevron = WorkCapsule.Chevron(_teammatesOpen);
         Grid.SetColumn(chevron, 2);
         grid.Children.Add(chevron);
 
@@ -202,8 +327,16 @@ public sealed class ActivityShelf
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(btn, "chat.shelf.teammates");
-        btn.Click += (_, _) => { _teammatesOpen = !_teammatesOpen; Refresh(force: true); };
+        AutomationProperties.SetAutomationId(btn, "chat.shelf.teammates");
+        AutomationProperties.SetName(btn, $"Waiting on Teammates · {summary.OverviewValue}");
+        AutomationProperties.SetItemStatus(btn, _teammatesOpen ? "Expanded" : "Collapsed");
+        _teammatesButton = btn;
+        btn.Click += (_, _) =>
+        {
+            _teammatesOpen = !_teammatesOpen;
+            Refresh(force: true);
+            (_teammatesButton ?? _header).Focus(FocusState.Programmatic);
+        };
         return btn;
     }
 
@@ -216,12 +349,12 @@ public sealed class ActivityShelf
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var text = new StackPanel { Spacing = 2 };
-            text.Children.Add(new TextBlock { Text = $"{row.Target} · {row.StatusLine}", FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = $"{row.Target} · {row.StatusLine}", FontSize = NativeDesign.SummarySize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             if (row.Preview.Length > 0)
-                text.Children.Add(new TextBlock { Text = row.Preview, FontSize = 11.5, Foreground = Res<Brush>("TextFillColorSecondaryBrush"), MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock { Text = row.Preview, FontSize = 12, Foreground = Res<Brush>("TextFillColorSecondaryBrush"), MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis });
             g.Children.Add(text);
 
-            var dismiss = new Button { Content = "Dismiss", Padding = new Thickness(8, 2, 8, 2), FontSize = 11.5 };
+            var dismiss = new Button { Content = "Dismiss", Padding = new Thickness(8, 2, 8, 2), FontSize = 12 };
             var captured = row;
             dismiss.Click += (_, _) => { _dismissedTeammates[captured.DeliveryId] = captured.State; Refresh(force: true); };
             Grid.SetColumn(dismiss, 1);
@@ -231,7 +364,7 @@ public sealed class ActivityShelf
         panel.Children.Add(new TextBlock
         {
             Text = BotDeliveryRow.NeverResentNotice,
-            FontSize = 11,
+            FontSize = 12,
             Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
             TextWrapping = TextWrapping.Wrap,
         });
@@ -247,12 +380,12 @@ public sealed class ActivityShelf
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        grid.Children.Add(new ProgressRing { IsActive = true, Width = 12, Height = 12, VerticalAlignment = VerticalAlignment.Center });
+        grid.Children.Add(WorkCapsule.Meter(Animate));
 
         var label = new TextBlock
         {
             Text = "Background",
-            FontSize = 13,
+            FontSize = NativeDesign.SummarySize,
             FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
         };
@@ -269,13 +402,7 @@ public sealed class ActivityShelf
         Grid.SetColumn(count, 2);
         grid.Children.Add(count);
 
-        var chevron = new FontIcon
-        {
-            Glyph = _backgroundOpen ? "\uE70E" : "\uE70D",
-            FontSize = 10,
-            Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        var chevron = WorkCapsule.Chevron(_backgroundOpen);
         Grid.SetColumn(chevron, 3);
         grid.Children.Add(chevron);
 
@@ -289,12 +416,15 @@ public sealed class ActivityShelf
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(piece, "chat.shelf.background");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(piece, BackgroundProcess.FormatChipWords(running) ?? "Background task");
+        AutomationProperties.SetAutomationId(piece, "chat.shelf.background");
+        AutomationProperties.SetName(piece, BackgroundProcess.FormatChipWords(running) ?? "Background task");
+        AutomationProperties.SetItemStatus(piece, _backgroundOpen ? "Expanded" : "Collapsed");
+        _backgroundButton = piece;
         piece.Click += (_, _) =>
         {
             _backgroundOpen = !_backgroundOpen;
             Refresh(force: true);
+            (_backgroundButton ?? _header).Focus(FocusState.Programmatic);
         };
         return piece;
     }
@@ -305,14 +435,21 @@ public sealed class ActivityShelf
         {
             TodoStatus.Completed => "", TodoStatus.InProgress => "", TodoStatus.Cancelled => "", _ => "",
         };
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(t.Parent == null ? 0 : 18, 0, 0, 0) };
-        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = 12, Foreground = Res<Brush>("TextFillColorSecondaryBrush") });
-        var text = new TextBlock { Text = t.Content, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        var row = new Grid { ColumnSpacing = NativeDesign.Gap, Margin = new Thickness(t.Parent == null ? 0 : 18, 0, 0, 0) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var icon = new FontIcon { Glyph = glyph, FontSize = 12, Foreground = Res<Brush>("TextFillColorSecondaryBrush") };
+        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
+        row.Children.Add(icon);
+        var text = new TextBlock { Text = t.Content, FontSize = NativeDesign.SummarySize, TextWrapping = TextWrapping.Wrap };
         if (t.Status is TodoStatus.Completed or TodoStatus.Cancelled)
         {
             text.Foreground = Res<Brush>("TextFillColorTertiaryBrush");
             text.TextDecorations = Windows.UI.Text.TextDecorations.Strikethrough;
         }
+        Grid.SetColumn(text, 1);
+        var state = t.Status == TodoStatus.InProgress ? "In progress" : t.Status.ToString();
+        AutomationProperties.SetName(text, $"{state}: {t.Content}");
         row.Children.Add(text);
         return row;
     }
@@ -327,13 +464,14 @@ public sealed class ActivityShelf
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var titleBtn = new Button
         {
-            Content = new TextBlock { Text = child.Goal, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
+            Content = new TextBlock { Text = child.Goal, FontSize = NativeDesign.SummarySize, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis },
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
         };
+        AutomationProperties.SetName(titleBtn, SubagentWords.RowAccessibilityLabel(child));
         titleBtn.Click += async (_, _) => await HelperStatusRows.ShowTailDialogAsync(titleBtn.XamlRoot, session, child, store);
         top.Children.Add(titleBtn);
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
@@ -346,11 +484,12 @@ public sealed class ActivityShelf
         right.Children.Add(status);
         var detailsBtn = new Button
         {
-            Content = "Details", FontSize = 11, Padding = new Thickness(8, 2, 8, 2),
+            Content = "Details", FontSize = 12, Padding = new Thickness(8, 2, 8, 2),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(1),
             BorderBrush = Res<Brush>("CardStrokeColorDefaultBrush"), CornerRadius = new CornerRadius(6),
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(detailsBtn, "activity.helper.details." + child.Id);
+        AutomationProperties.SetAutomationId(detailsBtn, "activity.helper.details." + child.Id);
+        AutomationProperties.SetName(detailsBtn, $"Details: {child.Goal}");
         detailsBtn.Click += async (_, _) => await HelperStatusRows.ShowTailDialogAsync(detailsBtn.XamlRoot, session, child, store);
         right.Children.Add(detailsBtn);
         Grid.SetColumn(right, 1);
@@ -361,10 +500,10 @@ public sealed class ActivityShelf
             Text = SubagentWords.RowLine(child), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = compact ? 1 : 3,
             TextWrapping = TextWrapping.Wrap, Foreground = Res<Brush>("TextFillColorSecondaryBrush"),
         });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(stack, SubagentWords.RowAccessibilityLabel(child));
+        AutomationProperties.SetName(stack, SubagentWords.RowAccessibilityLabel(child));
         if (child.IsLive && session.RuntimeId is { } runtime)
         {
-            var note = new TextBlock { FontSize = 11, Foreground = Res<Brush>("TextFillColorTertiaryBrush"), Visibility = Visibility.Collapsed };
+            var note = new TextBlock { FontSize = 12, Foreground = Res<Brush>("TextFillColorTertiaryBrush"), Visibility = Visibility.Collapsed };
             var steerRow = new Grid { ColumnSpacing = 6, Margin = new Thickness(0, 4, 0, 0) };
             steerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             steerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -374,9 +513,12 @@ public sealed class ActivityShelf
                 PlaceholderText = SubagentWords.SteerPlaceholder, FontSize = 12,
                 Text = SteerDrafts.TryGetValue(child.Id, out var savedDraft) ? savedDraft : "",
             };
+            AutomationProperties.SetName(box, $"{SubagentWords.SteerPlaceholder}: {child.Goal}");
             box.TextChanged += (_, _) => SteerDrafts[child.Id] = box.Text;
             var steer = new Button { Content = SubagentWords.Steer, FontSize = 12 };
             var stop = new Button { Content = SubagentWords.Stop, FontSize = 12 };
+            AutomationProperties.SetName(steer, $"{SubagentWords.Steer}: {child.Goal}");
+            AutomationProperties.SetName(stop, $"{SubagentWords.Stop}: {child.Goal}");
             Grid.SetColumn(steer, 1);
             Grid.SetColumn(stop, 2);
             steerRow.Children.Add(box);
@@ -422,7 +564,7 @@ public sealed class ActivityShelf
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var words = new StackPanel();
-        words.Children.Add(new TextBlock { Text = goal.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        words.Children.Add(new TextBlock { Text = goal.Title, FontSize = NativeDesign.SummarySize, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
         words.Children.Add(new TextBlock { Text = ControlRules.ChipWords(goal), FontSize = 12, Foreground = Res<Brush>("TextFillColorSecondaryBrush") });
         grid.Children.Add(words);
         var menu = new MenuFlyout();
@@ -449,7 +591,7 @@ public sealed class ActivityShelf
         }
         var more = new Button { Content = new FontIcon { Glyph = "", FontSize = 12 }, Flyout = menu, Padding = new Thickness(6, 4, 6, 4) };
         // [WIN-55] ActivityShelfView.swift: `more.accessibilityLabel = "Goal Actions"`.
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, "Goal Actions");
+        AutomationProperties.SetName(more, "Goal Actions");
         Grid.SetColumn(more, 1);
         grid.Children.Add(more);
         return grid;

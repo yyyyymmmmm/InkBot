@@ -349,6 +349,13 @@ public static class ThemeService
         catch (Exception x) { AppLog.Note("settings", $"contrast text colour not read: {x.GetType().Name}"); return new SolidColorBrush(colour); }
     }
 
+    // Shared design values are RGB, not ARGB. Use the system's own text ink in contrast themes.
+    internal static Brush WorkInk(uint light, uint dark)
+    {
+        if (SystemHighContrast || State.HighContrast) return ThemeBrushes.Get("TextFillColorPrimaryBrush");
+        return new SolidColorBrush(ToColor(Hermes.Core.Settings.Rgba.Hex(Dark ? dark : light)));
+    }
+
     private static ResourceDictionary ThemeDictionary(ResourceDictionary resources, string theme)
     {
         if (resources.ThemeDictionaries.TryGetValue(theme, out var found) && found is ResourceDictionary d) return d;

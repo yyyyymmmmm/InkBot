@@ -1,3 +1,4 @@
+using NativeDesign = Hermes.Core.Settings.NativeDesign;
 using Hermes.Core.BotPages;
 using Hermes.Core.Shell;
 using InkBot.Features.Transcript;
@@ -16,11 +17,12 @@ namespace InkBot.Shell;
 internal sealed class AllToolsPanel
 {
     internal sealed record Choice(string Id, bool Pin);
+    private const int ActionSide = 32;
     private const string ViewKey = "allToolsView";
     private readonly ContentDialog _dialog = new();
-    private readonly Grid _body = new() { RowSpacing = 14 };
+    private readonly Grid _body = new() { RowSpacing = NativeDesign.SpaceM };
     private readonly TextBox _filter = new() { PlaceholderText = "Filter tools", CornerRadius = new(8) };
-    private readonly StackPanel _groups = new() { Spacing = 18, Margin = new(2, 2, 12, 4) };
+    private readonly StackPanel _groups = new() { Spacing = NativeDesign.SpaceL, Margin = new(2, 2, NativeDesign.SpaceM, NativeDesign.SpaceXS) };
     private readonly ScrollViewer _scroll = new() { HorizontalScrollMode = ScrollMode.Disabled, IsTabStop = false };
     private readonly Button _switch;
     private readonly ToolLauncher _launcher;
@@ -42,7 +44,7 @@ internal sealed class AllToolsPanel
         _body.RowDefinitions.Add(new() { Height = GridLength.Auto });
         _body.RowDefinitions.Add(new() { Height = new(1, GridUnitType.Star) });
 
-        var header = new Grid { ColumnSpacing = 6 };
+        var header = new Grid { ColumnSpacing = NativeDesign.SpaceS };
         header.ColumnDefinitions.Add(new());
         header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -51,13 +53,13 @@ internal sealed class AllToolsPanel
             Text = "All Tools", FontSize = 22, FontWeight = FontWeights.SemiBold,
             VerticalAlignment = VerticalAlignment.Center,
         });
-        _switch = IconButton("all-tools.view", "List view", "\uEA37", () =>
+        _switch = IconButton("all-tools.view", "List view", ShellIcons.ListView, () =>
         {
             _list = !_list;
             FilePreferences.Shared.Set(ViewKey, _list ? "list" : "grid");
             LayoutTools();
         });
-        var close = IconButton("all-tools.close", "Close", "\uE711", Dismiss);
+        var close = IconButton("all-tools.close", "Close", ShellIcons.Close, Dismiss);
         Grid.SetColumn(_switch, 1);
         Grid.SetColumn(close, 2);
         header.Children.Add(_switch);
@@ -123,7 +125,7 @@ internal sealed class AllToolsPanel
         var columns = narrow || _list ? 1 : _body.Width < 600 ? 2 : 3;
         if (_columns == columns) return;
         _columns = columns;
-        SetIcon(_switch, _list ? "Grid view" : "List view", _list ? "\uE80A" : "\uEA37");
+        SetIcon(_switch, _list ? "Grid view" : "List view", _list ? ShellIcons.GridView : ShellIcons.ListView);
         DrawGroups();
     }
 
@@ -136,9 +138,9 @@ internal sealed class AllToolsPanel
             _groups.Children.Add(new TextBlock { Text = "No tools found", Foreground = ThemeBrushes.Get("InkBotLabel2Brush") });
         foreach (var group in _launcher.Groups)
         {
-            var section = new StackPanel { Spacing = 8 };
+            var section = new StackPanel { Spacing = NativeDesign.SpaceS };
             section.Children.Add(new TextBlock { Text = group.Title, FontSize = 14, FontWeight = FontWeights.SemiBold });
-            var grid = new Grid { ColumnSpacing = 10, RowSpacing = _columns == 1 ? 4 : 10 };
+            var grid = new Grid { ColumnSpacing = NativeDesign.SpaceS, RowSpacing = _columns == 1 ? NativeDesign.SpaceXS : NativeDesign.SpaceS };
             for (var i = 0; i < _columns; i++) grid.ColumnDefinitions.Add(new());
             for (var i = 0; i < group.PlaceIds.Count; i++)
             {
@@ -175,7 +177,7 @@ internal sealed class AllToolsPanel
         var list = _columns == 1;
         var detail = _details.GetValueOrDefault(place.Id);
         var tile = new Grid();
-        var content = new Grid { ColumnSpacing = 12, RowSpacing = 8 };
+        var content = new Grid { ColumnSpacing = NativeDesign.SpaceM, RowSpacing = NativeDesign.SpaceS };
         if (list)
         {
             content.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -195,7 +197,7 @@ internal sealed class AllToolsPanel
         };
         content.Children.Add(new FontIcon
         {
-            Glyph = place.Glyph, FontSize = list ? 17 : 21, Foreground = ThemeBrushes.Get(tint),
+            Glyph = place.Glyph, FontSize = list ? NativeDesign.IconSmall : NativeDesign.IconRegular, Foreground = ThemeBrushes.Get(tint),
             HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center,
         });
         var labels = new StackPanel { Spacing = 2 };
@@ -215,7 +217,11 @@ internal sealed class AllToolsPanel
         {
             Content = content, HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = list ? VerticalAlignment.Center : VerticalAlignment.Top,
-            Padding = list ? new(14, 7, 42, 7) : new(14, 13, 12, 12), CornerRadius = new(10),
+            // Reserve the trailing pin target plus its outer inset and a text gap.
+            Padding = list
+                ? new(NativeDesign.SpaceM, NativeDesign.SpaceS, ActionSide + NativeDesign.SpaceXS + NativeDesign.SpaceS, NativeDesign.SpaceS)
+                : new(NativeDesign.SpaceM),
+            CornerRadius = new(10),
             Background = ThemeBrushes.Get("CardBackgroundFillColorDefaultBrush"), MinHeight = list ? 44 : 96,
         };
         AutomationProperties.SetAutomationId(open, "all-tools.open." + place.Id);
@@ -224,11 +230,11 @@ internal sealed class AllToolsPanel
         _buttons[place.Id] = open;
         tile.Children.Add(open);
         // Keep Pin a separate tab stop and hit target. Opening a tool never changes Places.
-        var pin = IconButton("all-tools.pin." + place.Id, $"Move {place.Title} to Places", "\uE718",
+        var pin = IconButton("all-tools.pin." + place.Id, $"Move {place.Title} to Places", ShellIcons.Pin,
             () => Select(place.Id, true));
         pin.HorizontalAlignment = HorizontalAlignment.Right;
         pin.VerticalAlignment = list ? VerticalAlignment.Center : VerticalAlignment.Top;
-        pin.Margin = new(0, list ? 0 : 5, 5, 0);
+        pin.Margin = new(0, list ? 0 : NativeDesign.SpaceXS, NativeDesign.SpaceXS, 0);
         tile.Children.Add(pin);
         return tile;
     }
@@ -238,7 +244,7 @@ internal sealed class AllToolsPanel
         var button = new Button
         {
             Style = (Style)Application.Current.Resources["QuietButtonStyle"],
-            Padding = new(0), Width = 32, Height = 32, Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
+            Padding = new(0), Width = ActionSide, Height = ActionSide, Foreground = ThemeBrushes.Get("InkBotLabel2Brush"),
         };
         AutomationProperties.SetAutomationId(button, id);
         SetIcon(button, name, glyph);
@@ -248,7 +254,7 @@ internal sealed class AllToolsPanel
 
     private static void SetIcon(Button button, string name, string glyph)
     {
-        button.Content = new FontIcon { Glyph = glyph, FontSize = 14 };
+        button.Content = new FontIcon { Glyph = glyph, FontSize = NativeDesign.IconSmall };
         ToolTipService.SetToolTip(button, name);
         AutomationProperties.SetName(button, name);
     }
