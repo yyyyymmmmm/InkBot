@@ -1920,7 +1920,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             switch self.jumpButton.mode {
             case .approval: self.jumpToApproval()
             case .ask: self.jumpToWaitingAsk()
-            case .latest: self.jumpToLatest()
+            case .latest:
+                Haptics.play(.selection)
+                self.jumpToLatest()
             }
         }
         jumpButton.onSizeChange = { [weak self] in

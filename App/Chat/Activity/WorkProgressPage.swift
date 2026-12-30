@@ -48,12 +48,22 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
         titleLabel.accessibilityTraits = .header
         let close = UIButton(type: .close)
         close.accessibilityLabel = String(localized: "Close")
-        close.addAction(UIAction { [weak self] _ in self?.dismiss(animated: !InkBotMotion.reduced) }, for: .touchUpInside)
+        close.addAction(UIAction { [weak self] _ in
+            guard let self, !self.isBeingDismissed else { return }
+            Haptics.play(.soft)
+            self.dismiss(animated: !InkBotMotion.reduced)
+        }, for: .touchUpInside)
         resize.tintColor = ChatPalette.label2
-        resize.addAction(UIAction { [weak self] _ in self?.setLarge(self?.sheetPresentationController?.selectedDetentIdentifier != .large) }, for: .touchUpInside)
+        resize.addAction(UIAction { [weak self] _ in
+            guard let self, self.sheetPresentationController?.selectedDetentIdentifier == .large else { return }
+            Haptics.play(.selection)
+            self.setLarge(false)
+        }, for: .touchUpInside)
         updateResize()
         for button in [resize, close] {
-            button.widthAnchor.constraint(equalToConstant: dp(44)).isActive = true
+            let width = button.widthAnchor.constraint(equalToConstant: dp(44))
+            if button === resize { width.priority = .defaultHigh } // Allow the stack to collapse the hidden control.
+            width.isActive = true
             button.heightAnchor.constraint(equalToConstant: dp(44)).isActive = true
         }
         let bar = UIStackView(arrangedSubviews: [titleLabel, resize, close])
@@ -118,7 +128,11 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
             jobMeter.widthAnchor.constraint(equalToConstant: dp(JobMeter.width)),
             jobMeter.heightAnchor.constraint(equalToConstant: dp(JobMeter.height)),
         ])
-        jobsButton.addAction(UIAction { [weak self] _ in self?.onJobs?() }, for: .touchUpInside)
+        jobsButton.addAction(UIAction { [weak self] _ in
+            guard let self, !self.isBeingDismissed, let open = self.onJobs else { return }
+            Haptics.play(.selection)
+            open()
+        }, for: .touchUpInside)
         jobsButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
         empty.text = String(localized: "Result unconfirmed")
         empty.textAlignment = .center
@@ -141,9 +155,10 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
 
     private func updateResize() {
         let large = sheetPresentationController?.selectedDetentIdentifier == .large
-        resize.setImage(UIImage(systemName: large ? "chevron.down.circle.fill" : "chevron.up.circle.fill",
+        resize.isHidden = !large
+        resize.setImage(UIImage(systemName: "chevron.down.circle.fill",
                                 withConfiguration: UIImage.SymbolConfiguration(pointSize: dp(28), weight: .regular)), for: .normal)
-        resize.accessibilityLabel = large ? String(localized: "Minimize") : String(localized: "Expand")
+        resize.accessibilityLabel = String(localized: "Minimize")
     }
 
     override func viewDidAppear(_ animated: Bool) {

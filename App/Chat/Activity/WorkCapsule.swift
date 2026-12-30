@@ -59,6 +59,10 @@ final class WorkCapsule: UIView {
     let clock = UIImageView()
     private let track = CAShapeLayer()
     private let arc = CAShapeLayer()
+    private let sheen = CAGradientLayer()
+    private let sheenMask = CAShapeLayer()
+    private var planRunning = false
+    private var sweepingRatio: CGFloat = 0
     private let meter = JobMeter()
     var measuredJob: String? { meter.isHidden ? nil : meter.percentage }
     private var ratio: CGFloat = 0
@@ -112,6 +116,23 @@ final class WorkCapsule: UIView {
             clock.layer.addSublayer(segment)
         }
         arc.strokeEnd = 0
+        if compactPhone {
+            sheen.frame = CGRect(origin: .zero, size: CGSize(width: Self.clockSize, height: Self.clockSize))
+            sheen.type = .conic
+            sheen.startPoint = CGPoint(x: 0.5, y: 0.5)
+            sheen.endPoint = CGPoint(x: 0.5, y: 0)
+            let light = UIColor(hex: 0xA5F6FF)
+            let clear = light.withAlphaComponent(0).cgColor
+            sheen.colors = [clear, light.cgColor, clear]
+            sheenMask.frame = sheen.bounds
+            sheenMask.path = arc.path
+            sheenMask.fillColor = nil
+            sheenMask.strokeColor = UIColor.black.cgColor
+            sheenMask.lineWidth = arc.lineWidth
+            sheen.mask = sheenMask
+            sheen.isHidden = true
+            clock.layer.addSublayer(sheen)
+        }
 
         for name in [InkBotAccessibility.didChange, UIAccessibility.reduceMotionStatusDidChangeNotification,
                      AppVisibility.didChange, UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification,
@@ -147,6 +168,7 @@ final class WorkCapsule: UIView {
         mist.isHidden = helpers.isEmpty || failure
         let finished = background == .finished || (planDone && background == .none)
         self.paused = failure || (paused && !runningJob && !finished)
+        planRunning = compactPhone && active && tasksRunning && !paused && !finished && !failure
         completedAt = finished ? (completedAt ?? CACurrentMediaTime()) : nil
         clock.isHidden = !active && !finished && !failure
         if failure || background == .finished {
@@ -198,6 +220,8 @@ final class WorkCapsule: UIView {
         if ratio != arc.strokeEnd || track.isHidden {
             arc.removeAnimation(forKey: "advance")
             arc.strokeEnd = ratio
+            sheenMask.removeAnimation(forKey: "advance")
+            sheenMask.strokeEnd = ratio
             if animate && !InkBotMotion.reduced {
                 let advance = CABasicAnimation(keyPath: "strokeEnd")
                 advance.fromValue = old
@@ -205,6 +229,7 @@ final class WorkCapsule: UIView {
                 advance.duration = Double(NativeDesign.AdvanceMilliseconds) / 1_000
                 advance.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 arc.add(advance, forKey: "advance")
+                if planRunning { sheenMask.add(advance, forKey: "advance") }
             }
         }
         CATransaction.commit()
@@ -310,6 +335,40 @@ final class WorkCapsule: UIView {
 
     override func didMoveToWindow() { super.didMoveToWindow(); syncMotion() }
 
+    // Move only the highlight. The mask follows the real progress, including its advance.
+    private func syncSheen(_ moving: Bool) {
+        guard sheen.superlayer != nil else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        guard moving, planRunning, !isHidden, !clock.isHidden, ratio > 0, ratio < 1 else {
+            sheen.isHidden = true
+            sheen.removeAnimation(forKey: "sweep")
+            sheenMask.removeAnimation(forKey: "advance")
+            return
+        }
+        guard sweepingRatio != ratio || sheen.animation(forKey: "sweep") == nil else { return }
+        sweepingRatio = ratio
+        let end = Double(ratio)
+        let span = end / 4
+        let loop = CAAnimationGroup()
+        loop.preferredFrameRateRange = InkBotMotion.pulseFrameRate
+        let sweep = CABasicAnimation(keyPath: "locations")
+        sweep.fromValue = [0.0, span / 2, span]
+        sweep.toValue = [end - span, end - span / 2, end]
+        let fade = CAKeyframeAnimation(keyPath: "opacity")
+        fade.values = [0, 1, 1, 0]
+        fade.keyTimes = [0, 0.12, 0.88, 1]
+        loop.duration = 2.4
+        sweep.duration = loop.duration
+        fade.duration = loop.duration
+        loop.animations = [sweep, fade]
+        loop.repeatCount = .infinity
+        sheen.opacity = 0
+        sheen.isHidden = false
+        sheen.add(loop, forKey: "sweep")
+    }
+
     @objc private func syncMotion() {
         let moving = !paused && !InkBotMotion.reduced && !bounds.isEmpty && AppVisibility.isViewVisiblyOnScreen(self)
             && window?.windowScene?.activationState != .background
@@ -327,6 +386,7 @@ final class WorkCapsule: UIView {
             }
         } else { mist.removeAnimation(forKey: "drift") }
         if !moving { arc.removeAnimation(forKey: "advance") }
+        syncSheen(moving)
         meter.syncMotion()
         syncCompletion(moving)
         for (index, face) in faces.enumerated() {
