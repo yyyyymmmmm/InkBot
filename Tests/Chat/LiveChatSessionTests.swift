@@ -1059,6 +1059,107 @@ struct LiveChatSessionTests {
         #expect(toolCalls(h.assistant).count == toolCalls(control.assistant).count)
     }
 
+    @Test func repeatedTextAcrossTruncatedReplay() async throws {
+        for extra in [false, true] {
+            let h = try ChatHarness()
+            h.setPage("24", rows: [])
+            let s = h.make()
+            try #require(await h.open())
+            let rid = try #require(s.runtimeSessionId)
+            let replayRead = Mutex(false)
+            h.client.onCall { method, params in
+                switch method {
+                case "prompt.submit": return ["status": "streaming"]
+                case "session.activate":
+                    let text = extra && replayRead.withLock { $0 } ? "A哈哈哈" : "A哈哈"
+                    return ["session_id": .string(rid), "running": true,
+                            "inflight": ["user": "list", "assistant": .string(text), "streaming": true]]
+                case "session.events.since":
+                    replayRead.withLock { $0 = true }
+                    if params["last_seen"]?.int == 5 { return ["latest_seq": 5, "events": [], "truncated": false] }
+                    return ["truncated": true, "latest_seq": 5, "events": [
+                        ["type": "message.delta", "seq": 4, "payload": ["text": "哈"]],
+                        ["type": "message.delta", "seq": 5, "payload": ["text": "哈"]]]]
+                default: return [:]
+                }
+            }
+            s.send("list")
+            await h.emit([h.event("message.start", seq: 1), h.event("message.delta", ["text": "A"], seq: 2)])
+            s.stopObserving()
+            s.start()
+            try #require(await waitUntil { s.lastSeq == 5 && !s.parking })
+            s.flushChanges()
+            let expected = extra ? "A哈哈哈" : "A哈哈"
+            #expect(s.messages.filter { $0.role == .assistant }.map(\.plainText) == [expected])
+            await h.emit([h.event("message.delta", ["text": "哈"], seq: 5)])
+            #expect(h.assistant?.plainText == expected)
+            await h.emit([h.event("message.delta", ["text": "哈"], seq: 6)])
+            #expect(s.lastSeq == 6)
+            #expect(s.isRunning)
+            #expect(h.assistant?.plainText == expected + "哈")
+        }
+    }
+
+    @Test func reopenStreamingReplyBeforeCompletion() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        try #require(await h.open())
+        let rid = try #require(s.runtimeSessionId)
+        h.client.onCall { method, _ in
+            switch method {
+            case "prompt.submit": return ["status": "streaming"]
+            case "session.activate": return ["session_id": .string(rid), "running": true,
+                "inflight": ["user": "list", "assistant": "alpha beta gamma", "streaming": true]]
+            case "session.events.since": return ["truncated": true, "latest_seq": 4, "events": [
+                ["type": "message.delta", "seq": 4, "payload": ["text": " gamma"]]]]
+            default: return [:]
+            }
+        }
+        s.send("list")
+        await h.emit([h.event("message.start", seq: 1), h.event("message.delta", ["text": "alpha"], seq: 2)])
+        s.stopObserving()
+        s.start()
+        try #require(await waitUntil { s.lastSeq == 4 && !s.parking })
+        s.flushChanges()
+        #expect(h.assistant?.plainText == "alpha beta gamma")
+        await h.emit([h.event("message.delta", ["text": " gamma"], seq: 4), h.event("message.delta", ["text": " delta"], seq: 5)])
+        #expect(s.isRunning)
+        #expect(s.messages.filter { $0.role == .assistant }.map(\.plainText) == ["alpha beta gamma delta"])
+    }
+
+    @Test func runningSnapshotRestoresMissingHeadWithoutRewindingNewText() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        try #require(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.send("list")
+        await h.emit([h.event("message.start", seq: 1), h.event("message.delta", ["text": "gamma"], seq: 4)])
+        let snap: JSONValue = ["running": true, "inflight": ["user": "list", "assistant": "alpha beta gamma", "streaming": true]]
+        s.graftInflight(snap)
+        #expect(h.assistant?.plainText == "alpha beta gamma")
+        await h.emit([h.event("message.delta", ["text": " delta"], seq: 5)])
+        s.graftInflight(snap)
+        #expect(h.assistant?.plainText == "alpha beta gamma delta")
+    }
+
+    @Test func offscreenPlainReplyKeepsListeningUntilComplete() async throws {
+        let h = try ChatHarness()
+        h.setPage("24", rows: [])
+        let s = h.make()
+        try #require(await h.open())
+        h.client.onCall { method, _ in method == "prompt.submit" ? ["status": "streaming"] : [:] }
+        s.send("list")
+        await h.emit([h.event("message.start", seq: 1), h.event("message.delta", ["text": "alpha"], seq: 2)])
+        s.stopObserving()
+        await h.emit([h.event("message.delta", ["text": " beta"], seq: 3)])
+        #expect(s.drainingAway)
+        #expect(h.assistant?.plainText == "alpha beta")
+        await h.emit([h.event("message.complete", ["text": "alpha beta"], seq: 4)])
+        #expect(!s.drainingAway)
+    }
+
     @Test func epochChangeFallsBackToRESTAndInflight() async throws {
         let h = try ChatHarness()
         try h.setPage("24", "perf-page-latest-24.json")

@@ -615,8 +615,7 @@ final class LiveChatSession: ChatSessionModel {
     /// read. Its alerts stay in Notification Center and other devices aren't told it is read.
     var covered = false { didSet { if covered != oldValue { onCoveredChange?(covered) } } }
     var onCoveredChange: ((Bool) -> Void)?
-    /// Verify round 3: left with messages still queued behind a reply, the chat keeps listening off screen until they
-    /// are out (LiveChatSession+Away.swift); the app model holds it meanwhile and opens it again instead of a new one.
+    /// Keep receiving a live reply or draining queued work off screen. The app reuses this session on return.
     var drainingAway = false
     /// The chat began (true) or ended (false) draining its queue off screen.
     var onDrainingAwayChange: ((Bool) -> Void)?
@@ -1083,7 +1082,9 @@ final class LiveChatSession: ChatSessionModel {
         if !keepsQueue { memoQueueLeaving() }
         // A /btw or /bg still out keeps the chat listening too: its result lands while away (SideTasks.swift).
         let sideOut = sideTasksOut()
-        drainingAway = (keepsQueue && waiting) || voiceHold || threadHold || sideOut   // [talk] voiceHold [threads] threadHold
+        // The view has detached its renderer. Keep the session, not the screen, until the turn settles.
+        let receiving = turn.busy && turn.turnLive && !turn.interrupted && !turn.stopTerminalPending
+        drainingAway = receiving || (keepsQueue && waiting) || voiceHold || threadHold || sideOut
         AppLog.trace("chat", "screen off \(logIds): rows=\(messages.count) busy=\(turn.busy) queued=\(queuedMessages.count) parked=\(isQueueParked) ownerWait=\(turn.waitingForOwner != nil) sideOut=\(sideOut) voice=\(voiceHold) → \(drainingAway ? "keeps listening off screen" : "stops listening")")
         if sideOut { armSideTaskLimit() }
         if !drainingAway { stopListening() }

@@ -1070,10 +1070,17 @@ extension LiveChatSession {
             let m = messages[index]
             let structured = m.parts.contains { if case .text = $0 { return false } else { return true } }
             let shownText = ChatText.flat(m.plainText)
-            let extends = ChatText.flat(assistantText).hasPrefix(shownText)
+            let full = ChatText.flat(assistantText)
+            // A retained tail can be the only text we have. Never replace a different prompt,
+            // a sealed note, a tool/steer boundary or a longer local reply on this evidence.
+            let restoresHead = running && !turn.interrupted && !structured && corrections == nil
+                && turn.streamId == id && m.isStreaming && turn.sealedIndex(in: m) == nil
+                && lastUser >= 0 && prompt != nil && turnAssistants.count == 1
+                && !shownText.isEmpty && full.hasSuffix(shownText)
+            let extends = full.hasPrefix(shownText) || restoresHead
             let applies = !assistantText.isEmpty && extends && (!(structured && turn.streamId == id && m.isLocal) || shownText.isEmpty)
             AppLog.trace("turn", "inflight \(logIds): reply text → \(AppLog.tag(id)) (\(id == turn.streamId ? "live row" : "stored partial")), \(applies ? "text \(shownText.count) → \(assistantText.count) chars" : "text kept (\(assistantText.isEmpty ? "none" : extends ? "structured live row" : "doesn't extend shown"))"), running=\(running)")
-            if !assistantText.isEmpty, extends, !(structured && turn.streamId == id && m.isLocal) || shownText.isEmpty {
+            if applies {
                 updateMessage(id) { msg in
                     msg.parts = TranscriptMerge.mergeFinalText(msg.parts, assistantText, sealedThrough: turn.sealedIndex(in: msg))
                 }
@@ -1221,6 +1228,58 @@ extension LiveChatSession {
         resetActivateTimeoutRetries()
         reconnectTask?.cancel()
         reconnectTask = Task { [weak self] in await self?.reconnect(reason: "gateway.ready") }
+    }
+
+    private func plainReply(_ snapshot: JSONValue?, runtime: String) -> String? {
+        guard snapshot?["running"]?.bool == true, snapshot?["session_id"]?.string == runtime,
+              let inflight = PendingAdmissions.inflight(snapshot), let prompt = PendingAdmission.snapshotUser(inflight),
+              let full = inflight["assistant"]?.nonEmptyString, InflightCorrections(inflight) == nil,
+              !turn.interrupted, !turn.stopTerminalPending, turn.busy,
+              let id = turn.streamId, let index = indexById[id], messages[index].isStreaming else { return nil }
+        let anchor = turnAnchorIndex()
+        guard anchor >= 0, index > anchor, Hydration.userDisplayKey(messages[anchor].plainText) == Hydration.userDisplayKey(prompt),
+              turn.sealedIndex(in: messages[index]) == nil,
+              messages[index].parts.allSatisfy({ if case .text = $0 { return true }; return false }),
+              full.hasPrefix(messages[index].plainText) else { return nil }
+        if let cursor = turnCursor, cursor.runtime == runtime, let generation = snapshot?["execution_generation"]?.int,
+           generation != cursor.generation { return nil }
+        return full
+    }
+
+    /// Activation carries no replay cursor. Bracket a fresh snapshot with two reads of the
+    /// same epoch and sequence. Identical text at different sequences is not a duplicate.
+    private func stableReply(after replay: JSONValue, initial: JSONValue, runtime: String,
+                             generation: Int) async -> (snapshot: JSONValue, through: Int)? {
+        guard let prefix = plainReply(initial, runtime: runtime), var through = replay["latest_seq"]?.int,
+              let cursor = lastSeq, through > cursor else { return nil }
+        var activate: [String: JSONValue] = ["session_id": .string(runtime), "cols": 96, "omit_messages": true]
+        if let profileParam { activate["profile"] = .string(profileParam) }
+        var batch = replay
+        var retained = ""
+        for _ in 0..<2 {
+            guard let events = batch["events"]?.array, !events.isEmpty, events.last?["seq"]?.int == through,
+                  events.allSatisfy({ ($0["session_id"]?.string ?? runtime) == runtime && $0["type"]?.string == "message.delta"
+                      && $0["payload"]?["text"]?.string != nil && $0["seq"]?.int != nil }),
+                  let fresh = try? await client.chatActivateSession(.object(activate), timeout: .seconds(3)),
+                  generation == reconnectGeneration, !Task.isCancelled, runtimeSessionId == runtime,
+                  fresh["turn_started_at"] == initial["turn_started_at"], fresh["execution_generation"] == initial["execution_generation"],
+                  let text = plainReply(fresh, runtime: runtime), text.hasPrefix(prefix) else { return nil }
+            var probe: [String: JSONValue] = ["session_id": .string(runtime), "last_seen": .number(Double(through))]
+            if let profileParam { probe["profile"] = .string(profileParam) }
+            guard let next = try? await client.probeSessionEvents(.object(probe), timeout: .seconds(3)),
+                  generation == reconnectGeneration, !Task.isCancelled, runtimeSessionId == runtime, lastSeq == cursor,
+                  next["epoch"] == replay["epoch"], let latest = next["latest_seq"]?.int, latest >= through else { return nil }
+            retained += events.compactMap { $0["payload"]?["text"]?.string }.joined()
+            if latest == through {
+                // Reject a stale snapshot even on a quiet connection. Never pick a partial overlap.
+                guard text.hasSuffix(retained) else { return nil }
+                return (fresh, through)
+            }
+            guard next["truncated"]?.bool == false else { return nil }
+            batch = next
+            through = latest
+        }
+        return nil
     }
 
     /// Re-bind the chat on the new socket, then replay from the last seq; fall back to REST + inflight (04 §7.4 M1).
@@ -1376,7 +1435,19 @@ extension LiveChatSession {
                 } else {
                     AppLog.trace("chat", "reconnect events.since \(logIds) from \(cursor): \(result["events"]?.array?.count ?? 0) events, latest \(result["latest_seq"]?.int.map(String.init) ?? "-"), truncated=\(result["truncated"]?.bool == true)\(result["truncated"]?.bool == true ? " → cursor moves to latest, REST read is the truth" : "")")
                     noteCatchUp("since \(result["events"]?.array?.count ?? 0)\(result["truncated"]?.bool == true ? " truncated" : "")")
-                    for raw in result["events"]?.array ?? [] {
+                    let events = result["events"]?.array ?? []
+                    var restored = false
+                    if result["truncated"]?.bool == true, let initial = snapshot {
+                        let reply = await stableReply(after: result, initial: initial, runtime: rid, generation: generation)
+                        guard current(), runtimeSessionId == rid else { return }
+                        if let reply, plainReply(reply.snapshot, runtime: rid) != nil {
+                            snapshot = reply.snapshot
+                            graftInflight(reply.snapshot)
+                            lastSeq = reply.through
+                            restored = true
+                        }
+                    }
+                    for raw in events where !restored {
                         guard let type = raw["type"]?.string else { continue }
                         let event = GatewayEvent(type: type, sessionId: raw["session_id"]?.string ?? rid,
                                                  seq: raw["seq"]?.int, payload: raw["payload"] ?? .null)
