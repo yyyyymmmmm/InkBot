@@ -7,6 +7,32 @@ import Testing
 @Suite struct ProjectDefaultBotTests {
     private let bots = ["default", "research", "deploys"]
 
+    @Test func phoneComposeOnlyOffersSavedWorkingRoots() {
+        let discovered = SessionProject(id: "/tmp/kit", label: "Kit", root: "/tmp/kit", paths: ["/tmp/kit"], isAuto: true)
+        let shared = SessionProject(id: "/src/kit", label: "Checkout", root: "/src/kit", paths: ["/src/kit"], isAuto: true)
+        let saved = SessionProject(id: "p_kit", label: "Kit", root: "/src/kit/", paths: ["/src/kit"], isAuto: false)
+        let archived = SessionProject(id: "p_old", label: "Old", root: "/old/", paths: ["/old"])
+        let empty = SessionProject(id: "p_empty", label: "Empty", root: "", paths: [])
+        let projects = ["default": [discovered, shared, archived, empty], "research": [saved]]
+        let rows = PhoneChatProjects.entries(projects, profile: "default", archived: ["/old"])
+        #expect(rows == [SessionProjectEntry(key: "/src/kit", label: "Kit")])
+        #expect(rows.filter { $0.matches("checkout") }.isEmpty)
+        #expect(rows.filter { $0.matches(" kit ") }.map(\.key) == ["/src/kit"])
+        #expect(PhoneChatProjects.entries(["default": [discovered]], profile: "default", archived: []).isEmpty)
+    }
+
+    @Test func phoneComposeUsesSelectedAgentsLabelAndKeepsDistinctSavedRoots() {
+        let first = SessionProject(id: "p_one", label: "Kit", root: "/one/kit", paths: ["/one/kit"])
+        let alias = SessionProject(id: "p_alias", label: "Tools", root: "/one/kit", paths: ["/one/kit"])
+        let second = SessionProject(id: "p_two", label: "Kit", root: "/two/kit", paths: ["/two/kit"])
+        let projects = ["default": [first, second], "research": [alias]]
+        let rows = PhoneChatProjects.entries(projects, profile: "default", archived: [])
+        #expect(rows.count == 2)
+        #expect(Set(rows.map(\.displayName)).count == 2)
+        let switched = PhoneChatProjects.entries(projects, profile: "research", archived: [])
+        #expect(switched.first(where: { $0.key == "/one/kit" })?.label == "Tools")
+    }
+
     @Test func theChosenBotStartsTheChat() {
         #expect(ProjectDefaultBot.resolve(stored: "research", own: ["default"], bots: bots) == "research")
         #expect(ProjectDefaultBot.resolve(stored: "research", own: ["default", "deploys"], bots: bots) == "research")

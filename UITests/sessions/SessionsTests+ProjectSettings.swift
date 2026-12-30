@@ -655,27 +655,29 @@ extension SessionsTests {
             XCTAssertTrue(waitUntil(6) { !app.navigationBars["Reorder Projects"].exists })
         }
 
-        // Open New Chat sheet to verify project icons appear there too, plus New Project sheet.
+        // The phone's project rows live one level below the list actions.
         let compose = app.buttons["sessions.compose"].firstMatch
-        if compose.waitForExistence(timeout: 4) {
-            compose.tap()
+        XCTAssertTrue(compose.waitForExistence(timeout: 4))
+        compose.tap()
+        if phoneCompose {
+            phoneLevel(app, agents: false)
+            XCTAssertTrue(app.buttons["new-chat-project-Website"].waitForExistence(timeout: 6))
+        } else {
             XCTAssertTrue(app.navigationBars["New Chat"].waitForExistence(timeout: 6))
-            shot(app, "PS5-new-chat")
-            let newProjectBtn = app.buttons["new-chat-project-new"]
-            if newProjectBtn.waitForExistence(timeout: 4) {
-                newProjectBtn.tap()
-                XCTAssertTrue(app.navigationBars["New Project"].waitForExistence(timeout: 6))
-                fill(app.textFields["project.name"], "Design System")
-                app.navigationBars["New Project"].tap()
-                let purple = app.buttons["project.new.color.9"]
-                if purple.waitForExistence(timeout: 3) { purple.tap() }
-                shot(app, "PS5-new-project")
-                app.buttons["project.cancel"].tap()
-                XCTAssertTrue(waitUntil(6) { !app.navigationBars["New Project"].exists })
-            } else {
-                app.buttons["sheet.close"].firstMatch.tap()
-            }
         }
+        shot(app, "PS5-new-chat")
+        if phoneCompose { composeBack(app) }
+        let newProjectBtn = app.buttons["new-chat-project-new"]
+        XCTAssertTrue(newProjectBtn.waitForExistence(timeout: 4))
+        newProjectBtn.tap()
+        XCTAssertTrue(app.navigationBars["New Project"].waitForExistence(timeout: 6))
+        fill(app.textFields["project.name"], "Design System")
+        app.navigationBars["New Project"].tap()
+        let purple = app.buttons["project.new.color.9"]
+        if purple.waitForExistence(timeout: 3) { purple.tap() }
+        shot(app, "PS5-new-project")
+        app.buttons["project.cancel"].tap()
+        XCTAssertTrue(waitUntil(6) { !app.navigationBars["New Project"].exists })
 
         // Reopen Website page, open Project Settings → Icon & Color, test Reset to Default Folder.
         onScreen(app, websitePill).tap()

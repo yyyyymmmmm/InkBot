@@ -98,7 +98,7 @@ final class FileRowView: UIControl {
         glyph.frame = row.circle
         let linkRow = row.item.attachment.kind == .link
         let folderRow = row.item.attachment.kind == .folder
-        let kind: MediaKinds.Kind = folderRow ? .folder : MediaKinds.kind(ofName: row.item.attachment.name)
+        let kind: MediaKinds.Kind = row.item.attachment.isImage ? .image : MediaKinds.kind(ofName: row.item.attachment.name)
         let resource = linkRow || folderRow
         let ordinaryFile = row.item.attachment.kind == .file
         #if targetEnvironment(macCatalyst)
@@ -115,7 +115,10 @@ final class FileRowView: UIControl {
             glyph.image = UIImage(systemName: linkRow ? "link" : "folder",
                                   withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(17), weight: .medium))
         } else {
-            glyph.image = MediaKinds.icon(kind, fileName: row.item.attachment.name)
+            let thumbnail = (kind == .image || kind == .video) ? row.item.context.flatMap {
+                MediaLoader.shared.cachedImage(row.item.attachment, context: $0, maxPixel: 256)
+            } : nil
+            glyph.image = thumbnail ?? MediaKinds.icon(kind, fileName: row.item.attachment.name)
         }
         name.font = MediaLayout.nameFont(style)
         name.text = row.item.attachment.name
@@ -143,6 +146,8 @@ final class FileRowView: UIControl {
         itemObservation = nil
         resetWork?.cancel()
         override = nil
+        glyph.image = nil
+        layout = nil
         item = nil
     }
 

@@ -597,11 +597,11 @@ extension SessionsTests {
 
     /// §10.4: a new chat with nothing sent shows what it has; a chat on an older gateway opens without its usage rows.
     @MainActor func test65_SessionInfoStates() throws {
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
         app.buttons["sessions.compose"].tap()
-        let start = app.buttons["new-chat-start"]   // the New Chat sheet, Research lit
+        let start = app.buttons["new-chat-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 5))
         start.tap()
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 8), "the new chat")

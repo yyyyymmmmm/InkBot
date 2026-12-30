@@ -696,13 +696,9 @@ struct KanbanTaskView: View {
                 Section {
                     ForEach(attachments) { attachment in
                         Button { model.openAttachment(attachment) } label: {
-                            let iconBox = RoundedRectangle(cornerRadius: InkBotShape.radius(panel ? dp(6) : dp(8), .inline), style: .continuous)
                             HStack(spacing: panel ? dp(10) : dp(12)) {
-                                ZStack {
-                                    iconBox.fill(Color.inkBotTint.opacity(0.12))
-                                    MediaKindIcon(kind: MediaKinds.kind(ofName: attachment.filename), fileName: attachment.filename, size: panel ? dp(20) : dp(24))
-                                }
-                                .frame(width: panel ? dp(24) : dp(28), height: panel ? dp(24) : dp(28))
+                                MediaKindIcon(kind: MediaKinds.kind(ofName: attachment.filename), fileName: attachment.filename,
+                                              size: panel ? dp(24) : dp(28))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(attachment.filename)
                                         .font(panel ? Font.inkBotWeighted(InspectorLook.textFont, .medium) : Font.inkBot(.body, weight: .medium))

@@ -138,7 +138,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate
             if !oneLineValue { content.textToSecondaryTextVerticalPadding = mobile ? InkBotListStyle.textGap : 2 }
             content.image = self.tile(kind, item)
             content.imageProperties.maximumSize = CGSize(width: dp(29), height: dp(29))
-            if kind == .goTo || kind == .settings || kind == .actions {
+            if item.fileName == nil && (kind == .goTo || kind == .settings || kind == .actions) {
                 // [paper-icons] As More's own rows in an ink skin: the glyph alone in the theme's text.
                 content.image = MoreViewController.glyph(self.row(kind, item), configuration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .regular))
                 content.imageProperties.reservedLayoutSize = CGSize(width: dp(29), height: dp(29))
@@ -176,7 +176,13 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate
     }
 
     func tile(_ kind: MoreSearch.Kind, _ item: MoreSearch.Item) -> UIImage {
-        MoreViewController.tile(row(kind, item))
+        if let file = Self.fileImage(item) { return file }
+        return MoreViewController.tile(row(kind, item))
+    }
+
+    static func fileImage(_ item: MoreSearch.Item) -> UIImage? {
+        guard let name = item.fileName else { return nil }
+        return MediaKinds.icon(MediaKinds.kind(ofName: name), fileName: name)
     }
 
     /// The result as a More row: a page's own row, else its kind's tile and symbol.
@@ -224,6 +230,7 @@ final class MoreSearchUI: NSObject, UISearchResultsUpdating, UISearchBarDelegate
                                               dark: traits.userInterfaceStyle == .dark, shape: .appIcon,
                                               accountId: accountId), false)
         case .goTo, .settings, .actions, .commands:
+            if let file = Self.fileImage(item) { return (file, false) }
             guard Theme.isDesktop else { return (tile(kind, item), false) }
             return (MoreViewController.macGlyph(row(kind, item)), true)
         }
@@ -711,7 +718,7 @@ nonisolated struct SearchWorkspace: Equatable, Sendable {
             let subtitle = detail(String(localized: "Work Library"), record.profile ?? "default")
             items.append(.init(id: "file.\(index)", title: record.label, detail: subtitle,
                                keywords: filename == record.label ? [] : [filename], symbol: record.kind == .image ? "photo" : "doc",
-                               destination: .file(record.id)))
+                               destination: .file(record.id), fileName: filename))
         }
         return items
     }

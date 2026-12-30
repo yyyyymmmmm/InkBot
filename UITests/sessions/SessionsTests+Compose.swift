@@ -1,25 +1,79 @@
-// Owner report (build 257, real iPhone): the Sessions tab's Compose button shows Choose a Bot, but picking a bot opened
-// nothing. These tests do what the owner did, with a finger (a coordinate tap, not an accessibility activation).
+// Exercise the list's anchored phone menu and the sheet used by other entry points.
 
 import XCTest
 
 extension SessionsTests {
+    @MainActor var phoneCompose: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
+    // In the regular list, filtering by agent does not target Compose. A split column does.
+    @MainActor func launchForAgentCompose(extra: [String] = [], keepView: Bool = false) -> XCUIApplication {
+        launch(keepView: keepView, extra: extra + (phoneCompose ? ["-sessions.displayMode", "split"] : []))
+    }
+
+    @MainActor func pickComposeScope(_ app: XCUIApplication, _ bot: String) {
+        guard phoneCompose else { return tapChip(app, bot) }
+        let choice = app.buttons["sessions.agentRail.bot.\(bot)"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        choice.tap()
+        XCTAssertTrue(waitUntil(5) { choice.isSelected })
+    }
+
     @MainActor private func fingerTap(_ app: XCUIApplication, _ element: XCUIElement) {
         let frame = element.frame
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY)).tap()
     }
 
+    @MainActor func openComposeAgents(_ app: XCUIApplication) {
+        app.buttons["sessions.compose"].tap()
+        if phoneCompose { phoneLevel(app, agents: true) }
+    }
+
+    @MainActor func phoneLevel(_ app: XCUIApplication, agents: Bool) {
+        let action = app.buttons[agents ? "new-chat-switch-agent" : "new-chat-project-all"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        fingerTap(app, action)
+        let back = app.buttons["new-chat-back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 5))
+        XCTAssertEqual(back.label, agents ? "Choose an Agent" : "Choose a Project")
+        XCTAssertFalse(app.buttons["new-chat-start"].exists)
+    }
+
+    @MainActor func composeBack(_ app: XCUIApplication) {
+        app.buttons["new-chat-back"].tap()
+        XCTAssertTrue(app.buttons["new-chat-start"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["new-chat-back"].exists)
+    }
+
+    // A phone selection returns to the main actions. Reopen to verify the checkmark, not just dismissal.
+    @MainActor func selectComposeAgent(_ app: XCUIApplication, _ bot: String) {
+        let choice = app.buttons["new-chat-bot-\(bot)"]
+        XCTAssertTrue(choice.waitForExistence(timeout: 5))
+        fingerTap(app, choice)
+        if phoneCompose {
+            XCTAssertTrue(app.buttons["new-chat-start"].waitForExistence(timeout: 5))
+            XCTAssertFalse(choice.exists)
+            XCTAssertTrue(rpc("session.create").isEmpty, "switching agents alone starts no chat")
+            phoneLevel(app, agents: true)
+        }
+        XCTAssertTrue(waitUntil(3) { choice.exists && choice.isSelected })
+        if phoneCompose {
+            let selected = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'new-chat-bot-' AND selected == YES"))
+            XCTAssertEqual(selected.count, 1)
+            composeBack(app)
+        }
+    }
+
     @MainActor private func composeWithAFinger(_ app: XCUIApplication, bot: String) {
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        app.buttons["sessions.compose"].tap()
-        let pill = app.buttons["new-chat-bot-\(bot)"]
-        XCTAssertTrue(pill.waitForExistence(timeout: 5), "New Chat")
-        fingerTap(app, pill)
-        XCTAssertTrue(waitUntil(3) { pill.isSelected }, "the pill lights")
+        openComposeAgents(app)
+        selectComposeAgent(app, bot)
         fingerTap(app, app.buttons["new-chat-start"])
         XCTAssertTrue(waitUntil(8) { self.rpc("session.create").contains { $0["profile"] as? String == bot } }, "session.create in \(bot)")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10), "the new chat opens")
-        XCTAssertFalse(app.buttons["new-chat-bot-\(bot)"].exists, "the sheet is gone")
+        XCTAssertFalse(app.buttons["new-chat-start"].exists)
+        XCTAssertFalse(app.buttons["new-chat-bot-\(bot)"].exists)
+        XCTAssertEqual(rpc("session.create").count, 1)
+        XCTAssertNil(rpc("session.create").first?["cwd"])
     }
 
     @MainActor func testC1_ComposePickedWithAFingerOpensTheChat() throws {
@@ -30,22 +84,37 @@ extension SessionsTests {
         composeWithAFinger(launch(extra: ["-InkBotDebugDesktopLook", "YES"]), bot: "deploys")
     }
 
-    /// Compose under All: a bot's pill, then a project's row; the chat starts in that project's folder. The next time
-    /// the sheet opens that bot is lit and the project carries "Last used".
+    /// Starting a project with another agent adds the project there and remembers the agent.
     @MainActor func testC3_ComposeInAProject() throws {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
         app.buttons["sessions.compose"].tap()
         let website = app.buttons["new-chat-project-Website"]
-        XCTAssertTrue(website.waitForExistence(timeout: 5), "the projects, as rows")
-        XCTAssertTrue(app.buttons["new-chat-start"].exists && app.buttons["new-chat-project-new"].exists, "Start Chat and New Project…")
-        XCTAssertTrue(app.buttons["new-chat-start"].label.contains("Start Chat with Hermes"), "the button names the lit bot")
-        XCTAssertFalse(app.buttons["new-chat-project-all"].exists, "a few projects: all on the sheet, no All Projects")
-        XCTAssertFalse(website.label.contains("Last Used"), "nothing used yet")
+        if phoneCompose {
+            for id in ["new-chat-start", "new-chat-project-all", "new-chat-switch-agent", "new-chat-project-new"] {
+                XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5))
+                XCTAssertTrue(app.buttons[id].isHittable)
+            }
+            XCTAssertFalse(website.exists)
+            phoneLevel(app, agents: true)
+            XCTAssertTrue(app.buttons["new-chat-bot-default"].isSelected)
+        } else {
+            XCTAssertTrue(website.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["new-chat-start"].exists && app.buttons["new-chat-project-new"].exists)
+            XCTAssertTrue(app.buttons["new-chat-start"].label.contains("Start Chat with Hermes"))
+            XCTAssertFalse(app.buttons["new-chat-project-all"].exists)
+        }
+        selectComposeAgent(app, "research")
+        if phoneCompose {
+            phoneLevel(app, agents: false)
+            XCTAssertFalse(app.textFields["new-chat-all-search"].exists)
+        } else {
+            XCTAssertTrue(waitUntil(3) { app.buttons["new-chat-start"].label.contains("Start Chat with Research") })
+        }
+        XCTAssertTrue(website.waitForExistence(timeout: 5))
+        XCTAssertFalse(website.label.contains("Last Used"))
         shot(app, "compose-project-choice")
-        app.buttons["new-chat-bot-research"].tap()
-        XCTAssertTrue(waitUntil(3) { app.buttons["new-chat-start"].label.contains("Start Chat with Research") }, "the button follows the pill")
         website.tap()
         XCTAssertTrue(waitUntil(8) {
             self.rpc("projects.create").contains { $0["profile"] as? String == "research" && $0["name"] as? String == "Website" }
@@ -55,15 +124,28 @@ extension SessionsTests {
         }, "session.create in Website's folder (\(rpc("session.create")))")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10), "the new chat opens")
         backToList(app)
-        app.buttons["sessions.compose"].tap()
+        openComposeAgents(app)
         XCTAssertTrue(app.buttons["new-chat-bot-research"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["new-chat-bot-research"].isSelected, "the bot used last is lit")
-        XCTAssertTrue(waitUntil(3) { app.buttons["new-chat-project-Website"].label.contains("Last Used") }, "its project says Last used")
+        if phoneCompose {
+            composeBack(app)
+            phoneLevel(app, agents: false)
+            XCTAssertTrue(website.waitForExistence(timeout: 5))
+            XCTAssertEqual(website.label, "Website")
+            XCTAssertFalse(website.isSelected, "a previous project is not preselected")
+            composeBack(app)
+            app.buttons["new-chat-start"].tap()
+            XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10))
+            XCTAssertTrue(waitUntil(8) { self.rpc("session.create").count == 2 })
+            XCTAssertEqual(rpc("session.create").last?["profile"] as? String, "research")
+            XCTAssertNil(rpc("session.create").last?["cwd"], "plain chat must not inherit Website")
+        } else {
+            XCTAssertTrue(waitUntil(3) { website.label.contains("Last Used") })
+        }
         shot(app, "compose-last-used")
     }
 
-    /// Many projects (owner 2026-11-11, "without overwhelm"): the sheet lists five and All Projects; that page has every
-    /// project A to Z and a search field, and a tap there starts the chat.
+    /// The phone keeps projects off the main menu; both pickers search the full list.
     @MainActor func testC3f_ManyProjectsFoldIntoAllProjects() throws {
         fixture("/__fixture/mode", ["projects": "many"])
         let app = launch()
@@ -73,18 +155,21 @@ extension SessionsTests {
         let all = app.buttons["new-chat-project-all"]
         XCTAssertTrue(all.waitForExistence(timeout: 5), "All Projects")
         let listed = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'new-chat-project-'")).count
-        XCTAssertEqual(listed, 7, "five projects, All Projects and New Project…")
+        XCTAssertEqual(listed, phoneCompose ? 2 : 7, "two project actions; only the sheet adds five recent rows")
         XCTAssertTrue(app.buttons["new-chat-project-new"].isHittable, "New Project… is on show without a scroll")
         shot(app, "compose-many-projects")
         all.tap()
-        let zebra = app.buttons["new-chat-all-Zebra"]
+        let prefix = phoneCompose ? "new-chat-project-" : "new-chat-all-"
+        let zebra = app.buttons[prefix + "Zebra"]
+        let budget = app.buttons[prefix + "Budget"]
         let field = app.textFields["new-chat-all-search"]
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the search field")
-        XCTAssertTrue(app.buttons["new-chat-all-Budget"].exists, "every project is listed")
+        XCTAssertTrue(budget.waitForExistence(timeout: 5), "the first projects are listed")
+        if phoneCompose { XCTAssertTrue(app.buttons["new-chat-back"].isHittable) }
         shot(app, "compose-all-projects")
         field.tap()
         field.typeText("zeb")
-        XCTAssertTrue(waitUntil(4) { zebra.exists && !app.buttons["new-chat-all-Budget"].exists }, "the search narrows the list")
+        XCTAssertTrue(waitUntil(4) { zebra.exists && !budget.exists }, "the search narrows the list")
         zebra.tap()
         XCTAssertTrue(waitUntil(8) {
             self.rpc("session.create").contains { ($0["cwd"] as? String)?.hasSuffix("/many/zebra") == true && $0["profile"] as? String == "default" }
@@ -92,16 +177,49 @@ extension SessionsTests {
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10), "the new chat opens")
     }
 
-    /// A tester, 2026-11-14: New Chat listed each bot's own working folder as a project. Hermes reports every folder
-    /// chats ran in; the bot's own (where its Bot Chat runs) is left out, a checkout nobody saved is listed under
-    /// "In a Folder", and a chat started there makes no project.
+    /// The list menu offers saved projects only. The empty-agent action still opens the full sheet.
+    @MainActor private func checkSavedProjects(_ app: XCUIApplication) {
+        phoneLevel(app, agents: false)
+        for project in ["App", "Reading", "Website"] {
+            XCTAssertTrue(app.buttons["new-chat-project-\(project)"].waitForExistence(timeout: 5))
+        }
+        for folder in ["checkout", "default", "research", "deploys"] {
+            XCTAssertFalse(app.buttons["new-chat-folder-\(folder)"].exists)
+            XCTAssertFalse(app.buttons["new-chat-project-\(folder)"].exists)
+        }
+        XCTAssertFalse(app.textFields["new-chat-all-search"].exists)
+        shot(app, "compose-saved-projects")
+        composeBack(app)
+    }
+
+    @MainActor private func openEmptyAgentSheet(_ app: XCUIApplication) {
+        setRow("s-release", ["archived": true], event: true)
+        XCTAssertTrue(waitUntil(15) { !self.row(app, "s-release").exists })
+        pickComposeScope(app, "deploys")
+        let new = app.buttons["sessions.empty.compose"]
+        XCTAssertTrue(new.waitForExistence(timeout: 5), "New Chat on the page")
+        shot(app, "empty-bot")
+        new.tap()
+        XCTAssertTrue(app.buttons["new-chat-bot-deploys"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["new-chat-bot-deploys"].isSelected)
+        XCTAssertTrue(app.buttons["new-chat-project-new"].exists)
+    }
+
+    /// A discovered checkout remains a folder on the sheet, never a saved project.
     @MainActor func testC3g_ABotsOwnFolderIsNotAProject() throws {
         fixture("/__fixture/mode", ["projects": "found"])
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
         Thread.sleep(forTimeInterval: 2.5)   // each bot's own folder is read after its projects
         app.buttons["sessions.compose"].tap()
+        if phoneCompose {
+            checkSavedProjects(app)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75)).tap()
+            XCTAssertTrue(app.buttons["new-chat-start"].waitForNonExistence(timeout: 5))
+            XCTAssertTrue(rpc("session.create").isEmpty)
+            openEmptyAgentSheet(app)
+        }
         let checkout = app.buttons["new-chat-folder-checkout"]
         XCTAssertTrue(checkout.waitForExistence(timeout: 5), "a folder Hermes found, as a folder")
         XCTAssertTrue(app.buttons["new-chat-project-Website"].exists && app.buttons["new-chat-project-App"].exists, "saved projects stay projects")
@@ -126,12 +244,23 @@ extension SessionsTests {
     /// is now read from its `terminal.cwd` and is no project or folder anywhere, whichever bot is picked.
     @MainActor func testC3h_NoBotsOwnFolderAnywhere() throws {
         fixture("/__fixture/mode", ["projects": "configured"])
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
         XCTAssertTrue(waitUntil(10) { !self.rest("GET", "/api/config").isEmpty }, "each bot's config is read with its projects")
         Thread.sleep(forTimeInterval: 2.5)
         app.buttons["sessions.compose"].tap()
+        if phoneCompose {
+            checkSavedProjects(app)
+            for bot in ["research", "deploys"] {
+                phoneLevel(app, agents: true)
+                selectComposeAgent(app, bot)
+                checkSavedProjects(app)
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75)).tap()
+            XCTAssertTrue(app.buttons["new-chat-start"].waitForNonExistence(timeout: 5))
+            openEmptyAgentSheet(app)
+        }
         let checkout = app.buttons["new-chat-folder-checkout"]
         XCTAssertTrue(checkout.waitForExistence(timeout: 5), "a folder Hermes found, as a folder")
         func noOwnFolder(_ picked: String) {
@@ -140,9 +269,10 @@ extension SessionsTests {
                                "\(own)'s own working folder is not offered with \(picked) picked")
             }
         }
+        if phoneCompose { app.buttons["new-chat-bot-default"].tap() }
         noOwnFolder("the first bot")
         shot(app, "compose-no-bots-folders")
-        for bot in ["research", "deploys"] where app.buttons["new-chat-bot-\(bot)"].exists {
+        for bot in ["research", "deploys"] {
             app.buttons["new-chat-bot-\(bot)"].tap()
             Thread.sleep(forTimeInterval: 0.4)
             noOwnFolder(bot)
@@ -150,6 +280,21 @@ extension SessionsTests {
         XCTAssertTrue(app.buttons["new-chat-project-Website"].exists, "saved projects stay projects")
         app.swipeDown(velocity: .fast)
         XCTAssertTrue(waitUntil(6) { !checkout.exists }, "the sheet closes")
+        // The phone list only filters by status, source and agent. Inspect the full project
+        // filter on a project page, where the native filter is still installed.
+        let filterApp: XCUIApplication
+        if phoneCompose {
+            app.terminate()
+            filterApp = launch(projectPages: true, extra: ["-InkBotDebugSessionsGroupBy", "project",
+                                                          "-InkBotDebugSessionsProject", "/home/hermes/site"])
+            XCTAssertTrue(filterApp.cells["sessions.projectPage"].waitForExistence(timeout: 15))
+        } else {
+            filterApp = app
+        }
+        checkProjectFilterFolders(filterApp)
+    }
+
+    @MainActor private func checkProjectFilterFolders(_ app: XCUIApplication) {
         // Filter › Project: the saved projects and the checkout; no bot's own folder.
         var listed = false
         for _ in 0..<4 where !listed {
@@ -167,9 +312,7 @@ extension SessionsTests {
         closeFilter(app)
     }
 
-    /// Owner 2026-11-11: "Test for very long project titles." A long name (with spaces, without any, accented) keeps
-    /// its row one line high and inside the sheet (cut in the middle), leaves room for "Last used", and reads whole to
-    /// VoiceOver; All Projects gives it two lines.
+    /// Long names remain readable to VoiceOver and searchable even when the visible row truncates.
     @MainActor func testC3g_VeryLongProjectNames() throws {
         fixture("/__fixture/mode", ["projects": "long"])
         let long = "A Quarterly Marketing Strategy and Customer Outreach Plan for the Northwest Region 2027"
@@ -177,14 +320,23 @@ extension SessionsTests {
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
         app.buttons["sessions.compose"].tap()
+        if phoneCompose {
+            XCTAssertTrue(app.buttons["new-chat-project-new"].isHittable && app.buttons["new-chat-start"].isHittable)
+            phoneLevel(app, agents: false)
+        }
         let first = app.buttons["new-chat-project-\(long)"]
         XCTAssertTrue(first.waitForExistence(timeout: 5), "the long project is listed")
-        let short = app.buttons["new-chat-project-all"]
-        XCTAssertTrue(short.exists, "All Projects")
+        let short = app.buttons[phoneCompose ? "new-chat-project-Budget" : "new-chat-project-all"]
+        XCTAssertTrue(short.waitForExistence(timeout: 5))
         XCTAssertEqual(first.frame.height, short.frame.height, accuracy: 1, "a long name keeps the row's height")
         XCTAssertEqual(first.frame.width, short.frame.width, accuracy: 1, "and its width: nothing runs off the sheet")
         XCTAssertTrue(first.label.contains(long), "VoiceOver reads the whole name (\(first.label))")
-        XCTAssertTrue(app.buttons["new-chat-project-new"].isHittable && app.buttons["new-chat-start"].isHittable, "the sheet still fits")
+        if phoneCompose {
+            XCTAssertTrue(app.buttons["new-chat-back"].isHittable && first.isHittable)
+            XCTAssertTrue(app.frame.contains(first.frame))
+        } else {
+            XCTAssertTrue(app.buttons["new-chat-project-new"].isHittable && app.buttons["new-chat-start"].isHittable)
+        }
         shot(app, "compose-long-names")
         first.tap()
         XCTAssertTrue(waitUntil(8) { self.rpc("session.create").contains { ($0["cwd"] as? String)?.hasSuffix("/long/p0") == true } }, "the chat starts in it")
@@ -192,25 +344,36 @@ extension SessionsTests {
         shot(app, "compose-long-name-chat")
         backToList(app)
         app.buttons["sessions.compose"].tap()
+        if phoneCompose { phoneLevel(app, agents: false) }
         XCTAssertTrue(first.waitForExistence(timeout: 5))
-        XCTAssertTrue(waitUntil(3) { first.label.contains("Last Used") }, "Last used shows beside the long name")
-        XCTAssertEqual(first.frame.height, short.frame.height, accuracy: 1, "still one row high with the tag")
-        shot(app, "compose-long-names-last-used")
-        short.tap()
-        let all = app.buttons["new-chat-all-\(long)"]
-        XCTAssertTrue(all.waitForExistence(timeout: 5), "on All Projects too")
-        let plain = app.buttons["new-chat-all-Budget"].frame.height
-        XCTAssertGreaterThan(all.frame.height, plain, "All Projects gives a long name a second line")
-        XCTAssertLessThan(all.frame.height, plain * 2, "and no more than two")
+        XCTAssertEqual(first.frame.height, short.frame.height, accuracy: 1)
+        if phoneCompose {
+            XCTAssertEqual(first.label, long)
+            XCTAssertFalse(first.isSelected)
+        } else {
+            XCTAssertTrue(waitUntil(3) { first.label.contains("Last Used") })
+            shot(app, "compose-long-names-last-used")
+            short.tap()
+        }
+        let prefix = phoneCompose ? "new-chat-project-" : "new-chat-all-"
+        let all = app.buttons[prefix + long]
+        let budget = app.buttons[prefix + "Budget"]
+        XCTAssertTrue(all.waitForExistence(timeout: 5))
+        XCTAssertTrue(budget.exists)
+        if !phoneCompose {
+            let plain = budget.frame.height
+            XCTAssertGreaterThan(all.frame.height, plain, "All Projects gives a long name a second line")
+            XCTAssertLessThan(all.frame.height, plain * 2, "and no more than two")
+        }
         shot(app, "compose-long-names-all")
         let field = app.textFields["new-chat-all-search"]
         field.tap()
         field.typeText("northwest")
-        XCTAssertTrue(waitUntil(4) { all.exists && !app.buttons["new-chat-all-Budget"].exists }, "found by a word in the middle of its name")
+        XCTAssertTrue(waitUntil(4) { all.exists && !budget.exists }, "found by a word in the middle of its name")
         shot(app, "compose-long-names-search")
     }
 
-    /// New Project… is the sheet's last row: the New Project alert for the lit bot.
+    /// New Project opens the project editor for the current agent.
     @MainActor func testC3b_NewProjectFromTheSheet() throws {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
@@ -218,23 +381,29 @@ extension SessionsTests {
         let new = app.buttons["new-chat-project-new"]
         XCTAssertTrue(new.waitForExistence(timeout: 5), "New Project… in the sheet")
         new.tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 6), "the New Project alert")
-        shot(app, "compose-new-project-alert")
+        XCTAssertTrue(app.navigationBars["New Project"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.textFields["project.name"].exists && app.textFields["project.folder"].exists)
+        XCTAssertFalse(app.buttons["project.create"].isEnabled)
+        shot(app, "compose-new-project")
     }
 
-    /// Tester 2026-11-10: with a bot's pill picked, Compose opens the same sheet with that bot lit; a
-    /// project's row starts the chat there.
+    /// Compose targets the selected column or pill; a project row starts the chat there.
     @MainActor func testC3c_ComposeWithAPillAsksForTheProject() throws {
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
         XCTAssertTrue(waitUntil(10) { self.rpc("projects.tree").contains { $0["profile"] as? String == "default" } }, "projects read with the list")
-        tapChip(app, "research")
-        app.buttons["sessions.compose"].tap()
+        pickComposeScope(app, "research")
+        openComposeAgents(app)
         let pill = app.buttons["new-chat-bot-research"]
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "New Chat")
         XCTAssertTrue(pill.isSelected, "the picked bot is lit")
         XCTAssertTrue(app.buttons["new-chat-bot-deploys"].exists, "the other bots are one tap away")
         shot(app, "compose-with-pill")
+        if phoneCompose {
+            composeBack(app)
+            phoneLevel(app, agents: false)
+            XCTAssertTrue(app.buttons["new-chat-project-Website"].waitForExistence(timeout: 5))
+        }
         app.buttons["new-chat-project-Website"].tap()
         XCTAssertTrue(waitUntil(8) {
             self.rpc("session.create").contains { $0["cwd"] as? String == "/home/hermes/site" && $0["profile"] as? String == "research" }
@@ -242,55 +411,61 @@ extension SessionsTests {
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 10), "the new chat opens")
     }
 
-    /// Settings › Chat › New Chat Asks for a Project off: a picked pill's New Chat starts in no project at once.
+    /// With an agent selected, turning off project choice bypasses both the menu and the sheet.
     @MainActor func testC3d_ComposeWithAPillAndTheSwitchOffStartsAtOnce() throws {
-        let app = launch(extra: ["-hqn.newChatAsksProject", "NO"])
+        let app = launchForAgentCompose(extra: ["-hqn.newChatAsksProject", "NO"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
+        XCTAssertTrue(rpc("session.create").isEmpty)
         app.buttons["sessions.compose"].tap()
-        XCTAssertTrue(waitUntil(8) { self.rpc("session.create").contains { $0["profile"] as? String == "research" } },
-                      "a new Research chat, straight away")
+        XCTAssertFalse(app.buttons["new-chat-start"].exists, "no compose menu")
+        XCTAssertTrue(waitUntil(8) { self.rpc("session.create").contains { $0["profile"] as? String == "research" && $0["cwd"] == nil } })
         XCTAssertFalse(app.buttons["new-chat-bot-research"].exists, "no sheet")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 8), "the new chat opens")
     }
 
     /// The empty page of a bot with no chats: its New Chat opens the same sheet, that bot lit.
     @MainActor func testC3e_EmptyBotPageOpensTheSheet() throws {
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        setRow("s-release", ["archived": true], event: true)
-        XCTAssertTrue(waitUntil(15) { !self.row(app, "s-release").exists })
-        tapChip(app, "deploys")
-        let new = app.buttons["sessions.empty.compose"]
-        XCTAssertTrue(new.waitForExistence(timeout: 5), "New Chat on the page")
-        shot(app, "empty-bot")
-        new.tap()
-        XCTAssertTrue(app.buttons["new-chat-bot-deploys"].waitForExistence(timeout: 5), "the New Chat sheet")
-        XCTAssertTrue(app.buttons["new-chat-bot-deploys"].isSelected, "Deploys is lit")
-        XCTAssertTrue(app.buttons["new-chat-project-new"].exists, "New Project… is in it")
+        openEmptyAgentSheet(app)
         shot(app, "empty-bot-sheet")
     }
 }
 
 extension SessionsTests {
-    /// Owner report (2026-10-26, iPhone): Compose's sheet sat flush with the bottom of the screen, its bottom corners
-    /// cut off by the screen's (the Desktop Look's 8 pt sheet radius, not concentric with them). Opens the sheet in both
-    /// looks, with a few bots and with many, at its medium height and swiped up. HQN_SHOT_HOLD (seconds) holds each
-    /// state so a masked `simctl io screenshot` can be taken; ThemeChromeSheetTests checks the radius itself.
+    /// Check both looks with short and scrolling rosters. On phones the menu stays anchored
+    /// below Compose while its agent list scrolls. HQN_SHOT_HOLD holds each screenshot state.
     @MainActor func testC4_ComposeSheetClearsTheBottomEdge() throws {
         for (look, extra, count) in [("plain", [String](), 3), ("desktop", ["-InkBotDebugDesktopLook", "YES"], 3),
                                      ("plain-12", [], 12), ("desktop-12", ["-InkBotDebugDesktopLook", "YES"], 12)] {
             fixture("/__fixture/mode", ["bots": count])
             let app = launch(extra: extra)
             XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-            app.buttons["sessions.compose"].tap()
+            let anchor = app.buttons["sessions.compose"].frame
+            openComposeAgents(app)
             let bots = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'new-chat-bot-'"))
             XCTAssertTrue(bots.firstMatch.waitForExistence(timeout: 5), "New Chat")
             Thread.sleep(forTimeInterval: 0.8)
             shot(app, "compose-sheet-\(look)")
             Thread.sleep(forTimeInterval: Double(ProcessInfo.processInfo.environment["HQN_SHOT_HOLD"] ?? "") ?? 0)
-            app.collectionViews.firstMatch.swipeUp()
-            app.collectionViews.firstMatch.swipeUp()
+            if phoneCompose {
+                let back = app.buttons["new-chat-back"]
+                XCTAssertGreaterThanOrEqual(back.frame.minY, anchor.maxY)
+                let last = app.buttons[count == 3 ? "new-chat-bot-deploys" : "new-chat-bot-inbox"]
+                let top = back.frame.minY
+                for _ in 0..<4 where !last.isHittable {
+                    let from = back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 5))
+                    let to = back.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.5))
+                    from.press(forDuration: 0.05, thenDragTo: to)
+                }
+                XCTAssertTrue(last.isHittable)
+                XCTAssertLessThan(last.frame.maxY, app.frame.maxY)
+                XCTAssertEqual(back.frame.minY, top, accuracy: 1)
+            } else {
+                app.collectionViews.firstMatch.swipeUp()
+                app.collectionViews.firstMatch.swipeUp()
+            }
             Thread.sleep(forTimeInterval: 0.8)
             shot(app, "compose-sheet-\(look)-scrolled")
             Thread.sleep(forTimeInterval: Double(ProcessInfo.processInfo.environment["HQN_SHOT_HOLD"] ?? "") ?? 0)
@@ -300,15 +475,41 @@ extension SessionsTests {
 }
 
 extension SessionsTests {
-    /// Owner 2026-10-30: "a shortcut here to name the session". A new chat's intro offers Name Chat under Talk and Bot
-    /// Info; it opens the Rename prompt with an empty field, the name goes out before anything is sent, and the
-    /// shortcut leaves once the chat has a name.
+    /// The phone welcome screen names the session from More, not from the agent profile.
+    @MainActor private func openPhoneNameEditor(_ app: XCUIApplication) -> XCUIElement {
+        let more = app.buttons["chat.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 8))
+        more.tap()
+        let rename = app.buttons["chat.more.rename"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5))
+        rename.tap()
+        let field = app.textViews["rename.field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String ?? "", "")
+        return field
+    }
+
     @MainActor func testC5_NameChatFromTheEmptyChat() throws {
-        let app = launch()
+        let app = launchForAgentCompose(extra: ["-hqn.newChatAsksProject", "NO"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
         app.buttons["sessions.compose"].tap()
+        XCTAssertFalse(app.buttons["new-chat-start"].exists, "no compose menu")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 8), "the new chat")
+        if phoneCompose {
+            let field = openPhoneNameEditor(app)
+            let save = app.buttons["inkbot.title.save"].firstMatch
+            XCTAssertTrue(save.exists)
+            XCTAssertFalse(save.isEnabled)
+            field.tap()
+            field.typeText("Hiring plan")
+            XCTAssertTrue(save.isEnabled)
+            save.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(waitUntil(5) { self.sessionTitle(app).label.contains("Hiring plan") })
+            XCTAssertTrue(waitUntil(8) { self.rpc("session.title").contains { $0["title"] as? String == "Hiring plan" } })
+            return
+        }
         let name = app.buttons["chat.intro.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 8), "an unnamed chat offers Name Chat")
         XCTAssertEqual(name.label, "Name Chat")
@@ -339,13 +540,14 @@ extension SessionsTests {
     /// Owner 2026-11-22: "Waking up…" over a new chat's intro, the keyboard up, sat right on the intro's name (the
     /// head hidden under the bar). The intro keeps clear of the pill.
     @MainActor func testC5c_WakingUpClearsTheIntro() throws {
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
         fixture("/__fixture/fail", ["rpc": "session.resume", "delay": 25, "count": 1])
         app.buttons["sessions.compose"].tap()
         let start = app.buttons["new-chat-start"]
-        if start.waitForExistence(timeout: 5) { start.tap() }   // the New Chat sheet, when it asks first
+        XCTAssertTrue(start.waitForExistence(timeout: 5))
+        start.tap()
         let pill = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Waking up…")).firstMatch
         let intro = app.staticTexts["chat.intro.title"]
         let both = waitUntil(15) { intro.exists && pill.exists }
@@ -364,10 +566,19 @@ extension SessionsTests {
 
     /// The same shortcut in the Desktop Look (screenshots; every look is checked, not just the iOS one).
     @MainActor func testC5b_NameChatInDesktopLook() throws {
-        let app = launch(extra: ["-InkBotDebugDesktopLook", "YES"])
+        let app = launchForAgentCompose(extra: ["-InkBotDebugDesktopLook", "YES", "-hqn.newChatAsksProject", "NO"])
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
         app.buttons["sessions.compose"].tap()
+        XCTAssertFalse(app.buttons["new-chat-start"].exists, "no compose menu")
+        if phoneCompose {
+            let field = openPhoneNameEditor(app)
+            app.buttons["inkbot.title.close"].firstMatch.tap()
+            XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+            XCTAssertTrue(rpc("session.title").isEmpty)
+            _ = openPhoneNameEditor(app)
+            return
+        }
         let name = app.buttons["chat.intro.name"]
         XCTAssertTrue(name.waitForExistence(timeout: 10), "an unnamed chat offers Name Chat")
         XCTAssertGreaterThanOrEqual(name.frame.height, 44)

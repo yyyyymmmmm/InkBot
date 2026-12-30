@@ -43,6 +43,8 @@ nonisolated enum MoreSearch {
             case file(String)
         }
         var destination: Destination? = nil
+        /// The file's basename, not the editable display label or its remote path.
+        var fileName: String? = nil
     }
 
     struct Group: Sendable, Equatable {

@@ -162,6 +162,19 @@ nonisolated enum MediaLayout {
     static let affordanceSize: CGFloat = MacIdiom.pt(16)
     static let affordanceGap: CGFloat = MacIdiom.pt(8)
     static let circle: CGFloat = MacIdiom.pt(40)
+    static let fileIconSize = CGSize(width: 38, height: 48)
+
+    static func iconSize(height: CGFloat) -> CGSize {
+        CGSize(width: height * fileIconSize.width / fileIconSize.height, height: height)
+    }
+
+    private static func leadingSize(_ item: FileItem) -> CGSize {
+        switch item.attachment.kind {
+        case .link, .folder: CGSize(width: circle, height: circle)
+        case .file, .image: fileIconSize
+        }
+    }
+
     static let circleGap: CGFloat = MacIdiom.pt(10)
     static let rowGap: CGFloat = MacIdiom.half(4)
 
@@ -179,7 +192,7 @@ nonisolated enum MediaLayout {
         let name = ceil((item.attachment.name as NSString).size(withAttributes: [.font: nameFont(style)]).width)
         let detail = ceil((item.detail as NSString).size(withAttributes: [.font: detailFont(style)]).width)
         let trailing = rowHasAffordance(item) ? affordanceSize + affordanceGap : 0
-        return rowLead + circle + circleGap + max(name, detail + reserve) + trailing + rowTrail
+        return rowLead + leadingSize(item).width + circleGap + max(name, detail + reserve) + trailing + rowTrail
     }
 
     /// This geometry is measured off-main. DeviceWord is fixed by AppDelegate before layout starts.
@@ -193,7 +206,8 @@ nonisolated enum MediaLayout {
     /// kept at the detail line's trailing end (the bubble's time).
     static func row(_ item: FileItem, at origin: CGPoint, width: CGFloat, mine: Bool, style: ChatStyle, reserve: CGFloat = 0) -> FileRowLayout {
         let nameFont = nameFont(style), detailFont = detailFont(style)
-        let textX = rowLead + circle + circleGap
+        let leading = leadingSize(item)
+        let textX = rowLead + leading.width + circleGap
         // A decorative chevron must never cost the filename its last few characters.
         let room = max(0, width - textX - rowTrail)
         let showsChevron = rowHasAffordance(item) && room >= affordanceSize + affordanceGap + 4 * nameFont.pointSize
@@ -209,9 +223,9 @@ nonisolated enum MediaLayout {
         let stacked = style.category.isAccessibilityCategory || textW - reserve < 6 * detailFont.pointSize
         let gap = dp(4)
         let textH = stacked ? nameH : nameH + gap + detailH
-        let contentH = max(circle, textH)
+        let contentH = max(leading.height, textH)
         let rowH = rowPadV + contentH + rowPadV + (stacked ? gap + detailH : 0)
-        let circleY = rowPadV + (contentH - circle) / 2
+        let circleY = rowPadV + (contentH - leading.height) / 2
         let textY = rowPadV + (contentH - textH) / 2
         let detailWidth = max(0, (stacked ? width - rowLead - rowTrail : textW) - reserve)
         let detailX = stacked ? rowLead : textX
@@ -220,7 +234,7 @@ nonisolated enum MediaLayout {
             ? CGRect(x: textX + textW + affordanceGap, y: textY + (textH - affordanceSize) / 2,
                      width: affordanceSize, height: affordanceSize) : .zero
         return FileRowLayout(item: item, frame: CGRect(x: origin.x, y: origin.y, width: width, height: ceil(rowH)),
-                             circle: CGRect(x: rowLead, y: circleY, width: circle, height: circle),
+                             circle: CGRect(origin: CGPoint(x: rowLead, y: circleY), size: leading),
                              name: CGRect(x: textX, y: textY, width: textW, height: nameH), nameLines: lines,
                              detail: CGRect(x: detailX, y: detailY, width: detailWidth, height: detailH),
                              affordance: affordance, mine: mine)

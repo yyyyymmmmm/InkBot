@@ -1269,16 +1269,10 @@ final class InkBotNavigationTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["file.transfer.size"].firstMatch.waitForExistence(timeout: 6))
         XCTAssertEqual(status.label, "无法预览")
         taskScreenshot(app, "file-archive")
-        app.buttons["file.more"].firstMatch.tap()
-        let process = app.buttons["file.process"].firstMatch
-        XCTAssertTrue(process.waitForExistence(timeout: 4))
-        XCTAssertFalse(app.menus.buttons["file.share"].exists)
-        XCTAssertFalse(app.menus.buttons["file.save"].exists)
-        // The transfer menu can cover the upper centre of the screen. Dismiss it
-        // on the backdrop and wait for UIKit to return control to the preview.
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.78)).tap()
-        XCTAssertTrue(process.waitForNonExistence(timeout: 4))
-        XCTAssertTrue(share.isHittable)
+        XCTAssertFalse(app.buttons["file.more"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "file.share").count, 1)
+        XCTAssertTrue(app.navigationBars.buttons["file.share"].isHittable)
+        XCTAssertEqual(share.frame.midY, close.frame.midY, accuracy: 1)
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.collectionViews["artifacts.list"].firstMatch.waitForExistence(timeout: 5))

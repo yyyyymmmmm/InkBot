@@ -491,7 +491,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
                 page: "sessions",
                 filterMenu: { [weak self] in self?.filterMenu() ?? [] },
                 search: search,
-                compose: .action({ [weak self] in self?.composeFromList() }),
+                compose: .action({ [weak self] in self?.composeFromBar() }),
                 filterLabel: String(localized: "Filter and Sort"), persistentSearch: DeviceWord.isMac))
             capsule.onSearchScopeChange = { [weak self] index in
                 // Scope index 0 = "All chats" (global default), index 1 = current scoped filter.
@@ -2261,6 +2261,7 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
     /// waits until revealed. The tab controller calls this when the roster changes, since rows show their owner's
     /// name and head.
     func setNeedsReload(animated: Bool = true) {
+        organizer?.refreshPhoneMenu()
         otherAppsPage?.setNeedsReload()
         guard isViewLoaded else { return }
         guard isVisiblyOnScreen else { needsReload = true; return }
@@ -2937,7 +2938,9 @@ final class SessionsViewController: UIViewController, UICollectionViewDelegate, 
         #endif
         chat.hidesBottomBarWhenPushed = true
         chat.navigationItem.largeTitleDisplayMode = .never
-        SessionStrip.configurePhoneEntry(chat, agent: fresh || agentEntry, services: services, selectedTitle: selectedTitle)
+        // A fresh session can acquire its own title before the first message.
+        let freshAgent = fresh && (DeviceWord.isMac || (model as? ChatSessionActions)?.isBotChat == true)
+        SessionStrip.configurePhoneEntry(chat, agent: freshAgent || agentEntry, services: services, selectedTitle: selectedTitle)
         (chat as? ChatViewController)?.focusesOnAppear = fresh && animated
         (chat as? ChatViewController)?.listFailureOnAppear = failure
         // Prepare the final stack before changing tabs, or replace the old
@@ -3356,6 +3359,15 @@ extension SessionsViewController {
         if usesConversationLayout, displayMode == .split, pickedBot != nil { return false }
         guard inkHeader != nil, !isProjectPage, let tabs = tabBarController as? MainTabController else { return false }
         return tabs.split?.isDouble != true
+    }
+
+    private var usesPhoneComposeMenu: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && !DeviceWord.isMac && !isProjectPage
+    }
+
+    private func composeFromBar() {
+        guard usesPhoneComposeMenu, let inkHeader, let organizer else { return composeFromList() }
+        organizer.showPhoneMenu(from: inkHeader.addButton, picked: usesAgentPicker ? inkHeader.activeBotID : pickedBot)
     }
 
     private func composeFromList() {
@@ -4247,12 +4259,13 @@ extension SessionsViewController {
         let strip = searching && searchesAllChats ? nil : SessionFilterWords.stripText(state)
         if headerModel.strip != strip { headerModel.strip = strip; headerChanged = true }
         // [sessions-ux] Compose says where its chat starts while one project is picked (it is that page's New Chat).
-        let composeKey = pickedProjects.count == 1 ? pickedProjects.first : nil
+        // The phone menu has an explicit project route. A filter must not bind or disable ordinary chat.
+        let composeKey = !usesPhoneComposeMenu && pickedProjects.count == 1 ? pickedProjects.first : nil
         if let key = composeKey {
             let hasBots = organizer?.projectBotChoices(key: key).isEmpty == false
             barCapsule?.composeItem?.isEnabled = canStartProjectChat(key, hasBots: hasBots)
         } else {
-            barCapsule?.composeItem?.isEnabled = true
+            barCapsule?.composeItem?.isEnabled = !usesPhoneComposeMenu || (!store.readOnlyGateway && !bots.isEmpty)
         }
         let composeIn = composeKey.flatMap { key in state.projects.first { $0.key == key && key != SessionProjects.homeKey }?.label }
         // [project-default-bot] And with which bot, when the project has a default one (no bot's pill picked).

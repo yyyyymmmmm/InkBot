@@ -59,15 +59,42 @@ struct MediaKindsTests {
         #expect(kind("noextension") == .other)
     }
 
-    @Test func paletteDependsOnSuffixNotFamily() {
-        let groups: [(MediaKinds.IconPalette, [String])] = [
-            (.red, ["pdf", "ppt", "pptx", "key"]), (.green, ["xls", "xlsx", "csv"]),
-            (.orange, ["zip", "rar", "gzip", "ai"]), (.blue, ["gz", "ods", "docx", "xyz", "file"])
+    @Test func paperAndFoldMatchEachFileDesign() throws {
+        let designs: [(String, Int, Int?)] = [
+            ("docx", 0x127ee1, 0x106ac0), ("xlsx", 0x06ae56, 0x06944a), ("pdf", 0xe14948, 0xc03e3e),
+            ("zip", 0xe08c34, 0xbf772d), ("xyz", 0xdde1ea, 0xcbcfd8), ("pptx", 0xeb653b, nil),
+            ("txt", 0x8293ac, nil), ("png", 0x36a9ab, nil), ("mov", 0x546ed9, nil), ("m4a", 0xe7608c, nil),
+            ("key", 0x359de4, nil), ("numbers", 0x52b64f, nil), ("pages", 0xef922b, nil), ("dmg", 0x627b9c, nil),
+            ("pkg", 0xb8824e, nil), ("exe", 0x257ace, nil), ("ipa", 0x5969df, nil), ("apk", 0x62aa43, nil),
+            ("swift", 0x7656c6, nil), ("md", 0x47566e, nil)
         ]
-        for (expected, suffixes) in groups {
-            for suffix in suffixes {
-                #expect(MediaKinds.IconPalette(suffix: suffix) == expected)
+        for (suffix, paper, fold) in designs {
+            let name = "sample." + suffix
+            let image = try #require(MediaKinds.icon(MediaKinds.kind(ofName: name), fileName: name))
+            let shared = try #require(SharedFileIcon.image(for: name))
+            #expect(image === shared)
+            let bitmap = try #require(image.cgImage)
+            let data = try #require(bitmap.dataProvider?.data)
+            let bytes = data as Data
+            func pixel(_ x: Int, _ y: Int) -> Int {
+                let offset = (y * bitmap.height / 48) * bitmap.bytesPerRow + (x * bitmap.width / 38) * 4
+                return (0..<4).reduce(0) { ($0 << 8) | Int(bytes[offset + $1]) }
             }
+            #expect(pixel(36, 2) == 0)
+            #expect(pixel(5, 5) == (paper << 8 | 255))
+            #expect(pixel(5, 42) == pixel(5, 5))
+            if let fold {
+                #expect(pixel(28, 10) == (fold << 8 | 255))
+            } else {
+                #expect(pixel(28, 10) < pixel(5, 5))
+            }
+            if suffix == "zip" {
+                #expect(pixel(11, 2) == 0xffffffff)
+                #expect(pixel(15, 6) == 0xffffffff)
+                #expect(pixel(13, 28) == 0xffffffff)
+                #expect(pixel(13, 33) == pixel(5, 5))
+            }
+            if suffix == "xyz" { #expect(pixel(19, 34) == 0x7989aaff) }
         }
     }
 
@@ -85,20 +112,26 @@ struct MediaKindsTests {
     @MainActor @Test func fileArtworkIsOriginalAndFoldersStaySymbols() throws {
         for kind in MediaKinds.Kind.allCases where kind != .folder {
             let image = try #require(MediaKinds.icon(kind))
-            #expect(image.size == CGSize(width: 40, height: 40))
+            #expect(image.size == CGSize(width: 38, height: 48))
+            #expect(image.scale >= 6)
             #expect(image.renderingMode == .alwaysOriginal)
             #expect(!image.isSymbolImage)
         }
         #expect(MediaKinds.icon(.folder, fileName: "folder.pdf")?.isSymbolImage == true)
     }
 
-    @Test func backgroundRenderingCachesByNormalizedLabel() async throws {
+    @Test func backgroundRenderingCachesByArtworkNotFileName() async throws {
         let first = await Task.detached { MediaKinds.icon(.code, fileName: "a.SWIFT") }.value
         let image = try #require(first)
-        let same = MediaKinds.icon(.code, fileName: "b.swift")
-        let other = try #require(MediaKinds.icon(.code, fileName: "a.json"))
-        #expect(image === same)
-        #expect(image.pngData() != other.pngData())
+        #expect(image === MediaKinds.icon(.code, fileName: "b.json"))
+        #expect(image === MediaKinds.icon(.code, fileName: "source"))
+        #expect(image === MediaKinds.icon(.web, fileName: "page.html"))
+        let markdown = try #require(MediaKinds.icon(.text, fileName: "notes.markdown"))
+        #expect(markdown === MediaKinds.icon(.text, fileName: "sample.mdx"))
+        #expect(markdown === MediaKinds.icon(.other, fileName: "https://example.org/file.MD?q=.pdf"))
+        #expect(markdown.pngData() != MediaKinds.icon(.text)?.pngData())
+        #expect(MediaKinds.icon(.archive) === MediaKinds.icon(.archive, fileName: "bundle.tar.GZ"))
+        #expect(MediaKinds.icon(.app, fileName: "setup.msi") === MediaKinds.icon(.app, fileName: "setup.exe"))
     }
 
     @MainActor @Test func libraryPrefersPictureThenQuickLookThenFallback() {

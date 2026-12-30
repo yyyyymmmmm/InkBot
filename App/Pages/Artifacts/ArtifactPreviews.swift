@@ -11,6 +11,31 @@ import ImageIO
 import UIKit
 import UniformTypeIdentifiers
 
+/// Extra file rows may reuse decoded pictures and video posters, never initiate a transfer.
+@MainActor enum FileListThumbnail {
+    static func cached(_ record: ArtifactRecord, account: GatewayAccount) -> UIImage? {
+        guard record.kind != .link, ArtifactFiles.isGatewayFile(record) else { return nil }
+        let pin = ArtifactPin(record)
+        guard let path = pin.gatewayPath, !MediaLoader.isRelative(path) else { return nil }
+        if record.kind == .image, let image = ArtifactThumbs.shared.image(account, record.id) { return image }
+        let name = MediaStore.fileName(record.label, path: path)
+        let context = MediaContext(accountId: account.id, profile: pin.profile, storedSessionId: record.sessionId)
+        return cached(path: path, name: name, kind: record.kind == .image ? .image : MediaKinds.kind(ofName: name), context: context)
+    }
+
+    static func cached(path: String, name: String, kind: MediaKinds.Kind, context: MediaContext) -> UIImage? {
+        guard !path.isEmpty, !MediaLoader.isRelative(path) else { return nil }
+        switch kind {
+        case .image:
+            let attachment = MessageAttachment(kind: .image, source: .gateway(path: path), name: name)
+            return MediaLoader.shared.cachedImage(attachment, context: context, maxPixel: 256)
+        case .video:
+            return VideoThumbnails.shared.cached(path: path, name: name, context: context)?.image
+        default: return nil
+        }
+    }
+}
+
 /// The grid, full viewer and share actions consume exactly the same bytes.
 /// Session refresh explicitly invalidates rewritten paths with unchanged timestamps.
 @MainActor

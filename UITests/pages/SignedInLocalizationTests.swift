@@ -449,9 +449,30 @@ final class SignedInLocalizationTests: XCTestCase {
         let app = try launchSignedIn(resetEndpoint: "/__settings/reset")
         tab("tab-sessions", titled: "会话", in: app)
         tap("sessions.compose", in: app)
-        XCTAssertTrue(app.navigationBars["新建聊天"].firstMatch.waitForExistence(timeout: 8))
-        shot("session-new-chat-form")
-        app.navigationBars["新建聊天"].buttons.firstMatch.tap()
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let start = app.buttons["new-chat-start"]
+            XCTAssertTrue(start.waitForExistence(timeout: 8))
+            XCTAssertEqual(start.label, "新建聊天")
+            XCTAssertEqual(app.buttons["new-chat-project-new"].label, "新建项目")
+            shot("session-new-chat-menu")
+            for (id, action, title) in [("new-chat-project-all", "在项目中聊天", "选择项目"),
+                                        ("new-chat-switch-agent", "切换智能体", "选择智能体")] {
+                XCTAssertEqual(app.buttons[id].label, action)
+                tap(id, in: app)
+                let back = app.buttons["new-chat-back"]
+                XCTAssertTrue(back.waitForExistence(timeout: 5))
+                XCTAssertEqual(back.label, title)
+                shot(id)
+                back.tap()
+                XCTAssertTrue(start.waitForExistence(timeout: 5))
+            }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75)).tap()
+            XCTAssertTrue(start.waitForNonExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.navigationBars["新建聊天"].firstMatch.waitForExistence(timeout: 8))
+            shot("session-new-chat-form")
+            app.navigationBars["新建聊天"].buttons.firstMatch.tap()
+        }
 
         let chat = app.cells["session-row-20260929_120000_aabbcc06"].firstMatch
         for _ in 0..<5 where !chat.isHittable { app.collectionViews["sessions.list"].swipeUp(velocity: .slow) }

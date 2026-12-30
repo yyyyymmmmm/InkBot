@@ -5,15 +5,23 @@ import UIKit
 
 @MainActor
 struct InkAgentSpaceTests {
-    @Test func activityUsesTintableGlyphsWithoutReplacingFileBrowserArtwork() {
+    @Test func activityUsesTintableTopicsAndOriginalFileArtwork() throws {
         for topic in InkSpaceTopic.allCases {
             let row = InkSpaceItem(section: "", title: "Demo", icon: topic.icon, topic: topic, id: "activity.chat.0") {}
             #expect(row.activityGlyph?.renderingMode == .alwaysTemplate)
         }
         let file = InkSpaceItem(section: "", title: "Demo", icon: "doc.text", fileName: "demo.pdf", id: "activity.file") {}
-        #expect(file.activityGlyph?.renderingMode == .alwaysTemplate)
+        #expect(file.activityGlyph == nil)
+        let paper = try #require(file.fileImage)
+        #expect(paper.size == CGSize(width: 38, height: 48))
+        #expect(paper.renderingMode == .alwaysOriginal)
         let browser = InkSpaceItem(section: "", title: "Demo", icon: "doc.text", fileName: "demo.pdf", id: "file.0") {}
         #expect(browser.activityGlyph == nil)
+        #expect(browser.fileImage?.pngData() == paper.pngData())
+        let poster = UIGraphicsImageRenderer(size: CGSize(width: 20, height: 12)).image { _ in }
+        let clip = InkSpaceItem(section: "", title: "Demo", icon: "doc.text", fileName: "demo.mp4",
+                                thumbnail: { poster }, id: "activity.file") {}
+        #expect(clip.fileImage?.size == poster.size)
     }
 
     @Test func expandedAvatarLeavesRoomForActivityWithoutShrinkingControls() throws {

@@ -290,7 +290,10 @@ struct MediaLayoutTests {
                             index: 0, context: nil, detail: "PDF · 2.4 MB")
         let one = MediaLayout.row(item, at: .zero, width: 260, mine: true, style: style)
         #expect(one.nameLines == 1)
-        #expect(one.frame.height == CGFloat(64))
+        #expect(one.frame.height == 48 + 2 * MediaLayout.rowPadV)
+        #expect(one.circle.size == CGSize(width: 38, height: 48))
+        #expect(one.circle.minY == MediaLayout.rowPadV)
+        #expect(one.name.minX == one.circle.maxX + MediaLayout.circleGap)
         let long = FileItem(attachment: MessageAttachment(kind: .file, source: .gateway(path: "/a/x.pdf"),
                                                           name: String(repeating: "Quarterly financial report ", count: 3) + ".pdf"),
                             index: 0, context: nil, detail: "PDF")
@@ -389,9 +392,13 @@ struct MarkdownMediaTests {
         tail.enumerateAttribute(.chatLink, in: NSRange(location: 0, length: tail.length)) { value, _, _ in if let u = value as? URL { link = u } }
         let url = try #require(link)
         #expect(MarkdownMedia.ref(fromLink: url)?.attachment.source == .gateway(path: "/fixture/media/data.csv"))
-        var glyph = false
-        tail.enumerateAttribute(.attachment, in: NSRange(location: 0, length: tail.length)) { value, _, _ in if value != nil { glyph = true } }
-        #expect(glyph)
+        let range = (tail.string as NSString).range(of: "\u{fffc}\u{2009}data.csv")
+        try #require(range.location != NSNotFound)
+        let glyph = try #require(tail.attribute(.attachment, at: range.location, effectiveRange: nil) as? NSTextAttachment)
+        let bounds = glyph.bounds
+        #expect(glyph.image?.size == CGSize(width: 38, height: 48))
+        #expect(bounds.height == MacIdiom.half(16))
+        #expect(abs(bounds.width * 48 - bounds.height * 38) < 0.01)
     }
 
     @Test func ordinaryLinksStayLinks() {

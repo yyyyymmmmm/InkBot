@@ -428,6 +428,24 @@ extension AppModel: SessionsServices {}
     /// Only a synchronous chat open can share the sheet's dismissal. Follow-up
     /// forms and asynchronous project creation retain their normal presentation.
     private var stagingPhoneChat = false
+    private weak var phoneComposeMenu: PhoneNewChatMenu?
+
+    func showPhoneMenu(from button: UIButton, picked: String?) {
+        guard let host, let store, host.presentedViewController == nil, button.window != nil,
+              phoneComposeMenu == nil, !store.readOnlyGateway else { return }
+        let menu = PhoneNewChatMenu(organizer: self, store: store, button: button, picked: picked)
+        guard !menu.bots.isEmpty else { return }
+        phoneComposeMenu = menu
+        // Respect the explicit Settings opt-out without inheriting a list filter's working folder.
+        if !NewChatProjectChoice.isOn, picked == menu.profile {
+            newChat(profile: menu.profile)
+            return
+        }
+        Haptics.play(.selection)
+        menu.present(from: host)
+    }
+
+    func refreshPhoneMenu() { phoneComposeMenu?.refresh() }
 
     private func finishChoice(_ sheet: UINavigationController, startsChat: Bool, deliver: @escaping () -> Void) {
         guard !sheet.isBeingDismissed else { return }
@@ -742,7 +760,8 @@ extension AppModel: SessionsServices {}
         if drawerOpen != nil {
             guard let store, !store.readOnlyGateway, drawerSurface?.window != nil else { return }
         }
-        Haptics.play(.soft)
+        // The phone menu's list push already plays feedback in openChat(model:).
+        if phoneComposeMenu == nil || !(services is BotChatStarting) { Haptics.play(.soft) }
         if let starter = services as? BotChatStarting, let bot = services.bots.first(where: { $0.id == profile }) {
             let chat = start.isEmpty ? starter.newChat(for: bot, folder: folder) : starter.newChat(for: bot, folder: folder, start: start)
             if let drawerOpen { drawerOpen(chat) }
@@ -1324,6 +1343,280 @@ struct ChooseBotView: View {
         }
         .inkBotGroupedPage()   // [desktoplook] the page follows the skin
         .listStyle(.insetGrouped)
+    }
+}
+
+/// Filter the records before grouping: a discovered root must never supply a saved project's
+/// name, or force a path suffix on an unrelated saved project of the same name.
+nonisolated enum PhoneChatProjects {
+    static func entries(_ projects: [String: [SessionProject]], profile: String, archived: Set<String>) -> [SessionProjectEntry] {
+        let saved = projects.mapValues { rows in
+            rows.filter { $0.isAuto != true && ProjectPageHeader.workingFolder($0.root) != nil &&
+                !archived.contains(SessionProjects.folderKey($0.root)) }
+        }
+        return SessionProjects.entries(saved, order: [profile])
+    }
+}
+
+/// A single presentation for all three levels. The gateway and agent are checked again after
+/// dismissal, before a selection can create a project or open a chat.
+@MainActor @Observable private final class PhoneNewChatMenu {
+    enum Destination { case plain, project(String), create }
+    @ObservationIgnored private weak var organizer: SessionsOrganizer?
+    @ObservationIgnored private weak var button: UIButton?
+    @ObservationIgnored private weak var page: UIViewController?
+    private let source: SessionStore
+    private(set) var profile: String
+    private(set) var bots: [Bot]
+    private(set) var projects: [SessionProjectEntry] = []
+    private var closing = false
+
+    init(organizer: SessionsOrganizer, store: SessionStore, button: UIButton, picked: String?) {
+        self.organizer = organizer
+        source = store
+        self.button = button
+        let choices = Self.choices(in: organizer.services)
+        bots = choices
+        profile = NewChatLast.opensOn(picked: picked, last: InkBotHeader.currentBot(in: organizer.services)?.id ?? NewChatLast.bot,
+                                      among: choices.map(\.id))
+    }
+
+    private static func choices(in services: any AppServices) -> [Bot] {
+        let visible = services.bots.filter { !$0.hidden || $0.id == "default" }
+        return visible.filter { $0.id == "default" } + visible.filter { $0.id != "default" }
+    }
+
+    func present(from host: UIViewController) {
+        let controller = UIHostingController(rootView: InkBotScaledRoot(PhoneNewChatPanel(menu: self)))
+        controller.modalPresentationStyle = .overFullScreen
+        controller.view.backgroundColor = .clear
+        controller.view.accessibilityViewIsModal = true
+        page = controller
+        host.present(controller, animated: false)
+        source.loadProjects(also: bots.map(\.id))
+        refresh()
+    }
+
+    var anchorBottom: CGFloat {
+        guard let button else { return 0 }
+        return button.convert(button.bounds, to: button.window).maxY
+    }
+
+    func refresh() {
+        guard !closing else { return }
+        guard let organizer, organizer.store === source, !source.readOnlyGateway else { return close() }
+        let ordered = Self.choices(in: organizer.services)
+        guard ordered.contains(where: { $0.id == profile }) else { return close() }
+        if bots != ordered { bots = ordered }
+        let entries = PhoneChatProjects.entries(source.projectsByProfile, profile: profile, archived: source.archivedProjects)
+        if projects != entries { projects = entries }
+    }
+
+    func select(_ bot: Bot) {
+        guard let organizer, organizer.store === source, bots.contains(where: { $0.id == bot.id }) else { return }
+        profile = bot.id
+        if InkBotHeader.note(profile: profile, in: organizer.services) {
+            (organizer.host?.tabBarController as? MainTabController)?.botsViewController.setNeedsReload(animated: false)
+        }
+        refresh()
+    }
+
+    func close(_ destination: Destination? = nil) {
+        guard let page, !closing else { return }
+        closing = true
+        page.dismiss(animated: false) { [self] in
+            guard let destination, let organizer, organizer.store === source, !source.readOnlyGateway,
+                  organizer.host?.viewIfLoaded?.window != nil,
+                  Self.choices(in: organizer.services).contains(where: { $0.id == profile }) else { return }
+            switch destination {
+            case .plain:
+                NewChatLast.note(bot: profile, project: nil)
+                organizer.newChat(profile: profile)
+            case .project(let key):
+                guard PhoneChatProjects.entries(source.projectsByProfile, profile: profile, archived: source.archivedProjects)
+                    .contains(where: { $0.key == key }) else { return }
+                NewChatLast.note(bot: profile, project: key)
+                organizer.newChat(inProject: key, profile: profile)
+            case .create:
+                Haptics.play(.selection)
+                organizer.newProject(profile: profile, startsChat: true)
+            }
+        }
+    }
+}
+
+private struct PhoneNewChatPanel: View {
+    enum Level { case main, projects, agents }
+    let menu: PhoneNewChatMenu
+    @State private var level = Level.main
+    @State private var query = ""
+    @State private var appeared = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var rowHeight: CGFloat { max(44, ceil(InkBotFont.preferred(.body).lineHeight) + 16) }
+    private let startTitle = String(localized: "New Chat")
+    private let projectsTitle = String(localized: "Chat in a Project")
+    private let agentsTitle = String(localized: "Switch Agent")
+    private let createTitle = String(localized: "New Project")
+
+    private func width(available: CGFloat) -> CGFloat {
+        let titles = level == .main ? [startTitle, projectsTitle, agentsTitle, createTitle]
+            : [String(localized: "Choose a Project"), String(localized: "Choose an Agent")]
+        let text = titles.map { ($0 as NSString).size(withAttributes: [.font: InkBotFont.preferred(.body)]).width }.max() ?? 0
+        let needed = level == .main ? max(164, ceil(text) + 44) : max(220, ceil(text) + 77)
+        return min(needed, max(0, available - 32))
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let top = max(0, menu.anchorBottom + 7 - proxy.frame(in: .global).minY)
+            let shape = RoundedRectangle(cornerRadius: level == .main ? 26 : 34, style: .continuous)
+            ZStack(alignment: .topTrailing) {
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea().onTapGesture { cancel() }
+                VStack(spacing: 0) {
+                    if level == .main { actions } else { choices }
+                }
+                .font(.inkBot(.body))
+                .foregroundStyle(Color.inkBotLabel)
+                .buttonStyle(MenuPress())
+                .padding(.vertical, level == .main ? 7 : 9)
+                .frame(width: width(available: proxy.size.width))
+                .background(Color.inkBotGroupedCard.opacity(0.986), in: shape) // scale-ok: B5 masks list text beneath the menu.
+                .background(.regularMaterial, in: shape)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(Color.inkBotStroke, lineWidth: 0.5).allowsHitTesting(false))
+                .shadow(color: .black.opacity(0.10), radius: 15, y: 8)
+                .contentShape(shape)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("new-chat-menu")
+                .accessibilityAction(.escape) { back() }
+                .scaleEffect(appeared ? 1 : 0.84, anchor: UnitPoint(x: level == .main ? 0.6 : 0.7, y: 0))
+                .opacity(appeared ? 1 : 0)
+                .padding(.trailing, 16)
+                .padding(.top, top)
+                .padding(.bottom, 8)
+            }
+            .background(Button(action: back) { EmptyView() }.keyboardShortcut(.cancelAction))
+        }
+        .onAppear {
+            withAnimation(reduceMotion ? nil : .timingCurve(0.16, 1, 0.3, 1, duration: 0.2)) { appeared = true }
+        }
+    }
+
+    private func cancel() {
+        Haptics.play(.soft)
+        menu.close()
+    }
+
+    private func back() {
+        if level == .main { cancel() } else { show(.main) }
+    }
+
+    private func show(_ next: Level) {
+        Haptics.play(.selection)
+        query = ""
+        level = next
+    }
+
+    private var actions: some View {
+        ViewThatFits(in: .vertical) {
+            mainRows.fixedSize(horizontal: false, vertical: true)
+            ScrollView { mainRows }
+        }
+    }
+
+    private var mainRows: some View {
+        VStack(spacing: 0) {
+            action(startTitle, "new-chat-start") { menu.close(.plain) }
+            action(projectsTitle, "new-chat-project-all") { show(.projects) }
+            action(agentsTitle, "new-chat-switch-agent") { show(.agents) }
+            action(createTitle, "new-chat-project-new") { menu.close(.create) }
+        }
+    }
+
+    private func action(_ title: String, _ id: String, perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            Text(verbatim: title).multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: rowHeight, alignment: .leading)
+                .padding(.horizontal, 22).contentShape(Rectangle()) // scale-ok: B5 leaves 120 pt for text in the 164 pt panel.
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder private var choices: some View {
+        Button(action: back) {
+            row(level == .projects ? String(localized: "Choose a Project") : String(localized: "Choose an Agent")) {
+                Image(systemName: "chevron.backward")
+            }
+        }
+        .accessibilityIdentifier("new-chat-back")
+        .accessibilityHint(Text("Back"))
+        if level == .projects {
+            if menu.projects.count > NewChatLast.showAllUpTo {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.inkBotLabel2)
+                    TextField("Search projects", text: $query)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        .accessibilityIdentifier("new-chat-all-search")
+                }
+                .padding(.horizontal, 12).frame(minHeight: 44)
+                .background(Color.inkBotFill3, in: Capsule())
+                .padding(.horizontal, 12).padding(.vertical, 4)
+            }
+            let results = menu.projects.count <= NewChatLast.showAllUpTo || query.isEmpty
+                ? menu.projects : menu.projects.filter { $0.matches(query) }
+            if results.isEmpty {
+                Text(menu.projects.isEmpty ? String(localized: "No Projects Yet") : String(localized: "No projects match."))
+                    .font(.inkBot(.subheadline)).foregroundStyle(Color.inkBotLabel2)
+                    .frame(minHeight: rowHeight).padding(.horizontal, 16)
+                    .accessibilityIdentifier("new-chat-project-empty")
+            } else {
+                rows(count: results.count) {
+                    ForEach(results) { entry in
+                        Button { menu.close(.project(entry.key)) } label: {
+                            row(entry.displayName) { Image(systemName: "folder").foregroundStyle(Color.inkBotTint) }
+                        }
+                        .accessibilityIdentifier("new-chat-project-\(entry.displayName)")
+                    }
+                }
+                .id(query)
+            }
+        } else {
+            rows(count: menu.bots.count) {
+                ForEach(menu.bots) { bot in
+                    let selected = bot.id == menu.profile
+                    Button { menu.select(bot); show(.main) } label: {
+                        row(bot.name, checked: selected) { HeadImage(raw: bot.head, profile: bot.id, size: 23) }
+                    }
+                    .accessibilityIdentifier("new-chat-bot-\(bot.id)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private func rows<Content: View>(count: Int, @ViewBuilder content: () -> Content) -> some View {
+        ScrollView { LazyVStack(spacing: 0) { content() } }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxHeight: rowHeight * CGFloat(min(count, NewChatLast.showAllUpTo)))
+    }
+
+    private func row<Icon: View>(_ title: String, checked: Bool = false, @ViewBuilder icon: () -> Icon) -> some View {
+        HStack(spacing: 14) {
+            icon().frame(width: 23, height: 23).accessibilityHidden(true)
+            Text(verbatim: title).lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+            if checked { Image(systemName: "checkmark").foregroundStyle(Color.inkBotTint).accessibilityHidden(true) }
+        }
+        .padding(.leading, 24).padding(.trailing, 16)
+        .frame(minHeight: rowHeight).contentShape(Rectangle())
+    }
+
+    private struct MenuPress: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label.opacity(configuration.isPressed ? 0.48 : 1)
+        }
     }
 }
 

@@ -108,7 +108,7 @@ final class BotArtifactsModel {
             if case .image(let image) = previews.state(record) { return image }
             return nil
         }
-        guard Self.isPage(record) else { return nil }
+        guard Self.isPage(record) else { return FileListThumbnail.cached(record, account: store.account) }
         let pin = ArtifactPin(record)
         guard let path = pin.gatewayPath else { return nil }
         Theme.touch()
@@ -241,7 +241,7 @@ struct BotArtifactsSection: View {
                                     Image(uiImage: picture).resizable().scaledToFill()
                                 }
                             } else {
-                                ArtifactRowView.icon(record, size: dp(32))
+                                ArtifactRowView.icon(record, size: dp(48))
                             }
                         }
                 }
@@ -267,9 +267,15 @@ struct BotArtifactsSection: View {
         let large = typeSize.isAccessibilitySize
         let compact = InkBotListStyle.compact && !large
         return HStack(alignment: large ? .top : .center, spacing: InkBotListStyle.gap) {
-            ArtifactRowView.icon(record, size: InkBotListStyle.avatar)
-                .frame(width: InkBotListStyle.slot, height: InkBotListStyle.slot)
-                .accessibilityHidden(true)
+            Group {
+                if let picture = model.picture(record, dark: scheme == .dark, highContrast: contrast == .increased) {
+                    Image(uiImage: picture).renderingMode(.original).resizable().scaledToFit()
+                } else {
+                    ArtifactRowView.icon(record, size: InkBotListStyle.slot)
+                }
+            }
+            .frame(width: InkBotListStyle.slot, height: InkBotListStyle.slot)
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: InkBotListStyle.textGap) {
                 Text(verbatim: record.label.isEmpty ? record.value : record.label)
                     .font(Font.inkBot(compact ? .subheadline : .body, weight: .medium))

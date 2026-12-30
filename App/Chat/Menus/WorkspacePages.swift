@@ -339,7 +339,16 @@ final class WorkspacePage: UITableViewController {
         return room
     }
 
-    static func fileRow(_ entry: WorkspaceEntry, traits: UITraitCollection) -> UIListContentConfiguration {
+    static func fileImage(_ entry: WorkspaceEntry, media: MediaContext?) -> UIImage? {
+        if entry.isDirectory { return MediaKinds.icon(.folder, fileName: entry.name) }
+        let kind = MediaKinds.kind(ofName: entry.name)
+        if let media, let image = FileListThumbnail.cached(path: entry.path, name: entry.name, kind: kind, context: media) {
+            return image.withRenderingMode(.alwaysOriginal)
+        }
+        return MediaKinds.icon(kind, fileName: entry.name)
+    }
+
+    static func fileRow(_ entry: WorkspaceEntry, traits: UITraitCollection, media: MediaContext? = nil) -> UIListContentConfiguration {
         var row = UIListContentConfiguration.subtitleCell().inkBotScaled()
         let lines = traits.preferredContentSizeCategory.isAccessibilityCategory ? 2 : 1
         row.text = entry.name
@@ -351,9 +360,11 @@ final class WorkspacePage: UITableViewController {
         row.secondaryTextProperties.font = InkBotFont.preferred(.caption1)
         row.secondaryTextProperties.color = InkBotPalette.label2
         row.secondaryTextProperties.numberOfLines = lines
-        row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
-        row.imageProperties.tintColor = InkBotPalette.label
-        row.imageProperties.reservedLayoutSize = CGSize(width: dp(36), height: dp(36))
+        row.image = fileImage(entry, media: media)
+        if entry.isDirectory { row.imageProperties.tintColor = InkBotPalette.label }
+        let side = dp(36)
+        row.imageProperties.maximumSize = CGSize(width: side, height: side)
+        row.imageProperties.reservedLayoutSize = row.imageProperties.maximumSize
         row.imageProperties.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: dp(24), weight: .regular)
         row.imageToTextPadding = dp(10)
         row.directionalLayoutMargins.top = dp(8)
@@ -384,8 +395,10 @@ final class WorkspacePage: UITableViewController {
             // [mac] Stress test 2026-10-31: the look's body, as Chat Info's rows have; the system's value cell kept
             // 17 pt, so under the Desktop Look this sheet's rows were a size bigger than every other sheet's.
             row.textProperties.font = panel ? InspectorLook.textFont : InkBotFont.preferred(.body)
-            row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
-            row.imageProperties.tintColor = entry.isDirectory ? .tintColor : ChatPalette.label2
+            row.image = Self.fileImage(entry, media: media)
+            if entry.isDirectory { row.imageProperties.tintColor = .tintColor }
+            let side = InkBotFont.scaled(panel ? 18 : 22)
+            row.imageProperties.maximumSize = CGSize(width: side, height: side)
             row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
             row.directionalLayoutMargins.top = panel ? 8 : 6
             row.directionalLayoutMargins.bottom = panel ? 8 : 6
@@ -406,7 +419,7 @@ final class WorkspacePage: UITableViewController {
             return cell
         case .entries(let entries):
             let entry = entries[indexPath.row]
-            config = Self.fileRow(entry, traits: traitCollection)
+            config = Self.fileRow(entry, traits: traitCollection, media: media)
             cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
             cell.accessibilityIdentifier = "workspace.entry.\(entry.name)"
         case .changes(let changes):

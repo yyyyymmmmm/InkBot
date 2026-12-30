@@ -1527,10 +1527,12 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     private var fileSizes: [String: Int] = [:]
     private func documentPicture(_ file: ArtifactRecord) -> UIImage? {
         guard file.kind == .file, ArtifactFiles.isGatewayFile(file) else { return nil }
+        let kind = MediaKinds.kind(forExtension: ArtifactFiles.fileExtension(file.value))
+        guard libraryCards || kind == .image || kind == .video else { return nil }
         let id = file.id
         let key = (id + String(file.timestamp)) as NSString
         if let hit = documentPictures.object(forKey: key) { return hit }
-        guard libraryCards, snippets[id] == nil, !drawing.contains(id) else { return nil }
+        guard snippets[id] == nil, !drawing.contains(id) else { return nil }
         let url = ArtifactFiles.previewURL(account: store.account, record: file)
         guard let values = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
               let size = values.fileSize, size > 0, size < 32_000_000,
@@ -1579,7 +1581,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
         }
         let source = record.profile.map { PagesNames.botName($0, bots: services?.bots ?? []) } ?? record.sessionTitle
         let card = libraryCards
+        picture = picture ?? FileListThumbnail.cached(record, account: store.account)
         picture = InkBotLibraryMetadata.preview(picture, quickLook: documentPicture(record))
+        if picture != nil { waiting = false }
         let contents = InkBotLibraryItem(record: record, source: source, image: picture, grid: card,
                                           snippet: snippets[record.id],
                                           pinned: pinned, busy: waiting || openingRow == record.id, failed: failed,
@@ -1636,16 +1640,18 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             previews.request(record, pixels: previewWidth * scale)
         }
         let image: UIImage?
-        var failed = false, hosted = false
+        var hosted = false
         switch state {
         case .image(let picture): image = picture
-        case .failed(_, _, let elsewhere): image = nil; failed = true; hosted = elsewhere
-        case .loading: image = nil
+        case .failed(_, _, let elsewhere):
+            image = FileListThumbnail.cached(record, account: store.account)
+            hosted = elsewhere
+        case .loading: image = FileListThumbnail.cached(record, account: store.account)
         }
         let rounded = filter == nil || isGrid
         let pinned = pins.isPinned(record)
         cell.contentConfiguration = UIHostingConfiguration {
-            ArtifactThumbnailView(image: image, failed: failed, hosted: hosted, rounded: rounded, pinned: pinned)
+            ArtifactThumbnailView(record: record, image: image, hosted: hosted, rounded: rounded, pinned: pinned)
         }.margins(.all, 0)
         cell.accessibilityIdentifier = "artifact-tile-\(record.label)"
         cell.isAccessibilityElement = true
@@ -1669,8 +1675,9 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
             SpringRowPan.identity(on: cell, leadingWidth: leading, time: edge.when,
                                   title: record.label.isEmpty ? record.value : record.label)
         }
+        let picture = missing ? nil : FileListThumbnail.cached(record, account: store.account)
         cell.contentConfiguration = UIHostingConfiguration {
-            ArtifactRowView(record: record, subtitle: subtitle, busy: busy, missing: missing, pinned: pinned, card: card,
+            ArtifactRowView(record: record, subtitle: subtitle, busy: busy, missing: missing, picture: picture, pinned: pinned, card: card,
                             edge: edge) { [weak self, weak cell] in
                 self?.menu(for: record, missing: missing, anchor: cell) ?? UIMenu(children: [])
             }
@@ -2777,11 +2784,10 @@ final class ArtifactsViewController: UIViewController, UICollectionViewDelegate,
     }
 }
 
-/// A grid image: the thumbnail, the fill-3 colour until it lands, a symbol when it failed (a globe when the image is
-/// on another site and wasn't fetched: the viewer offers Open).
+/// Keep the hosted-image indicator separate from the fallback file type.
 struct ArtifactThumbnailView: View {
+    var record: ArtifactRecord
     var image: UIImage?
-    var failed: Bool
     var hosted: Bool = false
     /// On the All filter, an image among rows: 10 pt continuous corners (UX study #88). The Images filter's grid is square.
     var rounded: Bool = false
@@ -2795,12 +2801,15 @@ struct ArtifactThumbnailView: View {
                 Rectangle().fill(Color.inkBotFill3)
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().frame(width: geo.size.width, height: geo.size.height).clipped()
-                } else if failed {
-                    Image(systemName: hosted ? "globe" : "photo.badge.exclamationmark").font(Font.inkBot(.title2)).foregroundStyle(Color.inkBotLabel3)
+                } else {
+                    ArtifactRowView.icon(record, size: min(48, geo.size.width, geo.size.height))
                 }
             }
             .clipShape(thumbnailShape)   // Mac polish #118: the look's 4 pt
             .inkBotPointerFill(thumbnailShape)
+            .overlay(alignment: .bottomTrailing) {
+                if hosted { Image(systemName: "globe").foregroundStyle(Color.inkBotLabel3).padding(dp(4)) }
+            }
             .overlay(alignment: .topTrailing) {
                 if pinned {
                     Image(systemName: "pin.fill").inkBotSymbolFont(10, weight: .semibold, cap: 14).foregroundStyle(Color.inkBotOnTintFill)
@@ -2823,6 +2832,7 @@ struct ArtifactRowView: View {
     var subtitle: String
     var busy: Bool
     var missing: Bool
+    var picture: UIImage? = nil
     /// [pins] A pin after the count, before ⋯.
     var pinned: Bool = false
     /// [mac-tools] A card of the Mac's grid: its own edges, so less room at the sides.
@@ -2848,11 +2858,9 @@ struct ArtifactRowView: View {
         let compact = !DeviceWord.isMac && InkBotListStyle.compact && !large
         HStack(alignment: large ? .top : .center, spacing: DeviceWord.isMac ? dp(12) : InkBotListStyle.gap) {
             ZStack {
-                RoundedRectangle(cornerRadius: InkBotShape.radius(10, .card), style: .continuous).fill(Color.inkBotFill3)   // Mac polish #118
                 if busy { ProgressView() }
-                else if missing && record.kind == .image {
-                    Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Color.inkBotLabel3)
-                } else { Self.icon(record, size: Density.ios(30, 24)) }
+                else if let picture { Image(uiImage: picture).renderingMode(.original).resizable().scaledToFit() }
+                else { Self.icon(record, size: Density.ios(36, 30)) }
             }
             // [ui-sizing 2026-11-09] A 36 pt icon (30 in Compact) × UI Scale, as Tasks' and Jobs' rows: the 44 pt icon and
             // ⋯ made a one-line name's row 64 pt.
@@ -3184,13 +3192,13 @@ private struct InkBotLibraryItem: View {
                 Text(verbatim: snippet).font(Font.inkBot(.caption)).lineLimit(5).foregroundColor(.inkBotLabel2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(10)
             } else if !busy {
-                ArtifactRowView.icon(record, size: grid ? 64 : InkBotListStyle.avatar)
+                ArtifactRowView.icon(record, size: grid ? 48 : InkBotListStyle.slot)
             }
             if busy { ProgressView() }
         }
-        .clipShape(shape)
+        .clipShape(RoundedRectangle(cornerRadius: grid || image != nil ? InkBotRadius.control : 0, style: .continuous))
         .overlay {
-            if !grid || (image != nil && record.kind != .image) {
+            if image != nil && (!grid || record.kind != .image) {
                 shape.strokeBorder(Color.inkBotStroke, lineWidth: 1)
             }
         }

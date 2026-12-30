@@ -212,7 +212,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func installSpaceTitle() {
         guard isViewLoaded else { return }
         updateSpaceWidth()
-        spaceTitle.face.isHidden = placeholder.welcomeFace != nil
+        spaceTitle.setWelcomeFaceVisible(placeholder.welcomeFace != nil)
         let manual = phoneTitleIsManual
         spaceTitle.configure(topic: inkSpaceSessionTitle ?? (manual ? session.title : shownTitle),
                              agent: botName, botChat: inkSpaceUsesAgentName,
@@ -588,7 +588,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                       phase: inkPhase, activity: inkActivity, extraChatAction: extraAction,
                       topic: session.title, botChat: (session as? ChatSessionActions)?.isBotChat == true,
                       project: sessionProject, manual: phoneTitleIsManual)
-        header.phoneTitle?.face.isHidden = placeholder.welcomeFace != nil
+        header.phoneTitle?.setWelcomeFaceVisible(placeholder.welcomeFace != nil)
         let reserve = max(0, header.frame.maxY - (area.top - additionalSafeAreaInsets.top))
         let delta = reserve - inkHeaderInset
         if abs(delta) > 0.5 {
@@ -2328,9 +2328,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         defer {
             let showing = placeholder.welcomeFace != nil
             if showing != hadWelcomeFace {
-                if usesAgentSpace { spaceTitle.face.isHidden = showing }
-                inkHeader?.phoneTitle?.face.isHidden = showing
-                inkHeader?.phoneTitle?.setNeedsLayout()
+                if usesAgentSpace { spaceTitle.setWelcomeFaceVisible(showing) }
+                inkHeader?.phoneTitle?.setWelcomeFaceVisible(showing)
                 if inkHeader == nil, titleAccessoryView is HeadView {
                     titleView.accessory = visibleTitleAccessory
                     sizeTitle()

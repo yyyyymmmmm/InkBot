@@ -12131,6 +12131,26 @@
         }
       }
     },
+    "Chat in a Project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在项目中聊天"
+          }
+        }
+      }
+    },
+    "Choose an Agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择智能体"
+          }
+        }
+      }
+    },
     "Switch Agent": {
       "localizations": {
         "zh-Hans": {

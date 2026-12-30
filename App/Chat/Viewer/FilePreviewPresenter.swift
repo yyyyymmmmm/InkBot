@@ -443,13 +443,22 @@ extension MediaLoader {
             close.accessibilityIdentifier = "file.close"
             navigationItem.leftBarButtonItem = close
         }
-        let menu = UIDeferredMenuElement.uncached { [weak self] done in
-            MainActor.assumeIsolated { done(self?.options() ?? []) }
+        if transferOnly {
+            let share = UIBarButtonItem(systemItem: .action, primaryAction: UIAction { [weak self] _ in
+                self?.export(save: false)
+            })
+            share.accessibilityIdentifier = "file.share"
+            share.accessibilityLabel = String(localized: "Share")
+            navigationItem.rightBarButtonItem = share
+        } else {
+            let menu = UIDeferredMenuElement.uncached { [weak self] done in
+                MainActor.assumeIsolated { done(self?.options() ?? []) }
+            }
+            let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [menu]))
+            more.accessibilityIdentifier = "file.pendingMenu"
+            more.accessibilityLabel = String(localized: "More")
+            navigationItem.rightBarButtonItem = more
         }
-        let more = UIBarButtonItem(image: UIImage(systemName: "ellipsis"), menu: UIMenu(children: [menu]))
-        more.accessibilityIdentifier = transferOnly ? "file.more" : "file.pendingMenu"
-        more.accessibilityLabel = String(localized: "More")
-        navigationItem.rightBarButtonItem = more
         navigationItem.title = String(localized: "File")
         stage.frame = view.bounds
         stage.autoresizingMask = [.flexibleWidth, .flexibleHeight]
@@ -458,6 +467,7 @@ extension MediaLoader {
     }
 
     private func render(_ status: String? = nil, _ button: String? = nil, busy: Bool = false, perform: (() -> Void)? = nil) {
+        if transferOnly { navigationItem.rightBarButtonItem?.isEnabled = !busy && valid() }
         let content = FileLanding(name: name, bytes: bytes, transferOnly: transferOnly, status: status, button: button, busy: busy,
                                   action: perform, canExport: valid(), output: { [weak self] in self?.export(save: $0) })
         if let panel { panel.rootView = content; return }
@@ -613,7 +623,7 @@ extension MediaLoader {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 self.bytes = Int64(size)
                 self.url = url
-                self.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "file.more"
+                if !self.transferOnly { self.navigationItem.rightBarButtonItem?.accessibilityIdentifier = "file.more" }
                 if let save = self.output {
                     self.output = nil
                     self.render()
@@ -794,7 +804,7 @@ private struct FileLanding: View {
 
     private var document: some View {
         VStack(spacing: InkBotSpacing.sectionGap) {
-            MediaKindIcon(kind: MediaKinds.kind(ofName: name), fileName: name, size: dp(72))
+            MediaKindIcon(kind: MediaKinds.kind(ofName: name), fileName: name, size: dp(96))
                 .accessibilityHidden(true)
             VStack(spacing: InkBotSpacing.itemGap) {
                 Text(verbatim: name)
@@ -847,12 +857,14 @@ private struct FileLanding: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("file.save")
-                Button { output(false) } label: {
-                    Text("Share").font(Font.inkBot(.body, weight: .medium))
-                        .frame(minWidth: dp(88), minHeight: dp(44))
-                        .contentShape(Rectangle())
+                if !transferOnly {
+                    Button { output(false) } label: {
+                        Text("Share").font(Font.inkBot(.body, weight: .medium))
+                            .frame(minWidth: dp(88), minHeight: dp(44))
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("file.share")
                 }
-                .accessibilityIdentifier("file.share")
             }
         }
     }

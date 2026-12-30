@@ -116,10 +116,10 @@ nonisolated enum MarkdownMedia {
         case .file: kind = MediaKinds.kind(ofName: ref.attachment.name)
         }
         guard let image = MediaKinds.icon(kind, fileName: ref.attachment.name) else { return NSAttributedString() }
-        let attachment = NSTextAttachment(image: image)
-        let h = font.capHeight
-        let side = MacIdiom.half(16)
-        attachment.bounds = CGRect(x: 0, y: (h - side) / 2, width: side, height: side)
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        let size = MediaLayout.iconSize(height: MacIdiom.half(16))
+        attachment.bounds = CGRect(origin: CGPoint(x: 0, y: (font.capHeight - size.height) / 2), size: size)
         let out = NSMutableAttributedString(attachment: attachment)
         out.append(NSAttributedString(string: "\u{2009}", attributes: [.font: font]))
         return out

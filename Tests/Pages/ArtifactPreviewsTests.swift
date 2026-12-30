@@ -79,9 +79,15 @@ import Testing
             request.path == Self.path ? ["dataUrl": .string(Self.pixel)] : .object([:])
         }
         let first = fresh(client), tile = record("shared")
+        #expect(FileListThumbnail.cached(tile, account: client.account) == nil)
+        #expect(gatewayReads(client) == 0)
         first.request(tile, pixels: 64)
         await settle(first, tile)
-        guard case .image = first.state(tile) else { Issue.record("expected image"); return }
+        guard case .image(let image) = first.state(tile) else { Issue.record("expected image"); return }
+        #expect(FileListThumbnail.cached(tile, account: client.account) === image)
+        var relative = tile
+        relative.value = "shared.png"
+        #expect(FileListThumbnail.cached(relative, account: client.account) == nil)
         // The page is opened again: a new page's previews.
         let second = ArtifactPreviews(client: client, account: client.account)
         guard case .image = second.state(tile) else { Issue.record("expected the kept image at once"); return }

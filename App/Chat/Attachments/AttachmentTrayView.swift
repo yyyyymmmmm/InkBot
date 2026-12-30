@@ -298,24 +298,36 @@ final class TrayTileView: UIView {
         directPhoto = directPhotosReady && a.kind == .image
         let firstTime = attachment?.id != a.id
         let finishedPreparing = attachment?.isPreparing == true && !a.isPreparing
-        if firstTime { cancelThumbnail(); thumb.image = nil }
+        if firstTime || attachment?.kind != a.kind || (a.kind == .file && attachment?.name != a.name) {
+            cancelThumbnail()
+            thumb.image = nil
+        }
         if let preview { thumb.image = preview }
         attachment = a
         let isPhoto = a.kind == .image
         card.layer.cornerRadius = tileCornerRadius
         thumb.isHidden = !isPhoto
-        iconBox.isHidden = isPhoto
+        iconBox.backgroundColor = isPhoto ? .clear : ChatPalette.fill3
         name.isHidden = isPhoto
         detail.isHidden = isPhoto
+        if isPhoto, finishedPreparing || thumb.image == nil { loadThumb(a, staging: staging) }
+        iconBox.isHidden = isPhoto && thumb.image != nil
+        icon.contentMode = a.kind == .link ? .center : .scaleAspectFit
+        if a.kind == .link {
+            icon.image = UIImage(systemName: "link", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .medium))
+        } else if !iconBox.isHidden {
+            let kind: MediaKinds.Kind = isPhoto ? .image : MediaKinds.kind(ofName: a.name)
+            if !isPhoto, kind == .image || kind == .video {
+                thumb.image = thumb.image ?? MediaMemoryCache.shared.image("l|" + a.id, bucket: 256)
+            } else if !isPhoto {
+                thumb.image = nil
+            }
+            icon.image = thumb.image ?? MediaKinds.icon(kind, fileName: a.name)
+        }
         if !isPhoto {
-            icon.contentMode = a.kind == .link ? .center : .scaleAspectFit
-            icon.image = a.kind == .link
-                ? UIImage(systemName: "link", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(18), weight: .medium))
-                : MediaKinds.icon(MediaKinds.kind(ofName: a.name), fileName: a.name)
             name.text = a.kind == .link ? LinkText.display(a.name) : a.name
             detail.text = detailText
         }
-        if isPhoto, finishedPreparing || thumb.image == nil { loadThumb(a, staging: staging) }
         if firstTime {
             progressToken = TransferProgressCenter.shared.observe(a.id) { [weak self] fraction in
                 guard let self, case .uploading? = self.attachment?.upload else { return }
@@ -350,6 +362,7 @@ final class TrayTileView: UIView {
             guard let self, let image, !Task.isCancelled, lease.canPublish, self.attachment?.id == a.id else { return }
             MediaMemoryCache.shared.set(image, key: "l|" + a.id, bucket: 256)
             self.thumb.image = image
+            self.iconBox.isHidden = true
         }
     }
 
@@ -433,8 +446,11 @@ final class TrayTileView: UIView {
         card.frame = bounds
         thumb.frame = card.bounds
         scrim.frame = card.bounds
-        iconBox.frame = CGRect(x: dp(12), y: (bounds.height - dp(40)) / 2, width: dp(40), height: dp(40))
-        icon.frame = iconBox.bounds
+        let side = dp(40)
+        let iconX = attachment?.kind == .image ? bounds.midX - side / 2 : dp(12)
+        iconBox.frame = CGRect(x: iconX, y: (bounds.height - side) / 2, width: side, height: side)
+        let size = attachment?.kind == .link || thumb.image != nil ? iconBox.bounds.size : MediaLayout.iconSize(height: side)
+        icon.frame = CGRect(origin: CGPoint(x: (side - size.width) / 2, y: 0), size: size)
         let textX: CGFloat = 12 + 40 + 10
         let nameH = ceil(name.font.lineHeight), detailH = ceil(detail.font.lineHeight)
         let top = (bounds.height - nameH - dp(2) - detailH) / 2

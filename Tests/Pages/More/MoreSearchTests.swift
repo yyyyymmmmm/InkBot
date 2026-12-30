@@ -4,6 +4,27 @@ import UIKit
 @testable import InkBot
 
 struct MoreSearchTests {
+    @MainActor @Test func fileResultsUseTheSameArtworkAsChatAndShare() throws {
+        let extensions = ["docx", "xlsx", "pdf", "zip", "unknown", "pptx", "txt", "png", "mp4", "mp3",
+                          "key", "numbers", "pages", "dmg", "pkg", "exe", "ipa", "apk", "swift", "md"]
+        let icons = try extensions.map { ext -> UIImage in
+            let name = "Sample.\(ext)"
+            let item = Item(id: ext, title: "Report", destination: .file(ext), fileName: name)
+            let file = try #require(MoreSearchUI.fileImage(item))
+            let share = try #require(SharedFileIcon.image(for: name))
+            #expect(file === share || file.pngData() == share.pngData())
+            #expect(file.size == CGSize(width: 38, height: 48))
+            return file
+        }
+        #expect(MoreSearchUI.fileImage(Item(id: "help", title: "Help.pdf")) == nil)
+        let sheet = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 272)).image { _ in
+            for (index, icon) in icons.enumerated() {
+                icon.draw(at: CGPoint(x: 11 + (index % 5) * 60, y: 10 + (index / 5) * 68))
+            }
+        }
+        if let png = sheet.pngData() { Attachment.record(png, named: "FileTypes.png") }
+    }
+
     @MainActor @Test func changingTabsRemovesOnlyThePhoneSearchPage() {
         let tabs = UITabBarController()
         let list = UIViewController()
@@ -111,6 +132,8 @@ struct MoreSearchTests {
         #expect(MoreSearch.rank(items, query: "daily report").map(\.destination) == [.job(first.key), .job(second.key)])
         #expect(MoreSearch.rank(items, query: "Report.md").first?.destination == .file(file.id))
         #expect(MoreSearch.rank(items, query: "weekly").first?.destination == .file(file.id))
+        #expect(MoreSearch.rank(items, query: "weekly").first?.fileName == "Report.md")
+        #expect(items.filter { $0.fileName != nil }.count == 1)
         #expect(MoreSearch.rank(items, query: "project-notes").isEmpty)
         #expect(MoreSearch.rank(items, query: "private-prompt").isEmpty)
         #expect(!SearchWorkspace.includesPage(QuickTileStore.rowID))

@@ -282,7 +282,7 @@ final class InkSpaceSessions {
         }
         return feed.sorted { $0.0 > $1.0 }.prefix(60).map { date, row in
             InkSpaceItem(section: dateLabel(date), title: row.title, detail: row.detail, meta: row.meta, icon: row.icon,
-                         fileName: row.fileName, topic: row.topic, artKey: row.artKey, id: row.id, action: row.action)
+                         fileName: row.fileName, thumbnail: row.thumbnail, topic: row.topic, artKey: row.artKey, id: row.id, action: row.action)
         }
     }
 

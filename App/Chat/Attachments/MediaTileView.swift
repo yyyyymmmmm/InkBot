@@ -79,9 +79,7 @@ final class MediaTileView: UIView {
             self.updateBackdrop(image)
             if self.card != nil { self.setNeedsLayout() }   // the photo's place follows its shape
         }
-        glyph.contentMode = .center
-        glyph.tintColor = ChatPalette.label3
-        glyph.image = UIImage(systemName: "photo", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(26), weight: .regular))
+        glyph.contentMode = .scaleAspectFit
         glyph.isHidden = true
         addSubview(glyph)
         spinner.hidesWhenStopped = true
@@ -126,7 +124,8 @@ final class MediaTileView: UIView {
         imageView.frame = Self.imageFrame(card: card != nil && !fits, image: imageView.image?.size, in: bounds)
         backdrop.frame = bounds
         backdropBlur.frame = bounds
-        glyph.frame = bounds
+        glyph.bounds.size = MediaLayout.iconSize(height: min(bounds.width, bounds.height, MediaLayout.fileIconSize.height))
+        glyph.center = CGPoint(x: bounds.midX, y: bounds.midY)
         spinner.center = CGPoint(x: bounds.midX, y: bounds.midY)
         failure.frame = bounds
         scrim.frame = bounds
@@ -149,6 +148,7 @@ final class MediaTileView: UIView {
 
     func configure(_ item: MediaItem, frame: CGRect, fits: Bool = false, more: Int = 0, card: CGFloat? = nil) {
         let same = self.item?.attachment.source == item.attachment.source && self.item?.rendering == item.rendering
+            && self.item?.context == item.context && self.item?.attachment.name == item.attachment.name
         self.frame = frame
         setCard(card)
         setFits(fits)
@@ -173,6 +173,8 @@ final class MediaTileView: UIView {
         spinnerWork?.cancel()
         spinner.stopAnimating()
         glyph.isHidden = true
+        glyph.image = nil
+        failure.isHidden = true
         showRing(nil)
         progressToken = nil
         itemObservation = nil
@@ -269,6 +271,7 @@ final class MediaTileView: UIView {
         if item.rendering {
             phase = .rendering
             imageView.image = nil
+            glyph.image = MediaKinds.icon(.image, fileName: item.attachment.name)
             glyph.isHidden = false
             startShimmer()
             return
@@ -290,6 +293,7 @@ final class MediaTileView: UIView {
             imageView.image = nil
             phase = .loading
             // Keep the aspect-correct frame supplied by layout; a local upload already has a ring.
+            glyph.image = MediaKinds.icon(.image, fileName: item.attachment.name)
             glyph.isHidden = !ring.isHidden
             let work = DispatchWorkItem { [weak self] in
                 guard let self, self.phase == .loading, self.ring.isHidden,
@@ -328,7 +332,10 @@ final class MediaTileView: UIView {
                 self.spinnerWork?.cancel()
                 self.spinner.stopAnimating()
                 let mapped = error as? MediaLoadError
-                if mapped == .tooLarge { self.showTooLarge() } else if self.imageView.image == nil { self.showFailure() }
+                // A failed higher-resolution fetch must not discard the cached thumbnail.
+                if self.imageView.image == nil {
+                    if mapped == .tooLarge { self.showTooLarge() } else { self.showFailure() }
+                }
                 if let mapped, mapped == .notFound || mapped == .forbidden, item.attachment.gatewayPath != nil, item.index < 0, item.generated == nil {
                     self.host?.tileUnavailable(self, error: mapped)
                 }
@@ -508,6 +515,7 @@ final class PhotoRetryTile: UIView {
 
     private let border = CAShapeLayer()
     private let glyph = UIImageView()
+    private let retry = UIImageView(image: UIImage(systemName: "arrow.clockwise"))
     private let title = UILabel()
     private let action = UILabel()
     private let nameLabel = UILabel()
@@ -520,9 +528,11 @@ final class PhotoRetryTile: UIView {
         border.lineWidth = InkBotShape.hairline
         border.lineDashPattern = [4, 3]
         layer.addSublayer(border)
-        glyph.contentMode = .center
-        glyph.tintColor = ChatPalette.label2
+        glyph.contentMode = .scaleAspectFit
         addSubview(glyph)
+        retry.contentMode = .scaleAspectFit
+        retry.tintColor = ChatPalette.label2
+        addSubview(retry)
         title.font = InkBotFont.scaled(15, weight: .medium, like: .subheadline, cap: 30)
         title.adjustsFontForContentSizeCategory = true   // [a11y] follows a live text-size change
         title.textColor = ChatPalette.label
@@ -547,19 +557,21 @@ final class PhotoRetryTile: UIView {
     /// "Couldn’t upload"), not alert titles: those ("Couldn’t Attach", "Couldn’t Open File") stay Title Case.
     func configure(_ kind: Kind, height: CGFloat) {
         compact = height < 120
+        retry.isHidden = true
         switch kind {
         case .retry(let name, let generated):
-            glyph.image = UIImage(systemName: "arrow.clockwise", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(22), weight: .regular))
+            glyph.image = MediaKinds.icon(.image, fileName: name)
+            retry.isHidden = !compact
             title.text = generated ? String(localized: "Couldn’t load image") : String(localized: "Couldn’t load photo")
             action.text = String(localized: "\(DeviceWord.Tap) to try again")
             nameLabel.text = name
         case .tooLarge(let name):
-            glyph.image = UIImage(systemName: "photo", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(22), weight: .regular))
+            glyph.image = MediaKinds.icon(.image, fileName: name)
             title.text = String(localized: "Photo too large to load")
             action.text = String(localized: "\(DeviceWord.Tap) to open")
             nameLabel.text = name
         case .openLink(let name):
-            glyph.image = UIImage(systemName: "photo", withConfiguration: UIImage.SymbolConfiguration(pointSize: MacIdiom.half(22), weight: .regular))
+            glyph.image = MediaKinds.icon(.image, fileName: name)
             title.text = String(localized: "Couldn’t load image")
             action.text = String(localized: "Open image: \(name)")
             nameLabel.text = nil
@@ -580,7 +592,13 @@ final class PhotoRetryTile: UIView {
         border.frame = bounds
         border.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), cornerRadius: InkBotShape.radius(14, .tile)).cgPath
         if compact {
-            glyph.frame = bounds
+            // Compact tiles have no action caption, so keep the retry symbol beside the artwork.
+            let actionWidth = retry.isHidden ? 0 : min(dp(22), bounds.width / 3, bounds.height)
+            let gap = retry.isHidden ? 0 : min(dp(4), bounds.width / 8)
+            let size = MediaLayout.iconSize(height: min(MediaLayout.fileIconSize.height, bounds.height, bounds.width - actionWidth - gap))
+            let x = (bounds.width - size.width - gap - actionWidth) / 2
+            glyph.frame = CGRect(origin: CGPoint(x: x, y: bounds.midY - size.height / 2), size: size)
+            retry.frame = CGRect(x: glyph.frame.maxX + gap, y: bounds.midY - actionWidth / 2, width: actionWidth, height: actionWidth)
             return
         }
         let lineTitle = ceil(title.font.lineHeight), lineAction = ceil(action.font.lineHeight)

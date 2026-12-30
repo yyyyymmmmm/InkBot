@@ -10,6 +10,11 @@ struct InkSpaceItem {
     let meta: String?
     let icon: String
     let fileName: String?
+    let thumbnail: (() -> UIImage?)?
+    var fileImage: UIImage? {
+        guard let fileName else { return nil }
+        return thumbnail?()?.withRenderingMode(.alwaysOriginal) ?? MediaKinds.icon(MediaKinds.kind(ofName: fileName), fileName: fileName)
+    }
     let topic: InkSpaceTopic?
     let artKey: String?
     let enabled: Bool
@@ -20,7 +25,7 @@ struct InkSpaceItem {
     var isActivity: Bool { id.hasPrefix("inkbot.space.activity.") }
 
     var activityGlyph: UIImage? {
-        guard isActivity else { return nil }
+        guard isActivity, fileName == nil else { return nil }
         let mark = icon.hasPrefix("InkSpace") ? UIImage(named: icon)
             : UIImage(systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18))
         return mark?.withRenderingMode(.alwaysTemplate)
@@ -28,7 +33,7 @@ struct InkSpaceItem {
     #endif
 
     init(section: String, title: String, detail: String? = nil, meta: String? = nil,
-         icon: String, fileName: String? = nil,
+         icon: String, fileName: String? = nil, thumbnail: (() -> UIImage?)? = nil,
          topic: InkSpaceTopic? = nil, artKey: String? = nil, id: String, enabled: Bool = true, action: @escaping () -> Void) {
         self.section = section
         self.title = title
@@ -37,6 +42,7 @@ struct InkSpaceItem {
         self.icon = icon
         self.enabled = enabled
         self.fileName = fileName
+        self.thumbnail = thumbnail
         self.topic = topic
         self.artKey = artKey
         self.id = id.hasPrefix("inkbot.space.") ? id : "inkbot.space." + id
@@ -636,6 +642,8 @@ private struct SpaceSettings: View {
 
 private final class SpaceCell: UITableViewCell {
     private let tile = UIImageView()
+    private lazy var tileWidth = tile.widthAnchor.constraint(equalToConstant: 36)
+    private lazy var tileHeight = tile.heightAnchor.constraint(equalToConstant: 36)
     private var artwork: InkSpaceArt?
     private let hairline = UIView()
     #if targetEnvironment(macCatalyst)
@@ -688,7 +696,7 @@ private final class SpaceCell: UITableViewCell {
             hairline.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             tile.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             tile.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
-            tile.widthAnchor.constraint(equalToConstant: 36), tile.heightAnchor.constraint(equalToConstant: 36),
+            tileWidth, tileHeight,
             stack.leadingAnchor.constraint(equalTo: tile.trailingAnchor, constant: 12), gap,
             stack.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor, constant: -6),
             stack.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 11),
@@ -761,6 +769,8 @@ private final class SpaceCell: UITableViewCell {
     }
 
     private func configureArtwork(_ item: InkSpaceItem, opensDetail: Bool) {
+        tileWidth.constant = item.fileName == nil ? 36 : 38
+        tileHeight.constant = item.fileName == nil ? 36 : 48
         #if targetEnvironment(macCatalyst)
         if let glyph = item.activityGlyph {
             artwork = nil
@@ -776,7 +786,7 @@ private final class SpaceCell: UITableViewCell {
             artwork = nil
             tile.image = InkGlyph.barImage(item.icon)
             tile.contentMode = .center
-        } else if let name = item.fileName, let file = InkSpaceFileArt.image(for: name) {
+        } else if let file = item.fileImage {
             artwork = nil
             tile.image = file
         } else {

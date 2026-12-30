@@ -948,7 +948,7 @@ final class MoreWorkspaceController: UITableViewController {
             let cell = fileCell(indexPath)
             cell.kindNeed = tableKindNeed
             let kind = MediaKinds.kindWord(entry.name, isDirectory: entry.isDirectory)
-            cell.set(image: MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name),
+            cell.set(image: WorkspacePage.fileImage(entry, media: MediaContext(accountId: space.context.account.id, profile: space.profile)),
                      tint: entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2,
                      name: NSAttributedString(string: entry.name, attributes: [.font: MacFilesTable.name, .foregroundColor: InkBotPalette.label]),
                      columns: [(NSAttributedString(string: kind, attributes: [.font: MacFilesTable.text, .foregroundColor: InkBotPalette.label2]),
@@ -1020,7 +1020,8 @@ final class MoreWorkspaceController: UITableViewController {
                 cell.accessibilityIdentifier = "workspace.no-folders"
             } else {
                 let entry = entries[indexPath.row - (parentRow == nil ? 0 : 1)]
-                config = WorkspacePage.fileRow(entry, traits: traitCollection)
+                let media = MediaContext(accountId: space.context.account.id, profile: space.profile)
+                config = WorkspacePage.fileRow(entry, traits: traitCollection, media: media)
                 cell.inkBotDisclosure()   // [mac] Stress test 2026-10-28 #51 (round 6): the quiet Mac chevron
                 if DeviceWord.isMac {
                     // [mac] Stress test 2026-10-31 (#76 again): the chat's Files sheet's Finder-like row here too. One
@@ -1033,8 +1034,10 @@ final class MoreWorkspaceController: UITableViewController {
                     row.textProperties.color = InkBotPalette.label
                     row.textProperties.numberOfLines = 1                     // [mac] Mac polish #113: the kind beside it, as the chat's Files
                     row.textProperties.lineBreakMode = .byTruncatingMiddle
-                    row.image = MediaKinds.icon(entry.isDirectory ? .folder : MediaKinds.kind(ofName: entry.name), fileName: entry.name)
-                    row.imageProperties.tintColor = entry.isDirectory ? InkBotPalette.tint : InkBotPalette.label2
+                    row.image = config.image
+                    if entry.isDirectory { row.imageProperties.tintColor = InkBotPalette.tint }
+                    let side = InkBotFont.scaled(22)
+                    row.imageProperties.maximumSize = CGSize(width: side, height: side)
                     row.imageProperties.reservedLayoutSize = CGSize(width: InkBotFont.scaled(22), height: 0)
                     row.directionalLayoutMargins.top = config.directionalLayoutMargins.top
                     row.directionalLayoutMargins.bottom = config.directionalLayoutMargins.bottom
@@ -1909,8 +1912,10 @@ private struct WorkspaceFileTile: View {
                 .overlay {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFill()
-                    } else {
+                    } else if kind == .folder {
                         MediaKindIcon(kind: kind, fileName: entry.name, size: dp(40)).foregroundStyle(Color.inkBotLabel2)
+                    } else {
+                        MediaKindIcon(kind: kind, fileName: entry.name, size: dp(48))
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: dp(12), style: .continuous))
@@ -1932,7 +1937,15 @@ private struct WorkspaceFileTile: View {
         .accessibilityLabel("\(entry.name), \(detail)")
         .task(id: "\(account)|\(profile)|\(entry.path)") {
             image = nil
-            guard kind == .image, !MediaLoader.isRelative(entry.path) else { return }
+            guard !MediaLoader.isRelative(entry.path) else { return }
+            let context = MediaContext(accountId: account, profile: profile)
+            if kind == .video {
+                let poster = try? await VideoThumbnails.shared.load(path: entry.path, name: entry.name, context: context, prefetch: false)
+                if !Task.isCancelled { image = poster?.image }
+                return
+            }
+            guard kind == .image else { return }
+            image = FileListThumbnail.cached(path: entry.path, name: entry.name, kind: kind, context: context)
             // Let a fast scroll pass before reserving a download.
             do {
                 try await Task.sleep(for: .milliseconds(140))

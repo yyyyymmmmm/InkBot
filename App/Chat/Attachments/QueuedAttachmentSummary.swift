@@ -9,14 +9,15 @@ enum QueuedAttachmentSummary {
         return String(localized: "\(attachments.count) Attachments")
     }
 
-    /// A 28 pt thumbnail of the first photo (from the tray's cache).
+    /// Keep the first photo ahead of file artwork, even in a mixed queue entry.
     static func thumbnail(_ attachments: [DraftAttachment]) -> UIView? {
-        guard let first = attachments.first(where: { $0.kind == .image }),
-              let image = MediaMemoryCache.shared.image("l|" + first.id, bucket: 256) else { return nil }
-        let view = UIImageView(image: image)
-        view.contentMode = .scaleAspectFill
+        guard let first = attachments.first(where: { $0.kind == .image }) ?? attachments.first(where: { $0.kind == .file }) else { return nil }
+        let kind: MediaKinds.Kind = first.kind == .image ? .image : MediaKinds.kind(ofName: first.name)
+        let thumbnail = kind == .image || kind == .video ? MediaMemoryCache.shared.image("l|" + first.id, bucket: 256) : nil
+        let view = UIImageView(image: thumbnail ?? MediaKinds.icon(kind, fileName: first.name))
+        view.contentMode = thumbnail == nil ? .scaleAspectFit : .scaleAspectFill
         view.clipsToBounds = true
-        view.layer.cornerRadius = dp(6)
+        view.layer.cornerRadius = thumbnail == nil ? 0 : dp(6)
         view.layer.cornerCurve = .continuous
         view.widthAnchor.constraint(equalToConstant: dp(28)).isActive = true
         view.heightAnchor.constraint(equalToConstant: dp(28)).isActive = true

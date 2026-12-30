@@ -1,62 +1,5 @@
 import UIKit
 
-/// Small folded-paper marks for the space. Only the bounded extension is cached,
-/// never the full file name, path or a user-defined title.
-@MainActor enum InkSpaceFileArt {
-    private static let cache: NSCache<NSString, UIImage> = {
-        let result = NSCache<NSString, UIImage>()
-        result.countLimit = 64
-        return result
-    }()
-
-    static func image(for name: String) -> UIImage? {
-        let kind = MediaKinds.kind(ofName: name)
-        let label = MediaKinds.iconLabel(kind, fileName: name)
-        let key = label as NSString
-        if let image = cache.object(forKey: key) { return image }
-        let colors: (UInt32, UInt32) = switch kind {
-        case .pdf, .slides: (0xff9286, 0xe44249)
-        case .archive, .app: (0xf8bf5d, 0xd9760c)
-        case .table: (0x56d7a2, 0x06895f)
-        case .image, .video, .audio: (0xbc9afa, 0x7644d9)
-        case .code, .web: (0x51d8e2, 0x087f9a)
-        default: (0x66bdfc, 0x2077f3)
-        }
-        let stops = [UIColor(hex: colors.0).cgColor, UIColor(hex: colors.1).cgColor]
-        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: stops as CFArray,
-                                        locations: nil) else { return MediaKinds.icon(kind, fileName: name) }
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 36, height: 36)).image { renderer in
-            let context = renderer.cgContext
-            let page = CGRect(x: 3, y: 0, width: 30, height: 36)
-            UIBezierPath(roundedRect: page, cornerRadius: 6).addClip()
-            context.move(to: CGPoint(x: 3, y: 0))
-            context.addLine(to: CGPoint(x: 23, y: 0))
-            context.addLine(to: CGPoint(x: 33, y: 10))
-            context.addLine(to: CGPoint(x: 33, y: 36))
-            context.addLine(to: CGPoint(x: 3, y: 36))
-            context.closePath()
-            context.clip()
-            context.drawLinearGradient(gradient, start: CGPoint(x: 6, y: 0), end: CGPoint(x: 30, y: 36),
-                                       options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            let fold = UIBezierPath(roundedRect: CGRect(x: 23, y: 0, width: 10, height: 10),
-                                    byRoundingCorners: .bottomLeft, cornerRadii: CGSize(width: 3, height: 3))
-            UIColor(white: 1, alpha: 0.56).setFill()
-            fold.fill()
-            let mark = NSAttributedString(string: label.uppercased(), attributes: [
-                .font: InkBotFont.scaled(10, weight: .bold, like: .caption2, cap: 10, design: .rounded),
-                .foregroundColor: UIColor(white: 1, alpha: 1)
-            ])
-            let size = mark.size()
-            let scale = min(1, 26 / max(1, size.width))
-            context.translateBy(x: 18, y: 25)
-            context.scaleBy(x: scale, y: scale)
-            mark.draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2))
-        }.withRenderingMode(.alwaysOriginal)
-        cache.setObject(image, forKey: key)
-        return image
-    }
-}
-
 /// A read-only view of one agent's files. The library may currently be filtered to
 /// a different agent, so never change its scope or take over its onChange callback.
 @MainActor final class InkSpaceFiles {
@@ -213,11 +156,20 @@ import UIKit
             let name = MediaStore.fileName(record.label, path: path)
             let date = Date(timeIntervalSince1970: record.timestamp / 1000)
             let item = InkSpaceItem(section: "", title: name, detail: String(localized: "File"), meta: ListTime.string(date),
-                                    icon: "doc.text", fileName: name, artKey: pin.id, id: "activity.file") { [weak self] in
+                                    icon: "doc.text", fileName: name, thumbnail: thumbnail(for: record),
+                                    artKey: pin.id, id: "activity.file") { [weak self] in
                 guard let self, current, let app = self.app, let space = self.space, !hidden.isHidden(record) else { return }
                 Self.open(record, name: name, path: path, in: space, app: app)
             }
             return (date, item)
+        }
+    }
+
+    private func thumbnail(for record: ArtifactRecord) -> () -> UIImage? {
+        { [weak self] in
+            guard let self, self.current, let account = self.app?.account,
+                  !ArtifactHidden.of(accountId: account.id).isHidden(record) else { return nil }
+            return FileListThumbnail.cached(record, account: account)
         }
     }
 
@@ -248,7 +200,8 @@ import UIKit
             let detail = title == name ? source : name
             let index = common.count + favorites.count
             let item = InkSpaceItem(section: "", title: title, detail: detail.isEmpty || detail == title ? nil : detail,
-                                    icon: "doc.text", fileName: name, artKey: pin.id, id: "inkbot.space.file.\(index)") { [weak host, weak app, weak space, profile] in
+                                    icon: "doc.text", fileName: name, thumbnail: thumbnail(for: record),
+                                    artKey: pin.id, id: "inkbot.space.file.\(index)") { [weak host, weak app, weak space, profile] in
                 guard let host, let space, let app, app.account?.id == accountID, !hidden.isHidden(record) else { return }
                 if let chat = host as? ChatViewController, Self.owner(chat.session.profile) != profile { return }
                 Self.open(record, name: name, path: path, in: space, app: app)

@@ -133,41 +133,52 @@ extension SessionsTests {
         shot(app, "C4-rail-back-at-top")
     }
 
-    /// C5, C6: a relaunch opens on All; Compose with a chip picked opens the New Chat sheet with that bot lit (tester
-    /// a tester 2026-11-10), with All it opens the same sheet.
+    /// A rail selection targets Compose, but is not persisted across launches.
     @MainActor func test43_RelaunchOnAllAndComposeUsesTheChip() throws {
-        let app = launch()
+        let app = launchForAgentCompose()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        tapChip(app, "research")
+        pickComposeScope(app, "research")
         XCTAssertTrue(waitUntil(6) { self.order(app) == ["s-trip", "s-recipes"] })
-        app.buttons["sessions.compose"].tap()
+        openComposeAgents(app)
         let pill = app.buttons["new-chat-bot-research"]
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "New Chat")
         XCTAssertTrue(pill.isSelected, "Research is lit")
         shot(app, "C6-compose-with-chip-sheet")
+        if phoneCompose { composeBack(app) }
         app.buttons["new-chat-start"].tap()
         XCTAssertTrue(waitUntil(8) { self.rpc("session.create").contains { $0["profile"] as? String == "research" } },
                       "a new Research chat")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 8), "the new chat opens")
         shot(app, "C6-compose-with-chip")
         backToList(app)
-        XCTAssertTrue(app.buttons["pages.scope"].label.hasPrefix("Research"))
-        tapChip(app, "research")
-        app.buttons["sessions.compose"].tap()
-        XCTAssertTrue(app.buttons["new-chat-bot-research"].waitForExistence(timeout: 5), "under All: the same sheet")
+        if phoneCompose {
+            XCTAssertTrue(app.buttons["sessions.agentRail.bot.research"].isSelected)
+            app.buttons["sessions.agentRail.all"].tap()
+            XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["sessions.agentRail.all"].isSelected)
+        } else {
+            XCTAssertTrue(app.buttons["pages.scope"].label.hasPrefix("Research"))
+            tapChip(app, "research")
+        }
+        openComposeAgents(app)
+        XCTAssertTrue(app.buttons["new-chat-bot-research"].waitForExistence(timeout: 5), "under All: the same agents")
         shot(app, "C6-compose-under-all")
         app.terminate()
 
         // C5: the pick is not kept across launches.
-        let picked = launch(keepView: true)
+        let picked = launchForAgentCompose(keepView: true)
         XCTAssertTrue(row(picked, "s-garden").waitForExistence(timeout: 15))
-        tapChip(picked, "deploys")
+        pickComposeScope(picked, "deploys")
         XCTAssertTrue(waitUntil(6) { self.order(picked) == ["s-release"] })
         picked.terminate()
-        let again = launch(keepView: true)
+        let again = launchForAgentCompose(keepView: true)
         XCTAssertTrue(row(again, "s-garden").waitForExistence(timeout: 15), "the list opens on every bot")
         XCTAssertTrue(nothingPicked(again), "nothing is picked")
-        XCTAssertFalse(again.buttons["pages.scope"].isSelected)
+        if phoneCompose {
+            XCTAssertTrue(again.buttons["sessions.agentRail.all"].isSelected)
+        } else {
+            XCTAssertFalse(again.buttons["pages.scope"].isSelected)
+        }
         XCTAssertTrue(row(again, "s-trip").exists && row(again, "s-release").exists)
         shot(again, "C5-relaunch-on-all")
     }

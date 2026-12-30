@@ -1113,7 +1113,7 @@ enum InkBotIdentityActivity: Equatable {
     let face = HeadView(side: Metrics.face)
     let mark = InkBotIdentityMark(frame: .zero)
     let ring = WorkProgressOrb(frame: .zero)
-    private let content: UIView = DeviceWord.isMac ? InkBotIdentityButton.makePlate() : UIView()
+    private let content = InkBotIdentityButton.makePlate()
     private let topicLabel = UILabel()
     private let contextLabel = UILabel()
     private var displayTopic = ""
@@ -1135,13 +1135,54 @@ enum InkBotIdentityActivity: Equatable {
     private enum Metrics {
         static let visualHeight: CGFloat = DeviceWord.isMac ? 38 : InkBotHeaderMetrics.action
         static let face: CGFloat = DeviceWord.isMac ? 28 : InkBotHeaderMetrics.compactAvatar
-        static let leading: CGFloat = DeviceWord.isMac ? 7 : 2  // room for the overlaid ring
+        static let leading: CGFloat = DeviceWord.isMac ? 7 : 10
         static let gap: CGFloat = DeviceWord.isMac ? 6 : InkBotHeaderMetrics.phoneNameGap
-        static let trailing: CGFloat = DeviceWord.isMac ? 15 : 2
+        static let trailing: CGFloat = DeviceWord.isMac ? 15 : 14
         static let chrome = leading + face + gap + trailing
+        static let titleInset = leading + face + gap
+        static let phoneMaximum: CGFloat = 244
     }
 
-    var available: CGFloat = InkTitleFit.maximum {
+    /// The two sides of the phone bar are independent: a counted Back replaces
+    /// the chevron, whereas a second trailing action adds another button.
+    static func phoneSlot(in width: CGFloat, item: UINavigationItem?, extraChatAction: Bool = false,
+                          rtl: Bool) -> CGRect {
+        let action = InkBotHeaderMetrics.action
+        let inset: CGFloat = 16 + 10 // bar margin + clearance to each action group
+        let left = item?.leftBarButtonItems ?? []
+        let right = item?.rightBarButtonItems ?? []
+        let back = left.first?.customView as? CountBackButton
+        let backWidth = back.map { max(60, $0.intrinsicContentSize.width) } ?? action
+        let supplements = item?.leftItemsSupplementBackButton == true && back == nil
+        let extraLeading = supplements ? left.count : max(0, left.count - 1)
+        let leading = inset + backWidth + CGFloat(extraLeading) * (action + 8)
+        // The call and More buttons can have an explicit fixed-space item between them.
+        let extra = right.count > 1 || (extraChatAction && left.isEmpty && right.isEmpty)
+        let trailing = inset + action + (extra ? action + 8 : 0)
+        return CGRect(x: rtl ? trailing : leading, y: 0, width: max(0, width - leading - trailing), height: action)
+    }
+
+    fileprivate static func enclosingBar(of view: UIView) -> UINavigationBar? {
+        var parent = view.superview
+        while let current = parent {
+            if let bar = current as? UINavigationBar { return bar }
+            parent = current.superview
+        }
+        return nil
+    }
+
+    // Before insertion the controller supplies a provisional width. Once in
+    // UIKit's bar, measure the actual items (including the fitted unread Back).
+    private var nativeSlot: (bar: UINavigationBar, rect: CGRect)? {
+        guard !DeviceWord.isMac, let bar = Self.enclosingBar(of: self),
+              let item = bar.topItem, item.titleView === self else { return nil }
+        let safe = bar.bounds.inset(by: bar.safeAreaInsets)
+        guard safe.width > 0 else { return nil }
+        let slot = Self.phoneSlot(in: safe.width, item: item, rtl: effectiveUserInterfaceLayoutDirection == .rightToLeft)
+        return (bar, slot.offsetBy(dx: safe.minX, dy: 0))
+    }
+
+    var available: CGFloat = DeviceWord.isMac ? InkTitleFit.maximum : Metrics.phoneMaximum {
         didSet { if available != oldValue { updateTitle() } }
     }
 
@@ -1168,7 +1209,7 @@ enum InkBotIdentityActivity: Equatable {
         ring.showsCenter = false
         ring.lineWidth = 1.5
         ring.isHidden = true
-        let host = (content as? UIVisualEffectView)?.contentView ?? content
+        let host = content.contentView
         for part in [face, topicLabel, ring, mark] as [UIView] { host.addSubview(part) }
         if !DeviceWord.isMac { host.addSubview(contextLabel) }
         updateFont()
@@ -1194,12 +1235,21 @@ enum InkBotIdentityActivity: Equatable {
                             peers: self.peerTitles?() ?? [])
     }
 
+    func setWelcomeFaceVisible(_ visible: Bool) {
+        guard face.isHidden != visible else { return }
+        face.isHidden = visible
+        if !DeviceWord.isMac { updateTitle() }
+    }
+
     private func updateTitle() {
         let limit = DeviceWord.isMac ? min(InkTitleFit.desktopMaximum, available) : available
         preferredText = fitted(to: limit)
         let measured = (preferredText as NSString).size(withAttributes: [.font: topicLabel.font as UIFont]).width
         let longest = max(measured, contextLabel.intrinsicContentSize.width)
-        preferredWidth = DeviceWord.isMac ? max(InkBotHeaderMetrics.action, min(ceil(longest) + Metrics.chrome, limit)) : limit
+        let textOnly = !DeviceWord.isMac && face.isHidden && mark.isHidden && ring.isHidden
+        let padding = DeviceWord.isMac ? Metrics.chrome : 2 * (textOnly ? Metrics.trailing : Metrics.titleInset)
+        let natural = ceil(longest) + padding
+        preferredWidth = max(InkBotHeaderMetrics.action, min(natural, DeviceWord.isMac ? limit : Metrics.phoneMaximum))
         topicLabel.text = preferredText
         lastLayoutWidth = nil
         invalidateIntrinsicContentSize()
@@ -1245,6 +1295,7 @@ enum InkBotIdentityActivity: Equatable {
             accessibilityLabel = title
             updateTitle()
         }
+        let hadOverlay = !ring.isHidden || !mark.isHidden
         if case .work(let work) = activity, !work.moving {
             ring.isHidden = true
             mark.show(activity)
@@ -1252,6 +1303,7 @@ enum InkBotIdentityActivity: Equatable {
             mark.show(nil)
             ring.isHidden = activity == nil
         }
+        if face.isHidden, hadOverlay != (activity != nil) { updateTitle() }
         let offline: String? = if case .signedOut = connection { String(localized: "Offline") } else { nil }
         // Include the agent for VoiceOver even when the project occupies line two.
         let extraOwner = (context == nil || (context == name && agentLine != name)) ? agentLine : nil
@@ -1261,7 +1313,17 @@ enum InkBotIdentityActivity: Equatable {
     }
 
     override var intrinsicContentSize: CGSize {
-        CGSize(width: preferredWidth, height: InkBotHeaderMetrics.action)
+        let height = InkBotHeaderMetrics.action
+        if DeviceWord.isMac { return CGSize(width: preferredWidth, height: height) }
+        // Ask UIKit for enough space on both sides of its centre to move a
+        // short plate toward the free side, never past the available slot.
+        guard let slot = nativeSlot else { return CGSize(width: min(preferredWidth, available), height: height) }
+        let offset = abs(slot.rect.midX - slot.bar.bounds.midX)
+        return CGSize(width: min(preferredWidth + 2 * offset, slot.rect.width), height: height)
+    }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        super.point(inside: point, with: event) && (DeviceWord.isMac || content.frame.contains(point))
     }
 
     override func sizeThatFits(_ size: CGSize) -> CGSize {
@@ -1273,14 +1335,18 @@ enum InkBotIdentityActivity: Equatable {
     override func layoutSubviews() {
         super.layoutSubviews()
         let height = min(Metrics.visualHeight, bounds.height)
-        let width = DeviceWord.isMac ? min(intrinsicContentSize.width, bounds.width) : bounds.width
+        let slot = nativeSlot
+        let width = min(preferredWidth, bounds.width, slot?.rect.width ?? bounds.width)
         // A navigation item can temporarily receive less than its requested
         // width. Refit from the original text without shrinking the next layout.
         if lastLayoutWidth != width {
             lastLayoutWidth = width
             topicLabel.text = width < preferredWidth ? fitted(to: width) : preferredText
         }
-        content.frame = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+        // UIKit may already have shifted the title view to clear a wider Back.
+        let center = slot.map { convert($0.rect, from: $0.bar).midX } ?? bounds.midX
+        let x = min(bounds.maxX - width, max(bounds.minX, center - width / 2))
+        content.frame = CGRect(x: x, y: bounds.midY - height / 2, width: width, height: height)
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         // The Mac capsule has a wider horizontal gutter. Reserve five points
         // above and below the face independently of the leading margin.
@@ -1289,31 +1355,41 @@ enum InkBotIdentityActivity: Equatable {
         face.frame = CGRect(x: leading, y: (height - side) / 2, width: side, height: side)
         ring.frame = face.frame.insetBy(dx: -2, dy: -2)
         mark.place(on: face.frame)
-        let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
-        let room = face.isHidden ? content.bounds.insetBy(dx: Metrics.trailing, dy: 0)
-            : CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
         if DeviceWord.isMac {
+            let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
             topicLabel.textAlignment = face.isHidden ? .center : .natural
-            topicLabel.frame = room
+            topicLabel.frame = face.isHidden ? content.bounds.insetBy(dx: Metrics.trailing, dy: 0)
+                : CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
             return
         }
-        topicLabel.textAlignment = rtl ? .right : .left
-        contextLabel.textAlignment = topicLabel.textAlignment
-        let first = ceil(topicLabel.font.lineHeight)
-        let second = ceil(contextLabel.font.lineHeight)
+        // Keep each line centred until it needs the space opposite the avatar.
+        // Only the topic can use that entire gutter; the subtitle relaxes its
+        // centre just enough to remain readable in a narrow navigation slot.
+        let textOnly = face.isHidden && mark.isHidden && ring.isHidden
+        let inset = min(width, textOnly ? Metrics.trailing : Metrics.titleInset)
+        let centered = max(0, width - 2 * inset)
+        let availableWidth = max(0, width - inset - Metrics.trailing)
+        func lineFrame(needed: CGFloat, y: CGFloat, height: CGFloat) -> CGRect {
+            let lineWidth = min(availableWidth, max(centered, ceil(needed)))
+            return CGRect(x: rtl ? width - inset - lineWidth : inset, y: y, width: lineWidth, height: height)
+        }
+        topicLabel.textAlignment = .center
+        contextLabel.textAlignment = .center
+        let first = max(20, ceil(topicLabel.font.lineHeight))
+        let second = max(16, ceil(contextLabel.font.lineHeight))
         contextLabel.isHidden = contextLabel.text == nil || first + second > height
-        if contextLabel.isHidden {
-            topicLabel.frame = room
-        } else {
-            let top = (height - first - second) / 2
-            topicLabel.frame = CGRect(x: room.minX, y: top, width: room.width, height: first)
-            contextLabel.frame = CGRect(x: room.minX, y: top + first, width: room.width, height: second)
+        let top = contextLabel.isHidden ? 0 : (height - first - second) / 2
+        topicLabel.frame = lineFrame(needed: topicLabel.intrinsicContentSize.width, y: top,
+                                     height: contextLabel.isHidden ? height : first)
+        if !contextLabel.isHidden {
+            let minimum = min(InkBotHeaderMetrics.action, contextLabel.intrinsicContentSize.width)
+            contextLabel.frame = lineFrame(needed: minimum, y: top + first, height: second)
         }
     }
 }
 
-/// UIKit keeps ownership of back gestures and trailing actions. The phone
-/// uses a bare heading. The adaptive header can still expand on iPad.
+/// UIKit keeps ownership of back gestures and trailing actions. The adaptive
+/// header can still expand on iPad.
 @MainActor final class InkBotChatIdentity: UIView {
     private(set) lazy var identity = InkBotIdentityButton(listAccessories: nil)
     let phoneTitle: InkBotPhoneChatTitle?
@@ -1355,6 +1431,17 @@ enum InkBotIdentityActivity: Equatable {
 
     private func placeIdentity(compact: Bool) {
         if let phoneTitle {
+            if !DeviceWord.isMac {
+                let item = InkBotPhoneChatTitle.enclosingBar(of: barTarget)?.topItem
+                let slot = InkBotPhoneChatTitle.phoneSlot(in: bounds.width, item: item, extraChatAction: extraChatAction,
+                                                         rtl: effectiveUserInterfaceLayoutDirection == .rightToLeft)
+                phoneTitle.available = slot.width
+                let width = phoneTitle.intrinsicContentSize.width
+                phoneTitle.frame = CGRect(x: slot.midX - width / 2, y: bounds.midY - slot.height / 2,
+                                          width: width, height: slot.height)
+                barTarget.frame.size = phoneTitle.bounds.size
+                return
+            }
             let margin = InkBotSpacing.inset(bounds.width) + InkBotHeaderMetrics.action + InkBotHeaderMetrics.phoneNameGap
             phoneTitle.available = max(44, bounds.width - 2 * margin - (extraChatAction ? InkBotHeaderMetrics.action : 0))
             let width = phoneTitle.intrinsicContentSize.width

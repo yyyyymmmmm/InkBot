@@ -346,20 +346,23 @@ final class SessionsTests: XCTestCase {
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 4))
     }
 
-    /// Compose: the New Chat sheet (the bots as pills, the projects as rows); a bot, then No Project, and a new chat
-    /// in that bot (session.create) opens.
+    /// Compose: select an agent, then explicitly start an ordinary chat.
     @MainActor func test12_ComposeChoosesABotThenOpensANewChat() throws {
         let app = launch()
         XCTAssertTrue(row(app, "s-garden").waitForExistence(timeout: 15))
-        app.buttons["sessions.compose"].tap()
+        openComposeAgents(app)
         let research = app.buttons["new-chat-bot-research"]
         XCTAssertTrue(research.waitForExistence(timeout: 4), "New Chat")
         XCTAssertTrue(app.buttons["new-chat-bot-default"].exists && app.buttons["new-chat-bot-deploys"].exists)
         XCTAssertTrue(app.buttons["new-chat-bot-default"].isSelected, "Hermes is lit until a bot has been used")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'In a project'")).firstMatch.exists, "the projects are the optional part")
+        if phoneCompose {
+            XCTAssertTrue(app.buttons["new-chat-back"].isHittable)
+        } else {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'In a project'")).firstMatch.exists, "the projects are the optional part")
+        }
         shot(app, "compose-choose-bot")
-        research.tap()
-        XCTAssertTrue(waitUntil(3) { research.isSelected }, "a pill only lights its bot")
+        selectComposeAgent(app, "research")
+        if phoneCompose { XCTAssertTrue(app.buttons["new-chat-project-all"].isHittable, "project chat is a separate action") }
         app.buttons["new-chat-start"].tap()
         XCTAssertTrue(waitUntil(6) { self.rpc("session.create").contains { $0["profile"] as? String == "research" } }, "session.create in Research")
         XCTAssertTrue(app.tables["chat.table"].waitForExistence(timeout: 8), "the new chat opens")
@@ -432,14 +435,26 @@ final class SessionsTests: XCTestCase {
             Self.freshThisRun = true
             app.launchArguments += ["-InkBotDebugResetAccounts", "YES"]
         }
+        // The two-step login is not under test here. Use the same debug sign-in as
+        // SignedInLocalizationTests, only for the simulator's local fixture.
+        #if targetEnvironment(simulator)
+        let localFixture = URL(string: account.url)?.host == "127.0.0.1"
+        if localFixture {
+            app.launchEnvironment["HQN_SIGNIN_URL"] = account.url
+            app.launchEnvironment["HQN_SIGNIN_USERNAME"] = account.username
+            app.launchEnvironment["HQN_SIGNIN_PASSWORD"] = account.password
+        }
+        #else
+        let localFixture = false
+        #endif
         // The app's own alerts are the tests' to answer: without this, XCTest's default handler presses Cancel on one
         // whenever it judges (wrongly, under load) that the alert is in the way of its own field or button.
         _ = addUIInterruptionMonitor(withDescription: "the app's own alerts") { _ in true }
         app.launch()
         let list = app.collectionViews["sessions.list"]
         let form = app.textFields["sign-in-address"]
-        _ = waitUntil(15) { list.exists || form.exists }
-        if !list.exists && form.exists {
+        _ = waitUntil(15) { list.exists || (!localFixture && form.exists) }
+        if !localFixture && !list.exists && form.exists {
             signIn(app)
             let tab = app.tabBars.buttons["Sessions"]
             if tab.waitForExistence(timeout: 15) { tab.tap() }

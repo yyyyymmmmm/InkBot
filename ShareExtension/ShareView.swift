@@ -123,8 +123,8 @@ struct ShareView: View {
                                 Group {
                                     if let thumbnail = item.thumbnail {
                                         Image(decorative: thumbnail, scale: 1).resizable().scaledToFill()
-                                    } else {
-                                        Image(systemName: "photo").foregroundStyle(.secondary)
+                                    } else if let icon = SharedFileIcon.image(for: "image.png") {
+                                        Image(uiImage: icon).renderingMode(.original).resizable().scaledToFit().frame(height: 48)
                                     }
                                 }
                                 .frame(width: 64, height: 64)
@@ -218,7 +218,10 @@ struct ShareView: View {
             .accessibilityIdentifier("share.text")
         case .file, .image:
             HStack(alignment: typeSize.isAccessibilitySize ? .top : .center, spacing: 12) {
-                Image(systemName: "doc").font(.title3).foregroundStyle(.secondary).frame(minWidth: 28).accessibilityHidden(true)
+                if let icon = SharedFileIcon.image(for: item.name) {
+                    Image(uiImage: icon).renderingMode(.original).resizable().scaledToFit()
+                        .frame(width: 28, height: 36).accessibilityHidden(true)
+                }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(item.name).font(.body.weight(.medium)).lineLimit(typeSize.isAccessibilitySize ? nil : 2).truncationMode(.middle)
                     Text(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
