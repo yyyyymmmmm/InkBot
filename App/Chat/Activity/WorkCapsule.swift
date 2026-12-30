@@ -16,12 +16,44 @@ final class WorkCapsule: UIView {
         }
     }
 
+    // The detailed sheet and VoiceOver retain the task's original purpose.
+    private var compactPhone: Bool { !DeviceWord.isMac && UIDevice.current.userInterfaceIdiom == .phone }
+    private func foldedTitle(_ job: Background) -> String? {
+        guard compactPhone, case let .running(count, name) = job, count == 1 else { return job.title }
+        let chinese = Bundle.main.preferredLocalizations.first == "zh-Hans"
+        let action = name.lowercased()
+        if ["编译", "增量编译", "构建", "打包", "build ", "building ", "compile "].contains(where: { action.hasPrefix($0) }) {
+            return chinese ? "正在编译…" : "Building…"
+        }
+        if ["搜索", "检索", "search ", "searching "].contains(where: { action.hasPrefix($0) }) {
+            return chinese ? "正在搜索…" : "Searching…"
+        }
+        if ["处理文件", "整理文件", "processing files"].contains(where: { action.hasPrefix($0) }) {
+            return chinese ? "正在处理文件…" : "Processing files…"
+        }
+        return name.count <= (chinese ? 10 : 20) ? name : (chinese ? "后台运行中…" : "Running in background…")
+    }
+
     private var background: Background = .none
     private let jobs = UILabel()
     private let jobDivider = UIView()
     private let mist = CAGradientLayer()
-    private static let clockSize: CGFloat = 20
-    private static let clockGap: CGFloat = 7
+    private static let clockSize = NativeDesign.Ring
+    private static let clockGap = NativeDesign.Gap
+    static let planColor = workColor(light: NativeDesign.PlanLight, dark: NativeDesign.PlanDark, system: .systemBlue)
+    fileprivate static let jobColor = workColor(light: NativeDesign.JobLight, dark: NativeDesign.JobDark, system: .systemTeal)
+
+    private static func workColor(light: UInt32, dark: UInt32, system: UIColor) -> UIColor {
+        let day = UIColor(hex: light)
+        let night = UIColor(hex: dark)
+        return UIColor { @Sendable traits in
+            if traits.accessibilityContrast == .high || InkBotAccessibility.overrides.contrast {
+                return system.resolvedColor(with: traits)
+            }
+            return traits.userInterfaceStyle == .dark ? night : day
+        }
+    }
+
     let progress = UILabel()
     let divider = UIView()
     let clock = UIImageView()
@@ -39,7 +71,6 @@ final class WorkCapsule: UIView {
     private var faces: [CapsuleRobot] = []
     private(set) var colors: [String: String] = [:]
     private var ids: [String] = []
-    private let palette = ["sky", "coral", "mint", "lilac", "peach", "teal", "pink"]
     var isEmpty: Bool { progress.isHidden && ids.isEmpty }
     override var isHidden: Bool { didSet { if oldValue != isHidden { syncMotion() } } }
 
@@ -106,7 +137,7 @@ final class WorkCapsule: UIView {
         let runningJob: Bool
         if case .running(let count, _) = background {
             runningJob = true
-            jobs.text = mixed ? String(localized: "Background · \(count)") : nil
+            jobs.text = mixed ? NativeDesign.backgroundCount(count, chinese: Bundle.main.preferredLocalizations.first == "zh-Hans") : nil
         } else {
             runningJob = false
             jobs.text = nil
@@ -123,7 +154,7 @@ final class WorkCapsule: UIView {
         } else if active || (planDone && !runningJob) {
             progress.text = TurnPlan.count(items)
         } else {
-            progress.text = mixed ? nil : background.title
+            progress.text = mixed ? nil : foldedTitle(background)
         }
         progress.isHidden = progress.text == nil
         progress.minimumScaleFactor = background == .none ? 0 : 0.85
@@ -136,6 +167,7 @@ final class WorkCapsule: UIView {
             ids = helpers
             let remaining = Set(ids)
             colors = colors.filter { remaining.contains($0.key) }
+            let palette = NativeDesign.Palette
             var assigned = Set(colors.values)
             for (index, id) in ids.enumerated() where colors[id] == nil {
                 let color = palette.first { !assigned.contains($0) } ?? palette[index % palette.count]
@@ -153,7 +185,7 @@ final class WorkCapsule: UIView {
         let failed = background == .failed || background == .offline
         let symbol = failed ? "exclamationmark.circle" : "checkmark.circle.fill"
         clock.image = failed || check ? UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium)) : nil
-        clock.tintColor = failed ? ChatPalette.tintText : check ? ChatPalette.green : .systemBlue
+        clock.tintColor = failed ? ChatPalette.tintText : check ? ChatPalette.green : Self.planColor
         let old = arc.presentation()?.strokeEnd ?? arc.strokeEnd
         let animate = !track.isHidden && !check && !failed && !paused
             && window != nil && !isHidden && ratio > arc.strokeEnd
@@ -162,7 +194,7 @@ final class WorkCapsule: UIView {
         track.isHidden = check || failed
         arc.isHidden = track.isHidden
         track.strokeColor = ChatPalette.label.withAlphaComponent(InkBotAlpha.border).resolvedColor(with: traitCollection).cgColor
-        arc.strokeColor = UIColor.systemBlue.resolvedColor(with: traitCollection).cgColor
+        arc.strokeColor = Self.planColor.resolvedColor(with: traitCollection).cgColor
         if ratio != arc.strokeEnd || track.isHidden {
             arc.removeAnimation(forKey: "advance")
             arc.strokeEnd = ratio
@@ -170,7 +202,7 @@ final class WorkCapsule: UIView {
                 let advance = CABasicAnimation(keyPath: "strokeEnd")
                 advance.fromValue = old
                 advance.toValue = ratio
-                advance.duration = 0.28
+                advance.duration = Double(NativeDesign.AdvanceMilliseconds) / 1_000
                 advance.timingFunction = CAMediaTimingFunction(name: .easeOut)
                 arc.add(advance, forKey: "advance")
             }
@@ -178,16 +210,17 @@ final class WorkCapsule: UIView {
         CATransaction.commit()
     }
 
-    func measure(maxWidth: CGFloat, hasOtherActivity: Bool = false) -> CGSize {
+    func measure(maxWidth available: CGFloat, hasOtherActivity: Bool = false) -> CGSize {
+        let maxWidth = compactPhone ? min(220, available) : available
         other.isHidden = !hasOtherActivity
-        let font = ShelfText.subheadline
+        let font = compactPhone ? ShelfText.footnote : ShelfText.subheadline
         progress.font = InkBotFont.monoDigitFace(ofSize: font.pointSize, weight: .medium)
         jobs.font = progress.font
         extra.font = ShelfText.footnoteBold
         let clockWidth = markerWidth > 0 ? markerWidth + Self.clockGap : 0
         let padding: CGFloat = 28 + (hasOtherActivity ? 22 : 0) + clockWidth + (divider.isHidden ? 0 : 19)
         let width = maxWidth - padding - jobWidth(maxWidth)
-        var count = min(2, ids.count)
+        var count = min(NativeDesign.Limit, ids.count)
         let digits = progress.isHidden ? 0 : ceil(progress.intrinsicContentSize.width)
         var used: CGFloat = 0
         repeat {
@@ -258,7 +291,7 @@ final class WorkCapsule: UIView {
         place(progress, textSpace - overflow, bounds.height)
         if !divider.isHidden { x += 9; place(divider, 1, 14, gap: 9) }
         for (id, face) in zip(ids, faces) {
-            face.show(color: colors[id] ?? palette[0], traits: traitCollection)
+            face.show(color: colors[id] ?? NativeDesign.Palette[0], traits: traitCollection)
             place(face, CapsuleRobot.side, CapsuleRobot.side, gap: 3)
         }
         if !faces.isEmpty { x += 2 }
@@ -325,12 +358,13 @@ final class WorkCapsule: UIView {
 
 /// The pixel theme normally paints a tile even for “none”. Only the body and eyes have clear backgrounds.
 private final class CapsuleRobot: UIView {
-    static let side: CGFloat = 22
+    static let side = NativeDesign.Face
     // Frame the 16-cell sprite, not the entire 1024-unit avatar canvas (48 units per cell).
     static let artRect = CGRect(x: 0, y: 0, width: side, height: side).insetBy(dx: -side / 6, dy: -side / 6)
     private let body = UIImageView()
     private let eyes = UIImageView()
     private var color: String?
+    private var dark = false
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -357,7 +391,9 @@ private final class CapsuleRobot: UIView {
     }
 
     func show(color: String, traits: UITraitCollection) {
-        guard self.color != color || body.image?.scale != max(1, traits.displayScale) else { return }
+        let dark = traits.userInterfaceStyle == .dark
+        guard self.color != color || self.dark != dark || body.image?.scale != max(1, traits.displayScale) else { return }
+        self.dark = dark
         self.color = color
         let art = Self.parts(color: color, traits: traits)
         body.image = art.body
@@ -415,8 +451,8 @@ private final class CapsuleRobot: UIView {
 }
 /// A moving segment indicates activity, never a synthetic completion percentage.
 final class JobMeter: UIView {
-    static let width: CGFloat = 33
-    static let height: CGFloat = 6
+    static let width = NativeDesign.MeterWidth
+    static let height = NativeDesign.MeterHeight
     private let fill = UIView()
     private var fraction: CGFloat?
     var percentage: String? { fraction.map { Double($0).formatted(.percent) } }
@@ -428,7 +464,7 @@ final class JobMeter: UIView {
         isUserInteractionEnabled = false
         clipsToBounds = true
         backgroundColor = UIColor.label.withAlphaComponent(InkBotAlpha.border)
-        fill.backgroundColor = UIColor(red: 18 / 255, green: 152 / 255, blue: 142 / 255, alpha: 1)
+        fill.backgroundColor = WorkCapsule.jobColor
         addSubview(fill)
         for name in [InkBotAccessibility.didChange, UIAccessibility.reduceMotionStatusDidChangeNotification,
                      AppVisibility.didChange, UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification,

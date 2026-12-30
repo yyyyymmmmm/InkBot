@@ -34,7 +34,8 @@ final class MemoMicControl: UIControl {
     private var micImage: UIImage? {
         let size = MacIdiom.half(20)
         let config = onDisc ? ComposerGlassButton.discConfiguration : UIImage.SymbolConfiguration(pointSize: size, weight: .regular)
-        return InkGlyph.chatImage("mic", size: onDisc ? 20 : 24) ?? UIImage(systemName: "mic", withConfiguration: config)
+        // The mic spans 22 of its 24 drawing units: a 20 pt canvas gives ~18 pt of ink.
+        return InkGlyph.chatImage("mic", size: onDisc || ComposerView.phoneBar ? 20 : 24) ?? UIImage(systemName: "mic", withConfiguration: config)
     }
     private let disc: ComposerGlassDisc = {
         let view = ComposerGlassDisc()

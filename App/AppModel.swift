@@ -1292,22 +1292,40 @@ final class AppModel: AppServices {
 
     /// [new-chat-project] Resolves the open chat's project (name and look) for the header subtitle.
     private func updateProjectBadge(_ screen: ChatViewController) {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone && !DeviceWord.isMac
         guard let live = screen.session as? LiveChatSession,
-              !live.menus.isBotChat, !live.menus.isThread,
-              let store = sessionStore else {
+              !live.menus.isThread, !live.menus.isBotChat || phone,
+              !phone || live.account.id == account?.id, let store = sessionStore else {
             screen.sessionProject = nil
             return
         }
-        let listed = live.storedSessionId.flatMap {
+        let id = live.storedSessionId ?? (phone ? live.resolvedStoredId : nil)
+        let listed = id.flatMap {
             store.listedRow(id: $0, profile: live.profile) ?? store.archivedRow(id: $0, profile: live.profile)
         }
-        let cwd = live.menus.cwd ?? listed?.cwd
+        // A bot's default directory alone is not a session assignment.
+        if live.menus.isBotChat, listed == nil {
+            screen.sessionProject = nil
+            return
+        }
+        let cwd = phone ? (listed?.cwd ?? live.menus.cwd) : (live.menus.cwd ?? listed?.cwd)
         let key = store.projectKeyFor(cwd: cwd, profile: live.profile, projectId: listed?.projectId)
         guard key != SessionProjects.homeKey else {
             screen.sessionProject = nil
             return
         }
-        let label = store.projectHolders(key: key).first?.project.label
+        let holders = store.projectHolders(key: key)
+        let own = holders.first { $0.profile == live.profile }
+        // Never substitute a same-folder project for an unresolved explicit id.
+        var preferred = phone ? own?.project.label : nil
+        if phone, let explicit = listed?.projectId {
+            guard let assigned = store.projectsByProfile[live.profile]?.first(where: { $0.id == explicit }) else {
+                screen.sessionProject = nil
+                return
+            }
+            preferred = assigned.label
+        }
+        let label = preferred ?? holders.first?.project.label
             ?? store.projectEntries().first(where: { $0.key == key })?.label
             ?? (key as NSString).lastPathComponent
         let trimmed = label.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1317,7 +1335,8 @@ final class AppModel: AppServices {
         }
         let look = store.projectLook(key)
         screen.sessionProject = ChatProjectBadge(name: trimmed, emoji: look.emoji,
-                                                 color: look.color.map { SessionsOrganizer.uiColor($0) }, key: key)
+                                                 color: look.color.map { SessionsOrganizer.uiColor($0) }, key: key,
+                                                 sharedByAgents: phone && own != nil && holders.count > 1)
     }
 
     private static func displayNames(_ bots: [Bot]) -> [String: String] {

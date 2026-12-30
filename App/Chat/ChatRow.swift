@@ -704,7 +704,9 @@ nonisolated enum ChatRowBuilder {
             let words = focus.prefix(161).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
             if !words.isEmpty { return ToolNow.short(words) }
         }
-        if !steps.isEmpty { return String(localized: "Working") }
+        if !steps.isEmpty {
+            return activity.compactWorkVisible ? String(localized: "Work process") : String(localized: "Working")
+        }
         return activity.turnPlan == nil || !activity.planItems.isEmpty ? String(localized: "Thinking") : String(localized: "Plan for this turn")
     }
 

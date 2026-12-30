@@ -253,14 +253,16 @@ nonisolated enum ChatMetrics {
     // [breathing-room] On the Mac both follow the column. Each look draws its field about 4 pt outside the row (the
     // Desktop Look's one box, the iOS look's capsule), so the row sits 4 pt inside the column and the edge lands on it.
     @MainActor static var composerSideDown: CGFloat {
-        DeviceWord.isMac ? sideInset + MacIdiom.pt(4) : Theme.boxComposer ? 20 : sideInset
+        if DeviceWord.isMac { return sideInset + MacIdiom.pt(4) }
+        if Theme.boxComposer { return 20 }
+        return UIDevice.current.userInterfaceIdiom == .phone ? 12 : sideInset
     }
     // [desktoplook] Over the keys the Desktop Look's box (drawn 4 pt outside the row, 3 pt below it) lines up with the
     // keyboard's keys, 7 pt in, and keeps 11 pt clear of the keyboard's round top (owner 2026-10-20: the box sat on the
     // curve and its corners clashed with the keyboard's).
     @MainActor static var composerSideUp: CGFloat {
         if Theme.boxComposer { return 11 }
-        return DeviceWord.isMac ? 12 : sideInset
+        return DeviceWord.isMac ? 12 : composerSideDown
     }
     static let composerBottomDown: CGFloat = DeviceWord.isMac ? MacIdiom.pt(29) : 29
     @MainActor static var composerBottomUp: CGFloat { Theme.boxComposer ? 14 : 8 }

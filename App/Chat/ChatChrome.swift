@@ -99,6 +99,12 @@ final class JumpButton: UIView {
     }
 
     private(set) var mode: Mode = .latest
+    var usesCompactCircle: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && !desktop && mode == .latest
+    }
+    private var glassDiameter: CGFloat {
+        matchedVisualHeight ?? (usesCompactCircle ? Self.desktopDiameter : ChatMetrics.jumpSize)
+    }
     /// L422: true while in approval mode (kept for callers/tests).
     var approvalMode: Bool { mode == .approval }
     var onSizeChange: (() -> Void)?
@@ -154,10 +160,26 @@ final class JumpButton: UIView {
             ?? UIImage(systemName: "arrow.down", withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .semibold))
     }
 
+    private static let phoneArrow: UIImage = {
+        let side: CGFloat = 17
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { renderer in
+            let ctx = renderer.cgContext
+            ctx.scaleBy(x: side / 24, y: side / 24)
+            ctx.setLineWidth(2.2)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            ctx.move(to: CGPoint(x: 12, y: 3))
+            ctx.addLine(to: CGPoint(x: 12, y: 20))
+            ctx.move(to: CGPoint(x: 5, y: 13))
+            ctx.addLine(to: CGPoint(x: 12, y: 20))
+            ctx.addLine(to: CGPoint(x: 19, y: 13))
+            ctx.strokePath()
+        }.withRenderingMode(.alwaysTemplate)
+    }()
+
     private func updateArrowSymbol() {
-        let glassD = matchedVisualHeight ?? ChatMetrics.jumpSize
-        let glassSize: CGFloat = glassD <= MacIdiom.pt(36) ? MacIdiom.half(15) : MacIdiom.half(18)
-        chevron.image = Self.arrowImage(glassSize)
+        let glassSize: CGFloat = glassDiameter <= MacIdiom.pt(36) ? MacIdiom.half(15) : MacIdiom.half(18)
+        chevron.image = usesCompactCircle ? Self.phoneArrow : Self.arrowImage(glassSize)
         if desktop {
             let flatD = matchedVisualHeight ?? Self.desktopDiameter
             let flatSize: CGFloat = flatD <= MacIdiom.pt(36) ? MacIdiom.half(15) : MacIdiom.half(17)
@@ -181,6 +203,7 @@ final class JumpButton: UIView {
     func setMode(_ next: Mode) {
         guard next != mode else { return }
         mode = next
+        updateArrowSymbol()
         let capsule = next.isCapsule
         defer { if desktop { applyLook(); onSizeChange?() } }   // [desktop-frost] the round button's accent
         glass.effect = Self.jumpGlass(tinted: capsule)
@@ -204,8 +227,7 @@ final class JumpButton: UIView {
             addSubview(backing)
         }
         addSubview(glass)
-        // An 18 pt down arrow (spec 06 §4.4).
-        chevron.image = Self.arrowImage(MacIdiom.half(18))
+        updateArrowSymbol()
         chevron.tintColor = ChatPalette.label2
         chevron.contentMode = .center
         glass.contentView.addSubview(chevron)
@@ -269,7 +291,7 @@ final class JumpButton: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        let glassD = min(matchedVisualHeight ?? bounds.height, bounds.width, bounds.height)
+        let glassD = min(glassDiameter, bounds.width, bounds.height)
         let glassW = mode.isCapsule ? bounds.width : glassD
         glass.frame = CGRect(x: ((bounds.width - glassW) / 2).rounded(), y: ((bounds.height - glassD) / 2).rounded(), width: glassW, height: glassD)
         backing.frame = glass.frame
@@ -474,6 +496,7 @@ struct ChatProjectBadge: Equatable {
     var emoji: String? = nil
     var color: UIColor? = nil
     var key: String? = nil   // A label alone cannot distinguish two folders with the same name.
+    var sharedByAgents = false
 }
 
 /// [compact-composer] The active model shown under the bot name in the full-capsule header pill, paired with its

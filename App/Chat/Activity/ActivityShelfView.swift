@@ -450,7 +450,7 @@ final class ActivityShelfView: UIView {
         prepareHeader(width: w)
         let headerH = headerHeight(width: w)
         let actualW = showsWorkCapsule ? workSize.width : expanded || plain ? w : min(w, summaryHeader.fittingWidth)
-        let shift = (expanded || plain || showsWorkCapsule) ? 0 : pillCenterOffset
+        let shift = expanded || (plain && !showsWorkCapsule) ? 0 : pillCenterOffset
         let x = ((bounds.width - actualW) / 2 + shift).rounded()
         let margin: CGFloat = expanded ? 0 : showsWorkCapsule ? 4 : Self.pillMargin
         glass.frame = CGRect(x: x, y: margin, width: actualW, height: max(0, bounds.height - 2 * margin))
@@ -469,7 +469,7 @@ final class ActivityShelfView: UIView {
             if glyph != collapseGlyphSize {
                 collapseGlyphSize = glyph
                 let config = UIImage.SymbolConfiguration(pointSize: glyph, weight: .semibold)
-                collapseAll.setImage(UIImage(systemName: "chevron.up", withConfiguration: config), for: .normal)
+                collapseAll.setImage(UIImage(systemName: NativeDesign.CollapseGlyph, withConfiguration: config), for: .normal)
             }
             let target = dp(44)
             collapseAll.frame = CGRect(x: x + actualW - 10 - target, y: (headerH - target) / 2, width: target, height: target)
@@ -855,7 +855,11 @@ final class ShelfHeader: UIControl {
         valueLabel.font = InkBotFont.face(ofSize: size)
         label.numberOfLines = wrapsNow ? maximumWrappedLines : 1
         let config = UIImage.SymbolConfiguration(pointSize: (size * 0.7).rounded(), weight: .semibold)
-        let symbol = switch chevronStyle { case .disclosure: "chevron.right"; case .expand, .hidden: "chevron.down"; case .back: "chevron.left" }
+        let symbol = switch chevronStyle {
+        case .disclosure: "chevron.right"
+        case .expand, .hidden: NativeDesign.ExpandGlyph
+        case .back: "chevron.left"
+        }
         chevron.image = UIImage(systemName: symbol, withConfiguration: config)
         chevron.isHidden = chevronStyle == .hidden
         // The ⋯ grows with the words too (it stayed at the system's default size while the chevron followed them).

@@ -11,6 +11,7 @@ enum InkBotHeaderMetrics {
     static let overlap: CGFloat = 2
     static let compactAvatar: CGFloat = 32
     static let compactInset = (action - compactAvatar) / 2
+    static let phoneChatHeight = action + 2 * compactInset
     static let phoneNameGap: CGFloat = 8
     static let phonePickerTrailing: CGFloat = 28
     static let platePadding: CGFloat = 12
@@ -1112,8 +1113,10 @@ enum InkBotIdentityActivity: Equatable {
     let face = HeadView(side: Metrics.face)
     let mark = InkBotIdentityMark(frame: .zero)
     let ring = WorkProgressOrb(frame: .zero)
-    private let plate = InkBotIdentityButton.makePlate()
+    private let content: UIView = DeviceWord.isMac ? InkBotIdentityButton.makePlate() : UIView()
     private let topicLabel = UILabel()
+    private let contextLabel = UILabel()
+    private var displayTopic = ""
     private(set) var fullTitle = ""
     var visibleTitle: String { topicLabel.text ?? "" }
     var peerTitles: (() -> [String])? {
@@ -1130,11 +1133,11 @@ enum InkBotIdentityActivity: Equatable {
     }
 
     private enum Metrics {
-        static let visualHeight: CGFloat = DeviceWord.isMac ? 38 : 34
-        static let face: CGFloat = DeviceWord.isMac ? 28 : 24
-        static let leading: CGFloat = DeviceWord.isMac ? 7 : 5
-        static let gap: CGFloat = 6
-        static let trailing: CGFloat = DeviceWord.isMac ? 15 : 11
+        static let visualHeight: CGFloat = DeviceWord.isMac ? 38 : InkBotHeaderMetrics.action
+        static let face: CGFloat = DeviceWord.isMac ? 28 : InkBotHeaderMetrics.compactAvatar
+        static let leading: CGFloat = DeviceWord.isMac ? 7 : 2  // room for the overlaid ring
+        static let gap: CGFloat = DeviceWord.isMac ? 6 : InkBotHeaderMetrics.phoneNameGap
+        static let trailing: CGFloat = DeviceWord.isMac ? 15 : 2
         static let chrome = leading + face + gap + trailing
     }
 
@@ -1150,9 +1153,12 @@ enum InkBotIdentityActivity: Equatable {
         accessibilityIdentifier = "inkbot.chat.title"
         accessibilityHint = String(localized: "inkbot.space.open", defaultValue: "Open agent space")
         isAccessibilityElement = true
-        plate.isUserInteractionEnabled = false
-        plate.accessibilityElementsHidden = true
-        addSubview(plate)
+        content.isUserInteractionEnabled = false
+        content.accessibilityElementsHidden = true
+        addSubview(content)
+        contextLabel.accessibilityIdentifier = "inkbot.chat.visibleSubtitle"
+        contextLabel.textColor = InkBotPalette.label2
+        contextLabel.lineBreakMode = .byTruncatingTail
         topicLabel.accessibilityIdentifier = "inkbot.chat.visibleTitle"
         topicLabel.textColor = InkBotPalette.label
         topicLabel.numberOfLines = 1
@@ -1162,9 +1168,9 @@ enum InkBotIdentityActivity: Equatable {
         ring.showsCenter = false
         ring.lineWidth = 1.5
         ring.isHidden = true
-        for part in [face, topicLabel, ring, mark] as [UIView] {
-            plate.contentView.addSubview(part)
-        }
+        let host = (content as? UIVisualEffectView)?.contentView ?? content
+        for part in [face, topicLabel, ring, mark] as [UIView] { host.addSubview(part) }
+        if !DeviceWord.isMac { host.addSubview(contextLabel) }
         updateFont()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self, ThemeGenerationTrait.self,
                                  UITraitLegibilityWeight.self]) { (button: InkBotPhoneChatTitle, _) in
@@ -1175,21 +1181,25 @@ enum InkBotIdentityActivity: Equatable {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func updateFont() {
-        topicLabel.font = InkBotFont.scaled(15, weight: .semibold, like: .headline,
-                                           cap: 22, category: traitCollection.preferredContentSizeCategory)
+        let category = traitCollection.preferredContentSizeCategory
+        topicLabel.font = InkBotFont.scaled(DeviceWord.isMac ? 15 : 16, weight: .semibold, like: .headline,
+                                           cap: DeviceWord.isMac ? 22 : 20, category: category)
+        contextLabel.font = InkBotFont.scaled(13, like: .footnote, cap: 16, category: category)
         updateTitle()
     }
 
     private func fitted(to width: CGFloat) -> String {
-        InkTitleFit.display(fullTitle, width: width - Metrics.chrome, font: topicLabel.font,
+        if !DeviceWord.isMac { return displayTopic }
+        return InkTitleFit.display(displayTopic, width: width - Metrics.chrome, font: topicLabel.font,
                             peers: self.peerTitles?() ?? [])
     }
 
     private func updateTitle() {
-        let limit = min(DeviceWord.isMac ? InkTitleFit.desktopMaximum : InkTitleFit.maximum, available)
+        let limit = DeviceWord.isMac ? min(InkTitleFit.desktopMaximum, available) : available
         preferredText = fitted(to: limit)
         let measured = (preferredText as NSString).size(withAttributes: [.font: topicLabel.font as UIFont]).width
-        preferredWidth = max(InkBotHeaderMetrics.action, min(ceil(measured) + Metrics.chrome, limit))
+        let longest = max(measured, contextLabel.intrinsicContentSize.width)
+        preferredWidth = DeviceWord.isMac ? max(InkBotHeaderMetrics.action, min(ceil(longest) + Metrics.chrome, limit)) : limit
         topicLabel.text = preferredText
         lastLayoutWidth = nil
         invalidateIntrinsicContentSize()
@@ -1197,7 +1207,8 @@ enum InkBotIdentityActivity: Equatable {
     }
 
     func configure(topic: String, agent: String, botChat: Bool, profile: String, account: String?, head: JSONValue?,
-                   phase: String?, activity: InkBotIdentityActivity?, connection: ConnectionState) {
+                   phase: String?, activity: InkBotIdentityActivity?, connection: ConnectionState,
+                   project: ChatProjectBadge? = nil, manual: Bool = false) {
         let next = FaceStamp(account: account, profile: profile, head: head)
         if stamp != next {
             stamp = next
@@ -1207,10 +1218,26 @@ enum InkBotIdentityActivity: Equatable {
         let owner = agent.trimmingCharacters(in: .whitespacesAndNewlines)
         let draft = subject.isEmpty || subject == "New Chat" || subject == "Untitled Chat"
             || subject == String(localized: "New Chat") || subject == String(localized: "Untitled Chat")
-        let showOwner = !owner.isEmpty && (botChat || draft || subject.caseInsensitiveCompare(owner) == .orderedSame)
+        let showOwner = !owner.isEmpty && (botChat || subject.isEmpty || (!manual && draft)
+            || (!manual && subject.caseInsensitiveCompare(owner) == .orderedSame))
         let title = showOwner ? owner : (subject.isEmpty ? String(localized: "New Chat") : subject)
-        if title != fullTitle {
+        let name = DeviceWord.isMac ? nil : project?.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let topicText = DeviceWord.isMac || showOwner ? title
+            : InkTitleFit.phoneTopic(title, project: name, manual: manual)
+        let agentLine = showOwner || owner.isEmpty || owner == topicText ? nil : owner
+        var context: String?
+        if !DeviceWord.isMac {
+            if let name, !name.isEmpty, name != topicText {
+                if project?.sharedByAgents == true, let agentLine, agentLine != name {
+                    context = name + " · " + agentLine
+                } else { context = name }
+            } else { context = agentLine }
+        }
+        if title != fullTitle || displayTopic != topicText || contextLabel.text != context {
             fullTitle = title
+            displayTopic = topicText
+            contextLabel.text = context
+            contextLabel.isHidden = context == nil
             #if targetEnvironment(macCatalyst)
             toolTip = title
             #endif
@@ -1226,8 +1253,9 @@ enum InkBotIdentityActivity: Equatable {
             ring.isHidden = activity == nil
         }
         let offline: String? = if case .signedOut = connection { String(localized: "Offline") } else { nil }
-        let subtitle = showOwner || owner.isEmpty ? nil : owner
-        let parts = [subtitle, phase ?? activity?.label, offline].compactMap { $0 }
+        // Include the agent for VoiceOver even when the project occupies line two.
+        let extraOwner = (context == nil || (context == name && agentLine != name)) ? agentLine : nil
+        let parts = [context, extraOwner, phase ?? activity?.label, offline].compactMap { $0 }
         let value = parts.isEmpty ? nil : parts.joined(separator: ", ")
         if accessibilityValue != value { accessibilityValue = value }
     }
@@ -1245,34 +1273,47 @@ enum InkBotIdentityActivity: Equatable {
     override func layoutSubviews() {
         super.layoutSubviews()
         let height = min(Metrics.visualHeight, bounds.height)
-        let width = min(intrinsicContentSize.width, bounds.width)
+        let width = DeviceWord.isMac ? min(intrinsicContentSize.width, bounds.width) : bounds.width
         // A navigation item can temporarily receive less than its requested
         // width. Refit from the original text without shrinking the next layout.
         if lastLayoutWidth != width {
             lastLayoutWidth = width
             topicLabel.text = width < preferredWidth ? fitted(to: width) : preferredText
         }
-        plate.frame = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
+        content.frame = CGRect(x: bounds.midX - width / 2, y: bounds.midY - height / 2, width: width, height: height)
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         // The Mac capsule has a wider horizontal gutter. Reserve five points
         // above and below the face independently of the leading margin.
-        let side = max(0, min(Metrics.face, height - 10, width - 2 * Metrics.leading))
+        let side = max(0, min(Metrics.face, height - (DeviceWord.isMac ? 10 : 4), width - 2 * Metrics.leading))
         let leading = rtl ? width - Metrics.leading - side : Metrics.leading
         face.frame = CGRect(x: leading, y: (height - side) / 2, width: side, height: side)
         ring.frame = face.frame.insetBy(dx: -2, dy: -2)
         mark.place(on: face.frame)
-        topicLabel.textAlignment = face.isHidden ? .center : .natural
-        if face.isHidden {
-            topicLabel.frame = plate.bounds.insetBy(dx: Metrics.trailing, dy: 0)
+        let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
+        let room = face.isHidden ? content.bounds.insetBy(dx: Metrics.trailing, dy: 0)
+            : CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
+        if DeviceWord.isMac {
+            topicLabel.textAlignment = face.isHidden ? .center : .natural
+            topicLabel.frame = room
+            return
+        }
+        topicLabel.textAlignment = rtl ? .right : .left
+        contextLabel.textAlignment = topicLabel.textAlignment
+        let first = ceil(topicLabel.font.lineHeight)
+        let second = ceil(contextLabel.font.lineHeight)
+        contextLabel.isHidden = contextLabel.text == nil || first + second > height
+        if contextLabel.isHidden {
+            topicLabel.frame = room
         } else {
-            let start = rtl ? Metrics.trailing : face.frame.maxX + Metrics.gap
-            topicLabel.frame = CGRect(x: min(start, width), y: 0, width: max(0, width - Metrics.chrome), height: height)
+            let top = (height - first - second) / 2
+            topicLabel.frame = CGRect(x: room.minX, y: top, width: room.width, height: first)
+            contextLabel.frame = CGRect(x: room.minX, y: top + first, width: room.width, height: second)
         }
     }
 }
 
 /// UIKit keeps ownership of back gestures and trailing actions. The phone
-/// uses a single compact capsule. The adaptive header can still expand on iPad.
+/// uses a bare heading. The adaptive header can still expand on iPad.
 @MainActor final class InkBotChatIdentity: UIView {
     private(set) lazy var identity = InkBotIdentityButton(listAccessories: nil)
     let phoneTitle: InkBotPhoneChatTitle?
@@ -1314,10 +1355,11 @@ enum InkBotIdentityActivity: Equatable {
 
     private func placeIdentity(compact: Bool) {
         if let phoneTitle {
-            let margin = InkBotSpacing.inset(bounds.width) + (extraChatAction ? 92 : 60)
-            phoneTitle.available = InkTitleFit.maxWidth(in: bounds.width, available: bounds.width - 2 * margin)
+            let margin = InkBotSpacing.inset(bounds.width) + InkBotHeaderMetrics.action + InkBotHeaderMetrics.phoneNameGap
+            phoneTitle.available = max(44, bounds.width - 2 * margin - (extraChatAction ? InkBotHeaderMetrics.action : 0))
             let width = phoneTitle.intrinsicContentSize.width
-            phoneTitle.frame = CGRect(x: bounds.midX - width / 2, y: 0, width: width, height: InkBotHeaderMetrics.action)
+            let x = effectiveUserInterfaceLayoutDirection == .rightToLeft ? bounds.width - margin - width : margin
+            phoneTitle.frame = CGRect(x: x, y: 0, width: width, height: InkBotHeaderMetrics.action)
             barTarget.frame.size = phoneTitle.bounds.size
             return
         }
@@ -1327,11 +1369,11 @@ enum InkBotIdentityActivity: Equatable {
 
     func update(bot: Bot, services: any AppServices, compact: Bool, menu: UIMenu?, phase: String? = nil,
                 activity: InkBotIdentityActivity? = nil, extraChatAction: Bool = false,
-                topic: String = "", botChat: Bool = false) {
+                topic: String = "", botChat: Bool = false, project: ChatProjectBadge? = nil, manual: Bool = false) {
         if let phoneTitle {
             phoneTitle.configure(topic: topic, agent: bot.name, botChat: botChat, profile: bot.id,
                                  account: services.account?.id, head: bot.head, phase: phase,
-                                 activity: activity, connection: services.connection)
+                                 activity: activity, connection: services.connection, project: project, manual: manual)
         } else {
             identity.configure(bot: bot, services: services, phase: phase, activity: activity)
         }

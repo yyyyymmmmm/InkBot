@@ -10,6 +10,29 @@ import UIKit
         max(InkBotHeaderMetrics.action, min(maximum, floor(viewport / 2), available))
     }
 
+    /// Phone display only. Match complete, separated fields, never a loose
+    /// substring, a bare year, a release number, or an ordinary time of day.
+    static func phoneTopic(_ title: String, project: String?, manual: Bool) -> String {
+        guard !manual else { return title }
+        var text = title
+        if let project, !project.isEmpty, text.hasPrefix(project) {
+            let rest = text.dropFirst(project.count).drop(while: \.isWhitespace)
+            if let separator = rest.first, "·|｜:：—–".contains(separator) || rest.hasPrefix("- ") {
+                let topic = rest.dropFirst().trimmingCharacters(in: .whitespacesAndNewlines)
+                if !topic.isEmpty { text = topic }
+            }
+        }
+        // Without a distinct field separator, require both the date and time.
+        let date = #"20[0-9]{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])"#
+        let time = #"(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?"#
+        let suffix = #"(?:\s*[·|｜—–]\s*|\s+-\s+)\#(date)(?: \#(time))?$|\s+\#(date) \#(time)$"#
+        if let match = text.range(of: suffix, options: .regularExpression) {
+            let topic = text[..<match.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !topic.isEmpty { text = topic }
+        }
+        return text
+    }
+
     /// Measure the shaped string, including kerning, fallback fonts and the
     /// ellipsis. All cuts are at Swift Character boundaries.
     static func display(_ title: String, width: CGFloat, font: UIFont, peers: @autoclosure () -> [String] = []) -> String {

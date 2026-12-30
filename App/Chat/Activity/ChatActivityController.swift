@@ -850,6 +850,7 @@ import UIKit
 
     func rowsInput() -> ActivityRowsInput {
         var a = ActivityRowsInput()
+        a.compactWorkVisible = compactWorkVisible
         a.style = ToolCallSettings.presentationStyle
         a.hideSteps = ToolCallSettings.hidesSteps
         a.fileChanges = ToolCallSettings.fileChanges
@@ -2080,6 +2081,7 @@ import UIKit
     /// tap area) and an opened card both stand 8 pt clear of the message box, as the Commands panel and the arrow do:
     /// the pill stood 10 pt over the box and the arrow 15.
     private var shelfGap: CGFloat {
+        if compactWorkVisible { return 4 } // Plus the 4 pt glass inset inside the tap target.
         guard DeviceWord.isMac else { return ActivityShelfView.gap }
         return ChatMetrics.macFloatGap - (shelf.expanded ? 0 : ActivityShelfView.pillMargin)
     }
@@ -2133,6 +2135,10 @@ import UIKit
         if frame.minY - dp(8) < y { y = frame.minY - dp(8) }
         y = max(0, min(y, scroll.contentSize.height - visible))
         if abs(y - scroll.contentOffset.y) > 0.5 { scroll.setContentOffset(CGPoint(x: 0, y: y), animated: !InkBotMotion.reduced) }
+    }
+
+    var compactWorkVisible: Bool {
+        !DeviceWord.isMac && chat?.traitCollection.userInterfaceIdiom == .phone && shelf.hasActivity && shelf.showsWorkCapsule
     }
 
     /// The topmost dock piece (for the transcript's inset and the placeholder).

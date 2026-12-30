@@ -21,6 +21,50 @@ final class ModelChip: UIControl {
     var presentation: Presentation = .bubble {
         didSet { if presentation != oldValue { setNeedsLayout() } }
     }
+    private var logoSide: CGFloat { ComposerView.phoneBar ? 15 : 19 }
+    private weak var fadingContent: UIView?
+
+    /// Keep the live control as the panel anchor. Only its old pixels remain at the
+    /// former slot while the keyboard moves the whole row vertically.
+    func place(_ next: Presentation, in target: CGRect) {
+        guard ComposerView.phoneBar, presentation != next else {
+            presentation = next
+            frame = target
+            return
+        }
+        fadingContent?.removeFromSuperview()
+        let animate = presentation != .bubble && !isHidden && window != nil
+            && UIView.areAnimationsEnabled && !InkBotMotion.reduced
+        let outgoing = animate ? snapshotView(afterScreenUpdates: false) : nil
+        let oldFrame = frame
+        UIView.performWithoutAnimation {
+            if let outgoing {
+                outgoing.frame = oldFrame
+                outgoing.isUserInteractionEnabled = false
+                outgoing.accessibilityElementsHidden = true
+                superview?.insertSubview(outgoing, belowSubview: self)
+                fadingContent = outgoing
+            }
+            presentation = next
+            frame = CGRect(x: target.minX, y: oldFrame.minY, width: target.width, height: target.height)
+            layoutIfNeeded()
+            alpha = animate ? 0 : 1
+        }
+        center.y = target.midY
+        guard animate else { return }
+        // Do not inherit the enclosing keyboard / row resize duration.
+        let options: UIView.AnimationOptions = [.overrideInheritedDuration, .overrideInheritedCurve, .allowUserInteraction]
+        if let outgoing {
+            outgoing.center.y = target.midY
+            UIView.animate(withDuration: 0.08, delay: 0, options: options.union(.curveEaseIn)) { // motion-ok: opacity only
+                outgoing.alpha = 0
+            } completion: { _ in outgoing.removeFromSuperview() }
+        }
+        UIView.animate(withDuration: 0.15, delay: 0, options: options.union(.curveEaseOut)) { // motion-ok: opacity only
+            self.alpha = 1
+        }
+    }
+
     private let logo = UIImageView()
     private let summary = UILabel()
 
@@ -127,10 +171,11 @@ final class ModelChip: UIControl {
         logo.isHidden = presentation == .bubble
         summary.isHidden = presentation != .toolbar
         if presentation != .bubble {
-            let side: CGFloat = 19
-            let x = presentation == .icon ? (bounds.width - side) / 2 : 3
-            logo.frame = CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side).integral
-            let start = logo.frame.maxX + 7
+            let side = logoSide
+            let x = presentation == .icon ? (bounds.width - side) / 2 : (ComposerView.phoneBar ? 7 : 3)
+            let rect = CGRect(x: x, y: (bounds.height - side) / 2, width: side, height: side)
+            logo.frame = ComposerView.phoneBar ? rect : rect.integral
+            let start = logo.frame.maxX + (ComposerView.phoneBar ? 6 : 7)
             summary.frame = CGRect(x: start, y: 0, width: max(0, bounds.width - start - 3), height: bounds.height)
             relabel()
             return
@@ -164,8 +209,8 @@ final class ModelChip: UIControl {
         largeContentTitle = words.joined(separator: " ")
         if presentation != .bubble {
             logo.image = ProviderLogo.image(provider: title.provider, modelId: title.modelID.isEmpty ? title.name : title.modelID,
-                                            size: 19, traits: traitCollection)
-            summary.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: 14),
+                                            size: logoSide, traits: traitCollection)
+            summary.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: InkBotFont.system(ofSize: ComposerView.phoneBar ? 13 : 14),
                                                                                  maximumPointSize: 22, compatibleWith: traitCollection)
             summary.textColor = isSelected ? ChatPalette.tint : ChatPalette.label2
             summary.text = words.joined(separator: " · ")

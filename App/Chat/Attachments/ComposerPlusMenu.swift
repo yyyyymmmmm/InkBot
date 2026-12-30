@@ -867,6 +867,8 @@ final class ComposerPlusButton: UIView {
 
     private var glyphImage: UIImage? {
         if DeviceWord.isMac, let mark = InkGlyph.chatImage("plus", size: 24) { return mark }
+        // The 24-unit mark spans about 20 units including its stroke.
+        if ComposerView.phoneBar, let mark = InkGlyph.chatImage("plus", size: 20) { return mark }
         return ComposerGlassButton.image("plus")
     }
     private var glyphColor: UIColor { ChatPalette.composerGlyph }
@@ -929,9 +931,9 @@ final class ComposerPlusButton: UIView {
         PointerEffects.outlineDidLayout(button)
     }
 
-    /// A 48 pt hit box around the 44 pt slot.
+    /// On the phone the next slot starts at the button’s edge.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: -dp(2), dy: -dp(2)).contains(point)
+        (ComposerView.phoneBar ? bounds : bounds.insetBy(dx: -dp(2), dy: -dp(2))).contains(point)
     }
 
     var isEnabledForAttaching: Bool {

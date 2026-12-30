@@ -94,7 +94,7 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
             header.alignment = .center
         }
         for label in [count, helperCount] { label.textAlignment = .natural; label.setContentHuggingPriority(.required, for: .horizontal) }
-        progress.progressTintColor = .systemBlue
+        progress.progressTintColor = WorkCapsule.planColor
         progress.isAccessibilityElement = false
         plan.addArrangedSubview(taskHeader)
         plan.addArrangedSubview(progress)

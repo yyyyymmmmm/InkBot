@@ -320,6 +320,7 @@ enum SubagentLook {
 /// One helper: status (spinner, or a finished mark) · goal (2 lines) · time on the goal's line · › on the phone; its
 /// newest step under the goal.
 final class SubagentRowView: ShelfRowControl {
+    private var robotColor: String?
     private let spinner = GlyphSpinner(style: .braille, color: GlyphFrames.purple, size: InkBotFont.symbolSize(15, like: .subheadline, cap: 24))
     private let mark = UIImageView()
     private let title = ShelfText.label(ShelfText.footnoteBold)
@@ -369,6 +370,10 @@ final class SubagentRowView: ShelfRowControl {
         subtitle.lineBreakMode = .byTruncatingTail
         title.lineBreakMode = .byTruncatingTail
         mark.contentMode = .center
+        registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance + [ThemeGenerationTrait.self, UITraitDisplayScale.self]) { (row: SubagentRowView, _) in
+            guard let color = row.robotColor else { return }
+            row.mark.image = WorkCapsule.image(color: color, traits: row.traitCollection)
+        }
         chevron.tintColor = ChatPalette.label2
         chevron.contentMode = .center
         for v: UIView in [spinner, mark, title, subtitle, timer, chevron] {
@@ -446,7 +451,8 @@ final class SubagentRowView: ShelfRowControl {
         spinner.mark = .robot
         spinner.frozen = true
         spinner.isHidden = child.status != .running
-        if let color, child.isLive {
+        robotColor = child.isLive ? color : nil
+        if let color = robotColor {
             spinner.isHidden = true
             mark.image = WorkCapsule.image(color: color, traits: traitCollection)
             mark.isHidden = false

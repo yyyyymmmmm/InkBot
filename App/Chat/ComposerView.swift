@@ -7,10 +7,8 @@ protocol ComposerFieldWatching: AnyObject {
 }
 
 /// The composer row (spec 06 §4.3): one growing glass bar holding ☰, +, the field, the mic and the primary circle
-/// (Talk / Send / Stop). Telegram's placement: glass 26 pt from the screen's sides and 29 pt above its bottom with the
-/// keyboard down, 8 pt from the sides and above the keys with it up. The view controller pins this view to the keyboard
-/// layout guide; the side inset follows the row's own distance from the screen bottom, so it changes inside the
-/// keyboard's animation.
+/// (Talk / Send / Stop). The controller pins the row to the keyboard layout guide;
+/// ChatMetrics supplies the side margins for the active device and look.
 final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboardOnTap {
     /// VOICE: `.talk` starts a live conversation and `.stopDictation` ends a dictation (docs/spec/3x-talk.md §5.1, §8).
     enum Primary: Equatable { case send, stop, disabled, talk, stopDictation }
@@ -664,22 +662,21 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
     }
 
-    /// The row of buttons under the text while `expanded` (the bar's height in one row).
-    var toolbarHeight: CGFloat { expanded ? ChatMetrics.control + toolbarPad : 0 }
-    /// [composer-expand] In two rows the buttons sit 4 pt further in from the card's edges (8 pt to the discs' edges),
-    /// and the card's corner grows by as much, so the discs stay concentric with it and don't crowd its corners.
-    private var toolbarPad: CGFloat { expanded ? barScaled(4) : 0 }
-    /// [compact-composer] Extra breathing room around the Compact single-row pill: 4 pt per side in the iOS glass bar
-    /// (52 pt pill, 8 pt clear around every 36 pt disc and concentric 26 pt corners) and 2 design points on Mac.
+    static var phoneBar: Bool { !oneBox && UIDevice.current.userInterfaceIdiom == .phone }
+
+    // The phone grows by 40 pt, but the full 44 pt targets and bottom inset belong
+    // to the toolbar. Keep the editable viewport above them even for long drafts.
+    var toolbarHeight: CGFloat { Self.phoneBar && expanded ? barScaled(40) : toolbarReservation }
+    private var toolbarReservation: CGFloat { expanded ? ChatMetrics.control + controlPad : 0 }
     private var compactPad: CGFloat {
-        if barMode { return barScaled(traitCollection.userInterfaceIdiom == .phone ? 4 : 2) }
+        if barMode { return barScaled(2) }
         if Self.macPlainBox { return dp(2) }
         return 0
     }
-    /// Vertical and horizontal inset of the control row from the pill's outer edges.
-    private var controlPad: CGFloat { expanded ? toolbarPad : compactPad }
-    /// Single-line floor height for the composer bar.
+    private var controlPad: CGFloat { expanded && !Self.phoneBar ? barScaled(4) : compactPad }
+    private var horizontalControlPad: CGFloat { Self.phoneBar ? barScaled(4) : controlPad }
     var minFieldHeight: CGFloat { ChatMetrics.control + 2 * compactPad }
+    private var minTextHeight: CGFloat { minFieldHeight + toolbarHeight - toolbarReservation }
     /// Where the mic sits: a glyph in the field beside the circle (the Desktop Look), or [composer-expand] on its own
     /// disc 8 pt before the circle (the iOS look's bar, in one row or two). Owner 2026-10-31: ☰ and the mic gaining
     /// their glass only when the field was tapped "feels wrong", so the bar's buttons wear it from the start.
@@ -999,7 +996,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     /// Body, kept between 16 and 28 pt (spec 06 §10: the composer's text at accessibility sizes is capped at 28).
     private func composerFont(_ style: ChatStyle) -> UIFont {
-        style.body.withSize(min(dp(28), max(dp(16), style.body.pointSize)))
+        style.body.withSize(min(dp(28), max(Self.phoneBar ? 17 : dp(16), style.body.pointSize)))
     }
 
     var text: String {
@@ -1014,7 +1011,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
 
     // MARK: Layout
 
-    /// The row's side inset: 26 pt resting, 8 pt with the keyboard up, interpolated by how far the row sits above
+    /// Interpolate between the resting and raised margins by how far the row sits above
     /// the screen bottom (so an interactive keyboard dismissal moves it continuously).
     private var sideInset: CGFloat {
         // [breathing-room] The Mac has no on-screen keyboard: the row sat a little above the window's bottom, read
@@ -1129,12 +1126,12 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         editBanner?.frame = CGRect(x: bannerSide, y: 0, width: max(0, bounds.width - 2 * bannerSide), height: reservedBannerHeight)
         // [composer-bar] The bar's trailing end: the circle is drawn 4 pt in from the bar's edge.
         let pad = controlPad
-        primaryButton.frame = CGRect(x: bounds.width - side - c - primaryInset - pad, y: bounds.height - c - pad, width: c, height: c)
+        primaryButton.frame = CGRect(x: bounds.width - side - c - primaryInset - horizontalControlPad, y: bounds.height - c - pad, width: c, height: c)
         // MENUS: ☰ then the accessories (+) at the leading edge, bottom-aligned with the primary button. Hidden for the
         // recorder, they keep their own places (verify round 2: both sat at the leading edge, on top of each other, and
         // + slid out from under ☰ when they came back).
         if !commandsButton.isHidden { commandsButton.isHidden = true }   // in the row the loop below shows it
-        var slot = side + pad
+        var slot = side + horizontalControlPad
         let keepsPlusInRecorder = recorderTakesRow && recorderKeepsPlus && !leadingHeld
         let hideLeading = (recorderTakesRow && !keepsPlusInRecorder) || leadingHeld
         for accessory in leadingAccessories {
@@ -1159,11 +1156,14 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             } else if pairedVoiceControls && !mic.isHidden {
                 end -= voiceControlStep
             }
+            if Self.phoneBar && !expanded { end -= voiceControlStep - c }
             let start = expanded ? slot : end - c
-            modelChip.isHidden = !showsModel || end - slot < c
-            if !modelChip.isHidden {
-                modelChip.presentation = expanded ? .toolbar : .icon
-                modelChip.frame = CGRect(x: start, y: primaryButton.frame.minY, width: end - start, height: c)
+            if showsModel && end - slot >= c {
+                let target = CGRect(x: start, y: primaryButton.frame.minY, width: end - start, height: c)
+                modelChip.place(expanded ? .toolbar : .icon, in: target)
+                modelChip.isHidden = false
+            } else {
+                modelChip.isHidden = true
             }
         } else {
             modelChip.isHidden = true
@@ -1182,7 +1182,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
         // VOICE: the text's trailing inset makes room for the mic while it shows.
         let text = textSpan(fieldW: fieldW)
-        let bottomControls = max(toolbarHeight, macExpandedToolbarHeight)
+        let bottomControls = max(toolbarReservation, macExpandedToolbarHeight)
         textView.frame = CGRect(x: text.lead, y: inlineTop, width: text.width, height: max(0, fieldHeight - inlineTop - bottomControls))
         let inset = textInsets
         placeholderLabel.frame = CGRect(x: text.lead, y: inlineTop + inset.top, width: max(0, text.width), height: ceil(textView.font?.lineHeight ?? 20))
@@ -1432,6 +1432,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
     /// as the discs sit 8 pt in, up to the iOS look's own corner at the slider's end. From the text box's own
     /// corner (`ChatMetrics.composerRadius`).
     private var barRadius: CGFloat {
+        if Self.phoneBar { return barScaled(24) }
         if expanded { return barScaled(20) }
         let round = ChatMetrics.control / 2 + controlPad
         guard Theme.isDesktop else { return round }
@@ -1548,8 +1549,13 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         // [composer-expand] Two rows: the text has the whole top row, in line with the + disc's edge.
         if expanded { return (barScaled(16), max(0, fieldW - 2 * barScaled(16))) }
         let c = ChatMetrics.control
-        let pad = compactPad
+        let pad = horizontalControlPad
         let count = CGFloat(leadingAccessories.count)
+        if Self.phoneBar {
+            let lead = count > 0 ? pad + count * leadingStep : barScaled(16)
+            let trail = pad + c + (showsModel ? voiceControlStep : 0)
+            return (lead, max(0, fieldW - lead - trail))
+        }
         // [composer-plus] The text keeps 10 pt clear of the last disc's edge (+ or ☰), and of the mic / dictate disc.
         let lead = count > 0 ? pad + (count - 1) * leadingStep + c + 6 : padH + 2
         let trail = pad + c + (showsModel ? c : 0) + barScaled(4)
@@ -1662,7 +1668,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
             return min(bottom, window.bounds.maxY) - window.safeAreaInsets.top
         } ?? 0
         let expandedMax = min(ceil(line * 15 + compactInset.top + compactInset.bottom),
-                              floor(room * 0.55) - inlineTop - toolbarHeight - chipExtra - editExtra)
+                              floor(room * 0.55) - inlineTop - toolbarReservation - chipExtra - editExtra)
         let canEnlarge = expanded && expandedMax > normalMax + line && viewOnlyReason == nil
         if !canEnlarge { draftEnlarged = false }
         let compactMaxH = draftEnlarged ? expandedMax : normalMax
@@ -1672,7 +1678,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         if !macBoxExpanded, textView.isScrollEnabled, style == .line, !draftEnlarged, draftSizeButton.isHidden != canEnlarge,
            abs(width - lastOverflowWidth) < 0.25, utf16Count >= lastOverflowUTF16Count {
             let maxH = compactMaxH
-            let h = inlineTop + max(minFieldHeight, maxH) + toolbarHeight
+            let h = inlineTop + max(minTextHeight, maxH) + toolbarReservation
             if DeviceWord.isMac && Self.oneBox {
                 updateMacExpandOffered(viewOnlyReason == nil && !recorderTakesRow)
             }
@@ -1706,7 +1712,7 @@ final class ComposerView: UIView, UITextViewDelegate, HoldsOwnGlass, KeepsKeyboa
         }
         let maxH = compactMaxH
         // Keep a full input row above the toolbar, even for an empty focused field.
-        let h = inlineTop + max(minFieldHeight, min(ceil(fitting), maxH)) + toolbarHeight
+        let h = inlineTop + max(minTextHeight, min(ceil(fitting), maxH)) + toolbarReservation
         let scrolls = fitting > maxH + 0.5
         if scrolls {
             lastOverflowWidth = width
@@ -2504,14 +2510,16 @@ final class PrimaryButton: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// A 48 pt hit box around the 44 pt slot.
+    /// Do not extend the phone target into its neighboring slots.
+    private var hitBounds: CGRect { ComposerView.phoneBar ? bounds : bounds.insetBy(dx: -dp(2), dy: -dp(2)) }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        bounds.insetBy(dx: -dp(2), dy: -dp(2)).contains(point)
+        hitBounds.contains(point)
     }
 
-    /// [talk] Accessibility is told the size that takes the touch (44 pt), not the drawn circle's 40 (stress round 1).
+    /// Accessibility follows the hit target rather than the visible disc.
     override var accessibilityFrame: CGRect {
-        get { UIAccessibility.convertToScreenCoordinates(bounds.insetBy(dx: -dp(2), dy: -dp(2)), in: self) }
+        get { UIAccessibility.convertToScreenCoordinates(hitBounds, in: self) }
         set { super.accessibilityFrame = newValue }
     }
 
@@ -2612,7 +2620,7 @@ final class PrimaryButton: UIControl {
             let side: CGFloat = ComposerView.macPlainBox ? MacMessageBox.circle : dp(28)
             return bounds.insetBy(dx: (bounds.width - side) / 2, dy: (bounds.height - side) / 2)
         }
-        let inset = (bounds.width * 4 / 44).rounded()
+        let inset = ComposerView.phoneBar ? (bounds.width - 34) / 2 : (bounds.width * 4 / 44).rounded()
         return bounds.insetBy(dx: inset, dy: inset)
     }
 

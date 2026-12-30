@@ -158,8 +158,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
 
     private lazy var spaceTitle: InkBotPhoneChatTitle = {
         let button = InkBotPhoneChatTitle(frame: .zero)
-        // The capsule moves with the navigation transition. Register the actual
-        // glass and label with UIKit before the bar adopts the destination scroll.
+        // Keep the bare heading registered for the system scroll-edge blur.
         #if !targetEnvironment(macCatalyst)
         let edge = UIScrollEdgeElementContainerInteraction()
         edge.edge = .top
@@ -194,11 +193,18 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let reserve: CGFloat = extra ? 212 : 136
         let width = DeviceWord.isMac
             ? max(44, min(InkTitleFit.desktopMaximum, floor(viewport * 0.46), viewport - reserve))
-            : InkTitleFit.maxWidth(in: viewport, available: max(44, viewport - reserve))
+            : max(InkBotHeaderMetrics.action, viewport - reserve)
         if spaceTitle.available != width {
             spaceTitle.available = width
             if navigationItem.titleView === spaceTitle { sizeTitle() }
         }
+    }
+
+    private var phoneTitleIsManual: Bool {
+        guard !DeviceWord.isMac, UIDevice.current.userInterfaceIdiom == .phone,
+              let live = session as? LiveChatSession else { return false }
+        return live.titleManuallySet || (live.storedSessionId == nil && ManualChatTitles.contains(
+            account: live.account.id, profile: live.profile, id: live.resolvedStoredId))
     }
 
     /// Use the same native title view on pushes, notifications and stand-alone
@@ -207,9 +213,12 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         guard isViewLoaded else { return }
         updateSpaceWidth()
         spaceTitle.face.isHidden = placeholder.welcomeFace != nil
-        spaceTitle.configure(topic: inkSpaceSessionTitle ?? shownTitle, agent: botName, botChat: inkSpaceUsesAgentName,
+        let manual = phoneTitleIsManual
+        spaceTitle.configure(topic: inkSpaceSessionTitle ?? (manual ? session.title : shownTitle),
+                             agent: botName, botChat: inkSpaceUsesAgentName,
                              profile: session.profile, account: (session as? LiveChatSession)?.account.id,
-                             head: session.head, phase: nil, activity: inkActivity, connection: session.connection)
+                             head: session.head, phase: nil, activity: inkActivity, connection: session.connection,
+                             project: sessionProject, manual: manual)
         if !placeholder.identityInHeader { placeholder.identityInHeader = true }
         sizeTitle()
     }
@@ -562,7 +571,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             titleView.accessory = nil
             view.addSubview(header)
             // The phone already owns a full-width top registration, even when
-            // the title changes between the native capsule and this header.
+            // the title changes between the native heading and this header.
             if !usesSystemChatEdges { InkBotScrollEdges.attach(.top, to: header, scrolling: edgeHost) }
             updateSessionTitle()
         }
@@ -570,13 +579,15 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let origin = view.window.map { view.convert($0.bounds, from: $0).minY + $0.safeAreaInsets.top }
             ?? max(0, area.top - additionalSafeAreaInsets.top - navigation.navigationBar.bounds.height)
         let width = max(0, view.bounds.width - area.left - area.right)
-        let identityHeight = InkBotHeaderMetrics.chatHeight(compact: folded, active: inkPhase != nil)
+        let identityHeight = phone ? InkBotHeaderMetrics.phoneChatHeight
+            : InkBotHeaderMetrics.chatHeight(compact: folded, active: inkPhase != nil)
         header.frame = CGRect(x: area.left, y: origin, width: width, height: identityHeight)
         let extraAction = phone && ((navigationItem.rightBarButtonItems?.count ?? 0) > 1 ||
             navigationItem.leftBarButtonItems?.isEmpty == false)
         header.update(bot: bot, services: tabs.services, compact: folded, menu: identityMenu(),
                       phase: inkPhase, activity: inkActivity, extraChatAction: extraAction,
-                      topic: session.title, botChat: (session as? ChatSessionActions)?.isBotChat == true)
+                      topic: session.title, botChat: (session as? ChatSessionActions)?.isBotChat == true,
+                      project: sessionProject, manual: phoneTitleIsManual)
         header.phoneTitle?.face.isHidden = placeholder.welcomeFace != nil
         let reserve = max(0, header.frame.maxY - (area.top - additionalSafeAreaInsets.top))
         let delta = reserve - inkHeaderInset
@@ -2635,7 +2646,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     /// [Mac AAA 2026-11-17] How far the arrow's drawn circle sits inside its 44 pt tap area (the Desktop Look's 36 pt
     /// circle): the arrow's visible gap to the box is the activity pill's.
     var jumpCircleInset: CGFloat {
-        jumpButton.desktop && !jumpButton.mode.isCapsule ? (ChatMetrics.jumpSize - JumpButton.desktopDiameter) / 2 : 0
+        (jumpButton.desktop || jumpButton.usesCompactCircle) && !jumpButton.mode.isCapsule
+            ? (ChatMetrics.jumpSize - JumpButton.desktopDiameter) / 2 : 0
     }
 
     /// Clip only the scrolling rows. The header, composer and floating controls keep their own backgrounds.
@@ -2966,7 +2978,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private var transcriptRoom: CGRect {
         let dockTop = transcriptBottom   // [questions] composer or dock, queue card, prompt chip; VOICE memo notice; [activity] shelf
         let top = transcriptTop
-        return CGRect(x: 0, y: top, width: view.bounds.width, height: max(0, dockTop - ChatMetrics.composerContentGap - top))
+        return CGRect(x: 0, y: top, width: view.bounds.width, height: max(0, dockTop - transcriptDockGap - top))
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -3399,9 +3411,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             self.putTitleInBar()
         }
     }
-    /// The face, the name and its status line sit in the middle of the bar, on the Mac as on the iPhone. (The Mac led
-    /// the bar with them from the layout study of 2026-11-03 until the owner saw it in Mac 915, 2026-11-09: "This
-    /// looks odd left aligned. It's centered on iOS".)
+    /// The phone fills the title slot and leads with the avatar. Mac keeps its centred capsule.
     private var nativeChatTitle: UIView { usesAgentSpace ? spaceTitle : titleView }
     private var titleInBar: Bool { navigationItem.titleView === nativeChatTitle }
     private func putTitleInBar() { navigationItem.titleView = nativeChatTitle }
@@ -3553,7 +3563,8 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             maxTrailingX = boxInView.maxX
         } else {
             minLeadingX = column.minX + ChatMetrics.jumpTrailing
-            maxTrailingX = column.maxX - ChatMetrics.jumpTrailing
+            let edge = jumpButton.usesCompactCircle ? ChatMetrics.composerSideDown - jumpCircleInset : ChatMetrics.jumpTrailing
+            maxTrailingX = column.maxX - edge
         }
         let memoTop = voice.notice.frame.minY > 0 ? voice.notice.frame.minY : bottomChromeTop
         let circleInset = jumpCircleInset
@@ -3592,13 +3603,13 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let shelfH = activity.shelfHeightValue
         let shelfGap = activity.currentShelfGap
         if activity.shelf.hasActivity, shelfH > 0.5 {
-            if activity.shelf.expanded || activity.shelf.showsCallNotice || activity.shelf.showsWorkCapsule {
+            if activity.shelf.expanded || activity.shelf.showsCallNotice || (activity.shelf.showsWorkCapsule && !jumpButton.usesCompactCircle) {
                 floorAboveNotice = max(floorAboveNotice, shelfGap + shelfH)
             } else {
                 let shelfW = activity.currentShelfWidth
                 let pillW = activity.shelf.collapsedWidth(for: shelfW)
                 let shelfCenterX = activity.shelf.frame.width > 1 ? activity.shelf.frame.midX : centerX
-                let pillVisualH = max(dp(32), shelfH - 2 * ActivityShelfView.pillMargin)
+                let pillVisualH = activity.compactWorkVisible ? JumpButton.desktopDiameter : max(dp(32), shelfH - 2 * ActivityShelfView.pillMargin)
                 let topOffset = shelfGap + shelfH - (DeviceWord.isMac ? ActivityShelfView.pillMargin : 0)
                 bubbles.append(JumpButtonLayout.Bubble(
                     id: .activityShelf,
@@ -3671,8 +3682,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
             floorAboveNotice = max(floorAboveNotice, max(0, memoTop - caption.minY))
         }
 
-        let soloGap: CGFloat = DeviceWord.isMac ? ChatMetrics.macFloatGap - circleInset : ChatMetrics.jumpAboveComposer
-        let aboveBubbleGap: CGFloat = DeviceWord.isMac ? ChatMetrics.macFloatGap - circleInset : dp(8)
+        let phoneGap = jumpButton.usesCompactCircle ? dp(8) - circleInset : dp(8)
+        let aboveBubbleGap: CGFloat = DeviceWord.isMac ? ChatMetrics.macFloatGap - circleInset : phoneGap
+        let soloGap: CGFloat = DeviceWord.isMac || jumpButton.usesCompactCircle ? aboveBubbleGap : ChatMetrics.jumpAboveComposer
         let minBottomMargin: CGFloat = DeviceWord.isMac ? 2 : 4
 
         let result = JumpButtonLayout.solve(
@@ -4150,7 +4162,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     private func updateBottomEdge() {
         guard isViewLoaded else { return }
         updateChatTopEdge()
-        let under = tableView.contentOffset.y - minOffset - ChatMetrics.composerContentGap > 0.5
+        let under = tableView.contentOffset.y - minOffset - transcriptDockGap > 0.5
         // The Mac field floats over the rows and supplies its own surface.
         let hide = (following && glideLink == nil) || !under || DeviceWord.isMac
         guard edgeHost.bottomEdgeEffect.isHidden != hide else { return }
@@ -4191,7 +4203,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let bottomChromeReady = promptDock.map { $0.bounds.height > 0 } ?? (composer.bounds.height > 0)
         guard view.bounds.height > 0, bottomChromeReady else { return }
         let dockTop = transcriptBottom   // [questions] composer or dock, queue card, prompt chip; VOICE memo notice; [activity] shelf
-        let dockBottom = max(0, view.bounds.maxY - dockTop) + ChatMetrics.composerContentGap
+        let dockBottom = max(0, view.bounds.maxY - dockTop) + transcriptDockGap
         // [Mac AAA 2026-11-17] The Find bar standing in the empty status line's place (`findGap`) takes that much less.
         let findRoom = findInset > 0 && findGap < 0 ? max(0, findInset + findGap) : findInset
         let top = max(transcriptTop + findRoom, earlierRoom)
@@ -7704,6 +7716,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     }
 
     /// Bottom of the unobstructed reading area, used for resting insets and scroll targets.
+    private var transcriptDockGap: CGFloat { activity.compactWorkVisible ? dp(8) : ChatMetrics.composerContentGap }
     private var transcriptBottom: CGFloat { voice.talkPillTop(base: bottomStackTop) }
 
     /// The top of everything that sits at the bottom of the screen.
