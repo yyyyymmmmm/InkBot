@@ -1,5 +1,7 @@
 # InkBot Windows 开发指南
 
+产品行为以[三端统一标准](../docs/design/native-clients.md)为准，保留 WinUI 原生交互。
+
 本页说明同一仓库中的 Windows 工程。Apple 客户端版本见 [CHANGELOG](../CHANGELOG.md)。Windows 发布包及更新源需要独立验收。
 
 ## 构建桌面应用

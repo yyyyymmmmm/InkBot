@@ -31,4 +31,6 @@ GitHub's private vulnerability reporting.
 
 ## Code
 
+For product changes follow [the native client standard](docs/design/native-clients.md). Check iOS, Mac Catalyst and Windows for the same user action. Record intentional differences and unverified behavior separately.
+
 See `CONTRIBUTING.md` and `docs/ARCHITECTURE.md`.

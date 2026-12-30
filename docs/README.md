@@ -1,5 +1,7 @@
 # InkBot 文档中心
 
+[一套产品标准，三个原生客户端：共同规则、差异与验收](design/native-clients.md)
+
 适用于 [最新发布（iPhone、iPad 与 Mac）](https://github.com/yyyyymmmmm/InkBot/releases/latest)
 
 ## 使用与管理

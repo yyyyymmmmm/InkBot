@@ -305,6 +305,14 @@ def main() -> int:
     if err:
         errors.append(err)
 
+    err = run_sibling_script(root, "scripts/native_design.py", ["--check"], "native-design")
+    if err:
+        errors.append(err)
+
+    err = run_sibling_script(root, "scripts/check-native-capsule.py", [], "native-capsule")
+    if err:
+        errors.append(err)
+
     if args.include_release:
         err = run_sibling_script(root, "scripts/check-default-icon.py", [], "check-default-icon")
         if err:
@@ -319,7 +327,7 @@ def main() -> int:
             print(item, file=sys.stderr)
         return 1
 
-    print("lint-check PASSED: all 12 static lint rules, desktoplook-migrate, tuple-try-await, scale-check and gateway-lint clean.", flush=True)
+    print("lint-check PASSED: all 12 static lint rules, desktoplook-migrate, tuple-try-await, scale-check, gateway-lint and native-capsule clean.", flush=True)
     return 0
 
 

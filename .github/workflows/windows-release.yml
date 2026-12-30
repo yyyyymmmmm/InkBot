@@ -33,6 +33,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Verify shared native resources
+        run: python scripts/native_design.py --check
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '9.0.x'

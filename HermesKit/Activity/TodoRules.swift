@@ -5,9 +5,9 @@
 import Foundation
 
 nonisolated enum TodoRules {
-    static let finishedLinger: Double = 4
+    static let finishedLinger = ActivityPolicy.finishedLinger
 
-    static func isTodoTool(_ name: String?) -> Bool { name == "todo" || name == "todo_list" }
+    static func isTodoTool(_ name: String?) -> Bool { ActivityPolicy.isTodoTool(name) }
 
     static func active(_ todos: [TodoItem]) -> Bool {
         todos.contains { $0.status == .pending || $0.status == .inProgress }
