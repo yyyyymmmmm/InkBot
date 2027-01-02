@@ -2,6 +2,38 @@ import XCTest
 
 /// [chat-refine] Real app + transcript fixture: its work line fits, opens, and keeps the full words inside.
 final class ChatRefineUITests: XCTestCase {
+    @MainActor func testDragChatHistoryIndicator() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-InkBotDemoChat", "120", "-InkBotDemoAutoOpen"]
+        app.launch()
+        let table = app.tables["chat.table"]
+        XCTAssertTrue(table.waitForExistence(timeout: 10))
+        sleep(2)
+        let size = app.frame.size
+        func point(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+        }
+        let x = size.width - 4
+        let bottom = size.height - 133
+        func shot(_ name: String) {
+            let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            image.name = name
+            image.lifetime = .keepAlways
+            add(image)
+        }
+        shot("newest")
+        point(130, 320).press(forDuration: 0.05, thenDragTo: point(130, 422), withVelocity: .slow, thenHoldForDuration: 0.2)
+        shot("thumb")
+        point(x, bottom).press(forDuration: 0.65, thenDragTo: point(x, 150), withVelocity: .slow, thenHoldForDuration: 0.3)
+        shot("history")
+        let jump = app.buttons["chat.jump"]
+        XCTAssertTrue(jump.waitForExistence(timeout: 3), "Dragging the thumb upward must leave the newest messages")
+        jump.tap()
+        XCTAssertTrue(jump.waitForNonExistence(timeout: 5))
+        shot("back")
+    }
+
     @MainActor func testCompactStepLineOpensAndKeepsItsDetails() throws {
         continueAfterFailure = false
         let account = try FixtureAccount.load()

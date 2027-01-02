@@ -1686,7 +1686,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         tableView.sectionHeaderTopPadding = 0
         tableView.contentInsetAdjustmentBehavior = .never
         tableView.keyboardDismissMode = .interactive
-        tableView.showsVerticalScrollIndicator = false
+        tableView.showsVerticalScrollIndicator = !DeviceWord.isMac
         tableView.showsHorizontalScrollIndicator = false
         // The scroll bar's insets are the chat's own (`updateInsets`): the system's extra kept it ~120 pt short of
         // the newest end (owner 2026-11-01).
@@ -4210,9 +4210,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         let top = max(transcriptTop + findRoom, earlierRoom)
         let bottom = dockBottom
         let old = tableView.contentInset
-        // The scroll bar runs the whole height the rows can show in: down behind the composer to the screen's bottom
-        // edge (above the home indicator), or to the keys when they're up. Owner 2026-11-01: ended at the composer's
-        // top, it never reached the bottom with the chat at its newest end.
+        // The inverted table maps the indicator’s top inset to the newest end. Keep the thumb above the dock.
         let keysTop: CGFloat
         if !DeviceWord.isMac && view.window != nil && keyboardBottomActive {
             let kf = view.keyboardLayoutGuide.layoutFrame
@@ -4220,7 +4218,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
         } else {
             keysTop = view.bounds.maxY
         }
-        let barBottom = max(view.safeAreaInsets.bottom, view.bounds.maxY - keysTop)
+        let barBottom = DeviceWord.isMac ? max(view.safeAreaInsets.bottom, view.bounds.maxY - keysTop) : max(bottom, view.bounds.maxY - keysTop)
         let bar = UIEdgeInsets(top: barBottom, left: 0, bottom: top - dp(12), right: 0)
         if tableView.verticalScrollIndicatorInsets != bar { tableView.verticalScrollIndicatorInsets = bar }
         guard abs(old.top - bottom) > 0.25 || abs(topInset - top) > 0.25 else { return }

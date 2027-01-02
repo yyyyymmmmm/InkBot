@@ -3,10 +3,25 @@ import Testing
 import UIKit
 @testable import InkBot
 
-/// Scroll bars are hidden globally (`ScrollBarHider.install()`), so scroll views keep indicators hidden while
+/// Outside mobile chat, scroll bars are hidden globally (`ScrollBarHider.install()`), so scroll views keep indicators hidden while
 /// preserving scrolling overflow and reserving zero scrollbar gutter.
 @MainActor @Suite struct ScrollBarLaneTests {
     let style = ChatStyle.make(category: .large)
+    #if !targetEnvironment(macCatalyst)
+    @Test func chatHistoryKeepsOnlyVerticalIndicatorAfterAttachment() {
+        ScrollBarHider.install()
+        let chat = ChatTableView(frame: .zero, style: .plain)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        chat.showsVerticalScrollIndicator = true
+        chat.showsHorizontalScrollIndicator = true
+        window.addSubview(chat)
+        #expect(chat.showsVerticalScrollIndicator)
+        #expect(!chat.showsHorizontalScrollIndicator)
+        chat.showsVerticalScrollIndicator = false
+        #expect(!chat.showsVerticalScrollIndicator)
+    }
+    #endif
+
 
     @Test func scrollBarsStayHiddenGlobally() throws {
         ScrollBarHider.install()

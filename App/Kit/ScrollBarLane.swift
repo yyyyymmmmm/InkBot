@@ -1,4 +1,4 @@
-// Scroll bars are hidden globally across iOS, iPadOS, and Mac Catalyst (`ScrollBarHider.install`), so no scroll bar
+// Only the mobile chat transcript opts into a native overlay indicator. No scroll bar
 // gutters are reserved beside lists or under horizontal strips.
 
 import CoreGraphics
@@ -20,7 +20,7 @@ nonisolated enum ScrollBarLane {
     #endif
 }
 
-/// Suppresses vertical and horizontal scroll indicators on every `UIScrollView` (UIKit lists, tables, text views,
+/// By default suppresses vertical and horizontal scroll indicators on every `UIScrollView` (UIKit lists, tables, text views,
 /// SwiftUI-backed scroll views, and `WKWebView.scrollView`) while keeping touch, trackpad, mouse-wheel, and keyboard
 /// scrolling intact.
 @MainActor enum ScrollBarHider {
@@ -79,12 +79,20 @@ private extension UIScrollView {
 
     @objc dynamic func inkBotScrollDidMoveToWindow() {
         inkBotScrollDidMoveToWindow()
-        inkBotSetShowsVerticalScrollIndicator(false)
+        if !allowsHistoryIndicator { inkBotSetShowsVerticalScrollIndicator(false) }
         inkBotSetShowsHorizontalScrollIndicator(false)
     }
 
+    var allowsHistoryIndicator: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        self is ChatTableView
+        #endif
+    }
+
     @objc dynamic func inkBotSetShowsVerticalScrollIndicator(_ show: Bool) {
-        inkBotSetShowsVerticalScrollIndicator(false)
+        inkBotSetShowsVerticalScrollIndicator(show && allowsHistoryIndicator)
     }
 
     @objc dynamic func inkBotSetShowsHorizontalScrollIndicator(_ show: Bool) {
@@ -105,7 +113,7 @@ private extension UICollectionView {
 private extension UITableView {
     @objc dynamic func inkBotTableDidMoveToWindow() {
         inkBotTableDidMoveToWindow()
-        inkBotSetShowsVerticalScrollIndicator(false)
+        if !allowsHistoryIndicator { inkBotSetShowsVerticalScrollIndicator(false) }
         inkBotSetShowsHorizontalScrollIndicator(false)
     }
 }
