@@ -51,6 +51,7 @@ final class ActivityObservation {
         var delegatedPlan: [TodoItem] = []
 
         mutating func beginPlanTurn() -> Bool {
+            finalizableRevision = nil
             let hadPlan = !delegatedPlan.isEmpty
             planChildren.removeAll()
             delegatedPlan = []
@@ -67,6 +68,8 @@ final class ActivityObservation {
         var generation: Int?
         var admission: String?
         var ended = false
+        // Only a versioned live update in this binding can be settled just after turn end.
+        var finalizableRevision: Int?
         var lastTurnSeq: Int?
         var control = ControlEntry()
         var nativeSubagentEvents = false
@@ -357,6 +360,7 @@ final class ActivityObservation {
             AppLog.trace("jobs", "bind \(tag): new chat state")
             chats[runtimeId] = ChatState(profile: profile, storedId: storedId)
         }
+        chats[runtimeId]?.finalizableRevision = nil
         markDirty(runtimeId)
         if visibleRid == runtimeId { hydrateList(runtimeId) }
         readControl(runtimeId)
@@ -373,6 +377,7 @@ final class ActivityObservation {
     /// The resume (or activate) answer: its `todo_state` (§2.4).
     func applyResume(_ result: JSONValue, runtimeId: String) {
         guard var chat = chats[runtimeId], !chat.interrupted else { return }
+        chat.finalizableRevision = nil
         let running = result["running"]?.bool
         var changed = false
         if let generation = result["execution_generation"]?.int {
@@ -442,6 +447,7 @@ final class ActivityObservation {
             chats[runtimeId]?.ended = false
             chats[runtimeId]?.admission = nil
         }
+        if value { chats[runtimeId]?.finalizableRevision = nil }
         chats[runtimeId]?.interrupted = value
     }
 
@@ -491,17 +497,25 @@ final class ActivityObservation {
                 let outcome = p["outcome"]?.string
                 if outcome == "steered" || (outcome == "cancelled" && generation == nil && admission != chat.admission) { return }
             }
+            let lateTodo = chat.ended && event.type == "todo.updated"
             var newer = false
             if let current = chat.generation, let generation {
-                guard generation >= current, generation != current || !chat.ended else { return }
+                guard generation >= current, generation != current || !chat.ended || lateTodo else { return }
                 newer = generation > current
+            }
+            if lateTodo && !newer {
+                guard generation == chat.generation, admission == chat.admission,
+                      (event.seq != nil) == (chat.lastTurnSeq != nil), !event.replayed else { return }
             }
             if !start, !newer, let admission, let active = chat.admission, admission != active { return }
             if newer || (start && (chat.ended || (admission != nil && admission != chat.admission))) {
                 changed = chat.beginPlanTurn()
                 chat.admission = nil
             }
-            if start || newer { chat.ended = false }
+            if start || newer {
+                chat.finalizableRevision = nil
+                chat.ended = false
+            }
             if let generation { chat.generation = generation }
             if let admission { chat.admission = admission }
             if let seq = event.seq { chat.lastTurnSeq = seq }
@@ -529,9 +543,22 @@ final class ActivityObservation {
                 chat.planChildren.formUnion(chat.roster.items.map(\.id).filter { !existing.contains($0) })
             }
         case "todo.updated":
-            guard !chat.interrupted, !chat.ended, !TodoRules.rejected(p),
+            guard !chat.interrupted, !TodoRules.rejected(p),
                   let todos = TodoRules.parseTodos(p, strict: true) else { break }
-            if chat.todos.set(todos, revision: TodoRules.parseRevision(p), now: t) { changed = true }
+            if chat.ended {
+                // No plan ID on the wire. Accept only the immediate, status-only completion
+                // of this turn's exact list. Idle restore updates history without relighting it.
+                guard let base = chat.finalizableRevision, base == chat.todos.revision,
+                      let revision = TodoRules.parseRevision(p), revision > base else { return }
+                chat.finalizableRevision = nil
+                guard revision - base == 1, TodoRules.completes(chat.todos.retained, with: todos) else { break }
+                changed = chat.todos.restore(p, running: false, now: t)
+                break
+            }
+            if chat.todos.set(todos, revision: TodoRules.parseRevision(p), now: t) {
+                chat.finalizableRevision = !event.replayed && TodoRules.active(todos) ? chat.todos.revision : nil
+                changed = true
+            }
         case "tool.start", "tool.complete":
             guard !chat.interrupted else { break }
             let complete = event.type == "tool.complete"
@@ -554,6 +581,11 @@ final class ActivityObservation {
                 chat.controlVersion += 1
             }
         case "message.complete", "error":
+            let outcome = p["outcome"]?.string
+            if event.type != "message.complete" || event.replayed || chat.ended || chat.todos.live == nil ||
+               TodoRules.rejected(p) || (outcome != nil && outcome != "completed" && outcome != "success") {
+                chat.finalizableRevision = nil
+            }
             chat.ended = true
             if event.type == "error" { chat.delegatedPlan = [] }
             if chat.todos.dropActive() { changed = true }
@@ -583,6 +615,7 @@ final class ActivityObservation {
         agentsListUnsupported = false      // [offline]
         rosterUnsupported = false          // [background]
         for rid in chats.keys {
+            chats[rid]?.finalizableRevision = nil
             chats[rid]?.listStopped = false
             chats[rid]?.listFailures = 0
             if restarted || epoch == nil { chats[rid]?.lastTurnSeq = nil }

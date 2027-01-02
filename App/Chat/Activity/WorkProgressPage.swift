@@ -134,7 +134,6 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
             open()
         }, for: .touchUpInside)
         jobsButton.heightAnchor.constraint(greaterThanOrEqualToConstant: dp(44)).isActive = true
-        empty.text = String(localized: "Result unconfirmed")
         empty.textAlignment = .center
     }
 
@@ -173,7 +172,7 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
         if isBeingDismissed || presentingViewController == nil { onClose?(); onClose = nil }
     }
 
-    func render(items: [TodoItem], previous: Bool, paused: Bool, offline: Bool,
+    func render(items: [TodoItem], retained: [TodoItem] = [], previous: Bool, paused: Bool, offline: Bool,
                 children: [SubagentProgress], colors: [String: String], jobs: Int, jobFraction: Double? = nil) {
         seen.formUnion(children.map(\.id))
         body.workColors.merge(colors) { _, new in new }
@@ -195,7 +194,18 @@ final class WorkProgressPage: UIViewController, UISheetPresentationControllerDel
         }
         if !children.isEmpty { parts.append(body) }
         if jobs > 0 && selected == nil { parts.append(jobRow) }
-        if parts.isEmpty { parts.append(empty) }
+        if parts.isEmpty {
+            // Only confirm the plan this sheet actually showed, never an unrelated retained list.
+            if TodoRules.completes(lastItems, with: retained) {
+                empty.text = String(localized: "Completed") + " \(retained.count)/\(retained.count)"
+            } else {
+                empty.text = String(localized: "Result unconfirmed")
+            }
+            parts.append(empty)
+        } else if items.isEmpty {
+            // A later disappearance of helpers or jobs says nothing about their outcome.
+            lastItems = []
+        }
         guard parts != content.arrangedSubviews else { return }
         for part in content.arrangedSubviews where !parts.contains(part) { part.removeFromSuperview() }
         for (index, part) in parts.enumerated() where part.superview == nil { content.insertArrangedSubview(part, at: index) }

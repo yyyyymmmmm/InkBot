@@ -13,6 +13,13 @@ nonisolated enum TodoRules {
         todos.contains { $0.status == .pending || $0.status == .inProgress }
     }
 
+    static func completes(_ prior: [TodoItem], with todos: [TodoItem]) -> Bool {
+        !prior.isEmpty && todos.elementsEqual(prior) { next, old in
+            next.id == old.id && next.content == old.content && next.parent == old.parent &&
+            old.status != .cancelled && next.status == .completed
+        }
+    }
+
     // MARK: Parse
 
     private static func status(_ value: JSONValue?) -> TodoStatus? {

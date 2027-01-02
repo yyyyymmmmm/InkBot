@@ -1647,7 +1647,9 @@ import UIKit
             let children = turn.filter { $0.isLive || page.seen.contains($0.id) || unreadHelperFailures[$0.id] != nil }
             if let id = page.selected, !children.contains(where: { $0.id == id }) { page.selected = nil }
             let id = page.selected
-            page.render(items: plan, previous: previousShown, paused: phase.paused, offline: chat.session.connection != .ready,
+            let settled = idle && !phase.running && !phase.paused && jobFailures.isEmpty
+            page.render(items: plan, retained: settled ? a.retainedTodos : [], previous: previousShown,
+                        paused: phase.paused, offline: chat.session.connection != .ready,
                         children: children, colors: shelf.work.colors, jobs: independent.count, jobFraction: measured)
             page.body.update(children: children, selected: id, tail: id.flatMap { a.tails[$0] ?? retainedHelperTails[$0] },
                              draft: id.flatMap { steerDrafts[$0] } ?? "", feedback: id.flatMap { steerFeedback[$0] },

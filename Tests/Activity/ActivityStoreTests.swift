@@ -503,6 +503,297 @@ struct ActivityStoreTests {
     }
 }
 
+#if DEBUG && !targetEnvironment(macCatalyst)
+import UIKit
+
+@MainActor @Suite("Activity · isolated todo replay", .serialized)
+struct TodoReplayTests {
+    private final class ShelfSession: FakeChatSession, ChatActivityProviding {
+        var activity = ChatActivity()
+        var onActivityChange: (() -> Void)?
+        let liveStep: ToolLine? = nil
+        let statusIsWorking = false
+        let providerWait: String? = nil
+        let displayFlags = DisplayFlags()
+        let activityStore: ActivityStore? = nil
+        let activityRuntimeId: String? = nil
+        let hiddenTurnAnchor: String? = nil
+        var revealedSteps: Set<String> = []
+        func sendHidden(_ text: String, display: String?) {}
+        func reasoningSeconds(messageId: String) -> [Int: Double] { [:] }
+        func setActivityVisible(_ visible: Bool, openSubagent: String?) {}
+    }
+
+    private let store = ActivityStore(client: FakeGatewayClient(), frameMode: .manual)
+    private let a = "aa000001", rebound = "aa000002", b = "bb000001"
+    private let partial: [TodoStatus] = [.completed, .completed, .inProgress, .pending]
+    private let done = Array(repeating: TodoStatus.completed, count: 4)
+
+    init() {
+        store.now = { 100 }
+        store.bind(runtimeId: a, profile: "demo", storedId: "fixture-A")
+    }
+
+    private func snapshot(_ revision: Int, _ states: [TodoStatus], plan: String = "P") -> JSONValue {
+        let titles = ["Collect", "Sort", "Verify result", "Export"]
+        let rows: [JSONValue] = states.enumerated().map { index, status in
+            ["id": .string("\(plan)-\(index)"), "content": .string(titles[index]), "status": .string(status.rawValue)]
+        }
+        return ["revision": .number(Double(revision)), "todos": .array(rows)]
+    }
+
+    private func send(_ type: String, _ payload: JSONValue = [:], to id: String? = nil) {
+        store.handle(GatewayEvent(type: type, sessionId: id ?? a, seq: nil, payload: payload))
+    }
+
+    private func resume(_ state: JSONValue?, on id: String) {
+        var reply: [String: JSONValue] = ["running": false, "session_id": .string(id)]
+        reply["todo_state"] = state
+        store.applyResume(.object(reply), runtimeId: id)
+    }
+
+    // Project the actual store snapshot into a fresh, idle controller. No hidden cards or other work.
+    private func check(_ label: String, _ states: [TodoStatus], on id: String? = nil,
+                       plan: String = "P", card: ShelfPieceKind? = nil) {
+        store.flush()
+        let session = ShelfSession(count: 0, title: id ?? a)
+        let state = store.activity(id ?? a)
+        session.activity = state
+        let chat = ChatViewController(session: session)
+        chat.loadViewIfNeeded()
+        chat.activity.updateShelf(animated: false)
+        let entries = chat.activity.shelf.summary.entries.filter { $0.kind == .previousTasks || $0.kind == .tasks }
+        let ids = state.retainedTodos.map(\.id)
+        let statuses = state.retainedTodos.map(\.status)
+        print("TODO-REPLAY \(label) rid=\(id ?? a) ids=\(ids) retained=\(statuses.map(\.rawValue)) live=\(state.liveTodos?.count ?? 0) cards=\(entries.map { "\($0.kind):\($0.words)" })")
+        #expect(ids == states.indices.map { "\(plan)-\($0)" })
+        #expect(statuses == states)
+        #expect(entries.map(\.kind) == [card].compactMap { $0 })
+        if let card {
+            let count = "\(states.filter { $0 == .completed }.count)/\(states.count)"
+            #expect(entries.first?.words.hasSuffix(count) == true)
+            if card == .previousTasks { #expect(state.liveTodos == nil) }
+            else { #expect(state.liveTodos == state.retainedTodos) }
+        }
+    }
+
+    private func start() {
+        send("message.start")
+        send("todo.updated", snapshot(47, partial))
+        check("P47", partial, card: .tasks)
+    }
+
+    @Test func finalAndLateOlderSnapshot() {
+        start()
+        send("todo.updated", snapshot(48, done))
+        #expect(store.activity(a).liveTodos?.map(\.status) == done)
+        send("todo.updated", snapshot(47, partial)) // No transport sequence: exercise the revision guard.
+        send("message.complete")
+        send("message.start") // clear linger, not the watermark
+        send("message.complete")
+        check("48 then late 47", done)
+    }
+
+    @Test func missedFinalRebindAndRecover() {
+        start() // P48 archived off-device, never sent here
+        store.bind(runtimeId: rebound, profile: "demo", storedId: "fixture-A")
+        resume(nil, on: rebound)
+        check("reconnect missing snapshot", partial, on: rebound, card: .previousTasks)
+        resume(snapshot(48, done), on: rebound)
+        check("resume 48", done, on: rebound)
+        resume(snapshot(47, partial), on: rebound)
+        check("late restore 47", done, on: rebound)
+    }
+
+    @Test func retainedAcrossTurnAndContextRestore() {
+        start()
+        send("message.complete")
+        send("message.start")
+        send("message.complete")
+        check("next idle turn", partial, card: .previousTasks)
+        resume(snapshot(48, done), on: a)
+        check("activate 48", done)
+    }
+
+    @Test func openPanelReconcilesOnlyTheDisplayedPlan() throws {
+        start()
+        send("message.complete")
+        let session = ShelfSession(count: 0, title: a)
+        session.activity = store.activity(a)
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let chat = ChatViewController(session: session)
+        window.rootViewController = chat
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        func refresh() {
+            store.flush()
+            session.activity = store.activity(a)
+            chat.activity.updateShelf(animated: false)
+            window.layoutIfNeeded()
+        }
+        refresh()
+        guard chat.traitCollection.userInterfaceIdiom == .phone else { return }
+        UIView.performWithoutAnimation { chat.activity.shelf.onToggle?() }
+        let page = try #require(chat.presentedViewController as? WorkProgressPage)
+        func labels() -> [String] {
+            page.view.layoutIfNeeded()
+            func texts(_ view: UIView) -> [String] {
+                guard !view.isHidden else { return [] }
+                if let label = view as? UILabel, let text = label.text { return [text] }
+                return view.subviews.flatMap { texts($0) }
+            }
+            return texts(page.view)
+        }
+        let unknown = String(localized: "Result unconfirmed")
+        let complete = String(localized: "Completed") + " 4/4"
+        #expect(labels().contains(unknown))
+        send("todo.updated", snapshot(48, done))
+        refresh()
+        #expect(labels().contains(complete))
+        #expect(!labels().contains(unknown))
+        #expect(!labels().contains(String(localized: "Previous tasks")))
+        check("re-enter after panel completion", done)
+        #expect(!chat.activity.shelf.showsWorkCapsule)
+        page.render(items: [], retained: session.activity.retainedTodos, previous: false, paused: false,
+                    offline: false, children: [], colors: [:], jobs: 1)
+        #expect(labels().contains(String(localized: "Background Tasks") + " · 1"))
+        #expect(!labels().contains(complete))
+        refresh()
+        #expect(labels().contains(unknown))
+        send("message.start")
+        send("todo.updated", snapshot(49, partial, plan: "Q"))
+        send("message.complete")
+        refresh()
+        #expect(labels().contains(String(localized: "Completed") + " 2/4"))
+        #expect(!labels().contains(complete))
+        resume(snapshot(50, done, plan: "R"), on: a)
+        refresh()
+        #expect(labels().contains(unknown))
+        #expect(!labels().contains(complete))
+    }
+
+    @Test func finalDeliveredAfterTurnEnd() {
+        start()
+        send("message.complete")
+        send("todo.updated", snapshot(48, done))
+        check("late final 48", done)
+        #expect(store.activity(a).liveTodos == nil)
+        send("todo.updated", snapshot(49, partial))
+        resume(snapshot(47, partial), on: a)
+        check("no resurrection", done)
+    }
+
+    @Test func sequencedFinalMustMatchEndedTurn() {
+        func frame(_ type: String, _ seq: Int, _ payload: JSONValue, generation: Int = 7, admission: String = "turn") {
+            guard case .object(var fields) = payload else { Issue.record("Expected snapshot object"); return }
+            fields["execution_generation"] = .number(Double(generation))
+            fields["admission_id"] = .string(admission)
+            store.handle(GatewayEvent(type: type, sessionId: a, seq: seq, payload: .object(fields)))
+        }
+        frame("message.start", 1, [:])
+        frame("todo.updated", 2, snapshot(47, partial))
+        frame("message.complete", 3, [:])
+        frame("todo.updated", 3, snapshot(48, done))
+        frame("todo.updated", 4, snapshot(48, done), generation: 6)
+        frame("todo.updated", 5, snapshot(48, done), admission: "other")
+        check("stale or foreign", partial, card: .previousTasks)
+        frame("todo.updated", 6, snapshot(48, done))
+        check("current", done)
+        #expect(store.activity(a).liveTodos == nil)
+    }
+
+    @Test func lateFinalCannotReplaceDifferentPlan() {
+        start()
+        send("message.complete")
+        send("todo.updated", snapshot(48, done, plan: "Q"))
+        check("different ids", partial, card: .previousTasks)
+        send("todo.updated", snapshot(48, done))
+        check("conflicting successor", partial, card: .previousTasks)
+    }
+
+    @Test func lateFinalCannotCrossRebind() {
+        start()
+        send("message.complete")
+        store.bind(runtimeId: rebound, profile: "demo", storedId: "fixture-A")
+        send("todo.updated", snapshot(48, done), to: rebound)
+        check("new binding", partial, on: rebound, card: .previousTasks)
+    }
+
+    @Test(arguments: ["error", "cancelled", "reconnect", "next turn", "changed content", "partial", "gap"])
+    func noCompletionByInference(_ scenario: String) {
+        start()
+        if scenario == "error" { send("error") }
+        else { send("message.complete", scenario == "cancelled" ? ["outcome": "cancelled"] : [:]) }
+        var final = snapshot(48, done)
+        switch scenario {
+        case "reconnect": send("gateway.ready", to: "")
+        case "next turn": send("message.start"); send("message.complete")
+        case "changed content":
+            var rows = final["todos"]?.array ?? []
+            rows[0] = ["id": "P-0", "content": "Other", "status": "completed"]
+            final = ["revision": 48, "todos": .array(rows)]
+        case "partial": final = snapshot(48, [.completed, .completed, .completed, .pending])
+        case "gap": final = snapshot(99, done)
+        default: break
+        }
+        send("todo.updated", final)
+        check(scenario, partial, card: .previousTasks)
+    }
+
+    @Test func nextPlanAndOtherChat() {
+        start()
+        send("todo.updated", snapshot(48, done))
+        send("message.complete")
+        send("message.start")
+        send("todo.updated", snapshot(49, partial, plan: "Q"))
+        send("todo.updated", snapshot(48, done))
+        check("new Q49 after late P48", partial, plan: "Q", card: .tasks)
+        store.bind(runtimeId: b, profile: "demo", storedId: "fixture-B")
+        resume(snapshot(1, partial), on: b)
+        check("switch B same P IDs", partial, on: b, card: .previousTasks)
+        check("return A", partial, plan: "Q", card: .tasks)
+    }
+
+    // Sequence ownership is a fixture assumption, not a field in todo_state.
+    // A replay epoch is only a transport signal; it does not prove a new todo sequence.
+    @Test(arguments: [false, true]) func archiveAndRewrite(rebind: Bool) {
+        send("gateway.ready", ["replay_epoch": "one"], to: "")
+        start()
+        send("message.complete")
+        let id = rebind ? rebound : a
+        if rebind {
+            send("gateway.ready", ["replay_epoch": "two"], to: "")
+            store.bind(runtimeId: id, profile: "demo", storedId: "fixture-A")
+        }
+        // Archive P48 was not delivered. Empty r0 alone cannot establish completion.
+        resume(snapshot(0, []), on: id)
+        check("empty 0", partial, on: id, card: .previousTasks)
+        send("message.start", to: id)
+        send("todo.updated", snapshot(1, done), to: id)
+        send("message.complete", to: id)
+        // Diagnostic baseline: both inputs currently retain P47. A lower number alone is ambiguous.
+        check("rewrite 1", partial, on: id, card: .previousTasks)
+        resume(snapshot(48, done), on: id)
+        check("archive 48 delivered", done, on: id)
+        resume(snapshot(0, []), on: id)
+        resume(snapshot(1, done), on: id)
+        check("known 48 then 0 then 1", done, on: id)
+    }
+
+    @Test func independentSequenceWithoutInheritedWatermark() {
+        start()
+        resume(snapshot(48, done), on: a)
+        store.unbind(runtimeId: a)
+        store.bind(runtimeId: rebound, profile: "demo", storedId: "fixture-A")
+        resume(snapshot(0, []), on: rebound)
+        check("fresh empty 0", [], on: rebound)
+        resume(snapshot(1, done), on: rebound)
+        check("fresh rewrite 1", done, on: rebound)
+    }
+}
+#endif
+
 @MainActor
 @Suite("Activity · reasoning timing")
 struct ReasoningTimingTests {
