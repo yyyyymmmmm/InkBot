@@ -945,13 +945,115 @@ struct LiveChatSessionTests {
 
         // "Check" (read-only): the gateway did store it.
         let rows = (try ChatFixtures.json("perf-page-latest-24.json")["messages"]?.array ?? [])
-            + [["role": "user", "content": "three", "row_id": 5000, "timestamp": 1791585100]]
+            + [["role": "user", "content": "three", "row_id": 5000, "timestamp": .number(Date().timeIntervalSince1970)]]
         h.setPage("24", rows: rows)
         let delivered = await s.checkDelivery(h.lastUser!.id)
         #expect(delivered == true)
         #expect(await waitUntil { h.lastUser?.error == nil })
         #expect(s.receipts[failedID] == nil)   // Check resolves uncertainty, never replays acceptance.
         #expect(h.client.calls("prompt.submit").count == before + 1)
+    }
+
+    @Test func missingAckAutomaticallyChecksStoredChatWithoutResubmitting() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        defer { s.stopObserving() }
+        h.client.onCall { method, _ in
+            if method == "prompt.submit" { throw URLError(.networkConnectionLost) }
+            return [:]
+        }
+        s.send("delivery probe")
+        #expect(await waitUntil { h.lastUser?.error == LiveChatSession.unconfirmedMark })
+        let id = try #require(h.lastUser?.id)
+        let rows = (try ChatFixtures.json("perf-page-latest-24.json")["messages"]?.array ?? [])
+            + [["role": "user", "content": "delivery probe", "row_id": 5000, "timestamp": .number(Date().timeIntervalSince1970)]]
+        h.setPage("24", rows: rows)
+        #expect(await waitUntil { s.receipts[id] == nil && h.lastUser?.error == nil })
+        #expect(h.client.calls("prompt.submit").count == 1)
+    }
+
+    @Test func automaticProbeRejectsOldSameTextAfterKnownRow() async throws {
+        let h = try ChatHarness()
+        let now = Date()
+        let stale = now.timeIntervalSince1970 - LostSends.clockSkewTolerance - 60
+        h.setPage("24", rows: [["role": "user", "content": "first", "row_id": 41, "timestamp": .number(stale - 1)]])
+        let s = h.make()
+        #expect(await h.open())
+        defer { s.stopObserving() }
+        #expect(s.messages.last?.rowId == 41)
+        let reads = h.client.restLog.count
+        s.deliveryProbeDelays = [.milliseconds(30)]
+        h.setPage("24", rows: [["role": "user", "content": "same", "row_id": 42, "timestamp": .number(stale)]])
+        var lost = ChatMessage(id: "local-user-stale", role: .user, parts: [.text("same")], timestamp: now, rowId: nil)
+        lost.error = LiveChatSession.unconfirmedMark
+        s.appendMessage(lost)
+        #expect(await waitUntil { h.client.restLog.count > reads && s.automaticDeliveryIDs.isEmpty })
+        #expect(s.receipts[lost.id] == .unconfirmed)
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func deliveryMissStopsThenReconnectChecksOnlyOnce() async throws {
+        let h = try ChatHarness()
+        try h.setPage("24", "perf-page-latest-24.json")
+        let s = h.make()
+        #expect(await h.open())
+        defer { s.stopObserving() }
+        let initialReads = h.client.restLog.count
+        s.deliveryProbeDelays = [.milliseconds(30), .milliseconds(50)]
+        var lost = ChatMessage(id: "local-user-check", role: .user, parts: [.text("probe")], timestamp: Date(), rowId: 5000)
+        lost.error = LiveChatSession.unconfirmedMark
+        s.appendMessage(lost)
+        #expect(s.automaticDeliveryIDs.contains(lost.id))
+        #expect(await waitUntil { s.automaticDeliveryIDs.isEmpty })
+        #expect(s.receipts[lost.id] == .unconfirmed)
+        #expect(h.client.restLog.count == initialReads + 2)
+        h.client.setConnection(.reconnecting(attempt: 1))
+        #expect(await waitUntil { s.connection != .ready })
+        h.setPage("24", rows: [["role": "user", "content": "probe", "row_id": 5000]])
+        h.client.setConnection(.ready)
+        #expect(await waitUntil { s.automaticDeliveryIDs.contains(lost.id) })
+        #expect(await waitUntil { s.receipts[lost.id] == nil && s.automaticDeliveryIDs.isEmpty })
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func multipleMatchingRowsDoNotProveUnnumberedDelivery() async throws {
+        let h = try ChatHarness()
+        let s = h.make()
+        var lost = ChatMessage(id: "local-user-two", role: .user, parts: [.text("same")], timestamp: Date(timeIntervalSince1970: 1791590000), rowId: nil)
+        lost.error = LiveChatSession.unconfirmedMark
+        s.appendMessage(lost)
+        h.setPage("24", rows: [["role": "user", "content": "same", "row_id": 42, "timestamp": 1791590001],
+                               ["role": "user", "content": "same", "row_id": 43, "timestamp": 1791590002]])
+        #expect(await s.checkDelivery(lost.id) == nil)
+        #expect(s.receipts[lost.id] == .unconfirmed)
+        #expect(h.client.calls("prompt.submit").isEmpty)
+    }
+
+    @Test func checkFirstBubbleNeverClaimsOldCopyAndLeavingStopsProbe() async throws {
+        let h = try ChatHarness()
+        let s = h.make()
+        h.setPage("24", rows: [["role": "user", "content": "ok", "row_id": 1, "timestamp": 1791590000]])
+        var lost = ChatMessage(id: "local-user-new", role: .user, parts: [.text("ok")], timestamp: Date(timeIntervalSince1970: 1791593600), rowId: nil)
+        lost.error = LiveChatSession.unconfirmedMark
+        s.appendMessage(lost)
+        #expect(await s.checkDelivery(lost.id) == false)
+        #expect(s.receipts[lost.id] == .unconfirmed)
+        #expect(s.automaticDeliveryIDs.isEmpty)
+        let h2 = try ChatHarness()
+        try h2.setPage("24", "perf-page-latest-24.json")
+        let active = h2.make()
+        #expect(await h2.open())
+        active.deliveryProbeDelays = [.milliseconds(100)]
+        active.appendMessage(lost)
+        #expect(active.automaticDeliveryIDs.contains(lost.id))
+        active.stopObserving()
+        let reads = h2.client.restLog.count
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(active.automaticDeliveryIDs.isEmpty)
+        #expect(h2.client.restLog.count == reads)
+        #expect(h2.client.calls("prompt.submit").isEmpty)
     }
 
     @Test func checkingRepeatedWordsCannotBorrowAnotherSendsReceipt() async throws {

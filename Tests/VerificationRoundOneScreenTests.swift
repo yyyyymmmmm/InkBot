@@ -56,6 +56,11 @@ struct VerificationRoundOneScreenTests {
     @Test func unconfirmedSendShowsACheckCaption() {
         var message = ChatMessage(id: "local-user-1", role: .user, parts: [.text("lost ack")], timestamp: Date(), rowId: nil)
         message.error = LiveChatSession.unconfirmedMark
+        var probing = input([message])
+        probing.automaticDeliveryIDs.insert(message.id)
+        let silent = ChatRowBuilder.build(probing)
+        #expect(silent.contains { $0.messageId == message.id })
+        #expect(!silent.contains { if case .sendState = $0.kind { return true }; return false })
         let rows = ChatRowBuilder.build(input([message]))
         guard case .sendState(let state)? = rows.last?.kind else { Issue.record("expected the delivery caption"); return }
         #expect(state.text == "Delivery Unconfirmed · Check")

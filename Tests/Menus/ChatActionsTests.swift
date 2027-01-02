@@ -565,7 +565,7 @@ struct ChatUndeliveredTests {
 
     @Test func retryReadsHistoryAndDoesNotSendWhenDelivered() async throws {
         let h = try ChatHarness()
-        h.setPage("24", rows: [["role": "user", "content": "Lost on the way", "row_id": 71, "timestamp": 1_791_590_000]])
+        h.setPage("24", rows: [["role": "user", "content": "Lost on the way", "row_id": 71, "timestamp": .number(Date().timeIntervalSince1970)]])
         let session = h.make()
         markLost(session)
         guard case .delivered = await session.reviewSendAgain("local-user-9") else {

@@ -405,6 +405,7 @@ nonisolated enum ChatRowBuilder {
     struct Input {
         var messages: [ChatMessage]
         var inlineFollowUps: [QueuedMessage] = []
+        var automaticDeliveryIDs: Set<String> = []
         var isRunning: Bool
         var botName: String
         /// [external-turn] Another Hermes process runs this turn (`isRunning` is set too): the newest reply's step line
@@ -1046,7 +1047,7 @@ nonisolated enum ChatRowBuilder {
                 let words = trying ? String(localized: "Sending…") : String(localized: "Not Delivered · Try Again")
                 rows.append(ChatRow(id: "\(m.id)|send", messageId: m.id, scope: input.scope, fingerprint: RowHash.of(words),
                                     kind: .sendState(SendStateRow(text: words, actionable: !trying, rejected: !trying)), gapAbove: 2, variant: 0))
-            } else if m.error != nil {
+            } else if m.error != nil && !input.automaticDeliveryIDs.contains(m.id) {
                 // The send may not have reached the gateway (spec 04 §2.5): say so under the bubble, with a read-only Check.
                 let checking = input.expanded.contains(ChatRowBuilder.checkingKey(m.id))
                 let words = deliveryCaption(m.id, expanded: input.expanded)

@@ -278,6 +278,11 @@ final class LiveChatSession: ChatSessionModel {
     private func setReceipt(_ id: String, _ state: ChatReceipt?) {
         guard receipts[id] != state else { return }
         receipts[id] = state
+        if state == .unconfirmed {
+            scheduleDeliveryProbe(id, delays: deliveryProbeDelays)
+        } else {
+            deliveryProbes.removeValue(forKey: id)?.cancel()
+        }
         switch state {
         case .pending: receiptTurns[id] = ReceiptTurn()
         case .accepted, .processing: break
@@ -429,6 +434,56 @@ final class LiveChatSession: ChatSessionModel {
     var lostSends: LostSends?
     /// A menu retry and a tap on the receipt share the same read-only check.
     private var deliveryChecks: [String: Task<Bool?, Never>] = [:]
+    // Check the stored transcript only. Never submit, steer, or drain the parked queue.
+    private var deliveryProbes: [String: Task<Void, Never>] = [:]
+    var automaticDeliveryIDs: Set<String> { Set(deliveryProbes.keys) }
+    private var deliveryProbeEpoch = 0
+    var deliveryProbeDelays: [Duration] = [.seconds(1), .seconds(3), .seconds(6)]
+
+    private func stopDeliveryProbes() {
+        deliveryProbeEpoch &+= 1
+        for (id, task) in deliveryProbes {
+            task.cancel()
+            changes.update(id)
+        }
+        deliveryProbes.removeAll()
+    }
+
+    private func resumeDeliveryProbes() {
+        guard observing, connection == .ready else { return }
+        let unresolved = receipts.filter { $0.value == .unconfirmed }.keys
+        for id in unresolved.sorted(by: { (indexById[$0] ?? -1) > (indexById[$1] ?? -1) }).prefix(3) {
+            scheduleDeliveryProbe(id, delays: [.seconds(1)])
+            if deliveryProbes[id] != nil { changes.update(id) }
+        }
+    }
+
+    private func scheduleDeliveryProbe(_ id: String, delays: [Duration]) {
+        guard observing, !chatGone, connection == .ready, let stored = readSessionId,
+              deliveryProbes[id] == nil, deliveryProbes.count < 3,
+              let i = indexById[id], messages[i].isLocal,
+              messages[i].rowId != nil || canRetryAsText(messages[i]) else { return }
+        let epoch = deliveryProbeEpoch
+        deliveryProbes[id] = Task { [weak self] in
+            defer {
+                if !Task.isCancelled, let self, self.deliveryProbeEpoch == epoch {
+                    self.deliveryProbes[id] = nil
+                    if self.receipts[id] == .unconfirmed {
+                        self.changes.update(id)
+                        self.scheduleFlush()
+                    }
+                }
+            }
+            for delay in delays {
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, !Task.isCancelled, self.deliveryProbeEpoch == epoch,
+                      self.observing, self.connection == .ready, self.readSessionId == stored,
+                      !self.chatGone, self.receipts[id] == .unconfirmed else { return }
+                if await self.checkDelivery(id) == true { return }
+            }
+        }
+    }
+
     var reviewingSends: Set<String> = []
 
     /// Messages waiting for a reply to finish or for the gateway to reconnect, oldest first.
@@ -974,6 +1029,7 @@ final class LiveChatSession: ChatSessionModel {
         var wasAway = false
         if !observing {
             observing = true
+            resumeDeliveryProbes()
             retryOutstandingGap()
             seenOwedAfterLeave = false
             ticker.revive()
@@ -1061,6 +1117,7 @@ final class LiveChatSession: ChatSessionModel {
     func stopObserving() {
         guard observing else { return }
         observing = false
+        stopDeliveryProbes()
         cachePaintRevision += 1
         flushDeltas()
         deliver()
@@ -1151,7 +1208,9 @@ final class LiveChatSession: ChatSessionModel {
         }
         AppLog.trace("chat", "connection \(logIds): \(connection) → \(state)")
         connection = state
+        if state != .ready { stopDeliveryProbes() }
         if case .ready = state {
+            resumeDeliveryProbes()
             everReady = true
             warmDeferredModel()
             if !openSettled, !queuedMessages.isEmpty, !isQueueParked, !chatGone, isLive {
@@ -2618,7 +2677,8 @@ final class LiveChatSession: ChatSessionModel {
     func isCheckingDelivery(_ messageId: String) -> Bool { deliveryChecks[messageId] != nil }
 
     private func readDelivery(_ messageId: String) async -> Bool? {
-        guard let stored = readSessionId, let index = indexById[messageId] else { return nil }
+        let revision = bindingRevision
+        guard let stored = readSessionId, let index = indexById[messageId], client.account.id == account.id else { return nil }
         let message = messages[index]
         guard message.role == .user, message.error == Self.unconfirmedMark, !chatGone else { return nil }
         // Neither an attachment caption nor a partial recovery is enough to identify the original send.
@@ -2630,7 +2690,8 @@ final class LiveChatSession: ChatSessionModel {
             AppLog.note("send", "check delivery \(AppLog.tag(messageId)): read failed, couldn't tell")
             return nil
         }
-        guard !chatGone, readSessionId == stored, let current = indexById[messageId],
+        guard !chatGone, bindingRevision == revision, client.account.id == account.id,
+              readSessionId == stored, let current = indexById[messageId],
               messages[current] == message else { return nil }
         // A second send may have arrived during the read. Text can only identify a unique
         // bubble between its neighbouring stored rows. A numbered receipt always wins.
@@ -2644,18 +2705,19 @@ final class LiveChatSession: ChatSessionModel {
                 if Hydration.userDisplayKey(text) == key { return nil }
             }
         }
-        let found = page.rows.contains { row in
+        let matches = page.rows.filter { row in
             guard row["role"]?.string == "user", let id = HistoryPage.rowId(row) else { return false }
             if let mine = message.rowId { return id == mine }
             guard id > knownRow else { return false }
             if let nextRow, let upper = messages[nextRow].rowId, id >= upper { return false }
-            // An unnumbered history prefix can contain an older copy of the same words.
-            if knownRow == 0, current > 0 {
-                guard let sent = message.timestamp, let at = row["timestamp"]?.double,
-                      at >= sent.timeIntervalSince1970 - LostSends.clockSkewTolerance else { return false }
-            }
+            // Even a row beyond the local watermark can predate this send.
+            guard let sent = message.timestamp, let at = row["timestamp"]?.double,
+                  at >= sent.timeIntervalSince1970 - LostSends.clockSkewTolerance else { return false }
             return Hydration.userDisplayKey(Hydration.displayContent(role: "user", content: row["content"])) == key
         }
+        // One local send cannot claim two indistinguishable server rows.
+        guard matches.count <= 1 else { return nil }
+        let found = !matches.isEmpty
         AppLog.trace("send", "check delivery \(AppLog.tag(messageId)) in \(logIds): \(found ? "delivered (mark cleared)" : "not in the newest \(page.rows.count) rows") (by \(message.rowId != nil ? "row id" : "text after row \(knownRow)"))")
         if found {
             updateMessage(messageId) { m in m.error = nil }

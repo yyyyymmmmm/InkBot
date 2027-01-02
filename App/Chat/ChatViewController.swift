@@ -1382,6 +1382,7 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
                                          now: Date(), scope: scope, modelName: details?.modelName,
                                          prompts: promptsUI?.rowsInput)   // [questions]
         input.inlineFollowUps = (session as? LiveChatSession)?.inlineFollowUps ?? []
+        input.automaticDeliveryIDs = (session as? LiveChatSession)?.automaticDeliveryIDs ?? []
         input.media = (session as? ChatAttachmentSending)?.mediaSnapshot ?? .empty             // [attachments]
         #if DEBUG
         if let demo = ChatDemo.pageContext { input.media.context = demo }   // -InkBotDemoPage: page cards read this Mac's disk
@@ -5454,7 +5455,9 @@ final class ChatViewController: UIViewController, UITableViewDataSource, UITable
     // configured message ID, not a table index that may already belong to a different row.
     private func refreshReceipt(_ cell: ChatBubbleCell) {
         guard let id = cell.receiptMessageID else { return }
-        cell.updateReceipt((session as? LiveChatSession)?.receipts[id])
+        let live = session as? LiveChatSession
+        // Verification is not acceptance. Use the quiet clock until a manual check is needed.
+        cell.updateReceipt(live?.automaticDeliveryIDs.contains(id) == true ? .pending : live?.receipts[id])
     }
 
     private func refreshReceipts() {
